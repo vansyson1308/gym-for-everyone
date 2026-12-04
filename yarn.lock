@@ -6685,7 +6685,6 @@ __metadata:
     "@shopify/react-native-skia": "npm:^2.6.4"
     "@types/react": "npm:^19.2.0"
     "@vitejs/plugin-react": "npm:^5.0.0"
-    lucide-react-native: "npm:^1.16.0"
     react: "npm:19.2.3"
     react-native: "npm:0.85.3"
     react-native-builder-bob: "npm:^0.41.0"
@@ -8491,17 +8490,6 @@ __metadata:
   dependencies:
     yallist: "npm:^3.0.2"
   checksum: 10c0/89b2ef2ef45f543011e38737b8a8622a2f8998cddf0e5437174ef8f1f70a8b9d14a918ab3e232cb3ba343b7abddffa667f0b59075b2b80e6b4d63c3de6127482
-  languageName: node
-  linkType: hard
-
-"lucide-react-native@npm:^1.16.0":
-  version: 1.24.0
-  resolution: "lucide-react-native@npm:1.24.0"
-  peerDependencies:
-    react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
-    react-native: "*"
-    react-native-svg: ^12.0.0 || ^13.0.0 || ^14.0.0 || ^15.0.0
-  checksum: 10c0/95d0c0350057db16317332ada1d41225337d3ad48ed780e581c73914472cb711c540e5fa231fc154d45a3fdd6f4311aea4a87c93c48c2c474a8a97f178f16c1f
   languageName: node
   linkType: hard
 

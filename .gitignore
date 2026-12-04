@@ -92,3 +92,6 @@ tools/**/.venv/
 *.mp4
 *.mov
 *.webm
+
+# Test coverage
+coverage/
