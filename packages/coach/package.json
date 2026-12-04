@@ -1,0 +1,12 @@
+{
+  "name": "@gfe/coach",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gym for Everyone Coach Brain: rule-based dynamic dialog, director and memory (pure TypeScript).",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "react-native": "src/index.ts",
+  "source": "src/index.ts",
+  "sideEffects": false
+}
