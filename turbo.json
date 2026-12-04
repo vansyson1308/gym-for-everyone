@@ -1,23 +1,29 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": [".nvmrc", ".yarnrc.yml"],
+  "globalDependencies": [".nvmrc", ".yarnrc.yml", "yarn.lock"],
   "globalEnv": ["NODE_ENV"],
   "tasks": {
     "build:android": {
       "env": ["ANDROID_HOME", "ORG_GRADLE_PROJECT_newArchEnabled"],
       "inputs": [
-        "package.json",
-        "android",
-        "!android/build",
-        "src/*.ts",
-        "src/*.tsx",
-        "example/package.json",
-        "example/android",
-        "!example/android/.gradle",
-        "!example/android/build",
-        "!example/android/app/build"
+        "$TURBO_DEFAULT$",
+        "!ios/**",
+        "!android/.gradle/**",
+        "!android/build/**",
+        "!android/app/build/**",
+        "!android/app/.cxx/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/nitro.json",
+        "$TURBO_ROOT$/src/**",
+        "$TURBO_ROOT$/android/**",
+        "!$TURBO_ROOT$/android/build/**",
+        "!$TURBO_ROOT$/android/.cxx/**",
+        "$TURBO_ROOT$/nitrogen/**",
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/content/**"
       ],
-      "outputs": []
+      "outputs": ["android/app/build/outputs/apk/release/*.apk"]
     },
     "build:ios": {
       "env": [
@@ -27,17 +33,21 @@
         "RCT_USE_PREBUILT_RNCORE"
       ],
       "inputs": [
-        "package.json",
-        "*.podspec",
-        "ios",
-        "src/*.ts",
-        "src/*.tsx",
-        "example/package.json",
-        "example/ios",
-        "!example/ios/build",
-        "!example/ios/Pods"
+        "$TURBO_DEFAULT$",
+        "!android/**",
+        "!ios/build/**",
+        "!ios/Pods/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/nitro.json",
+        "$TURBO_ROOT$/*.podspec",
+        "$TURBO_ROOT$/src/**",
+        "$TURBO_ROOT$/ios/**",
+        "$TURBO_ROOT$/nitrogen/**",
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/content/**"
       ],
-      "outputs": []
+      "outputs": ["ios/build/GymForEveryone-simulator.zip"]
     }
   }
 }

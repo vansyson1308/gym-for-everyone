@@ -37,16 +37,17 @@
     "!**/.*"
   ],
   "scripts": {
-    "example": "yarn workspace react-native-nitro-pose-exercises-example",
+    "example": "yarn workspace gym-for-everyone-app",
     "clean": "del-cli android/build example/android/build example/android/app/build example/ios/build lib",
     "prepare": "bob build",
     "nitrogen": "nitrogen",
     "typecheck": "tsc",
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "test": "jest",
-    "release": "release-it --only-version",
     "web": "vite",
-    "build:web": "vite build"
+    "build:web": "vite build",
+    "app": "yarn workspace gym-for-everyone-app",
+    "test:coverage": "jest --coverage"
   },
   "keywords": [
     "react-native",
@@ -55,17 +56,14 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Gautham495/react-native-nitro-pose-exercises.git"
+    "url": "git+https://github.com/vansyson1308/gym-for-everyone.git"
   },
   "author": "Gautham495 <kinggautham495@gmail.com> (https://github.com/Gautham495)",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/Gautham495/react-native-nitro-pose-exercises/issues"
+    "url": "https://github.com/vansyson1308/gym-for-everyone/issues"
   },
-  "homepage": "https://github.com/Gautham495/react-native-nitro-pose-exercises#readme",
-  "publishConfig": {
-    "registry": "https://registry.npmjs.org/"
-  },
+  "homepage": "https://github.com/vansyson1308/gym-for-everyone#readme",
   "devDependencies": {
     "@commitlint/config-conventional": "^20.5.0",
     "@eslint/compat": "^1.3.2",
@@ -75,8 +73,8 @@
     "@react-native/babel-preset": "0.85.3",
     "@react-native/eslint-config": "0.85.3",
     "@react-native/jest-preset": "0.85.3",
-    "@release-it/conventional-changelog": "^10.0.6",
     "@shopify/react-native-skia": "^2.6.4",
+    "@types/node": "^24",
     "@types/react": "^19.2.0",
     "commitlint": "^20.5.0",
     "del-cli": "^7.0.0",
@@ -98,7 +96,6 @@
     "react-native-vision-camera-resizer": "^5.0.11",
     "react-native-vision-camera-worklets": "^5.0.11",
     "react-native-worklets": "^0.9.1",
-    "release-it": "^19.2.4",
     "turbo": "^2.8.21",
     "typescript": "^6.0.2"
   },
@@ -114,7 +111,8 @@
   },
   "workspaces": {
     "packages": [
-      "example"
+      "example",
+      "packages/*"
     ],
     "nohoist": [
       "**/react-native",
@@ -162,36 +160,10 @@
     "trailingComma": "es5",
     "useTabs": false
   },
-  "jest": {
-    "preset": "@react-native/jest-preset",
-    "modulePathIgnorePatterns": [
-      "<rootDir>/example/node_modules",
-      "<rootDir>/lib/"
-    ]
-  },
   "commitlint": {
     "extends": [
       "@commitlint/config-conventional"
     ]
-  },
-  "release-it": {
-    "git": {
-      "commitMessage": "chore: release ${version}",
-      "tagName": "v${version}"
-    },
-    "npm": {
-      "publish": true
-    },
-    "github": {
-      "release": true
-    },
-    "plugins": {
-      "@release-it/conventional-changelog": {
-        "preset": {
-          "name": "angular"
-        }
-      }
-    }
   },
   "create-react-native-library": {
     "type": "nitro-module",
@@ -200,9 +172,9 @@
       "eslint",
       "jest",
       "lefthook",
-      "release-it",
       "vite"
     ],
     "version": "0.62.0"
-  }
+  },
+  "private": true
 }
