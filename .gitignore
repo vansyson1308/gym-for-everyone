@@ -84,3 +84,11 @@ android/generated
 
 # React Native Nitro Modules
 # nitrogen/
+
+# Gym for Everyone
+.cache/
+tools/**/videos/
+tools/**/.venv/
+*.mp4
+*.mov
+*.webm
