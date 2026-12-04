@@ -91,7 +91,7 @@ Khi sửa file `*.nitro.ts` của thư viện native, chạy lại `yarn nitroge
 ## CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) chạy trên mọi PR vào `main`: `lint`, `typecheck`, `test`,
-`build-library`, `build-android` (artifact APK), `build-ios` (artifact `.app` cho iOS Simulator, macOS runner).
+`build-library`, `build-android` (artifact APK), `build-ios` (artifact `.app` cho iOS Simulator, runner macOS `macos-15-intel`).
 Repo **không** publish gì lên npm.
 
 ## Đóng góp
