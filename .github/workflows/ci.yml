@@ -143,7 +143,10 @@ jobs:
           retention-days: 30
 
   build-ios:
-    runs-on: macos-latest
+    # macos-latest (arm64) jobs were never picked up on 04/12/2026 ("not acquired by
+    # Runner ... capacity constraints"); the Intel image builds the same x86_64
+    # Simulator app. Switch back to an arm64 label once capacity recovers.
+    runs-on: macos-15-intel
     env:
       TURBO_CACHE_DIR: .turbo/ios
       RCT_USE_RN_DEP: 1
