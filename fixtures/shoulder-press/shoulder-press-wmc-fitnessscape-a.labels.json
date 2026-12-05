@@ -5,13 +5,16 @@
     {
       "exercise": "shoulder-press",
       "kind": "positive",
-      "reps": 1,
-      "repEndsMs": [5300],
+      "reps": 2,
+      "repEndsMs": [
+        3400,
+        6300
+      ],
       "faults": [],
       "faultsComplete": true
     }
   ],
-  "method": "Contact sheet of source frames every 0.25 s (temporary, .cache/preview, deleted). Rear view, barbell overhead press, legs cut off at mid-thigh. The clip starts and ends at lockout: bar racked at ~2.3 s, pressed (~3.4 s), back at the shoulders at ~5.3 s, pressed again (~6.3 s) when the clip ends. Counting rule: a rep is one full cycle of the definition's repSequence starting from its first phase; partial cycles cut by the clip start or end are not counted. Demonstration of correct form: arms move symmetrically, no fault labelled.",
+  "method": "Contact sheet of source frames every 0.25 s (temporary, .cache/preview, deleted). Rear view, barbell overhead press, legs cut off at mid-thigh. The clip starts and ends at lockout: bar racked at ~2.3 s, pressed (~3.4 s), back at the shoulders at ~5.3 s, pressed again (~6.3 s) when the clip ends. Counting rule: a rep is one full cycle of the definition's repSequence starting from its first phase; partial cycles cut by the clip start or end are not counted. Demonstration of correct form: arms move symmetrically, no fault labelled. R03 relabel for countAt=peak (shoulder-press counts when lockout is reached from the shoulders): the presses at ~3.4 s and ~6.3 s both start from the racked position inside the clip, so 2 reps; repEndsMs are now the lockout times. Taken from the R02 frame notes above, video not re-viewed.",
   "labeledBy": "builder (R02)",
   "reviewed": false
 }

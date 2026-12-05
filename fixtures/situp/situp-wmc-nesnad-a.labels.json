@@ -6,12 +6,11 @@
       "exercise": "situp",
       "kind": "positive",
       "reps": 5,
-      "repEndsMs": [3000, 4800, 6400, 8000, 9300],
       "faults": [],
       "faultsComplete": false
     }
   ],
-  "method": "Zoomed crop of source frames every 0.2 s (temporary, deleted). Oblique side view, small distant figure outdoors, passers-by in the background (multi-person stress case). Fast sit-ups with hands behind the head; back returns near the ground at ~1.4, 3.0, 4.8, 6.4, 8.0, 9.3 s (shoulders do not always touch down). Counting rule: a rep is one full cycle of the definition's repSequence starting from its first phase; partial cycles cut by the clip start or end are not counted. Rep-end times ±300 ms.",
+  "method": "Zoomed crop of source frames every 0.2 s (temporary, deleted). Oblique side view, small distant figure outdoors, passers-by in the background (multi-person stress case). Fast sit-ups with hands behind the head; back returns near the ground at ~1.4, 3.0, 4.8, 6.4, 8.0, 9.3 s (shoulders do not always touch down). Counting rule: a rep is one full cycle of the definition's repSequence starting from its first phase; partial cycles cut by the clip start or end are not counted. Rep-end times ±300 ms. R03: situp now counts at the top (countAt=peak); the count of 5 is unchanged (5 sit-ups up from a lie-back inside the clip) but the R02 repEndsMs were lie-back times, so they were removed rather than guessed.",
   "labeledBy": "builder (R02)",
   "reviewed": false
 }
