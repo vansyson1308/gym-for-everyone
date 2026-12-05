@@ -303,3 +303,30 @@ describe('view and facing', () => {
     expect(facingDirection(lm, 'right', 0.3)).toBe(0);
   });
 });
+
+describe('AngleMeter side choices', () => {
+  it('combines both sides with mean, min and max', () => {
+    const body = frontBody({
+      hip: { x: 0.28, y: 0.5 },
+      leftArmRaise: 90,
+      rightArmRaise: 30,
+    });
+    const lm = toLandmarks(body, { aspect: ASPECT });
+    const pts: [string, string, string] = ['hip', 'shoulder', 'wrist'];
+    const meter = new AngleMeter(
+      [
+        { id: 'l', points: pts, side: 'left' },
+        { id: 'r', points: pts, side: 'right' },
+        { id: 'mean', points: pts, side: 'mean' },
+        { id: 'min', points: pts, side: 'min' },
+        { id: 'max', points: pts, side: 'max' },
+      ],
+      0.3
+    );
+    const a = meter.measure(lm, ASPECT);
+    expect(Math.abs(a.l! - a.r!)).toBeGreaterThan(40);
+    expect(a.min).toBeCloseTo(Math.min(a.l!, a.r!), 5);
+    expect(a.max).toBeCloseTo(Math.max(a.l!, a.r!), 5);
+    expect(a.mean).toBeCloseTo((a.l! + a.r!) / 2, 5);
+  });
+});

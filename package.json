@@ -47,7 +47,8 @@
     "web": "vite",
     "build:web": "vite build",
     "app": "yarn workspace gym-for-everyone-app",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "validate:content": "tsx tools/content/validate.ts"
   },
   "keywords": [
     "react-native",
@@ -76,6 +77,7 @@
     "@shopify/react-native-skia": "^2.6.4",
     "@types/node": "^24",
     "@types/react": "^19.2.0",
+    "ajv": "^8",
     "commitlint": "^20.5.0",
     "del-cli": "^7.0.0",
     "eslint": "^9.35.0",
@@ -96,6 +98,7 @@
     "react-native-vision-camera-resizer": "^5.0.11",
     "react-native-vision-camera-worklets": "^5.0.11",
     "react-native-worklets": "^0.9.1",
+    "tsx": "^4",
     "turbo": "^2.8.21",
     "typescript": "^6.0.2"
   },

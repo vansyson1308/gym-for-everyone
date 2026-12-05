@@ -1,0 +1,106 @@
+{
+  "id": "camel-pose",
+  "name": {
+    "vi": "Tư thế con lạc đà",
+    "en": "Camel Pose (Ustrasana)"
+  },
+  "catalog": "hidden",
+  "category": "yoga",
+  "level": "advanced",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "hip-flexors",
+      "abdominals"
+    ],
+    "secondary": []
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "side",
+    "distanceM": 2,
+    "phoneHeight": "floor",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "seated",
+    "minVisibility": 0.3,
+    "required": [
+      "hip",
+      "knee",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "hipExtension",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "kneeAngle",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "hipExtension",
+          "min": 120,
+          "max": 165
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [
+    {
+      "id": "camel-pose.kneesTooWide",
+      "type": "angleRange",
+      "angle": "kneeAngle",
+      "min": 80,
+      "max": 100,
+      "severity": "warn",
+      "cueConcept": "knees-hip-width"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "holdSec": 30,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "hip",
+    "knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/camel-pose.ts",
+    "license": "MIT"
+  },
+  "hold": {
+    "graceMs": 700
+  }
+}

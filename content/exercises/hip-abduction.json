@@ -1,0 +1,130 @@
+{
+  "id": "hip-abduction",
+  "name": {
+    "vi": "Dang chân đứng",
+    "en": "Hip Abduction Standing"
+  },
+  "catalog": "v1",
+  "category": "warmup",
+  "level": "beginner",
+  "equipment": [
+    "chair",
+    "wall"
+  ],
+  "muscles": {
+    "primary": [
+      "glutes"
+    ],
+    "secondary": [
+      "hip-abductors"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "hip",
+      "knee",
+      "mid_hip",
+      "mid_shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "legTilt",
+      "kind": "tilt",
+      "points": [
+        "hip",
+        "knee"
+      ],
+      "reference": "vertical",
+      "side": "max"
+    },
+    {
+      "id": "torsoTilt",
+      "kind": "tilt",
+      "points": [
+        "mid_hip",
+        "mid_shoulder"
+      ],
+      "reference": "vertical"
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "legTilt",
+          "max": 12
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "legTilt",
+          "min": 25
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "formRules": [
+    {
+      "id": "hip-abduction.torsoTilt",
+      "type": "angleRange",
+      "angle": "torsoTilt",
+      "max": 15,
+      "severity": "warn",
+      "cueConcept": "torso-upright",
+      "phases": [
+        "up"
+      ]
+    }
+  ],
+  "tempo": {
+    "minRepMs": 600
+  },
+  "defaults": {
+    "sets": 2,
+    "reps": 12,
+    "restSec": 30
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "hip",
+    "knee",
+    "mid_hip",
+    "mid_shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/hip-abduction.ts",
+    "license": "MIT",
+    "notes": "Upstream knee-hip-hip angle could not reach its own phase bounds; leg abduction is now the thigh tilt from vertical (larger side). Standing-knee rule replaced by a torso tilt rule."
+  },
+  "rom": {
+    "angle": "legTilt",
+    "start": 3,
+    "target": 35,
+    "minPct": 70
+  }
+}

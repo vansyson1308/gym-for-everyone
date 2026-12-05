@@ -1,0 +1,126 @@
+{
+  "id": "side-lunge",
+  "name": {
+    "vi": "Lunge ngang",
+    "en": "Side Lunge"
+  },
+  "catalog": "v1",
+  "category": "lower",
+  "level": "intermediate",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "quadriceps",
+      "adductors",
+      "glutes"
+    ],
+    "secondary": []
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "ankle",
+      "hip",
+      "knee"
+    ]
+  },
+  "angles": [
+    {
+      "id": "bentKnee",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "side": "min"
+    },
+    {
+      "id": "straightKnee",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "side": "max"
+    }
+  ],
+  "phases": [
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "bentKnee",
+          "min": 155
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "bentKnee",
+          "max": 120
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "up",
+    "down",
+    "up"
+  ],
+  "formRules": [
+    {
+      "id": "side-lunge.straightLegBending",
+      "type": "angleRange",
+      "angle": "straightKnee",
+      "min": 150,
+      "severity": "warn",
+      "cueConcept": "straight-leg",
+      "phases": [
+        "down"
+      ]
+    }
+  ],
+  "tempo": {
+    "minRepMs": 900
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 8,
+    "restSec": 60
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "hip",
+    "knee"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/side-lung.ts",
+    "license": "MIT",
+    "notes": "Upstream file side-lung.ts. Bent and straight leg found per frame (either side); forward-lean rule removed (a hip hinge is part of the movement and the front view cannot measure it)."
+  },
+  "rom": {
+    "angle": "bentKnee",
+    "start": 175,
+    "target": 95,
+    "minPct": 80
+  }
+}

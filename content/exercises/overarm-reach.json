@@ -1,0 +1,128 @@
+{
+  "id": "overarm-reach",
+  "name": {
+    "vi": "Vươn tay qua đầu",
+    "en": "Overarm Reach"
+  },
+  "catalog": "v1",
+  "category": "warmup",
+  "level": "beginner",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": [
+      "upper-back"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "elbow",
+      "hip",
+      "shoulder",
+      "wrist"
+    ]
+  },
+  "angles": [
+    {
+      "id": "armRaise",
+      "points": [
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "side": "mean"
+    },
+    {
+      "id": "elbow",
+      "points": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "side": "mean"
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "armRaise",
+          "max": 40
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "armRaise",
+          "min": 150
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "formRules": [
+    {
+      "id": "overarm-reach.elbowsBending",
+      "type": "angleRange",
+      "angle": "elbow",
+      "min": 150,
+      "severity": "info",
+      "cueConcept": "arms-long",
+      "phases": [
+        "up"
+      ]
+    }
+  ],
+  "tempo": {
+    "minRepMs": 700
+  },
+  "defaults": {
+    "sets": 2,
+    "reps": 10,
+    "restSec": 30
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "elbow",
+    "hip",
+    "shoulder",
+    "wrist"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/overarm-reach.ts",
+    "license": "MIT",
+    "notes": "Both arms averaged; bent-elbow rule only at the top and lowered to info."
+  },
+  "rom": {
+    "angle": "armRaise",
+    "start": 15,
+    "target": 170,
+    "minPct": 80
+  }
+}

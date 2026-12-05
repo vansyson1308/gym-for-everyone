@@ -93,11 +93,13 @@ export class AngleMeter {
     if (!usesSides(def.points)) {
       return measureAngleOnSide(def, lm, 'left', aspect, this.minVis);
     }
-    if (def.side === 'mean') {
+    if (def.side === 'mean' || def.side === 'min' || def.side === 'max') {
       const l = measureAngleOnSide(def, lm, 'left', aspect, this.minVis);
       const r = measureAngleOnSide(def, lm, 'right', aspect, this.minVis);
       if (Number.isNaN(l)) return r;
       if (Number.isNaN(r)) return l;
+      if (def.side === 'min') return Math.min(l, r);
+      if (def.side === 'max') return Math.max(l, r);
       return (l + r) / 2;
     }
     const side = this.selectors.get(def.id)!.select(lm, def.points);

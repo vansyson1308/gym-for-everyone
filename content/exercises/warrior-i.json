@@ -1,0 +1,152 @@
+{
+  "id": "warrior-i",
+  "name": {
+    "vi": "Chiến binh I",
+    "en": "Warrior I (Virabhadrasana I)"
+  },
+  "catalog": "hidden",
+  "category": "yoga",
+  "level": "intermediate",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "quadriceps",
+      "glutes"
+    ],
+    "secondary": []
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.4,
+    "required": [
+      "left_ankle",
+      "left_hip",
+      "left_knee"
+    ]
+  },
+  "angles": [
+    {
+      "id": "frontKnee",
+      "points": [
+        "left_hip",
+        "left_knee",
+        "left_ankle"
+      ]
+    },
+    {
+      "id": "backLeg",
+      "points": [
+        "right_hip",
+        "right_knee",
+        "right_ankle"
+      ]
+    },
+    {
+      "id": "leftArm",
+      "points": [
+        "left_shoulder",
+        "left_elbow",
+        "left_wrist"
+      ]
+    },
+    {
+      "id": "torso",
+      "points": [
+        "left_shoulder",
+        "left_hip",
+        "left_knee"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "frontKnee",
+          "min": 80,
+          "max": 110
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [
+    {
+      "id": "warrior-i.frontKneeTooStraight",
+      "type": "angleRange",
+      "angle": "frontKnee",
+      "min": 80,
+      "max": 110,
+      "severity": "warn",
+      "cueConcept": "front-knee-too-straight"
+    },
+    {
+      "id": "warrior-i.backLegBent",
+      "type": "angleRange",
+      "angle": "backLeg",
+      "min": 155,
+      "severity": "warn",
+      "cueConcept": "back-leg-bent"
+    },
+    {
+      "id": "warrior-i.armsNotExtended",
+      "type": "angleRange",
+      "angle": "leftArm",
+      "min": 160,
+      "severity": "info",
+      "cueConcept": "arms-not-extended"
+    },
+    {
+      "id": "warrior-i.torsoLeaning",
+      "type": "angleRange",
+      "angle": "torso",
+      "min": 80,
+      "max": 110,
+      "severity": "warn",
+      "cueConcept": "torso-leaning"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "holdSec": 30,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "left_ankle",
+    "left_elbow",
+    "left_hip",
+    "left_knee",
+    "left_shoulder",
+    "left_wrist",
+    "right_ankle",
+    "right_hip",
+    "right_knee"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/warrior-i.ts",
+    "license": "MIT"
+  },
+  "hold": {
+    "graceMs": 700
+  }
+}

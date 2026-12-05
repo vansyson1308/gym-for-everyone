@@ -55,6 +55,9 @@ jobs:
       - name: Run unit tests (Node)
         run: yarn test --ci
 
+      - name: Validate content (schema, cross references, cues)
+        run: yarn validate:content
+
   build-library:
     runs-on: ubuntu-latest
     steps:

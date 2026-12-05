@@ -8,7 +8,12 @@ import type { JointRef } from './joints';
 export type Severity = 'info' | 'warn' | 'danger';
 export type ExerciseMode = 'rep' | 'hold';
 export type CameraView = 'side' | 'front';
-export type SideChoice = 'best' | 'left' | 'right' | 'mean';
+/**
+ * Which side sideless joints are measured on: the best visible side, a fixed
+ * side, or both sides combined (mean, or the smaller/larger of the two angles,
+ * e.g. `min` = the more bent knee in a lunge).
+ */
+export type SideChoice = 'best' | 'left' | 'right' | 'mean' | 'min' | 'max';
 
 export type PostureFamily =
   | 'standingUpright'

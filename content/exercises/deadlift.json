@@ -1,0 +1,132 @@
+{
+  "id": "deadlift",
+  "name": {
+    "vi": "Gập hông (deadlift)",
+    "en": "Deadlift"
+  },
+  "catalog": "hidden",
+  "category": "lower",
+  "level": "intermediate",
+  "equipment": [
+    "bar"
+  ],
+  "muscles": {
+    "primary": [
+      "hamstrings",
+      "glutes"
+    ],
+    "secondary": [
+      "lower-back"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "hip",
+      "knee",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "hip",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "knee",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "hip",
+          "min": 160
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "hip",
+          "min": 60,
+          "max": 120
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "up",
+    "down",
+    "up"
+  ],
+  "formRules": [
+    {
+      "id": "deadlift.roundedBack",
+      "type": "angleRange",
+      "angle": "hip",
+      "min": 50,
+      "severity": "warn",
+      "cueConcept": "rounded-back"
+    },
+    {
+      "id": "deadlift.kneesTooForward",
+      "type": "angleRange",
+      "angle": "knee",
+      "min": 140,
+      "severity": "warn",
+      "cueConcept": "knees-too-forward"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 10,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "hip",
+    "knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/dead-lift.ts",
+    "license": "MIT",
+    "notes": "Upstream file dead-lift.ts. Upstream \"error\" severity mapped to warn."
+  },
+  "rom": {
+    "angle": "hip",
+    "start": 160,
+    "target": 120,
+    "minPct": 80
+  }
+}

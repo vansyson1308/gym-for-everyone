@@ -1,0 +1,114 @@
+{
+  "id": "tricep-dip",
+  "name": {
+    "vi": "Chống ghế sau lưng",
+    "en": "Tricep Dip"
+  },
+  "catalog": "v1",
+  "category": "upper",
+  "level": "intermediate",
+  "equipment": [
+    "chair"
+  ],
+  "muscles": {
+    "primary": [
+      "triceps"
+    ],
+    "secondary": [
+      "shoulders",
+      "chest"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "none",
+    "minVisibility": 0.3,
+    "required": [
+      "elbow",
+      "shoulder",
+      "wrist"
+    ]
+  },
+  "angles": [
+    {
+      "id": "elbow",
+      "points": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "elbow",
+          "min": 150
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "elbow",
+          "max": 105
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "up",
+    "down",
+    "up"
+  ],
+  "formRules": [
+    {
+      "id": "tricep-dip.goingTooDeep",
+      "type": "angleRange",
+      "angle": "elbow",
+      "min": 60,
+      "severity": "warn",
+      "cueConcept": "not-too-deep"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 8,
+    "restSec": 60
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "elbow",
+    "shoulder",
+    "wrist"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/tricep-dip.ts",
+    "license": "MIT",
+    "notes": "Upstream posture family was horizontalProne (wrong for a chair dip); only visibility is gated. Upstream \"error\" severity mapped to warn."
+  },
+  "rom": {
+    "angle": "elbow",
+    "start": 170,
+    "target": 90,
+    "minPct": 80
+  }
+}

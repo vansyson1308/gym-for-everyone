@@ -1,0 +1,123 @@
+{
+  "id": "knee-raise",
+  "name": {
+    "vi": "Nâng gối đứng",
+    "en": "Knee Raise"
+  },
+  "catalog": "v1",
+  "category": "warmup",
+  "level": "beginner",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "hip-flexors"
+    ],
+    "secondary": [
+      "core"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "hip",
+      "knee",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "hip",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ],
+      "side": "min"
+    },
+    {
+      "id": "torsoTilt",
+      "kind": "tilt",
+      "points": [
+        "hip",
+        "shoulder"
+      ],
+      "reference": "vertical"
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "hip",
+          "min": 155
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "hip",
+          "max": 115
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "formRules": [
+    {
+      "id": "knee-raise.torsoLean",
+      "type": "angleRange",
+      "angle": "torsoTilt",
+      "max": 20,
+      "severity": "warn",
+      "cueConcept": "torso-upright"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 600
+  },
+  "defaults": {
+    "sets": 2,
+    "reps": 12,
+    "restSec": 30
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "hip",
+    "knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/knee-raise.ts",
+    "license": "MIT",
+    "notes": "Upstream posture family was supine; catalog defines a standing knee raise. Hip angle uses the more bent side (legs alternate); lean measured as torso tilt instead of shoulder-hip-ankle."
+  },
+  "rom": {
+    "angle": "hip",
+    "start": 175,
+    "target": 90,
+    "minPct": 75
+  }
+}

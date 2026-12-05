@@ -1,0 +1,127 @@
+{
+  "id": "lunge",
+  "name": {
+    "vi": "Lunge lùi",
+    "en": "Reverse lunge"
+  },
+  "catalog": "v1",
+  "category": "lower",
+  "level": "intermediate",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "quadriceps",
+      "glutes"
+    ],
+    "secondary": [
+      "hamstrings",
+      "calves"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "ankle",
+      "hip",
+      "knee",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "knee",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "side": "min"
+    },
+    {
+      "id": "torsoTilt",
+      "kind": "tilt",
+      "points": [
+        "hip",
+        "shoulder"
+      ],
+      "reference": "vertical"
+    }
+  ],
+  "phases": [
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "knee",
+          "min": 155
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "knee",
+          "max": 115
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "up",
+    "down",
+    "up"
+  ],
+  "formRules": [
+    {
+      "id": "lunge.torsoLean",
+      "type": "angleRange",
+      "angle": "torsoTilt",
+      "max": 25,
+      "severity": "warn",
+      "cueConcept": "torso-upright"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 900
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 8,
+    "restSec": 60
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "hip",
+    "knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/lunge.ts",
+    "license": "MIT",
+    "notes": "Upstream posture family was supine. Legs alternate, so the more bent knee drives the phases; \"kneeOverToe\" removed (not a fault in current guidance, see catalog); lean measured as torso tilt."
+  },
+  "rom": {
+    "angle": "knee",
+    "start": 175,
+    "target": 90,
+    "minPct": 80
+  }
+}
