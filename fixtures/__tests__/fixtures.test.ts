@@ -66,9 +66,27 @@ describe('fixtures', () => {
     }
   });
 
+  // An excluded clip (R06) keeps its labels as a record, without landmarks.
+  const isExcluded = (f: string) =>
+    typeof JSON.parse(fs.readFileSync(f, 'utf8')).excluded === 'string';
+
   it('pairs every labels file with a landmarks file and vice versa', () => {
     const stem = (f: string) => f.replace(/\.(landmarks|labels)\.json$/, '');
-    expect(labelFiles.map(stem).sort()).toEqual(landmarkFiles.map(stem).sort());
+    expect(
+      labelFiles
+        .filter((f) => !isExcluded(f))
+        .map(stem)
+        .sort()
+    ).toEqual(landmarkFiles.map(stem).sort());
+  });
+
+  it('keeps no landmarks and no evaluation for an excluded clip', () => {
+    const stem = (f: string) => f.replace(/\.(landmarks|labels)\.json$/, '');
+    const withLandmarks = new Set(landmarkFiles.map(stem));
+    for (const f of labelFiles.filter(isExcluded)) {
+      expect(withLandmarks.has(stem(f))).toBe(false);
+      expect(JSON.parse(fs.readFileSync(f, 'utf8')).evaluate).toEqual([]);
+    }
   });
 
   describe.each(landmarkFiles.map((f) => [rel(f), f]))('%s', (_name, file) => {
@@ -130,6 +148,10 @@ describe('fixtures', () => {
       expect(typeof labels.method).toBe('string');
       expect(typeof labels.labeledBy).toBe('string');
       expect(typeof labels.reviewed).toBe('boolean');
+      if (typeof labels.excluded === 'string') {
+        expect(labels.excluded.length).toBeGreaterThan(20);
+        return;
+      }
       expect(labels.evaluate.length).toBeGreaterThan(0);
       for (const ev of labels.evaluate) {
         expect(exerciseIds.has(ev.exercise)).toBe(true);
