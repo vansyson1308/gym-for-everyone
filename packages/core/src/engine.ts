@@ -1,0 +1,612 @@
+/**
+ * ExerciseEngine: PoseFrame stream in, exercise events out. Pure TypeScript,
+ * deterministic for a given frame sequence, so fixtures can replay it on Node.
+ */
+import type {
+  AngleDef,
+  CameraView,
+  ExerciseDef,
+  RomDef,
+  Severity,
+} from './exercise';
+import { FaultTracker, RuleEvaluator } from './formRules';
+import { distance } from './geometry';
+import { isSideless, resolvePoint, type Side } from './joints';
+import {
+  AngleMeter,
+  estimateView,
+  measureAngleOnSide,
+  SideSelector,
+  type AngleValues,
+} from './measures';
+import {
+  repOutcome,
+  romPercent,
+  RunningStd,
+  scoreRep,
+  summarize,
+  type HoldStats,
+  type RepRecord,
+  type SetSummary,
+} from './metrics';
+import { classifyPhase, PhaseDebouncer } from './phases';
+import type { Landmark, PoseFrame } from './pose';
+import { PostureGate, type GateState } from './posture';
+import { LandmarkSmoother, type OneEuroParams } from './smoothing';
+
+export type EngineEvent =
+  | { type: 'POSE_LOST'; t: number }
+  | { type: 'POSE_FOUND'; t: number }
+  | { type: 'POSTURE_OK'; t: number }
+  | { type: 'POSTURE_LOST'; t: number }
+  | { type: 'PHASE'; t: number; phase: string }
+  | { type: 'REP_DONE'; t: number; rep: RepRecord }
+  | {
+      type: 'FORM_FAULT';
+      t: number;
+      ruleId: string;
+      severity: Severity;
+      cueConcept: string;
+      value: number;
+      /** False inside the rule cooldown: recorded, but do not speak/show. */
+      announce: boolean;
+    }
+  | { type: 'HOLD_START'; t: number }
+  | { type: 'HOLD_BREAK'; t: number; heldMs: number }
+  | { type: 'HOLD_TARGET'; t: number; heldMs: number };
+
+export type EngineEventType = EngineEvent['type'];
+
+export type EngineOptions = {
+  /** One Euro parameters, or false to disable smoothing (default on). */
+  smoothing?: OneEuroParams | false;
+  /** Emits HOLD_TARGET when reached (default: def.defaults.holdSec). */
+  targetHoldMs?: number;
+  /** No usable pose for this long → POSE_LOST (default 500 ms). */
+  poseLostAfterMs?: number;
+  /** Posture failing this long abandons a rep in progress (default 3000). */
+  abandonRepAfterMs?: number;
+};
+
+export type EngineSnapshot = {
+  t: number;
+  pose: 'unknown' | 'ok' | 'lost';
+  posture: GateState;
+  phase: string | null;
+  view: CameraView | null;
+  angles: AngleValues;
+  reps: { total: number; valid: number };
+  lastRep: RepRecord | null;
+  hold: { holding: boolean; heldMs: number; breaks: number };
+  activeFaults: string[];
+};
+
+/** Joints whose visibility decides whether a person is in view at all. */
+const PRESENCE_JOINTS = [11, 12, 23, 24];
+
+/** Angles within this many degrees of the deepest point count as "bottom". */
+const BOTTOM_BAND_DEG = 5;
+
+function personPresent(lm: readonly Landmark[]): boolean {
+  return PRESENCE_JOINTS.some((i) => (lm[i]?.v ?? 0) >= 0.1);
+}
+
+class RepTracker {
+  private idx = -1;
+  private moveStart: number | null = null;
+  private enterT: number[] = [];
+  private leftBottom: number | null = null;
+  private extreme: number | null = null;
+  private extremeL: number | null = null;
+  private extremeR: number | null = null;
+  private faults = new Map<string, Severity>();
+  private samples: Array<{ t: number; v: number }> = [];
+  private count = 0;
+
+  constructor(
+    private readonly seq: readonly string[],
+    private readonly minRepMs: number,
+    private readonly maxRepMs: number | undefined,
+    private readonly rom: RomDef | undefined,
+    private readonly romAngle: AngleDef | undefined,
+    private readonly minVis: number
+  ) {}
+
+  get moving(): boolean {
+    return this.idx >= 0 && this.moveStart !== null;
+  }
+
+  private resetRep(): void {
+    this.moveStart = null;
+    this.enterT = [];
+    this.leftBottom = null;
+    this.extreme = null;
+    this.extremeL = null;
+    this.extremeR = null;
+    this.faults.clear();
+    this.samples = [];
+  }
+
+  abandon(): void {
+    this.idx = -1;
+    this.resetRep();
+  }
+
+  addFault(id: string, severity: Severity): void {
+    if (this.moving) this.faults.set(id, severity);
+  }
+
+  private better(a: number | null, b: number): number {
+    if (a === null) return b;
+    const decreasing = this.rom!.target < this.rom!.start;
+    return decreasing ? Math.min(a, b) : Math.max(a, b);
+  }
+
+  private trackRom(
+    t: number,
+    angles: AngleValues,
+    lm: readonly Landmark[],
+    aspect: number
+  ) {
+    if (!this.rom) return;
+    const v = angles[this.rom.angle];
+    if (v !== undefined && !Number.isNaN(v)) {
+      this.extreme = this.better(this.extreme, v);
+      this.samples.push({ t, v });
+    }
+    const def = this.romAngle;
+    if (def && def.points.some((p) => isSideless(p))) {
+      const l = measureAngleOnSide(def, lm, 'left', aspect, this.minVis);
+      const r = measureAngleOnSide(def, lm, 'right', aspect, this.minVis);
+      if (!Number.isNaN(l)) this.extremeL = this.better(this.extremeL, l);
+      if (!Number.isNaN(r)) this.extremeR = this.better(this.extremeR, r);
+    }
+  }
+
+  update(
+    t: number,
+    observed: string | null,
+    accepted: string | null,
+    angles: AngleValues,
+    lm: readonly Landmark[],
+    aspect: number
+  ): RepRecord | null {
+    const first = this.seq[0];
+    if (this.idx === -1) {
+      if (accepted !== null && accepted === first) {
+        this.idx = 0;
+        this.enterT = [t];
+      }
+      return null;
+    }
+    if (this.idx === 0) {
+      if (observed === first) {
+        if (this.moveStart !== null) this.resetRep();
+        this.enterT = [t];
+      } else if (this.moveStart === null) {
+        this.moveStart = t;
+      }
+    }
+    if (this.idx === 1) {
+      if (observed === this.seq[1]) this.leftBottom = null;
+      else if (this.leftBottom === null) this.leftBottom = t;
+    }
+    if (this.moveStart !== null) this.trackRom(t, angles, lm, aspect);
+
+    if (accepted === null) return null;
+    if (accepted === this.seq[this.idx + 1]) {
+      this.idx += 1;
+      this.enterT[this.idx] = t;
+      if (this.idx === this.seq.length - 1) return this.complete(t);
+      return null;
+    }
+    if (accepted === first) {
+      this.idx = 0;
+      this.resetRep();
+      this.enterT = [t];
+    }
+    return null;
+  }
+
+  private complete(t: number): RepRecord | null {
+    const start = this.moveStart ?? this.enterT[0] ?? t;
+    const duration = t - start;
+    const restart = () => {
+      this.resetRep();
+      if (this.seq[this.seq.length - 1] === this.seq[0]) {
+        this.idx = 0;
+        this.enterT = [t];
+      } else {
+        this.idx = -1;
+      }
+    };
+    if (duration < this.minRepMs) {
+      restart();
+      return null;
+    }
+    const rom = this.rom;
+    const romPct =
+      rom && this.extreme !== null
+        ? Math.round(romPercent(rom.start, rom.target, this.extreme))
+        : null;
+    const sidePct = (x: number | null) =>
+      rom && x !== null
+        ? Math.round(romPercent(rom.start, rom.target, x))
+        : null;
+    const faults = [...this.faults.entries()].map(([ruleId, severity]) => ({
+      ruleId,
+      severity,
+    }));
+    const tempo = this.tempo(start, t);
+    this.count += 1;
+    const record: RepRecord = {
+      index: this.count,
+      startT: start,
+      endT: t,
+      durationMs: duration,
+      outcome: repOutcome(faults, romPct, rom ? rom.minPct : null),
+      formScore: scoreRep(faults, romPct),
+      romPct,
+      romAngle:
+        this.extreme === null ? null : Math.round(this.extreme * 10) / 10,
+      tempo,
+      romLeftPct: sidePct(this.extremeL),
+      romRightPct: sidePct(this.extremeR),
+      faults,
+      slow: this.maxRepMs !== undefined && duration > this.maxRepMs,
+    };
+    restart();
+    return record;
+  }
+
+  /**
+   * Lowering / bottom / lifting time. With a ROM angle the bottom is the time
+   * spent within BOTTOM_BAND_DEG of the deepest angle; otherwise the
+   * time in the middle phase of a 3-phase sequence.
+   */
+  private tempo(start: number, end: number): RepRecord['tempo'] {
+    if (this.extreme !== null && this.samples.length > 0) {
+      const near = this.samples.filter(
+        (s) => Math.abs(s.v - this.extreme!) <= BOTTOM_BAND_DEG
+      );
+      const b0 = near[0]!.t;
+      const b1 = near[near.length - 1]!.t;
+      return { downMs: b0 - start, bottomMs: b1 - b0, upMs: end - b1 };
+    }
+    if (this.seq.length === 3 && this.enterT[1] !== undefined) {
+      const down = this.enterT[1];
+      const leave = this.leftBottom ?? down;
+      return {
+        downMs: down - start,
+        bottomMs: leave - down,
+        upMs: end - leave,
+      };
+    }
+    return null;
+  }
+
+  reset(): void {
+    this.abandon();
+    this.count = 0;
+  }
+}
+
+class HoldTracker {
+  holding = false;
+  heldMs = 0;
+  breaks = 0;
+  private outSince: number | null = null;
+  private lastT: number | null = null;
+  private prevCounted = false;
+  private targetHit = false;
+  private readonly hipStd = new RunningStd();
+  private readonly shoulderStd = new RunningStd();
+
+  constructor(
+    private readonly graceMs: number,
+    private readonly targetMs: number | undefined
+  ) {}
+
+  update(
+    t: number,
+    inPosition: boolean,
+    lm: readonly Landmark[],
+    aspect: number
+  ): EngineEvent[] {
+    const events: EngineEvent[] = [];
+    const dt = this.lastT === null ? 0 : Math.min(t - this.lastT, 250);
+    this.lastT = t;
+    if (inPosition) {
+      this.outSince = null;
+      if (!this.holding) {
+        this.holding = true;
+        events.push({ type: 'HOLD_START', t });
+      }
+      if (this.prevCounted) this.heldMs += dt;
+      this.prevCounted = true;
+      this.trackStability(lm, aspect);
+      if (
+        this.targetMs !== undefined &&
+        !this.targetHit &&
+        this.heldMs >= this.targetMs
+      ) {
+        this.targetHit = true;
+        events.push({ type: 'HOLD_TARGET', t, heldMs: this.heldMs });
+      }
+    } else {
+      this.prevCounted = false;
+      if (this.holding) {
+        if (this.outSince === null) this.outSince = t;
+        if (t - this.outSince >= this.graceMs) {
+          this.holding = false;
+          this.breaks += 1;
+          events.push({ type: 'HOLD_BREAK', t, heldMs: this.heldMs });
+        }
+      }
+    }
+    return events;
+  }
+
+  private trackStability(lm: readonly Landmark[], aspect: number): void {
+    const hip = resolvePoint(lm, 'mid_hip', 'left', aspect);
+    const sh = resolvePoint(lm, 'mid_shoulder', 'left', aspect);
+    if (!hip || !sh || hip.v < 0.3 || sh.v < 0.3) return;
+    const torso = distance(hip, sh);
+    if (torso === 0) return;
+    this.hipStd.push(hip.y / torso);
+    this.shoulderStd.push(sh.y / torso);
+  }
+
+  stats(): HoldStats {
+    const n = this.hipStd.count;
+    const stability =
+      n < 5
+        ? null
+        : Math.round(
+            Math.max(
+              0,
+              Math.min(
+                100,
+                100 - 500 * ((this.hipStd.std + this.shoulderStd.std) / 2)
+              )
+            )
+          );
+    return { heldMs: Math.round(this.heldMs), breaks: this.breaks, stability };
+  }
+
+  reset(): void {
+    this.holding = false;
+    this.heldMs = 0;
+    this.breaks = 0;
+    this.outSince = null;
+    this.lastT = null;
+    this.prevCounted = false;
+    this.targetHit = false;
+    this.hipStd.reset();
+    this.shoulderStd.reset();
+  }
+}
+
+export class ExerciseEngine {
+  readonly def: ExerciseDef;
+  private readonly smoother: LandmarkSmoother | null;
+  private readonly meter: AngleMeter;
+  private readonly gate: PostureGate;
+  private readonly gateSide = new SideSelector('best');
+  private readonly debouncer: PhaseDebouncer;
+  private readonly rules: RuleEvaluator;
+  private readonly faults: FaultTracker;
+  private readonly reps: RepTracker;
+  private readonly hold: HoldTracker;
+  private readonly angleDefs: Map<string, AngleDef>;
+  private readonly poseLostAfterMs: number;
+  private readonly abandonRepAfterMs: number;
+
+  private records: RepRecord[] = [];
+  private holdFaults: Array<{ ruleId: string; severity: Severity }> = [];
+  private pose: EngineSnapshot['pose'] = 'unknown';
+  private missingSince: number | null = null;
+  private view: CameraView | null = null;
+  private angles: AngleValues = {};
+  private lastT = 0;
+
+  constructor(def: ExerciseDef, options: EngineOptions = {}) {
+    this.def = def;
+    const minVis = def.postureGate.minVisibility;
+    this.smoother =
+      options.smoothing === false
+        ? null
+        : new LandmarkSmoother({
+            params: options.smoothing,
+            minVisibility: Math.min(0.1, minVis),
+          });
+    this.meter = new AngleMeter(def.angles, minVis);
+    this.gate = new PostureGate(def.postureGate, def.mode === 'hold');
+    this.debouncer = new PhaseDebouncer(def.tempo.minPhaseMs ?? 100);
+    this.rules = new RuleEvaluator(def.formRules);
+    this.faults = new FaultTracker(def.formRules);
+    this.angleDefs = new Map(def.angles.map((a) => [a.id, a]));
+    this.reps = new RepTracker(
+      def.repSequence,
+      def.tempo.minRepMs,
+      def.tempo.maxRepMs,
+      def.rom,
+      def.rom ? this.angleDefs.get(def.rom.angle) : undefined,
+      minVis
+    );
+    const target =
+      options.targetHoldMs ??
+      (def.defaults.holdSec !== undefined
+        ? def.defaults.holdSec * 1000
+        : undefined);
+    this.hold = new HoldTracker(def.hold?.graceMs ?? 700, target);
+    this.poseLostAfterMs = options.poseLostAfterMs ?? 500;
+    this.abandonRepAfterMs = options.abandonRepAfterMs ?? 3000;
+  }
+
+  /**
+   * Feeds one frame. Pass `null` (with its timestamp) when the detector found
+   * no person. Returns the events produced by this frame, in order.
+   */
+  process(frame: PoseFrame | null, tIfMissing?: number): EngineEvent[] {
+    const t = frame ? frame.t : (tIfMissing ?? this.lastT);
+    this.lastT = t;
+    const events: EngineEvent[] = [];
+
+    if (!frame || !personPresent(frame.lm)) {
+      if (this.missingSince === null) this.missingSince = t;
+      if (
+        this.pose !== 'lost' &&
+        t - this.missingSince >= this.poseLostAfterMs
+      ) {
+        this.pose = 'lost';
+        events.push({ type: 'POSE_LOST', t });
+      }
+      if (this.gate.update(false, t) === 'lost') {
+        events.push({ type: 'POSTURE_LOST', t });
+      }
+      this.onPostureFail(t, events);
+      return events;
+    }
+    this.missingSince = null;
+    if (this.pose !== 'ok') {
+      if (this.pose === 'lost') events.push({ type: 'POSE_FOUND', t });
+      this.pose = 'ok';
+    }
+
+    const aspect =
+      frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 1;
+    const lm = this.smoother ? this.smoother.smooth(frame.lm, t) : frame.lm;
+    const minVis = this.def.postureGate.minVisibility;
+    this.angles = this.meter.measure(lm, aspect);
+    this.view = estimateView(lm, aspect, minVis) ?? this.view;
+
+    const required = this.def.postureGate.required ?? ['shoulder', 'hip'];
+    const side: Side = this.gateSide.select(lm, required);
+    const change = this.gate.update(this.gate.check(lm, side), t);
+    if (change === 'ok') events.push({ type: 'POSTURE_OK', t });
+    if (change === 'lost') events.push({ type: 'POSTURE_LOST', t });
+    if (this.gate.state !== 'ok') {
+      this.onPostureFail(t, events);
+      return events;
+    }
+
+    const observed = classifyPhase(this.def.phases, this.angles);
+    const accepted = this.debouncer.update(observed, t);
+    if (accepted !== null) events.push({ type: 'PHASE', t, phase: accepted });
+
+    const readings = this.rules.evaluate({
+      t,
+      lm,
+      aspect,
+      angles: this.angles,
+      angleDefs: this.angleDefs,
+      phase: this.debouncer.current,
+      view: this.view,
+      minVisibility: minVis,
+    });
+    for (const onset of this.faults.update(readings, t)) {
+      events.push({ type: 'FORM_FAULT', t, ...onset });
+      if (this.def.mode === 'hold' && this.hold.holding) {
+        this.holdFaults.push({
+          ruleId: onset.ruleId,
+          severity: onset.severity,
+        });
+      }
+    }
+
+    if (this.def.mode === 'rep') {
+      for (const id of this.faults.activeIds) {
+        const rule = this.def.formRules.find((r) => r.id === id);
+        if (rule) this.reps.addFault(id, rule.severity);
+      }
+      const rep = this.reps.update(
+        t,
+        observed,
+        accepted,
+        this.angles,
+        lm,
+        aspect
+      );
+      if (rep) {
+        this.records.push(rep);
+        events.push({ type: 'REP_DONE', t, rep });
+      }
+    } else {
+      const danger = [...this.faults.activeIds].some(
+        (id) =>
+          this.def.formRules.find((r) => r.id === id)?.severity === 'danger'
+      );
+      // Raw phase, not the debounced one: "between phases" must count as out
+      // of position for holds; the hold grace period absorbs flicker.
+      const inPosition = observed === 'hold' && !danger;
+      events.push(...this.hold.update(t, inPosition, lm, aspect));
+    }
+    return events;
+  }
+
+  private onPostureFail(t: number, events: EngineEvent[]): void {
+    this.faults.clearActive();
+    if (this.def.mode === 'hold') {
+      events.push(...this.hold.update(t, false, [], 1));
+    } else if (this.gate.failingFor(t) >= this.abandonRepAfterMs) {
+      this.reps.abandon();
+      this.debouncer.reset();
+    }
+  }
+
+  snapshot(): EngineSnapshot {
+    const last = this.records[this.records.length - 1] ?? null;
+    return {
+      t: this.lastT,
+      pose: this.pose,
+      posture: this.gate.state,
+      phase: this.debouncer.current,
+      view: this.view,
+      angles: { ...this.angles },
+      reps: {
+        total: this.records.length,
+        valid: this.records.filter((r) => r.outcome === 'valid').length,
+      },
+      lastRep: last,
+      hold: {
+        holding: this.hold.holding,
+        heldMs: Math.round(this.hold.heldMs),
+        breaks: this.hold.breaks,
+      },
+      activeFaults: [...this.faults.activeIds],
+    };
+  }
+
+  get repRecords(): readonly RepRecord[] {
+    return this.records;
+  }
+
+  summary(): SetSummary {
+    return summarize(
+      this.def.mode,
+      this.records,
+      this.def.mode === 'hold' ? this.hold.stats() : null,
+      this.holdFaults
+    );
+  }
+
+  reset(): void {
+    this.smoother?.reset();
+    this.meter.reset();
+    this.gate.reset();
+    this.gateSide.reset();
+    this.debouncer.reset();
+    this.rules.reset();
+    this.faults.reset();
+    this.reps.reset();
+    this.hold.reset();
+    this.records = [];
+    this.holdFaults = [];
+    this.pose = 'unknown';
+    this.missingSince = null;
+    this.view = null;
+    this.angles = {};
+    this.lastT = 0;
+  }
+}

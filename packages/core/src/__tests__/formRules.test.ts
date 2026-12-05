@@ -1,0 +1,305 @@
+import { describe, expect, it } from '@jest/globals';
+import type { AngleDef, FormRule } from '../exercise';
+import { FaultTracker, RuleEvaluator, type RuleContext } from '../formRules';
+import { AngleMeter, estimateView, facingDirection } from '../measures';
+import { LANDMARK_COUNT, type Landmark } from '../pose';
+import { frontBody, sideBody, toLandmarks, type BodyPoints } from '../synth';
+import { squatBody } from './helpers';
+
+const ASPECT = 720 / 1280;
+
+function ctx(
+  points: BodyPoints,
+  angleDefs: AngleDef[] = [],
+  extra: Partial<RuleContext> = {},
+  render: Parameters<typeof toLandmarks>[1] = { mirrorFarSide: 0.5 }
+): RuleContext {
+  const lm = toLandmarks(points, { aspect: ASPECT, ...render });
+  const meter = new AngleMeter(angleDefs, 0.3);
+  return {
+    t: 0,
+    lm,
+    aspect: ASPECT,
+    angles: meter.measure(lm, ASPECT),
+    angleDefs: new Map(angleDefs.map((a) => [a.id, a])),
+    phase: null,
+    view: estimateView(lm, ASPECT, 0.3),
+    minVisibility: 0.3,
+    ...extra,
+  };
+}
+
+function read(rule: FormRule, c: RuleContext) {
+  return new RuleEvaluator([rule]).evaluate(c).get(rule.id);
+}
+
+const base = { severity: 'warn' as const, cueConcept: 'x' };
+
+const plank = (sag: number) =>
+  sideBody({
+    ankle: { x: 0.08, y: 0.7 },
+    facing: 1,
+    shin: 80,
+    thigh: 80 + sag,
+    torso: 80 - sag,
+    upperArm: 180,
+    forearm: 90,
+  });
+
+describe('form rule types', () => {
+  it('angleRange flags values outside the bounds', () => {
+    const angles: AngleDef[] = [
+      { id: 'knee', points: ['hip', 'knee', 'ankle'] },
+    ];
+    const rule: FormRule = {
+      ...base,
+      id: 'a.b',
+      type: 'angleRange',
+      angle: 'knee',
+      min: 100,
+    };
+    expect(read(rule, ctx(squatBody(90, 20), angles))?.violating).toBe(true);
+    expect(read(rule, ctx(squatBody(150, 10), angles))?.violating).toBe(false);
+    // Unknown angle → not measurable.
+    expect(
+      read({ ...rule, angle: 'nope' }, ctx(squatBody(90, 20), angles))
+    ).toBeNull();
+  });
+
+  it('lineDeviation separates sagging from piking hips', () => {
+    const sag: FormRule = {
+      ...base,
+      id: 'p.sag',
+      type: 'lineDeviation',
+      points: ['shoulder', 'hip', 'ankle'],
+      maxDeg: 10,
+      direction: 'below',
+    };
+    const pike: FormRule = { ...sag, id: 'p.pike', direction: 'above' };
+    expect(read(sag, ctx(plank(25)))?.violating).toBe(true);
+    expect(read(pike, ctx(plank(25)))?.violating).toBe(false);
+    expect(read(pike, ctx(plank(-25)))?.violating).toBe(true);
+    expect(read(sag, ctx(plank(0)))?.violating).toBe(false);
+    expect(read({ ...sag, direction: 'any' }, ctx(plank(-25)))?.violating).toBe(
+      true
+    );
+  });
+
+  it('relativeOffset measures forward offsets in the facing direction', () => {
+    const kneeOverToe: FormRule = {
+      ...base,
+      id: 's.knee',
+      type: 'relativeOffset',
+      from: 'foot_index',
+      to: 'knee',
+      axis: 'forward',
+      normalizeBy: 'torso',
+      max: 0.1,
+    };
+    const deep = squatBody(70, 40); // shin far forward
+    expect(read(kneeOverToe, ctx(deep))?.violating).toBe(true);
+    expect(read(kneeOverToe, ctx(squatBody(175, 0)))?.violating).toBe(false);
+    // Same body facing the other way gives the same reading.
+    const mirrored = Object.fromEntries(
+      Object.entries(deep).map(([k, p]) => [k, { x: 0.56 - p!.x, y: p!.y }])
+    ) as BodyPoints;
+    expect(read(kneeOverToe, ctx(mirrored))?.value).toBeCloseTo(
+      read(kneeOverToe, ctx(deep))!.value,
+      5
+    );
+  });
+
+  it('relativeOffset distanceRatio catches knees caving in (front view)', () => {
+    const valgus: FormRule = {
+      ...base,
+      id: 's.valgus',
+      type: 'relativeOffset',
+      measure: 'distanceRatio',
+      numerator: ['left_knee', 'right_knee'],
+      denominator: ['left_ankle', 'right_ankle'],
+      min: 0.8,
+      view: 'front',
+    };
+    const caving = frontBody({
+      hip: { x: 0.28, y: 0.5 },
+      ankleSpread: 0.07,
+      kneeSpread: 0.035,
+    });
+    const good = frontBody({
+      hip: { x: 0.28, y: 0.5 },
+      ankleSpread: 0.07,
+      kneeSpread: 0.075,
+    });
+    const c = ctx(caving, [], {}, {});
+    expect(c.view).toBe('front');
+    expect(read(valgus, c)?.violating).toBe(true);
+    expect(read(valgus, ctx(good, [], {}, {}))?.violating).toBe(false);
+    // Side view: the rule is skipped.
+    const side = ctx(squatBody(90, 20));
+    expect(side.view).toBe('side');
+    expect(new RuleEvaluator([valgus]).evaluate(side).has('s.valgus')).toBe(
+      false
+    );
+  });
+
+  it('symmetryDiff compares left and right angles', () => {
+    const angles: AngleDef[] = [
+      { id: 'elbow', points: ['shoulder', 'elbow', 'wrist'] },
+    ];
+    const rule: FormRule = {
+      ...base,
+      id: 'l.sym',
+      type: 'symmetryDiff',
+      angle: 'elbow',
+      maxDiffDeg: 20,
+    };
+    const uneven = frontBody({
+      hip: { x: 0.28, y: 0.5 },
+      leftArmRaise: 90,
+      rightArmRaise: 40,
+    });
+    const even = frontBody({ hip: { x: 0.28, y: 0.5 }, armRaise: 90 });
+    // Straight arms → elbows ~180 on both sides even when raised unevenly.
+    expect(read(rule, ctx(even, angles, {}, {}))?.violating).toBe(false);
+    const shoulders: AngleDef[] = [
+      { id: 'arm', points: ['hip', 'shoulder', 'elbow'] },
+    ];
+    const r2: FormRule = { ...rule, angle: 'arm' };
+    const reading = read(r2, ctx(uneven, shoulders, {}, {}));
+    expect(reading?.violating).toBe(true);
+    expect(reading!.value).toBeGreaterThan(40);
+  });
+
+  it('velocity flags angles changing too fast', () => {
+    const angles: AngleDef[] = [
+      { id: 'knee', points: ['hip', 'knee', 'ankle'] },
+    ];
+    const rule: FormRule = {
+      ...base,
+      id: 'c.fast',
+      type: 'velocity',
+      angle: 'knee',
+      maxDegPerSec: 200,
+    };
+    const ev = new RuleEvaluator([rule]);
+    expect(
+      ev.evaluate(ctx(squatBody(170, 5), angles, { t: 0 })).get('c.fast')
+    ).toBeNull();
+    const slow = ev
+      .evaluate(ctx(squatBody(165, 5), angles, { t: 100 }))
+      .get('c.fast');
+    expect(slow?.violating).toBe(false);
+    const fast = ev
+      .evaluate(ctx(squatBody(100, 5), angles, { t: 133 }))
+      .get('c.fast');
+    expect(fast?.violating).toBe(true);
+  });
+
+  it('landmarkMissing flags joints out of view', () => {
+    const rule: FormRule = {
+      ...base,
+      id: 's.feet',
+      type: 'landmarkMissing',
+      landmarks: ['ankle', 'foot_index'],
+      minVisibility: 0.5,
+    };
+    const body = squatBody(170, 5);
+    expect(read(rule, ctx(body))?.violating).toBe(false);
+    const noFeet = { ...body };
+    delete noFeet.LEFT_ANKLE;
+    delete noFeet.LEFT_FOOT_INDEX;
+    expect(read(rule, ctx(noFeet, [], {}, {}))?.violating).toBe(true);
+  });
+
+  it('applies rules only in their phases', () => {
+    const angles: AngleDef[] = [
+      { id: 'knee', points: ['hip', 'knee', 'ankle'] },
+    ];
+    const rule: FormRule = {
+      ...base,
+      id: 'a.p',
+      type: 'angleRange',
+      angle: 'knee',
+      min: 100,
+      phases: ['down'],
+    };
+    const ev = new RuleEvaluator([rule]);
+    expect(
+      ev.evaluate(ctx(squatBody(90, 20), angles, { phase: 'up' })).size
+    ).toBe(0);
+    expect(
+      ev.evaluate(ctx(squatBody(90, 20), angles, { phase: null })).size
+    ).toBe(0);
+    expect(
+      ev.evaluate(ctx(squatBody(90, 20), angles, { phase: 'down' })).size
+    ).toBe(1);
+  });
+});
+
+describe('FaultTracker', () => {
+  const rule: FormRule = {
+    ...base,
+    id: 'a.b',
+    type: 'angleRange',
+    angle: 'x',
+    min: 0,
+    minDurationMs: 200,
+    cooldownMs: 1000,
+  };
+  const on = new Map([['a.b', { violating: true, value: 1 }]]);
+  const off = new Map([['a.b', { violating: false, value: 0 }]]);
+
+  it('needs persistence and rate-limits announcements', () => {
+    const ft = new FaultTracker([rule]);
+    expect(ft.update(on, 0)).toHaveLength(0);
+    expect(ft.update(on, 100)).toHaveLength(0);
+    const first = ft.update(on, 250);
+    expect(first).toHaveLength(1);
+    expect(first[0]!.announce).toBe(true);
+    expect(ft.activeIds.has('a.b')).toBe(true);
+    expect(ft.update(on, 400)).toHaveLength(0); // still active, no repeat
+    ft.update(off, 500);
+    ft.update(on, 600);
+    const again = ft.update(on, 900);
+    expect(again).toHaveLength(1);
+    expect(again[0]!.announce).toBe(false); // inside cooldown
+    ft.update(off, 1000);
+    ft.update(on, 1500);
+    expect(ft.update(on, 1800)[0]!.announce).toBe(true);
+    ft.reset();
+    expect(ft.activeIds.size).toBe(0);
+  });
+
+  it('treats unmeasurable readings as clear', () => {
+    const ft = new FaultTracker([rule]);
+    ft.update(on, 0);
+    ft.update(new Map([['a.b', null]]), 100);
+    expect(ft.update(on, 250)).toHaveLength(0);
+  });
+});
+
+describe('view and facing', () => {
+  it('estimates the camera view from body proportions', () => {
+    const front = toLandmarks(frontBody({ hip: { x: 0.28, y: 0.5 } }), {
+      aspect: ASPECT,
+    });
+    const side = toLandmarks(squatBody(170, 5), {
+      aspect: ASPECT,
+      mirrorFarSide: 0.5,
+    });
+    expect(estimateView(front, ASPECT, 0.3)).toBe('front');
+    expect(estimateView(side, ASPECT, 0.3)).toBe('side');
+    const empty: Landmark[] = Array.from({ length: LANDMARK_COUNT }, () => ({
+      x: 0,
+      y: 0,
+      v: 0,
+    }));
+    expect(estimateView(empty, ASPECT, 0.3)).toBeNull();
+  });
+
+  it('finds the facing direction from the feet', () => {
+    const lm = toLandmarks(squatBody(170, 5), { aspect: ASPECT });
+    expect(facingDirection(lm, 'left', 0.3)).toBe(1);
+    expect(facingDirection(lm, 'right', 0.3)).toBe(0);
+  });
+});
