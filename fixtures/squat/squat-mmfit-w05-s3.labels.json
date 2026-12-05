@@ -1,6 +1,6 @@
 {
   "id": "squat-mmfit-w05-s3",
-  "split": "holdout",
+  "split": "dev",
   "evaluate": [
     {
       "exercise": "squat",

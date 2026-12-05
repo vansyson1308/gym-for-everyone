@@ -1,6 +1,6 @@
 {
   "id": "pushup-mmfit-w20-s3",
-  "split": "holdout",
+  "split": "dev",
   "evaluate": [
     {
       "exercise": "pushup",

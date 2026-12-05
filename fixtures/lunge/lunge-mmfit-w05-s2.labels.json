@@ -1,6 +1,6 @@
 {
   "id": "lunge-mmfit-w05-s2",
-  "split": "holdout",
+  "split": "dev",
   "evaluate": [
     {
       "exercise": "lunge",

@@ -1,6 +1,6 @@
 {
   "id": "plank-dvids-825280-c",
-  "split": "holdout",
+  "split": "dev",
   "evaluate": [
     {
       "exercise": "plank",

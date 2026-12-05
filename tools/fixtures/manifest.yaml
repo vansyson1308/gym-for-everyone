@@ -1150,7 +1150,7 @@ videos:
     sha256: 9f2f8d29aa3426952985c74e5f657453a27b65cc320eacc49bfb671bbea9122e
     split: dev
 
-  # SEALED HOLDOUT v2 (QC-R03): MM-Fit w20 is in the authors' unseen-subject test set (EDA.ipynb: no subject of
+  # Former sealed holdout v2 (QC-R03), dev since QC-R04: MM-Fit w20 is in the authors' unseen-subject test set (EDA.ipynb: no subject of
   # the unseen test set appears in the train/validation workouts, which include w16 and w19). Imported by PM.
   - id: squat-mmfit-w20-s1
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1163,7 +1163,7 @@ videos:
     view: front
     trim: [69.6, 100.7]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: squat-mmfit-w20-s2
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1176,7 +1176,7 @@ videos:
     view: front
     trim: [131.23, 162.13]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: squat-mmfit-w20-s3
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1189,7 +1189,7 @@ videos:
     view: front
     trim: [216.97, 249.77]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: pushup-mmfit-w20-s1
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1202,7 +1202,7 @@ videos:
     view: side
     trim: [333.43, 355.53]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: pushup-mmfit-w20-s2
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1215,7 +1215,7 @@ videos:
     view: side
     trim: [416.73, 442.33]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: pushup-mmfit-w20-s3
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1228,7 +1228,7 @@ videos:
     view: side
     trim: [517.1, 545.87]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: situp-mmfit-w20-s1
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1241,7 +1241,7 @@ videos:
     view: side
     trim: [1521.8, 1554.07]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: situp-mmfit-w20-s2
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1254,7 +1254,7 @@ videos:
     view: side
     trim: [1657.47, 1687.9]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: situp-mmfit-w20-s3
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1267,7 +1267,7 @@ videos:
     view: side
     trim: [1764.37, 1794.33]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: neg-mmfit-w20-rest1
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1280,7 +1280,7 @@ videos:
     view: side
     trim: [1370.42, 1390.42]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: neg-mmfit-w20-rest2
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1293,7 +1293,7 @@ videos:
     view: side
     trim: [973.63, 993.63]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
   - id: lunge-mmfit-w20-s1
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
     license_page: https://zenodo.org/records/7672767
@@ -1305,7 +1305,7 @@ videos:
     view: front
     trim: [677.83, 715.8]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: lunge-mmfit-w20-s2
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1318,7 +1318,7 @@ videos:
     view: front
     trim: [761.67, 796.37]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: lunge-mmfit-w20-s3
     url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
@@ -1331,9 +1331,9 @@ videos:
     view: front
     trim: [876.73, 914.0]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
-  # SEALED HOLDOUT v2 (QC-R03): MM-Fit w05 is in the authors' unseen-subject test set (EDA.ipynb: no subject of
+  # Former sealed holdout v2 (QC-R03), dev since QC-R04: MM-Fit w05 is in the authors' unseen-subject test set (EDA.ipynb: no subject of
   # the unseen test set appears in the train/validation workouts, which include w16 and w19). Imported by PM.
   - id: squat-mmfit-w05-s1
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1346,7 +1346,7 @@ videos:
     view: front
     trim: [91.33, 113.33]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: squat-mmfit-w05-s2
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1359,7 +1359,7 @@ videos:
     view: front
     trim: [118.17, 139.93]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: squat-mmfit-w05-s3
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1372,7 +1372,7 @@ videos:
     view: front
     trim: [167.4, 191.87]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: pushup-mmfit-w05-s1
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1385,7 +1385,7 @@ videos:
     view: side
     trim: [208.77, 227.5]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: pushup-mmfit-w05-s2
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1398,7 +1398,7 @@ videos:
     view: side
     trim: [260.23, 280.17]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: pushup-mmfit-w05-s3
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1411,7 +1411,7 @@ videos:
     view: side
     trim: [309.17, 326.87]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: lunge-mmfit-w05-s1
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1424,7 +1424,7 @@ videos:
     view: front
     trim: [557.7, 589.5]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: lunge-mmfit-w05-s2
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1437,7 +1437,7 @@ videos:
     view: front
     trim: [651.53, 684.27]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: lunge-mmfit-w05-s3
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1450,7 +1450,7 @@ videos:
     view: front
     trim: [754.83, 788.37]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: situp-mmfit-w05-s1
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1463,7 +1463,7 @@ videos:
     view: side
     trim: [1119.83, 1145.07]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: situp-mmfit-w05-s2
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1476,7 +1476,7 @@ videos:
     view: side
     trim: [1204.5, 1225.13]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: situp-mmfit-w05-s3
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1489,7 +1489,7 @@ videos:
     view: side
     trim: [1305.0, 1323.17]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: neg-mmfit-w05-rest1
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1502,7 +1502,7 @@ videos:
     view: side
     trim: [1013.28, 1033.28]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: neg-mmfit-w05-rest2
     url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
@@ -1515,9 +1515,9 @@ videos:
     view: side
     trim: [888.32, 908.32]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
-  # SEALED HOLDOUT v2 (QC-R03): DVIDS 825280, public domain, single airman holding a forearm plank, side view.
+  # Former sealed holdout v2 (QC-R03), dev since QC-R04: DVIDS 825280, public domain, single airman holding a forearm plank, side view.
   # Segments are the stretches between on-screen title overlays; the plank is held through each whole segment.
   - id: plank-dvids-825280-a
     url: https://d34w7g4gy10iej.cloudfront.net/video/2112/DOD_108726588/DOD_108726588.mp4
@@ -1530,7 +1530,7 @@ videos:
     view: side
     trim: [8.0, 26.0]
     sha256: fd9faaca3b52db86f15a4e0de0456eca693239a5173a54a33f916dcf464ac5f7
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: plank-dvids-825280-b
     url: https://d34w7g4gy10iej.cloudfront.net/video/2112/DOD_108726588/DOD_108726588.mp4
@@ -1543,7 +1543,7 @@ videos:
     view: side
     trim: [36.2, 50.0]
     sha256: fd9faaca3b52db86f15a4e0de0456eca693239a5173a54a33f916dcf464ac5f7
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
 
   - id: plank-dvids-825280-c
     url: https://d34w7g4gy10iej.cloudfront.net/video/2112/DOD_108726588/DOD_108726588.mp4
@@ -1556,4 +1556,4 @@ videos:
     view: side
     trim: [74.2, 156.4]
     sha256: fd9faaca3b52db86f15a4e0de0456eca693239a5173a54a33f916dcf464ac5f7
-    split: holdout
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
