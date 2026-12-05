@@ -47,7 +47,8 @@ Dựng "phòng thử" nhiều tầng. Mỗi tầng bắt một loại lỗi; kh�
   AVAssetReader sau.
 - Android: `MediaExtractor` + `MediaCodec` (ByteBuffer, `COLOR_FormatYUV420Flexible`) → `getOutputImage()` cho
   `Image` YUV_420_888, đúng định dạng camera đưa vào ML Kit. Khung camera và khung phát lại cùng đi qua **một** hàm
-  `detectImage` → `InputImage.fromMediaImage` → `PoseDetector.process`. Góc xoay lấy từ metadata video.
+  `detectImage` → `InputImage.fromMediaImage` → `PoseDetector.process`. Góc xoay lấy từ metadata video. Khi
+  ML Kit từ chối khung giải mã (chiều rộng không chia hết cho 4), phát lại đổi sang NV21 rồi bitmap (xem mục Bằng chứng).
 - JS: `runReplayClip` đưa từng khung qua `poseFrameFromDetector(..., 'mlkit')` và `DemoSession` y như camera demo.
 - Kích hoạt: extra `gfeReplay=<manifest.json>` khi mở app. `MainActivity` chỉ chuyển extra này cho JS khi
   `BuildConfig.GFE_TEST_BUILD`; JS kiểm tra thêm cờ `gfe.testBuild` trong manifest. Bản cho người dùng không có
@@ -86,6 +87,32 @@ App tự đo, mỗi giây một mẫu: khung camera tới frame processor, số 
 độ trễ JS (từ phát hiện tới JS xử lý xong), số lần kết quả tới JS cách nhau > 700 ms. `tools/device/perf.ts` gộp giá
 trị thô (phân vị thật, không trung bình của phân vị). Emulator chỉ báo cáo để so giữa các commit; ngưỡng tuyệt đối áp
 trên máy thật (Test Lab, máy anh Sơn).
+
+## Bằng chứng và nguyên nhân (R05, MT-1)
+
+Emulator **không** tái hiện được cảnh đơ hẳn UI như trên Oppo A6 Pro: app còn sống, Maestro vẫn bấm được ở mọi run.
+Nhưng `device-smoke` lộ ra ba lỗi thật trên đường camera. Mỗi lỗi đủ làm app "khựng" hoặc "chết" chức năng trên máy
+yếu. Mỗi dòng dưới đây lấy từ artifact của run ghi bên cạnh.
+
+| # | Bằng chứng | Nguyên nhân | Sửa |
+|---|---|---|---|
+| 1 | Run 47539859380 (`c9c2417`, trước sửa): CameraX chọn ImageAnalysis **1280x720**; logcat có **60** cảnh báo `detectPoseAndroid: Timed out waiting for Task`; gfxinfo 57,64% khung giật, p99 44 ms, 84 lần UI thread chậm | Không chọn định dạng phân tích: VisionCamera mặc định HD 16:9. Khung lớn khiến ML Kit vượt 1 s. Hàm detect còn chờ `Tasks.await` trong khi tác vụ cũ chưa xong, nên việc ML Kit **xếp hàng** sau nhau | `targetResolution: VGA_4_3` (640x480), `pixelFormat: 'yuv'`, `dropFramesWhileBusy`, ràng buộc `fps: 30` + `binned`; native bỏ khung khi tác vụ trước còn chạy; timeout 1 s, cảnh báo có giới hạn tần suất; bỏ nhánh gửi lại 500 ms |
+| 2 | Run 47539956736 (`f1c6e15`): 640x480, **0** timeout ML Kit, giật 44,43%, p99 34 ms, UI chậm 33 lần; nhưng bảng thống kê vẫn "–" | Kết quả nhận diện không tới JS, lỗi bị nuốt bởi `catch {}` rỗng | `ddbdd2c`: đếm lỗi worklet, ghi `GFE_DIAG error frame-pipeline`, báo cáo smoke **KHÔNG ĐẠT** khi không có kết quả nào tới JS |
+| 3 | Run 47547118643 (`28eb41f`): 311 mẫu GFE_PERF, phát hiện 29,5 lần/s nhưng **mọi** khung báo `detect: TypeError: Object is not a function`; 0 kết quả tới JS | Sau khi ML Kit trả kết quả, worklet chạy trên runtime của AsyncRunner gọi ngược về JS (`scheduleOnRN`) và hỏng ở mọi khung. TS core không nhận được gì: không đếm rep, không nhắc | Worklet chỉ ghi JSON vào một synchronizable kiểu chuỗi ("hộp thư kết quả mới nhất"). JS đọc mỗi khung hình hiển thị, chỉ lấy kết quả mới nhất, không xếp hàng. Skeleton vẽ từ JS |
+
+Phát lại (`device-replay`) lộ thêm một lỗi riêng của ML Kit:
+
+| # | Bằng chứng | Nguyên nhân | Sửa |
+|---|---|---|---|
+| 4 | Run 47545432068 và trước đó: 2 clip squat 810x1440 cho **0%** khung có người; logcat `MlKitException: Internal error`. Nguyên nhân sâu (log ở `28eb41f`): `IllegalArgumentException: The size of the buffer should be: 3502080 but is 3499200` | ML Kit đổi khung sang RGB với hàng căn 4 byte (810 × 3 = 2430 → 2432) rồi từ chối buffer. Lỗi xảy ra khi chiều rộng không chia hết cho 4 | Phát lại thử lần lượt `fromMediaImage` → NV21 cắt rộng về bội số của 4 (808) → bitmap; ghi log loại đầu vào dùng cho mỗi clip. Camera không bị: các khung camera đều 640x480 |
+
+Hệ quả cho Oppo A6 Pro: lỗi 1 (khung 50 MP cảm biến → khung phân tích lớn, ML Kit xếp hàng) là ứng viên mạnh nhất cho
+"khựng rồi đơ" trên máy yếu; lỗi 3 khiến camera demo không đếm được gì trên **mọi** máy. Chưa chứng minh được trên
+chính máy Oppo: cần Test Lab (MT-5, chờ secrets) và lần thử MT-7 của anh Sơn kèm "Chia sẻ nhật ký".
+
+Độ lệch so với "cùng đường camera" trong phát lại: chỉ khi `fromMediaImage` lỗi, phát lại mới đổi cách đưa ảnh vào
+(NV21 hoặc bitmap); bộ phát hiện, tuỳ chọn và hàm chuyển landmark vẫn là một. Tên đầu vào dùng được ghi trong logcat
+(`replay input: …`).
 
 ## Lý do
 
