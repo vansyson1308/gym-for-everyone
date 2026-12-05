@@ -1,6 +1,6 @@
 {
   "id": "situp-mmfit-w19-s3",
-  "split": "holdout",
+  "split": "dev",
   "evaluate": [
     {
       "exercise": "situp",

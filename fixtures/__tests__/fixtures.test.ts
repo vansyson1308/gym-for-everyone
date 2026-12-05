@@ -179,8 +179,11 @@ describe('dev / holdout split', () => {
         splits: [[...splits][0]],
       });
     }
+    // The holdout set is sealed on branch data/holdout-v2 (QC-R03) and only
+    // merged for the final measurement, so a branch may hold dev clips only.
     const all = [...splitsOf.values()].flatMap((x) => [...x]);
-    expect(new Set(all)).toEqual(new Set(['dev', 'holdout']));
+    expect(all.every((s) => s === 'dev' || s === 'holdout')).toBe(true);
+    expect(all).toContain('dev');
   });
 });
 

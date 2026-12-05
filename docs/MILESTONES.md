@@ -34,9 +34,9 @@ Mục tiêu: logic bài tập chuyển sang TS core có test bằng dữ liệu 
 | M1-2 | TS core: làm mượt, cổng tư thế, máy trạng thái rep/hold, luật form (đủ 6 loại điều kiện SPEC §5), metrics SPEC §6 (trừ năng lượng, DTW) |
 | M1-3 | 41 cấu hình upstream được chuyển sang JSON `ExerciseDef`; `yarn validate:content` kiểm tra JSON Schema |
 | M1-4 | `tools/fixtures`: script tải video theo manifest, trích landmark bằng MediaPipe Pose Landmarker, xuất JSON đã bỏ điểm mặt chi tiết; manifest có URL, license, sha256 |
-| M1-5 | Fixture có nhãn cho ≥ 12 bài ưu tiên (squat, push-up, knee push-up, lunge, glute bridge, plank, side plank, jumping jack, high knees, sit-up, wall sit, chair squat), mỗi bài ≥ 2 clip, cộng ≥ 3 clip "âm tính" (đứng yên, đi lại, ngồi) |
-| M1-6 | Độ chính xác đếm rep trên fixture: ≥ 90% clip đếm đúng tuyệt đối; tổng sai số tuyệt đối ≤ 5% tổng rep; 0 rep ảo trên clip âm tính. Hold: sai số thời gian giữ ≤ 1,5 s |
-| M1-7 | Lỗi form có nhãn (≥ 1 clip lỗi cho squat, push-up, plank, lunge): precision ≥ 0,8; recall ≥ 0,7 |
+| M1-5 | (Sửa ở QC-R03) Fixture thật có nhãn cho **squat, push-up, lunge, sit-up, plank**, mỗi bài ≥ 2 clip từ ≥ 2 người; ≥ 4 clip âm tính thật; có holdout niêm phong khác người với dev. Các bài còn lại của catalog chuyển sang M2-9 |
+| M1-6 | Độ chính xác đếm rep (tổng rep, gồm cả rep thiếu biên độ) trên **holdout niêm phong** (nhánh `data/holdout-v2`, đo một lần): ≥ 90% clip đếm đúng tuyệt đối; tổng sai số tuyệt đối ≤ 5% tổng rep; 0 rep ảo trên clip âm tính. Hold: sai số thời gian giữ ≤ 1,5 s |
+| M1-7 | Lỗi form có nhãn trên các bài có nguồn clip lỗi thật (hiện: squat, push-up; plank và lunge chuyển M2-9 khi có dữ liệu): precision ≥ 0,8; recall ≥ 0,7 trên holdout niêm phong |
 | M1-8 | Test coverage `packages/core` ≥ 80%; benchmark xử lý 1 frame < 2 ms trên Node |
 | M1-9 📱 | Trên máy thật: squat và push-up đếm đúng ≥ 9/10 rep khi đặt máy theo hướng dẫn |
 
@@ -54,6 +54,7 @@ Mục tiêu: dùng được app để tập một buổi thật (chưa có giọ
 | M2-6 | Hiệu chỉnh tư thế cá nhân (vd. bài kiểm tra tư thế ngồi bàn làm việc so với dáng chuẩn của chính người dùng) |
 | M2-7 📱 | Anh Sơn tập trọn một buổi 15 phút (≥ 6 bài) không crash, số liệu tổng kết hợp lý |
 | M2-8 | CI có job Android emulator chụp ảnh màn hình các màn chính (Home, chọn bài, màn tập với dữ liệu pose giả lập từ fixture, tổng kết, cài đặt) và upload artifact, để QC xem giao diện mỗi round |
+| M2-9 | (Thêm ở QC-R03) Mỗi bài trong catalog v1 có ≥ 2 clip thật từ ≥ 2 người, đạt ngưỡng M1-6 (và M1-7 nếu có luật lỗi `warn`/`danger`). Bài chưa đạt phải hiện nhãn **"Thử nghiệm"** trong app kèm lời nhắc số đếm có thể chưa chuẩn |
 
 ## M3 — Coach Brain & giọng nói (branch `m3-coach-voice`)
 

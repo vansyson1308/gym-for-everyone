@@ -1,6 +1,6 @@
 {
   "id": "neg-mmfit-w19-rest1",
-  "split": "holdout",
+  "split": "dev",
   "evaluate": [
     {
       "exercise": "squat",

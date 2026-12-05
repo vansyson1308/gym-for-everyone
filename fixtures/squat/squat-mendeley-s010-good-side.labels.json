@@ -1,6 +1,6 @@
 {
   "id": "squat-mendeley-s010-good-side",
-  "split": "holdout",
+  "split": "dev",
   "evaluate": [
     {
       "exercise": "squat",

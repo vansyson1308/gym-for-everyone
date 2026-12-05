@@ -401,7 +401,7 @@ videos:
     view: front
     trim: [30.8, 51.83]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: squat-mmfit-w19-s2
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -414,7 +414,7 @@ videos:
     view: front
     trim: [79.3, 100.0]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: squat-mmfit-w19-s3
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -427,7 +427,7 @@ videos:
     view: front
     trim: [125.97, 146.27]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: pushup-mmfit-w19-s1
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -440,7 +440,7 @@ videos:
     view: side
     trim: [177.67, 204.43]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: pushup-mmfit-w19-s2
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -453,7 +453,7 @@ videos:
     view: side
     trim: [258.5, 292.5]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: pushup-mmfit-w19-s3
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -466,7 +466,7 @@ videos:
     view: side
     trim: [394.0, 423.3]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: lunge-mmfit-w19-s1
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -479,7 +479,7 @@ videos:
     view: side
     trim: [661.33, 699.97]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: lunge-mmfit-w19-s2
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -492,7 +492,7 @@ videos:
     view: side
     trim: [721.2, 753.2]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: lunge-mmfit-w19-s3
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -505,7 +505,7 @@ videos:
     view: side
     trim: [776.87, 807.17]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: situp-mmfit-w19-s1
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -518,7 +518,7 @@ videos:
     view: side
     trim: [1051.67, 1082.93]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: situp-mmfit-w19-s2
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -531,7 +531,7 @@ videos:
     view: side
     trim: [1111.77, 1142.83]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: situp-mmfit-w19-s3
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -544,7 +544,7 @@ videos:
     view: side
     trim: [1158.97, 1190.1]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: lateral-raise-mmfit-w19-s1
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -557,7 +557,7 @@ videos:
     view: front
     trim: [1734.8, 1753.5]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: neg-mmfit-w19-rest1
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -570,7 +570,7 @@ videos:
     view: side
     trim: [334.0, 354.0]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: neg-mmfit-w19-rest2
     url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
@@ -583,7 +583,7 @@ videos:
     view: side
     trim: [1554.38, 1574.38]
     sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   # Multi-View Fitness Exercise Video Dataset (Good/Bad Form), Mendeley Data,
   # doi:10.17632/kgbb3yn47p.2, CC BY 4.0. Each file is published on its own
@@ -848,7 +848,7 @@ videos:
     source_file: Dataset Exercise-wise/squat/good/side/subject_007_squat_good_side.mp4
     trim: null
     sha256: 129ce457add43a26860ed55026fa17572ac554807a2227a42b0bd4f06b017d3a
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: squat-mendeley-s007-bad-side
     url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/5bf5b583-3a01-4de7-bf71-d18d9be0aa55/file_downloaded
@@ -863,7 +863,7 @@ videos:
     source_file: Dataset Exercise-wise/squat/bad/side/subject_007_squat_bad_side.mp4
     trim: null
     sha256: 9eeccf208f2ee07605079d51416ce6d71fe6a4379ff4022b700df0b286038385
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: pushup-mendeley-s007-good-side
     url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/57c4c34d-92f8-434d-bcaf-97c1e41294d7/file_downloaded
@@ -878,7 +878,7 @@ videos:
     source_file: Dataset Exercise-wise/push_up/good/side/subject_007_push_up_good_side.mp4
     trim: null
     sha256: 7f076fed2470fe0272f754f2774d050f377fff8d4bd35bd7bec57b5580177ed6
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "unlabelable: handheld camera drifts through the clip; rep count unreliable"
 
   - id: pushup-mendeley-s007-bad-side
@@ -894,7 +894,7 @@ videos:
     source_file: Dataset Exercise-wise/push_up/bad/side/subject_007_push_up_bad_side.mp4
     trim: null
     sha256: ccbfc7651c894811089469b86bede650566c7b3eb65d3eeeb72762d2aae78a74
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "unlabelable: camera moves and reframes after ~6 s; rep count and fault timing unreliable"
 
   - id: squat-mendeley-s010-good-side
@@ -910,7 +910,7 @@ videos:
     source_file: Dataset Exercise-wise/squat/good/side/subject_010_squat_good_side.mp4
     trim: null
     sha256: b9f0e763f3bb6e50fabba68f477873477ab8f5f1cd4597719d1c5f53b446a6a1
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: squat-mendeley-s010-bad-side
     url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/a8bb30f6-d5f6-4976-8784-874635bb003a/file_downloaded
@@ -925,7 +925,7 @@ videos:
     source_file: Dataset Exercise-wise/squat/bad/side/subject_010_squat_bad_side.mp4
     trim: null
     sha256: cba356008a1a37f5efa75d5dec06cf30487bf3b39af10eef0242e46daf7bc732
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: pushup-mendeley-s010-good-side
     url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/26a8c353-2296-4a17-b361-7a969a9f97bc/file_downloaded
@@ -940,7 +940,7 @@ videos:
     source_file: Dataset Exercise-wise/push_up/good/side/subject_010_push_up_good_side.mp4
     trim: null
     sha256: c27c0902c088272c38abdfd2fbcfe129f6a725239e95aec2365947adb63e4700
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: pushup-mendeley-s010-bad-side
     url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/e10ce457-945a-4768-859c-01457f3d4b73/file_downloaded
@@ -955,7 +955,7 @@ videos:
     source_file: Dataset Exercise-wise/push_up/bad/side/subject_010_push_up_bad_side.mp4
     trim: null
     sha256: ae4a76ada4af2bcf14a524d68b43d86f4ae10675459836fdefd24b5ac3645bfb
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
 
   - id: squat-mendeley-s013-good-side
     url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/e86b5f0d-db8a-45a6-9f3e-afec1a6629eb/file_downloaded
@@ -970,7 +970,7 @@ videos:
     source_file: Dataset Exercise-wise/squat/good/side/subject_013_squat_good_side.mp4
     trim: null
     sha256: 50d6559c935e16f88d94f39eccd8249e8f8461d4450868dceb560a6332f0792d
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "not labelled or extracted in R03; no landmarks committed"
 
   - id: squat-mendeley-s013-bad-side
@@ -986,7 +986,7 @@ videos:
     source_file: Dataset Exercise-wise/squat/bad/side/subject_013_squat_bad_side.mp4
     trim: null
     sha256: 362d76050326dc3903f096dfad14d97b814c9c33675c4cea943fbb061b54351f
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "not labelled or extracted in R03; no landmarks committed"
 
   - id: pushup-mendeley-s013-good-side
@@ -1002,7 +1002,7 @@ videos:
     source_file: Dataset Exercise-wise/push_up/good/side/subject_013_push_up_good_side.mp4
     trim: null
     sha256: c27c0902c088272c38abdfd2fbcfe129f6a725239e95aec2365947adb63e4700
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "not labelled or extracted in R03; no landmarks committed"
 
   - id: pushup-mendeley-s013-bad-side
@@ -1018,7 +1018,7 @@ videos:
     source_file: Dataset Exercise-wise/push_up/bad/side/subject_013_push_up_bad_side.mp4
     trim: null
     sha256: 1c911138bda87d2e08e07718a7b5af4564f514317727de00988f344aaacfd39d
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "not labelled or extracted in R03; no landmarks committed"
 
   - id: squat-mendeley-s016-good-side
@@ -1034,7 +1034,7 @@ videos:
     source_file: Dataset Exercise-wise/squat/good/side/subject_016_squat_good_side.mp4
     trim: null
     sha256: b444a929143366d65f16deef790ca2c73e354a9e43f8a5ab1bedf0f79eca08df
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "not labelled or extracted in R03; no landmarks committed"
 
   - id: squat-mendeley-s016-bad-side
@@ -1050,7 +1050,7 @@ videos:
     source_file: Dataset Exercise-wise/squat/bad/side/subject_016_squat_bad_side.mp4
     trim: null
     sha256: a19e1bfc3409e167eef3cf7e35e0ccc6e456bb16006471f96e5c5230431a29e4
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "not labelled or extracted in R03; no landmarks committed"
 
   - id: pushup-mendeley-s016-good-side
@@ -1066,7 +1066,7 @@ videos:
     source_file: Dataset Exercise-wise/push_up/good/side/subject_016_push_up_good_side.mp4
     trim: null
     sha256: 9acc20cc79f10a3adb6919de1ec7486ff4b8c3ea0e62c03476d7f0fe7d646bf0
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "not labelled or extracted in R03; no landmarks committed"
 
   - id: pushup-mendeley-s016-bad-side
@@ -1082,7 +1082,7 @@ videos:
     source_file: Dataset Exercise-wise/push_up/bad/side/subject_016_push_up_bad_side.mp4
     trim: null
     sha256: ff0fb8be21861ac0ccfb1e87ea4cdd526c1d4251a299739d37d758f88c30439b
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "not labelled or extracted in R03; no landmarks committed"
 
   - id: squat-mendeley-s002-good-front
@@ -1128,7 +1128,7 @@ videos:
     source_file: Dataset Exercise-wise/squat/good/front/subject_013_squat_good_front.mp4
     trim: null
     sha256: 4d561a4bbcba809c21d1c1521c1766bd6f1e5bec8497cf7fa60e23926c5966b1
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "unlabelable: striped shirt makes the hip slit-scan ambiguous; rep count unreliable"
 
   - id: squat-mendeley-s013-bad-front
@@ -1144,5 +1144,20 @@ videos:
     source_file: Dataset Exercise-wise/squat/bad/front/subject_013_squat_bad_front.mp4
     trim: null
     sha256: 14287e1a02839694d229d8b22c96ccd82bfad5437283abd3429f68dff9221a6b
-    split: holdout
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
     excluded: "unlabelable: striped shirt makes the hip slit-scan ambiguous; rep count unreliable"
+
+  # DVIDS (U.S. Department of Defense), public domain — imported by PM (QC-R03, 05/12/2026).
+  # Works of U.S. federal employees in their official duties; each DVIDS page is marked "PUBLIC DOMAIN".
+  - id: plank-dvids-840093-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2204/DOD_108923107/DOD_108923107.mp4
+    license_page: https://www.dvidshub.net/video/840093/acft-prep-plank
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Spc. William China and Sgt. Bertha Smith, U.S. Army Central (DVIDS video 840093)
+    person: dvids-840093
+    exercise: plank
+    view: side
+    trim: [5.0, 9.1]
+    sha256: 9f2f8d29aa3426952985c74e5f657453a27b65cc320eacc49bfb671bbea9122e
+    split: dev
