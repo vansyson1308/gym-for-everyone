@@ -1,6 +1,6 @@
 # ADR-0002: Bố cục repo, lưu trữ cục bộ, thư viện audio
 
-- Trạng thái: Đề xuất (builder, R01 — 04/12/2026). Chờ QC/PM xác nhận.
+- Trạng thái: Chấp nhận (PM duyệt ở QC-R01, 05/12/2026). Đề xuất bởi builder ở R01.
 - Liên quan: SPEC §4 (kiến trúc, bố cục repo mục tiêu), §9 (giọng nói), §12 (nền tảng); ADR-0001.
 
 ## Bối cảnh

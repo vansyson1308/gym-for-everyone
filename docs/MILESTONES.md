@@ -53,6 +53,7 @@ Mục tiêu: dùng được app để tập một buổi thật (chưa có giọ
 | M2-5 | Lưu lịch sử cục bộ; xuất JSON và xoá toàn bộ dữ liệu |
 | M2-6 | Hiệu chỉnh tư thế cá nhân (vd. bài kiểm tra tư thế ngồi bàn làm việc so với dáng chuẩn của chính người dùng) |
 | M2-7 📱 | Anh Sơn tập trọn một buổi 15 phút (≥ 6 bài) không crash, số liệu tổng kết hợp lý |
+| M2-8 | CI có job Android emulator chụp ảnh màn hình các màn chính (Home, chọn bài, màn tập với dữ liệu pose giả lập từ fixture, tổng kết, cài đặt) và upload artifact, để QC xem giao diện mỗi round |
 
 ## M3 — Coach Brain & giọng nói (branch `m3-coach-voice`)
 
