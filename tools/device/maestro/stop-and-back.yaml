@@ -3,12 +3,12 @@
 # appears, so this flow fails.
 appId: com.gymforeveryone.app
 ---
-- takeScreenshot: ${OUT}/10-camera-after-run
+- takeScreenshot: 10-camera-after-run
 - tapOn: 'Dừng'
 - extendedWaitUntil:
     visible: 'Hoàn thành hiệp'
     timeout: 20000
-- takeScreenshot: ${OUT}/11-results
+- takeScreenshot: 11-results
 - scrollUntilVisible:
     element: 'Quay lại'
     timeout: 10000
@@ -17,4 +17,4 @@ appId: com.gymforeveryone.app
 - extendedWaitUntil:
     visible: 'Camera nhận diện tư thế'
     timeout: 20000
-- takeScreenshot: ${OUT}/12-back-to-experiments
+- takeScreenshot: 12-back-to-experiments

@@ -37,10 +37,17 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 
+export MAESTRO_CLI_NO_ANALYTICS=1
+# Maestro only writes screenshots inside its own output folder, so flows use
+# bare names (takeScreenshot: 01-home) and the PNGs are copied to screens/.
 maestro_flow() {
-  local flow=$1 name=$2
+  local flow=$1 name=$2 rc=0
+  local mout="$OUT/maestro-$name-out"
+  mkdir -p "$mout"
   maestro test --format junit --output "$OUT/maestro-$name.xml" \
-    -e OUT="$OUT/screens" "$HERE/maestro/$flow" > "$OUT/maestro-$name.log" 2>&1
+    --test-output-dir "$mout" "$HERE/maestro/$flow" > "$OUT/maestro-$name.log" 2>&1 || rc=$?
+  find "$mout" "$HERE/maestro" -name '*.png' -exec mv -f {} "$OUT/screens/" \; 2>/dev/null || true
+  return $rc
 }
 
 app_pid() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }

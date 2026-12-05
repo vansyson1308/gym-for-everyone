@@ -8,12 +8,12 @@ appId: com.gymforeveryone.app
 - extendedWaitUntil:
     visible: 'Thử nghiệm'
     timeout: 90000
-- takeScreenshot: ${OUT}/01-home
+- takeScreenshot: 01-home
 - tapOn: 'Thử nghiệm'
 - extendedWaitUntil:
     visible: 'Camera nhận diện tư thế'
     timeout: 20000
-- takeScreenshot: ${OUT}/02-experiments
+- takeScreenshot: 02-experiments
 - tapOn: 'Camera nhận diện tư thế'
 # The runtime permission dialog (Android 14 wording). Optional so a
 # pre-granted permission does not fail the flow.
@@ -21,7 +21,7 @@ appId: com.gymforeveryone.app
     visible: 'While using the app|Only this time|Allow'
     timeout: 20000
     optional: true
-- takeScreenshot: ${OUT}/03-permission
+- takeScreenshot: 03-permission
 - tapOn:
     text: 'While using the app|Allow'
     optional: true
@@ -33,6 +33,6 @@ appId: com.gymforeveryone.app
 - extendedWaitUntil:
     visible: 'Bắt đầu \(\d+ rep\)'
     timeout: 90000
-- takeScreenshot: ${OUT}/04-camera-setup
+- takeScreenshot: 04-camera-setup
 - tapOn: 'Bắt đầu \(\d+ rep\)'
-- takeScreenshot: ${OUT}/05-camera-active
+- takeScreenshot: 05-camera-active
