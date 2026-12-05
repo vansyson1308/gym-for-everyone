@@ -32,8 +32,14 @@ def find_video(manifest: dict, video_id: str) -> dict:
 
 
 def video_path(entry: dict) -> pathlib.Path:
+    """Cache path of an entry's source video.
+
+    Pinned videos are cached by content hash, so several clips cut from one
+    long session video (e.g. MM-Fit) share a single download.
+    """
     ext = pathlib.PurePosixPath(entry["url"].split("?")[0]).suffix or ".mp4"
-    return VIDEOS_DIR / f"{entry['id']}{ext}"
+    name = entry["sha256"][:16] if entry.get("sha256") else entry["id"]
+    return VIDEOS_DIR / f"{name}{ext}"
 
 
 def sha256_of(path: pathlib.Path) -> str:
