@@ -1,0 +1,16 @@
+{
+  "id": "squat-mmfit-w20-s2",
+  "split": "holdout",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 10,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Rep count taken from the MM-Fit dataset's own labels (w20_labels.csv: start/end frame at 30 fps, reps), independent of the pose detector; clip = labelled set from 3.0 s before to 1.5 s after (same convention as the dev clips). Front view (person faces the camera; supported for squat through the view-specific signal of adr-0004). No per-rep timestamps (repEndsMs omitted), form faults not labelled. PM cross-check: a simple hysteresis counter on the extracted landmarks found the same number of cycles as the dataset label for every squat, lunge, push-up and sit-up set of this session (sit-up: after discounting the lie-down at clip start).",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM (QC-R03, sealed holdout v2)",
+  "reviewed": false
+}
