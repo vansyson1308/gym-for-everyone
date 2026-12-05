@@ -127,6 +127,9 @@ chính máy Oppo: cần Test Lab (MT-5, chờ secrets) và lần thử MT-7 củ
 - Bản test (cờ Gradle) có thêm màn phát lại và intent filter game loop; bản người dùng không có.
 - Luật 13 trong CLAUDE.md: không giao APK khi `device-smoke` và `device-replay` chưa xanh trên đúng commit đó.
 - Emulator không chứng minh được hết lỗi đơ trên Oppo: MT-7 (máy anh Sơn) vẫn là cổng cuối.
+- Đường kết quả về JS đổi so với sơ đồ của ADR-0003: không gọi `scheduleOnRN` từ runtime AsyncRunner nữa mà ghi vào
+  một synchronizable chuỗi ("hộp thư kết quả mới nhất"); JS đọc mỗi khung hình hiển thị. Thêm tối đa ~16 ms trễ;
+  skeleton vẽ từ JS nên giật theo khi JS bận. Quyết định "TS core trên JS thread" của ADR-0003 giữ nguyên.
 
 ## Nguồn (tài liệu chính thức)
 

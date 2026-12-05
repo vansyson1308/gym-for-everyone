@@ -74,7 +74,8 @@ miễn phí (gói Spark: 5 lượt máy thật và 10 lượt máy ảo mỗi ng
 https://firebase.google.com/docs/test-lab/usage-quotas-billing). Mỗi lần chạy dùng 2 kịch bản × số máy lượt, nên với
 2 máy là 4 lượt máy thật.
 
-Chưa có secrets thì job tự bỏ qua và ghi `BLOCKED`.
+Chưa có secrets thì job tự bỏ qua và ghi `BLOCKED`. Trên PR có sửa `test-lab.yml` hoặc `tools/device/test-lab.sh`, chỉ bước
+kiểm tra secrets chạy (không tốn lượt máy thật) để thấy trạng thái `BLOCKED`/sẵn sàng.
 
 ### Hướng dẫn từng bước cho anh Sơn (một lần, ~15 phút)
 

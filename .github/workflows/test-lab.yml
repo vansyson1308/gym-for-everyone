@@ -16,12 +16,21 @@ on:
   schedule:
     # 19:23 UTC = 02:23 in Vietnam; off the top of the hour.
     - cron: '23 19 * * *'
+  # On PRs that touch the Test Lab files, only the secrets check runs: it
+  # registers the workflow before it reaches main and shows BLOCKED/ready.
+  # Real phones never run per PR (Spark quota).
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/test-lab.yml'
+      - 'tools/device/test-lab.sh'
 
 permissions:
   contents: read
 
 concurrency:
-  group: test-lab
+  group: test-lab-${{ github.event_name == 'pull_request' && github.ref || 'phones' }}
   cancel-in-progress: false
 
 jobs:
@@ -44,7 +53,7 @@ jobs:
 
   test-lab:
     needs: secrets-check
-    if: needs.secrets-check.outputs.ready == 'true'
+    if: needs.secrets-check.outputs.ready == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
