@@ -49,7 +49,8 @@
     "app": "yarn workspace gym-for-everyone-app",
     "test:coverage": "jest --coverage",
     "validate:content": "tsx tools/content/validate.ts",
-    "eval:fixtures": "tsx tools/fixtures/eval.ts"
+    "eval:fixtures": "tsx tools/fixtures/eval.ts",
+    "bench:core": "tsx tools/fixtures/bench.ts"
   },
   "keywords": [
     "react-native",

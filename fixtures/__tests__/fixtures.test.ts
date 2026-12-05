@@ -72,7 +72,25 @@ describe('fixtures', () => {
   });
 
   describe.each(landmarkFiles.map((f) => [rel(f), f]))('%s', (_name, file) => {
-    const doc = JSON.parse(fs.readFileSync(file as string, 'utf8'));
+    const raw = fs.readFileSync(file as string, 'utf8');
+    const doc = JSON.parse(raw);
+
+    it('rounds landmark values to at most 4 decimals and keeps z', () => {
+      const frames = doc.frames as Array<{ lm: Array<Record<string, number>> }>;
+      const tooLong = (x: number) => (String(x).split('.')[1] ?? '').length > 4;
+      let withZ = 0;
+      for (const f of frames) {
+        for (const p of f.lm) {
+          for (const k of ['x', 'y', 'z', 'v']) {
+            if (p[k] !== undefined && tooLong(p[k]!)) {
+              throw new Error(`${k}=${p[k]} has more than 4 decimals`);
+            }
+          }
+          if (p.z !== undefined) withZ += 1;
+        }
+      }
+      if (!doc.meta.synthetic) expect(withZ).toBeGreaterThan(0);
+    });
 
     it('has meta with id, source license and (if real) sha256', () => {
       expect(path.basename(file as string)).toBe(

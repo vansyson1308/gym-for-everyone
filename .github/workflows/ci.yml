@@ -61,6 +61,12 @@ jobs:
       - name: Evaluate fixtures (accuracy table)
         run: yarn eval:fixtures
 
+      # Prints numbers only (M1-8); timing on shared runners is noisy, so it
+      # never fails the job.
+      - name: Benchmark TS core (numbers only)
+        run: yarn bench:core
+        continue-on-error: true
+
   build-library:
     runs-on: ubuntu-latest
     steps:
