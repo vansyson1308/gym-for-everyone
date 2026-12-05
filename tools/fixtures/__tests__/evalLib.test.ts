@@ -4,6 +4,8 @@ import {
   accuracyGate,
   aggregate,
   evaluateAll,
+  faultGate,
+  faultGateLine,
   gateLine,
   faultEpisodes,
   loadClips,
@@ -186,5 +188,78 @@ describe('accuracyGate (M1-6)', () => {
     expect(accuracyGate([...ten, hold(30000, 28000)]).pass).toBe(false);
     expect(accuracyGate([]).pass).toBe(false);
     expect(gateLine(accuracyGate([]))).toMatch(/CHƯA ĐẠT/);
+  });
+});
+
+describe('faultGate (M1-7)', () => {
+  const clip = (
+    exercise: string,
+    kind: ClipResult['kind'],
+    f: Pick<
+      ClipResult,
+      'faultHits' | 'faultMisses' | 'faultTruePos' | 'faultFalsePos'
+    >
+  ): ClipResult => ({
+    clipId: `${exercise}-${kind}`,
+    split: 'holdout',
+    exercise,
+    kind,
+    synthetic: false,
+    mode: 'rep',
+    labelReps: 5,
+    predReps: 5,
+    predValidReps: 5,
+    matchedReps: 5,
+    falseReps: 0,
+    missedReps: 0,
+    timingErrorsMs: [],
+    labelHoldMs: null,
+    predHoldMs: null,
+    ...f,
+  });
+  const hit = {
+    faultHits: 1,
+    faultMisses: 0,
+    faultTruePos: 1,
+    faultFalsePos: 0,
+  };
+  const all = ['squat', 'pushup', 'plank', 'lunge'].map((e) =>
+    clip(e, 'fault', hit)
+  );
+
+  it('passes with enough precision, recall and exercises', () => {
+    const g = faultGate([
+      ...all,
+      clip('squat', 'positive', {
+        ...hit,
+        faultHits: 0,
+        faultTruePos: 0,
+        faultFalsePos: 1,
+      }),
+    ]);
+    expect(g).toMatchObject({ truePos: 4, falsePos: 1, hits: 4, labels: 4 });
+    expect(g.precision).toBeCloseTo(0.8);
+    expect(g.pass).toBe(true);
+    expect(faultGateLine(g)).toMatch(/4\/5 = 80%.*4\/4 = 100%.*ĐẠT/);
+  });
+
+  it('fails on low recall or a missing exercise', () => {
+    const missed = {
+      faultHits: 0,
+      faultMisses: 1,
+      faultTruePos: 0,
+      faultFalsePos: 0,
+    };
+    expect(
+      faultGate([
+        ...all,
+        clip('lunge', 'fault', missed),
+        clip('plank', 'fault', missed),
+      ]).pass
+    ).toBe(false);
+    const g = faultGate(all.slice(0, 2));
+    expect(g.pass).toBe(false);
+    expect(faultGateLine(g)).toMatch(/thiếu plank, lunge.*CHƯA ĐẠT/);
+    expect(faultGate([]).precision).toBeNull();
   });
 });

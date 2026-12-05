@@ -363,6 +363,75 @@ export function gateLine(g: AccuracyGate): string {
   ].join(' · ');
 }
 
+/** M1-7 acceptance figures: form-fault precision and recall. */
+export type FaultGate = {
+  /** Detected episodes inside a labelled interval / all detected episodes. */
+  precision: number | null;
+  /** Labelled intervals detected / all labelled intervals. */
+  recall: number | null;
+  truePos: number;
+  falsePos: number;
+  hits: number;
+  labels: number;
+  /** Exercises with at least one clip of kind "fault". */
+  faultExercises: string[];
+  pass: boolean;
+};
+
+export const M1_7 = {
+  precision: 0.8,
+  recall: 0.7,
+  exercises: ['squat', 'pushup', 'plank', 'lunge'],
+} as const;
+
+/**
+ * Precision counts only detections on clips whose faults are fully labelled
+ * (`faultsComplete`); elsewhere an unlabelled detection may be real.
+ */
+export function faultGate(results: readonly ClipResult[]): FaultGate {
+  const sum = (k: 'faultTruePos' | 'faultFalsePos' | 'faultHits') =>
+    results.reduce((s, r) => s + r[k], 0);
+  const truePos = sum('faultTruePos');
+  const falsePos = sum('faultFalsePos');
+  const hits = sum('faultHits');
+  const labels = hits + results.reduce((s, r) => s + r.faultMisses, 0);
+  const precision =
+    truePos + falsePos > 0 ? truePos / (truePos + falsePos) : null;
+  const recall = labels > 0 ? hits / labels : null;
+  const faultExercises = [
+    ...new Set(
+      results.filter((r) => r.kind === 'fault').map((r) => r.exercise)
+    ),
+  ].sort();
+  const pass =
+    precision !== null &&
+    recall !== null &&
+    precision >= M1_7.precision &&
+    recall >= M1_7.recall &&
+    M1_7.exercises.every((e) => faultExercises.includes(e));
+  return {
+    precision,
+    recall,
+    truePos,
+    falsePos,
+    hits,
+    labels,
+    faultExercises,
+    pass,
+  };
+}
+
+export function faultGateLine(g: FaultGate): string {
+  const missing = M1_7.exercises.filter((e) => !g.faultExercises.includes(e));
+  return [
+    `**M1-7:** precision ${g.truePos}/${g.truePos + g.falsePos} = ${pct(g.precision)} (≥ 80%)`,
+    `recall ${g.hits}/${g.labels} = ${pct(g.recall)} (≥ 70%)`,
+    `bài có clip lỗi: ${g.faultExercises.join(', ') || 'không có'}` +
+      (missing.length ? ` (thiếu ${missing.join(', ')})` : ''),
+    g.pass ? '**ĐẠT**' : '**CHƯA ĐẠT**',
+  ].join(' · ');
+}
+
 const fmt = (x: number | null, digits = 0, suffix = '') =>
   x === null ? '—' : `${x.toFixed(digits)}${suffix}`;
 const pct = (x: number | null) =>

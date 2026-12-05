@@ -12,6 +12,8 @@ import {
   accuracyGate,
   aggregate,
   evaluateAll,
+  faultGate,
+  faultGateLine,
   gateLine,
   loadClips,
   loadDefs,
@@ -66,7 +68,8 @@ function main(argv: string[]): void {
       continue;
     }
     console.log(toMarkdown(aggregate(real)));
-    console.log(`\n${gateLine(accuracyGate(real))}\n`);
+    console.log(`\n${gateLine(accuracyGate(real))}`);
+    console.log(`\n${faultGateLine(faultGate(real))}\n`);
   }
   console.log(
     `\n## Clip tổng hợp (${synth.length} lượt chấm, không đo độ chính xác thật)\n`
