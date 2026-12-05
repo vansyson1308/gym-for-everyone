@@ -47,6 +47,8 @@ videos:
     trim: null
     sha256: fbdda4c8afea5a61b6858e42d70b7112e685f79bbaa6a9bac8cab5a0a558ca20
 
+  # Pending (R02): Wikimedia upload server answered HTTP 429 for these two;
+  # licenses checked on the file pages, not downloaded yet, no fixture.
   - id: jumping-jack-wmc-earthperp-a
     url: https://upload.wikimedia.org/wikipedia/commons/5/53/Jumping_jack_slow_motion.webm
     license_page: https://commons.wikimedia.org/wiki/File:Jumping_jack_slow_motion.webm
