@@ -17,6 +17,29 @@ function listFiles(dir: string, suffix: string): string[] {
 }
 
 const rel = (f: string) => path.relative(FIXTURES_DIR, f);
+
+type ManifestEntry = { id: string; split?: string; person?: string };
+
+/** Minimal reader for the flat `videos:` list of tools/fixtures/manifest.yaml. */
+function readManifest(): ManifestEntry[] {
+  const text = fs.readFileSync(
+    path.resolve(__dirname, '../../tools/fixtures/manifest.yaml'),
+    'utf8'
+  );
+  const videos = text.slice(text.indexOf('\nvideos:'));
+  return videos
+    .split(/\n  - id: /)
+    .slice(1)
+    .map((block) => {
+      const field = (k: string) =>
+        block.match(new RegExp(`\\n    ${k}: (\\S+)`))?.[1];
+      return {
+        id: block.split('\n')[0]!.trim(),
+        split: field('split'),
+        person: field('person'),
+      };
+    });
+}
 const landmarkFiles = listFiles(FIXTURES_DIR, '.landmarks.json');
 const labelFiles = listFiles(FIXTURES_DIR, '.labels.json');
 const exerciseIds = new Set(
@@ -100,6 +123,46 @@ describe('fixtures', () => {
         }
       }
     });
+  });
+});
+
+describe('dev / holdout split', () => {
+  const manifest = new Map(readManifest().map((e) => [e.id, e]));
+  const real = labelFiles
+    .map((f) => JSON.parse(fs.readFileSync(f, 'utf8')))
+    .filter((l) => !String(l.id).startsWith('synthetic'))
+    .filter((l) => manifest.has(l.id) || l.split !== undefined);
+
+  it('reads the manifest', () => {
+    expect(manifest.size).toBeGreaterThan(30);
+    for (const e of manifest.values()) expect(e.person).toBeDefined();
+  });
+
+  it('gives every real clip a split that matches the manifest', () => {
+    expect(real.length).toBeGreaterThan(0);
+    for (const l of real) {
+      expect(['dev', 'holdout']).toContain(l.split);
+      expect({ id: l.id, split: manifest.get(l.id)?.split }).toEqual({
+        id: l.id,
+        split: l.split,
+      });
+    }
+  });
+
+  it('never puts one person in both splits', () => {
+    const splitsOf = new Map<string, Set<string>>();
+    for (const l of real) {
+      const person = manifest.get(l.id)!.person!;
+      splitsOf.set(person, (splitsOf.get(person) ?? new Set()).add(l.split));
+    }
+    for (const [person, splits] of splitsOf) {
+      expect({ person, splits: [...splits] }).toEqual({
+        person,
+        splits: [[...splits][0]],
+      });
+    }
+    const all = [...splitsOf.values()].flatMap((x) => [...x]);
+    expect(new Set(all)).toEqual(new Set(['dev', 'holdout']));
   });
 });
 

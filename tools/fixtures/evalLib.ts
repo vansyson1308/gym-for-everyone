@@ -30,8 +30,16 @@ export type Evaluation = {
   faultsComplete?: boolean;
 };
 
+export type Split = 'dev' | 'holdout';
+export const SPLITS: readonly Split[] = ['dev', 'holdout'];
+
 export type ClipLabels = {
   id: string;
+  /**
+   * dev: used to tune rules and thresholds; holdout: never looked at while
+   * tuning, acceptance thresholds are measured on it. Split by person/source.
+   */
+  split?: Split;
   evaluate: Evaluation[];
   method: string;
   labeledBy: string;
@@ -47,6 +55,8 @@ export type Clip = {
 
 export type ClipResult = {
   clipId: string;
+  /** null for synthetic clips. */
+  split: Split | null;
   exercise: string;
   kind: Evaluation['kind'];
   synthetic: boolean;
@@ -185,6 +195,7 @@ export function evaluateClip(
   const f = scoreFaults(ev.faults ?? [], faults, ev.faultsComplete ?? false);
   return {
     clipId: clip.id,
+    split: clip.labels.split ?? null,
     exercise: ev.exercise,
     kind: ev.kind,
     synthetic: clip.synthetic,
@@ -274,6 +285,82 @@ export function aggregate(results: readonly ClipResult[]): ExerciseRow[] {
         faultLabels: labels,
       };
     });
+}
+
+/** M1-6 acceptance figures over a set of results (rep and hold). */
+export type AccuracyGate = {
+  /** Positive/fault rep clips whose count equals the label. */
+  exactClips: number;
+  repClips: number;
+  labelReps: number;
+  /** Sum over rep clips of |detected - labelled|. */
+  absCountError: number;
+  /** Reps detected on negative clips. */
+  negativeFalseReps: number;
+  negativeRuns: number;
+  holdClips: number;
+  maxAbsHoldErrorMs: number | null;
+  /** True when every M1-6 threshold is met. */
+  pass: boolean;
+};
+
+export const M1_6 = {
+  exactClipRatio: 0.9,
+  absErrorRatio: 0.05,
+  maxHoldErrorMs: 1500,
+} as const;
+
+export function accuracyGate(results: readonly ClipResult[]): AccuracyGate {
+  const rep = results.filter((r) => r.mode === 'rep' && r.kind !== 'negative');
+  const neg = results.filter((r) => r.mode === 'rep' && r.kind === 'negative');
+  const holds = results.filter((r) => r.mode === 'hold');
+  const labelReps = rep.reduce((s, r) => s + (r.labelReps ?? 0), 0);
+  const absCountError = rep.reduce(
+    (s, r) => s + Math.abs(r.predReps - (r.labelReps ?? 0)),
+    0
+  );
+  const exactClips = rep.filter((r) => r.predReps === r.labelReps).length;
+  const negativeFalseReps = neg.reduce((s, r) => s + r.predReps, 0);
+  const holdErrors = holds.map((r) =>
+    Math.abs((r.predHoldMs ?? 0) - (r.labelHoldMs ?? 0))
+  );
+  const maxAbsHoldErrorMs = holdErrors.length ? Math.max(...holdErrors) : null;
+  const pass =
+    rep.length > 0 &&
+    exactClips / rep.length >= M1_6.exactClipRatio &&
+    absCountError <= M1_6.absErrorRatio * labelReps &&
+    negativeFalseReps === 0 &&
+    (maxAbsHoldErrorMs === null || maxAbsHoldErrorMs <= M1_6.maxHoldErrorMs);
+  return {
+    exactClips,
+    repClips: rep.length,
+    labelReps,
+    absCountError,
+    negativeFalseReps,
+    negativeRuns: neg.length,
+    holdClips: holds.length,
+    maxAbsHoldErrorMs,
+    pass,
+  };
+}
+
+/** One line (Vietnamese) with the M1-6 figures against their thresholds. */
+export function gateLine(g: AccuracyGate): string {
+  const ratio = g.repClips ? Math.round((100 * g.exactClips) / g.repClips) : 0;
+  const err = g.labelReps
+    ? ((100 * g.absCountError) / g.labelReps).toFixed(1)
+    : '—';
+  const hold =
+    g.maxAbsHoldErrorMs === null
+      ? 'không có clip giữ'
+      : `${(g.maxAbsHoldErrorMs / 1000).toFixed(1)} s (≤ 1,5 s)`;
+  return [
+    `**M1-6:** clip đếm đúng ${g.exactClips}/${g.repClips} = ${ratio}% (≥ 90%)`,
+    `tổng sai số ${g.absCountError}/${g.labelReps} rep = ${err}% (≤ 5%)`,
+    `rep ảo trên clip âm ${g.negativeFalseReps} trên ${g.negativeRuns} lượt (= 0)`,
+    `sai số giữ lớn nhất ${hold}`,
+    g.pass ? '**ĐẠT**' : '**CHƯA ĐẠT**',
+  ].join(' · ');
 }
 
 const fmt = (x: number | null, digits = 0, suffix = '') =>

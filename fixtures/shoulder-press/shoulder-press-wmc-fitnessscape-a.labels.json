@@ -1,13 +1,12 @@
 {
   "id": "shoulder-press-wmc-fitnessscape-a",
+  "split": "dev",
   "evaluate": [
     {
       "exercise": "shoulder-press",
       "kind": "positive",
       "reps": 1,
-      "repEndsMs": [
-        5300
-      ],
+      "repEndsMs": [5300],
       "faults": [],
       "faultsComplete": true
     }

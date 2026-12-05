@@ -1,26 +1,50 @@
 /**
  * `yarn eval:fixtures`: runs every labelled fixture (and the synthetic clips)
- * through the TS core and prints per-exercise accuracy tables.
+ * through the TS core and prints per-exercise accuracy tables, separately for
+ * the dev and holdout splits.
  *
- *   yarn eval:fixtures            # markdown tables
- *   yarn eval:fixtures --json     # per-clip results as JSON
+ *   yarn eval:fixtures                # markdown tables, both splits
+ *   yarn eval:fixtures --split dev    # tuning: dev only, holdout not shown
+ *   yarn eval:fixtures --json         # per-clip results as JSON
  */
 import * as path from 'node:path';
 import {
+  accuracyGate,
   aggregate,
   evaluateAll,
+  gateLine,
   loadClips,
   loadDefs,
+  SPLITS,
   toMarkdown,
   type ClipResult,
+  type Split,
 } from './evalLib';
 import { syntheticClips } from './synthetic';
 
 const ROOT = path.resolve(__dirname, '../..');
 
+const SPLIT_TITLE: Record<Split, string> = {
+  dev: 'Tập dev (dùng để tinh chỉnh)',
+  holdout: 'Tập holdout (ngưỡng nghiệm thu tính trên tập này)',
+};
+
+function parseSplit(argv: string[]): Split | null {
+  const i = argv.indexOf('--split');
+  if (i < 0) return null;
+  const v = argv[i + 1];
+  if (v !== 'dev' && v !== 'holdout') {
+    throw new Error('--split takes "dev" or "holdout"');
+  }
+  return v;
+}
+
 function main(argv: string[]): void {
+  const only = parseSplit(argv);
   const defs = loadDefs(path.join(ROOT, 'content/exercises'));
-  const fileClips = loadClips(path.join(ROOT, 'fixtures'));
+  const fileClips = loadClips(path.join(ROOT, 'fixtures')).filter(
+    (c) => only === null || c.labels.split === only
+  );
   const results: ClipResult[] = evaluateAll(
     [...fileClips, ...syntheticClips()],
     defs
@@ -29,28 +53,36 @@ function main(argv: string[]): void {
     console.log(JSON.stringify(results, null, 2));
     return;
   }
-  const real = results.filter((r) => !r.synthetic);
   const synth = results.filter((r) => r.synthetic);
-  const realClips = new Set(real.map((r) => r.clipId)).size;
-  console.log(
-    `## Fixture thật (${realClips} clip, ${real.length} lượt chấm)\n`
-  );
-  console.log(real.length ? toMarkdown(aggregate(real)) : '(chưa có)');
+  for (const split of SPLITS) {
+    if (only !== null && split !== only) continue;
+    const real = results.filter((r) => r.split === split);
+    const clips = new Set(real.map((r) => r.clipId)).size;
+    console.log(
+      `## ${SPLIT_TITLE[split]}: ${clips} clip, ${real.length} lượt chấm\n`
+    );
+    if (!real.length) {
+      console.log('(chưa có)\n');
+      continue;
+    }
+    console.log(toMarkdown(aggregate(real)));
+    console.log(`\n${gateLine(accuracyGate(real))}\n`);
+  }
   console.log(
     `\n## Clip tổng hợp (${synth.length} lượt chấm, không đo độ chính xác thật)\n`
   );
   console.log(toMarkdown(aggregate(synth)));
   console.log('\n## Theo clip\n');
   console.log(
-    '| Clip | Chấm như | Loại | Rep nhãn | Rep đếm (hợp lệ) | Giữ nhãn | Giữ đo | Lỗi nhãn trúng/sót | Lỗi phát hiện đúng/ảo |'
+    '| Clip | Tập | Chấm như | Loại | Rep nhãn | Rep đếm (hợp lệ) | Giữ nhãn | Giữ đo | Lỗi nhãn trúng/sót | Lỗi phát hiện đúng/ảo |'
   );
-  console.log(`|${'---|'.repeat(9)}`);
+  console.log(`|${'---|'.repeat(10)}`);
   for (const r of results) {
     const s = (x: number | null) => (x === null ? '—' : String(x));
     const sec = (x: number | null) =>
       x === null ? '—' : `${(x / 1000).toFixed(1)} s`;
     console.log(
-      `| ${r.clipId} | ${r.exercise} | ${r.kind} | ${s(r.labelReps)} | ${r.mode === 'rep' ? `${r.predReps} (${r.predValidReps})` : '—'} | ${sec(r.labelHoldMs)} | ${sec(r.predHoldMs)} | ${r.faultHits}/${r.faultMisses} | ${r.faultTruePos}/${r.faultFalsePos} |`
+      `| ${r.clipId} | ${r.split ?? 'tổng hợp'} | ${r.exercise} | ${r.kind} | ${s(r.labelReps)} | ${r.mode === 'rep' ? `${r.predReps} (${r.predValidReps})` : '—'} | ${sec(r.labelHoldMs)} | ${sec(r.predHoldMs)} | ${r.faultHits}/${r.faultMisses} | ${r.faultTruePos}/${r.faultFalsePos} |`
     );
   }
 }

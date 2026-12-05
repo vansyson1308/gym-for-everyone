@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 import * as path from 'node:path';
 import {
+  accuracyGate,
   aggregate,
   evaluateAll,
+  gateLine,
   faultEpisodes,
   loadClips,
   loadDefs,
@@ -103,6 +105,7 @@ describe('evaluation on fixtures', () => {
   it('computes precision and recall from clip results', () => {
     const base: ClipResult = {
       clipId: 'x',
+      split: 'dev',
       exercise: 'e',
       kind: 'fault',
       synthetic: false,
@@ -126,5 +129,62 @@ describe('evaluation on fixtures', () => {
     expect(row!.faultRecall).toBeCloseTo(0.5);
     expect(row!.meanAbsTimingMs).toBe(100);
     expect(row!.meanAbsCountError).toBe(1);
+  });
+});
+
+describe('accuracyGate (M1-6)', () => {
+  const rep = (labelReps: number, predReps: number): ClipResult => ({
+    clipId: `c${labelReps}-${predReps}`,
+    split: 'holdout',
+    exercise: 'squat',
+    kind: labelReps === 0 ? 'negative' : 'positive',
+    synthetic: false,
+    mode: 'rep',
+    labelReps,
+    predReps,
+    predValidReps: predReps,
+    matchedReps: Math.min(labelReps, predReps),
+    falseReps: Math.max(0, predReps - labelReps),
+    missedReps: Math.max(0, labelReps - predReps),
+    timingErrorsMs: [],
+    labelHoldMs: null,
+    predHoldMs: null,
+    faultHits: 0,
+    faultMisses: 0,
+    faultTruePos: 0,
+    faultFalsePos: 0,
+  });
+  const hold = (label: number, pred: number): ClipResult => ({
+    ...rep(1, 1),
+    mode: 'hold',
+    labelReps: null,
+    labelHoldMs: label,
+    predHoldMs: pred,
+  });
+  const ten = Array.from({ length: 10 }, () => rep(10, 10));
+
+  it('passes when every threshold is met', () => {
+    const g = accuracyGate([...ten.slice(1), rep(10, 9), hold(30000, 29000)]);
+    expect(g).toMatchObject({
+      exactClips: 9,
+      repClips: 10,
+      labelReps: 100,
+      absCountError: 1,
+      negativeFalseReps: 0,
+      maxAbsHoldErrorMs: 1000,
+      pass: true,
+    });
+    expect(gateLine(g)).toMatch(/9\/10 = 90%.*1\/100 rep = 1\.0%.*ĐẠT/);
+  });
+
+  it('fails on too few exact clips, too much error, ghost reps or holds', () => {
+    expect(accuracyGate([...ten.slice(2), rep(10, 9), rep(10, 9)]).pass).toBe(
+      false
+    );
+    expect(accuracyGate([...ten.slice(1), rep(10, 3)]).pass).toBe(false);
+    expect(accuracyGate([...ten, rep(0, 1)]).pass).toBe(false);
+    expect(accuracyGate([...ten, hold(30000, 28000)]).pass).toBe(false);
+    expect(accuracyGate([]).pass).toBe(false);
+    expect(gateLine(accuracyGate([]))).toMatch(/CHƯA ĐẠT/);
   });
 });

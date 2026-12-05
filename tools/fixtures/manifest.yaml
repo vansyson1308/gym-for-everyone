@@ -14,6 +14,10 @@ model:
   sha256: 5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1
   license: Apache-2.0
 
+# Every entry names the `person` in the video (dataset session or uploader
+# when no subject id is published). The dev/holdout `split` is chosen per
+# person: one person never appears in both splits.
+
 videos:
   - id: squat-wmc-fitnessscape-a
     url: https://upload.wikimedia.org/wikipedia/commons/5/5c/Squat_-_exercise_demonstration_video.webm
@@ -21,10 +25,12 @@ videos:
     platform: wikimedia-commons
     license: CC BY 3.0
     author: FitnessScape
+    person: fitnessscape
     exercise: squat
     view: oblique
     trim: null
     sha256: 2440985661c3533a4ce78472b0f4577dbdf023aff3f8f9a225bbb5ff8071b1e9
+    split: dev
 
   - id: shoulder-press-wmc-fitnessscape-a
     url: https://upload.wikimedia.org/wikipedia/commons/6/69/Shoulder_press_-_exercise_demonstration_video.webm
@@ -32,10 +38,12 @@ videos:
     platform: wikimedia-commons
     license: CC BY 3.0
     author: FitnessScape
+    person: fitnessscape
     exercise: shoulder-press
     view: rear
     trim: null
     sha256: c0ffde36fca4e9702460ffe35ce2dea50f4c0a5ad9ef426d134466a45d0e3b7a
+    split: dev
 
   - id: situp-wmc-nesnad-a
     url: https://upload.wikimedia.org/wikipedia/commons/4/4c/Situps-tokyoarea-2018.webm
@@ -43,10 +51,12 @@ videos:
     platform: wikimedia-commons
     license: CC BY 4.0
     author: Nesnad
+    person: nesnad
     exercise: situp
     view: side
     trim: null
     sha256: fbdda4c8afea5a61b6858e42d70b7112e685f79bbaa6a9bac8cab5a0a558ca20
+    split: dev
 
   # Pending (R02): Wikimedia upload server answered HTTP 429 for these two;
   # licenses checked on the file pages, not downloaded yet, no fixture.
@@ -56,6 +66,7 @@ videos:
     platform: wikimedia-commons
     license: CC0
     author: Earthperp
+    person: earthperp
     exercise: _negative
     view: front
     trim: null
@@ -67,6 +78,7 @@ videos:
     platform: wikimedia-commons
     license: CC BY 3.0
     author: Paul Sandburg Fitness
+    person: sandburg
     exercise: _negative
     view: front
     trim: null
@@ -78,6 +90,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: squat
     view: front
     trim: [125.23, 148.43]
@@ -90,6 +103,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: squat
     view: front
     trim: [193.47, 213.33]
@@ -102,6 +116,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: squat
     view: front
     trim: [246.6, 265.5]
@@ -114,6 +129,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: pushup
     view: side
     trim: [318.07, 332.2]
@@ -126,6 +142,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: pushup
     view: side
     trim: [390.67, 416.0]
@@ -138,6 +155,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: pushup
     view: side
     trim: [456.03, 477.37]
@@ -150,6 +168,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: pushup
     view: side
     trim: [517.6, 540.13]
@@ -162,6 +181,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: lunge
     view: side
     trim: [875.93, 907.53]
@@ -174,6 +194,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: lunge
     view: side
     trim: [948.8, 977.87]
@@ -186,6 +207,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: lunge
     view: side
     trim: [1051.0, 1083.43]
@@ -198,6 +220,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: situp
     view: side
     trim: [1500.67, 1526.4]
@@ -210,6 +233,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: situp
     view: side
     trim: [1562.93, 1587.17]
@@ -222,6 +246,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: situp
     view: side
     trim: [1657.03, 1672.4]
@@ -234,6 +259,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: situp
     view: side
     trim: [1710.8, 1734.8]
@@ -246,6 +272,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: lateral-raise
     view: front
     trim: [2250.9, 2288.67]
@@ -258,6 +285,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: lateral-raise
     view: front
     trim: [2341.73, 2373.6]
@@ -270,6 +298,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: lateral-raise
     view: front
     trim: [2450.2, 2487.17]
@@ -282,6 +311,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: jumping-jack
     view: front
     trim: [2535.17, 2537.47]
@@ -295,6 +325,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: jumping-jack
     view: front
     trim: [2549.17, 2561.77]
@@ -308,6 +339,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: jumping-jack
     view: front
     trim: [2605.4, 2618.07]
@@ -321,6 +353,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: jumping-jack
     view: front
     trim: [2667.7, 2680.5]
@@ -334,6 +367,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: _negative
     view: side
     trim: [1390.2, 1410.2]
@@ -346,6 +380,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
     exercise: _negative
     view: side
     trim: [809.37, 829.37]
@@ -358,6 +393,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: squat
     view: front
     trim: [33.3, 50.83]
@@ -370,6 +406,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: squat
     view: front
     trim: [81.8, 99.0]
@@ -382,6 +419,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: squat
     view: front
     trim: [128.47, 145.27]
@@ -394,6 +432,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: pushup
     view: side
     trim: [180.17, 203.43]
@@ -406,6 +445,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: pushup
     view: side
     trim: [261.0, 291.5]
@@ -418,6 +458,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: pushup
     view: side
     trim: [396.5, 422.3]
@@ -430,6 +471,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: lunge
     view: side
     trim: [663.83, 698.97]
@@ -442,6 +484,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: lunge
     view: side
     trim: [723.7, 752.2]
@@ -454,6 +497,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: lunge
     view: side
     trim: [779.37, 806.17]
@@ -466,6 +510,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: situp
     view: side
     trim: [1054.17, 1081.93]
@@ -478,6 +523,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: situp
     view: side
     trim: [1114.27, 1141.83]
@@ -490,6 +536,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: situp
     view: side
     trim: [1161.47, 1189.1]
@@ -502,6 +549,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: lateral-raise
     view: front
     trim: [1737.3, 1752.5]
@@ -514,6 +562,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: _negative
     view: side
     trim: [334.0, 354.0]
@@ -526,6 +575,7 @@ videos:
     platform: zenodo
     license: CC BY 4.0
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
     exercise: _negative
     view: side
     trim: [1554.38, 1574.38]

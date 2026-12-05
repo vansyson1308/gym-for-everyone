@@ -1,5 +1,6 @@
 {
   "id": "squat-wmc-fitnessscape-a",
+  "split": "dev",
   "evaluate": [
     {
       "exercise": "squat",
