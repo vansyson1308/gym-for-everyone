@@ -56,25 +56,35 @@ của repo) hay nguồn không rõ license.
 | squat-wmc-fitnessscape-a | https://commons.wikimedia.org/wiki/File:Squat_-_exercise_demonstration_video.webm | Wikimedia Commons | CC BY 3.0 | FitnessScape | cả clip (7,1 s) | `2440985661c3533a4ce78472b0f4577dbdf023aff3f8f9a225bbb5ff8071b1e9` | `fixtures/squat/` (R02) |
 | shoulder-press-wmc-fitnessscape-a | https://commons.wikimedia.org/wiki/File:Shoulder_press_-_exercise_demonstration_video.webm | Wikimedia Commons | CC BY 3.0 | FitnessScape | cả clip (6,9 s) | `c0ffde36fca4e9702460ffe35ce2dea50f4c0a5ad9ef426d134466a45d0e3b7a` | `fixtures/shoulder-press/` (R02) |
 | situp-wmc-nesnad-a | https://commons.wikimedia.org/wiki/File:Situps-tokyoarea-2018.webm | Wikimedia Commons | CC BY 4.0 | Nesnad | cả clip (9.8 s) | `fbdda4c8afea5a61b6858e42d70b7112e685f79bbaa6a9bac8cab5a0a558ca20` | `fixtures/situp/` (R02) |
-| pushup-mixkit-50763 | https://mixkit.co/free-stock-video/a-black-man-doing-pushups-on-a-yoga-mat-50763/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (10.3 s) | `987840d53f9f9d99979e4f7afecc0dd83e6799dcb14ba80d3f9bbb9aded3db30` | `fixtures/pushup/` (R02) |
-| pushup-mixkit-50761 | https://mixkit.co/free-stock-video/a-young-black-man-does-push-ups-on-the-balcony-50761/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (11.6 s) | `8f0113f7fce2ef7fe76634a6dd9f492ad93cf121670e0029f5a711b871a16503` | `fixtures/pushup/` (R02) |
-| pushup-mixkit-50762 | https://mixkit.co/free-stock-video/a-young-man-doing-a-pushup-routine-on-the-balcony-50762/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (13.1 s) | `d6bd1a2685ecb281b25b81f2d4a4a0c4561feff0069b69d730f38ecf38ec529d` | `fixtures/pushup/` (R02) |
-| squat-mixkit-52116 | https://mixkit.co/free-stock-video/a-young-toned-woman-wearing-snugly-sportsware-doing-squats-at-52116/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (5.5 s) | `d773630f8184b7977de9efc17b3d655e94626e2ef741f08e88b8402b8d559e30` | `fixtures/squat/` (R02) |
-| squat-mixkit-52106 | https://mixkit.co/free-stock-video/a-young-woman-wearing-a-black-sportswear-outfit-performs-squats-52106/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (12.2 s) | `6374eb89ef36cf1a09bca688d03278774f220cf9ef3a08ee8a94a97fc23d42a1` | `fixtures/squat/` (R02) |
-| squat-mixkit-752 | https://mixkit.co/free-stock-video/woman-doing-squats-752/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (14.5 s) | `9f67faf1f7c7fec76f9461723b49c71bd7b4d5b5dade6c4c0e8c927cc089e477` | `fixtures/squat/` (R02) |
-| lunge-mixkit-52112 | https://mixkit.co/free-stock-video/a-young-woman-clad-in-snugly-black-sportswear-doing-lunges-52112/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (7.7 s) | `fc3a7e6b1516bbd9aa3c96ef60a8ad969e5aba850fa80881ca2551446b906298` | `fixtures/lunge/` (R02) |
-| neg-mixkit-52101 | https://mixkit.co/free-stock-video/muscular-man-doing-lunges-at-gym-52101/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (22.8 s) | `c5f4bf34a8ca92b42d9b36c04de50be36543fab2dbb53b941bf2026a8bd40027` | `fixtures/_negative/` (R02) |
-| situp-mixkit-4591 | https://mixkit.co/free-stock-video/girl-doing-sit-ups-lying-on-the-floor-4591/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (12.4 s) | `d8adfc02e31aa642c9939656abe91cb2ee9fa3e31e3aeeba48ef88c7134271b1` | `fixtures/situp/` (R02) |
-| shoulder-press-mixkit-42899 | https://mixkit.co/free-stock-video/woman-exercising-with-small-dumbbells-42899/ | Mixkit | Mixkit Stock Video Free License | Mixkit | cả clip (11.5 s) | `197e65e2f865d01bc80043fb17e3a807c30271a25dcd74eefd252b169a7217b6` | `fixtures/shoulder-press/` (R02) |
 
 Ghi chú R02:
 
-- Mixkit có hai loại license. Chỉ dùng clip ghi "Mixkit Stock Video Free License" trên trang của clip (cho phép thương
-  mại, chỉnh sửa, phân phối; không bắt buộc ghi công). Bỏ qua mọi clip "Mixkit Restricted License" (chỉ dự án cá nhân).
-  Trang Mixkit không ghi tên tác giả, nên cột tác giả ghi "Mixkit".
-- Các clip đã tải, xem và loại vì không dùng được (không trích, không commit): Mixkit 52082 (squat, cận cảnh nửa trên,
-  không thấy chân), 5048 (push-up, cận cảnh đầu), 52098 (lunge, góc thấp, không thấy bàn chân), 5355 (sit-up, cận
-  mặt). Pexels và Pixabay trả 403 từ môi trường cloud (BLOCKED, xem round log R02).
+- License các clip Commons ở trên kiểm qua `extmetadata` của trang file.
+- Pexels và Pixabay trả 403 từ môi trường cloud ở R02; từ QC-R02 hai nguồn này bị cấm (kho stock, luật 3).
+
+### Đã gỡ (QC-R02)
+
+Lý do: Mixkit buộc người dùng tuân theo Acceptable Use Policy của Envato. Chính sách này cấm dùng tài sản để huấn
+luyện, phát triển hoặc cải thiện mô hình AI hay thuật toán machine learning, kể cả gián tiếp. Trích landmark rồi tinh
+chỉnh bộ đếm rep có rủi ro rơi vào điều cấm này.
+
+Ở R03 đã xoá toàn bộ 10 fixture gốc Mixkit (landmarks + nhãn) và các mục tương ứng trong `tools/fixtures/manifest.yaml`.
+Repo không còn dữ liệu nào trích từ Mixkit. PR #3 sẽ được squash merge để lịch sử `main` không chứa dữ liệu này.
+
+| id | URL | License (lúc dùng) | Đoạn dùng | Trạng thái |
+|---|---|---|---|---|
+| pushup-mixkit-50763 | https://mixkit.co/free-stock-video/a-black-man-doing-pushups-on-a-yoga-mat-50763/ | Mixkit Stock Video Free License | cả clip (10.3 s) | `fixtures/pushup/` (R02) → đã xoá ở R03 |
+| pushup-mixkit-50761 | https://mixkit.co/free-stock-video/a-young-black-man-does-push-ups-on-the-balcony-50761/ | Mixkit Stock Video Free License | cả clip (11.6 s) | `fixtures/pushup/` (R02) → đã xoá ở R03 |
+| pushup-mixkit-50762 | https://mixkit.co/free-stock-video/a-young-man-doing-a-pushup-routine-on-the-balcony-50762/ | Mixkit Stock Video Free License | cả clip (13.1 s) | `fixtures/pushup/` (R02) → đã xoá ở R03 |
+| squat-mixkit-52116 | https://mixkit.co/free-stock-video/a-young-toned-woman-wearing-snugly-sportsware-doing-squats-at-52116/ | Mixkit Stock Video Free License | cả clip (5.5 s) | `fixtures/squat/` (R02) → đã xoá ở R03 |
+| squat-mixkit-52106 | https://mixkit.co/free-stock-video/a-young-woman-wearing-a-black-sportswear-outfit-performs-squats-52106/ | Mixkit Stock Video Free License | cả clip (12.2 s) | `fixtures/squat/` (R02) → đã xoá ở R03 |
+| squat-mixkit-752 | https://mixkit.co/free-stock-video/woman-doing-squats-752/ | Mixkit Stock Video Free License | cả clip (14.5 s) | `fixtures/squat/` (R02) → đã xoá ở R03 |
+| lunge-mixkit-52112 | https://mixkit.co/free-stock-video/a-young-woman-clad-in-snugly-black-sportswear-doing-lunges-52112/ | Mixkit Stock Video Free License | cả clip (7.7 s) | `fixtures/lunge/` (R02) → đã xoá ở R03 |
+| neg-mixkit-52101 | https://mixkit.co/free-stock-video/muscular-man-doing-lunges-at-gym-52101/ | Mixkit Stock Video Free License | cả clip (22.8 s) | `fixtures/_negative/` (R02) → đã xoá ở R03 |
+| situp-mixkit-4591 | https://mixkit.co/free-stock-video/girl-doing-sit-ups-lying-on-the-floor-4591/ | Mixkit Stock Video Free License | cả clip (12.4 s) | `fixtures/situp/` (R02) → đã xoá ở R03 |
+| shoulder-press-mixkit-42899 | https://mixkit.co/free-stock-video/woman-exercising-with-small-dumbbells-42899/ | Mixkit Stock Video Free License | cả clip (11.5 s) | `fixtures/shoulder-press/` (R02) → đã xoá ở R03 |
+
+Bốn clip Mixkit đã tải, xem và loại ở R02 (52082, 5048, 52098, 5355) chưa từng được trích hay commit.
 
 ### Ghi chú MM-Fit và Mendeley (PM, 05/12/2026)
 

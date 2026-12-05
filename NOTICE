@@ -16,8 +16,7 @@ This project is a fork of and includes code from:
   converted to content/exercises/*.json (round R02).
 
 Fixture landmark data in fixtures/ is derived from videos licensed CC BY 3.0 /
-CC BY 4.0 on Wikimedia Commons and under the Mixkit Stock Video Free License
-(sources, authors and links in each file's meta.source and in
+CC BY 4.0 on Wikimedia Commons (sources, authors and links in each file's meta.source and in
 docs/ASSET_LICENSES.md). No video or image is included.
 
 Pose fixtures derived from the MM-Fit dataset (D. Strömbäck, S. Huang, V. Radu,

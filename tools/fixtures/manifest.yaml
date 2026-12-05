@@ -2,9 +2,10 @@
 # into .cache/videos/ (gitignored), landmarks are extracted, then deleted.
 # Every entry is also registered in docs/ASSET_LICENSES.md.
 #
-# Allowed sources (CLAUDE.md rule 3): Pexels, Pixabay, Mixkit, Wikimedia Commons
-# CC0/CC-BY (not BY-SA), YouTube marked CC-BY. The license is checked on the
-# file's own page before download (`license_page`).
+# Allowed sources (CLAUDE.md rule 3, revised in QC-R02): self-recorded with
+# consent, CC0, CC BY (not BY-SA), verified public domain. No stock video sites
+# (Mixkit/Envato, Pexels, Pixabay, ...). The license is checked on the file's
+# own page before download (`license_page`).
 
 model:
   # Pinned model version ("/1/", not "/latest/") and its sha256.
@@ -71,120 +72,6 @@ videos:
     trim: null
     sha256: null
 
-  - id: pushup-mixkit-50763
-    url: https://assets.mixkit.co/videos/50763/50763-720.mp4
-    license_page: https://mixkit.co/free-stock-video/a-black-man-doing-pushups-on-a-yoga-mat-50763/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: pushup
-    view: front
-    trim: null
-    sha256: 987840d53f9f9d99979e4f7afecc0dd83e6799dcb14ba80d3f9bbb9aded3db30
-
-  - id: pushup-mixkit-50761
-    url: https://assets.mixkit.co/videos/50761/50761-720.mp4
-    license_page: https://mixkit.co/free-stock-video/a-young-black-man-does-push-ups-on-the-balcony-50761/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: pushup
-    view: front
-    trim: null
-    sha256: 8f0113f7fce2ef7fe76634a6dd9f492ad93cf121670e0029f5a711b871a16503
-
-  - id: pushup-mixkit-50762
-    url: https://assets.mixkit.co/videos/50762/50762-720.mp4
-    license_page: https://mixkit.co/free-stock-video/a-young-man-doing-a-pushup-routine-on-the-balcony-50762/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: pushup
-    view: side
-    trim: null
-    sha256: d6bd1a2685ecb281b25b81f2d4a4a0c4561feff0069b69d730f38ecf38ec529d
-
-  - id: squat-mixkit-52116
-    url: https://assets.mixkit.co/videos/52116/52116-720.mp4
-    license_page: https://mixkit.co/free-stock-video/a-young-toned-woman-wearing-snugly-sportsware-doing-squats-at-52116/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: squat
-    view: oblique
-    trim: null
-    sha256: d773630f8184b7977de9efc17b3d655e94626e2ef741f08e88b8402b8d559e30
-
-  - id: squat-mixkit-52106
-    url: https://assets.mixkit.co/videos/52106/52106-720.mp4
-    license_page: https://mixkit.co/free-stock-video/a-young-woman-wearing-a-black-sportswear-outfit-performs-squats-52106/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: squat
-    view: front
-    trim: null
-    sha256: 6374eb89ef36cf1a09bca688d03278774f220cf9ef3a08ee8a94a97fc23d42a1
-
-  - id: squat-mixkit-752
-    url: https://assets.mixkit.co/videos/752/752-720.mp4
-    license_page: https://mixkit.co/free-stock-video/woman-doing-squats-752/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: squat
-    view: front
-    trim: null
-    sha256: 9f67faf1f7c7fec76f9461723b49c71bd7b4d5b5dade6c4c0e8c927cc089e477
-
-  - id: lunge-mixkit-52112
-    url: https://assets.mixkit.co/videos/52112/52112-720.mp4
-    license_page: https://mixkit.co/free-stock-video/a-young-woman-clad-in-snugly-black-sportswear-doing-lunges-52112/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: lunge
-    view: side
-    trim: null
-    sha256: fc3a7e6b1516bbd9aa3c96ef60a8ad969e5aba850fa80881ca2551446b906298
-
-  - id: neg-mixkit-52101
-    url: https://assets.mixkit.co/videos/52101/52101-720.mp4
-    license_page: https://mixkit.co/free-stock-video/muscular-man-doing-lunges-at-gym-52101/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: _negative
-    view: side
-    trim: null
-    sha256: c5f4bf34a8ca92b42d9b36c04de50be36543fab2dbb53b941bf2026a8bd40027
-
-  - id: situp-mixkit-4591
-    url: https://assets.mixkit.co/videos/4591/4591-720.mp4
-    license_page: https://mixkit.co/free-stock-video/girl-doing-sit-ups-lying-on-the-floor-4591/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: situp
-    view: side
-    trim: null
-    sha256: d8adfc02e31aa642c9939656abe91cb2ee9fa3e31e3aeeba48ef88c7134271b1
-
-  - id: shoulder-press-mixkit-42899
-    url: https://assets.mixkit.co/videos/42899/42899-720.mp4
-    license_page: https://mixkit.co/free-stock-video/woman-exercising-with-small-dumbbells-42899/
-    platform: mixkit
-    license: Mixkit Stock Video Free License
-    author: Mixkit
-    exercise: shoulder-press
-    view: front
-    trim: null
-    sha256: 197e65e2f865d01bc80043fb17e3a807c30271a25dcd74eefd252b169a7217b6
-
-  # MM-Fit (CC BY 4.0) — imported by PM (QC-R02 follow-up, 05/12/2026).
-  # Source: full-session RGB videos on Zenodo (doi:10.5281/zenodo.7672767); rep counts per set come from the
-  # dataset's own labels (mm-fit.zip, <w>_labels.csv: start frame, end frame, reps, exercise @ 30 fps).
-  # split: w16 = dev, w19 = holdout (different sessions). Side view for push-up / lunge / sit-up, near-front for squat.
   - id: squat-mmfit-w16-s1
     url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
     license_page: https://zenodo.org/records/7672767
