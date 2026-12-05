@@ -87,6 +87,7 @@ export const en: Messages = {
     'Phone at waist height, about {{distance}} m away',
   'camera.validReps': 'Good reps',
   'camera.partialReps': 'Partial range reps',
+  'camera.partialLive': 'Partial range: {{count}}',
   'camera.rejectedReps': 'Rejected reps (unsafe form)',
   'camera.avgRom': 'Average range of motion',
   'camera.percent': '{{value}}%',

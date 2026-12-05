@@ -47,6 +47,8 @@ type ActiveView = {
   posture: EngineSnapshot['posture'];
   phase: string | null;
   reps: number;
+  /** Counted reps short of the target range (counter v2, ADR-0004). */
+  partial: number;
   heldSec: number;
   message: DemoMessage | null;
   framingHint: MessageKey | null;
@@ -56,6 +58,7 @@ const EMPTY_VIEW: ActiveView = {
   posture: 'unknown',
   phase: null,
   reps: 0,
+  partial: 0,
   heldSec: 0,
   message: null,
   framingHint: 'framing.noPerson',
@@ -165,6 +168,7 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
       posture: snap.posture,
       phase: snap.phase,
       reps: snap.reps.total,
+      partial: snap.reps.partial,
       heldSec: Math.floor(snap.hold.heldMs / 1000),
       message: state.message,
       framingHint,
@@ -348,6 +352,11 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
               <Text style={styles.repLabel}>
                 {isHold ? t('camera.holdLabel') : t('camera.reps')}
               </Text>
+              {!isHold && (
+                <Text style={styles.partialLabel}>
+                  {t('camera.partialLive', { count: view.partial })}
+                </Text>
+              )}
             </View>
 
             {view.phase !== null && PHASE_KEYS[view.phase] && (

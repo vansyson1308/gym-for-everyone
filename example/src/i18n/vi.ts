@@ -85,6 +85,7 @@ export const vi = {
   'camera.setupHeight.waist': 'Máy ngang hông, cách khoảng {{distance}} m',
   'camera.validReps': 'Rep đạt',
   'camera.partialReps': 'Rep thiếu biên độ',
+  'camera.partialLive': 'Rep thiếu biên độ: {{count}}',
   'camera.rejectedReps': 'Rep bị loại (lỗi nguy hiểm)',
   'camera.avgRom': 'Biên độ trung bình',
   'camera.percent': '{{value}}%',

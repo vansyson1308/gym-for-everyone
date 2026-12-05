@@ -34,7 +34,8 @@ describe('DemoSession', () => {
 
   it('shows the Vietnamese cue of a form fault, then clears it', () => {
     const s = new DemoSession(findExercise('squat')!, CUES, 'vi');
-    const states = drive(s, squatFrames({ reps: 1, bottomTorso: 65 }));
+    // Counter v2 confirms a set with its second rep (ADR-0004): two reps.
+    const states = drive(s, squatFrames({ reps: 2, bottomTorso: 65 }));
     const shown = states.find((st) => st.message?.kind === 'cue');
     expect(shown?.message).toMatchObject({
       kind: 'cue',
@@ -100,7 +101,8 @@ describe('DemoSession', () => {
   });
 
   it('asks to move the phone when the camera view is wrong', () => {
-    const s = new DemoSession(findExercise('squat')!, CUES);
+    // Lunge needs a side view (squat also accepts front since ADR-0004).
+    const s = new DemoSession(findExercise('lunge')!, CUES);
     const front = renderSequence(
       () => frontBody({ hip: { x: 0.28, y: 0.5 } }),
       3000,

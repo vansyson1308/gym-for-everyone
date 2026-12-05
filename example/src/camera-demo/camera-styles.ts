@@ -102,6 +102,12 @@ export const styles = StyleSheet.create({
     color: '#aaa',
     letterSpacing: 4,
   },
+  partialLabel: {
+    fontSize: 13,
+    fontFamily: 'System',
+    color: '#f5c542',
+    marginTop: 2,
+  },
 
   // Phase Indicator
   phaseContainer: {
