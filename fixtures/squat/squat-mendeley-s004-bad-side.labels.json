@@ -1,0 +1,22 @@
+{
+  "id": "squat-mendeley-s004-bad-side",
+  "split": "dev",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "fault",
+      "reps": 12,
+      "faults": [
+        {
+          "ruleId": "squat.torsoLean",
+          "fromMs": 1800,
+          "toMs": 31200
+        }
+      ],
+      "faultsComplete": true
+    }
+  ],
+  "method": "By eye on the original video frames (temporary, deleted): a slit-scan contact sheet (one 5-px pixel column per frame through the hips for squats or the shoulders for push-ups, 60-120 px per second, 1 s ticks; the fixture was used only to place the column) to count the cycles, checked against frame strips of the person's region (every 0.25-0.5 s) at the clip start, the clip end and any unclear stretch. Counting rule: a rep is one full cycle of the definition's repSequence (up-down-up) that starts inside the clip; partial cycles cut by the clip start or end are not counted (R04 precision: the first cycle counts when the first frame is still at the start position, within about the top quarter of the range; the last counts when the person is back there in the last frames). Form judged on enlarged frames at the bottom of several reps, compared with the same person's clip of the other label. The dataset's clip-level good/bad label was the starting point; the fault id and interval are the builder's. R04 cross-check: the cycle count was compared with a second engine-independent signal, the height of the shirt-colour pixel centroid per video frame (no landmarks). Clip notes: Starts at the bottom (not counted). Torso folds far forward with the head down towards the knees at every bottom, much more than in the good clip.",
+  "labeledBy": "builder (R04)",
+  "reviewed": false
+}
