@@ -1,0 +1,96 @@
+/**
+ * The "latest result" mailbox between the detector worklet and the JS thread
+ * (docs/adr/0005-device-lab.md, MT-1). The worklet writes the newest
+ * detection as JSON into a string synchronizable; JS reads it once per
+ * display frame. Pure functions, tested on Node.
+ */
+import type {
+  NativeLandmark,
+  NativePose,
+} from 'react-native-nitro-pose-exercises';
+
+/** What the JS thread receives for each processed frame. */
+export type DetectionResult = {
+  /** Increases with every detection; JS skips a result it has seen. */
+  seq: number;
+  pose: NativePose | null;
+  /** Date.now() when the frame reached the frame processor. */
+  tFrame: number;
+  /** Date.now() when the detector returned. */
+  tDetected: number;
+  /** Detector runs since mount (for detection fps). */
+  detections: number;
+  /** Frames that reached the frame processor since mount. */
+  frames: number;
+  /** Frames dropped because the detector was still busy, since mount. */
+  dropped: number;
+  /** Analysis frame format, e.g. "640x480 yuv-420-8-bit-full". */
+  format: string;
+};
+
+const num = (v: unknown, name: string): number => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) {
+    throw new Error(`mailbox: ${name} is not a number`);
+  }
+  return v;
+};
+
+function parsePose(v: unknown): NativePose | null {
+  if (v === null || v === undefined) return null;
+  const p = v as Record<string, unknown>;
+  if (!Array.isArray(p.landmarks)) {
+    throw new Error('mailbox: pose.landmarks is not an array');
+  }
+  return {
+    landmarks: p.landmarks.map((l: unknown, i: number) => {
+      const lm = (l ?? {}) as Record<string, unknown>;
+      return {
+        x: num(lm.x, `landmark ${i}.x`),
+        y: num(lm.y, `landmark ${i}.y`),
+        z: num(lm.z, `landmark ${i}.z`),
+        v: num(lm.v, `landmark ${i}.v`),
+      };
+    }),
+    width: num(p.width, 'pose.width'),
+    height: num(p.height, 'pose.height'),
+    mirrored: p.mirrored === true,
+    inferenceMs: num(p.inferenceMs, 'pose.inferenceMs'),
+  };
+}
+
+/** Parses what the worklet wrote; throws on anything malformed. */
+export function parseMailbox(raw: string): DetectionResult {
+  const o = JSON.parse(raw) as Record<string, unknown>;
+  return {
+    seq: num(o.seq, 'seq'),
+    pose: parsePose(o.pose),
+    tFrame: num(o.tFrame, 'tFrame'),
+    tDetected: num(o.tDetected, 'tDetected'),
+    detections: num(o.detections, 'detections'),
+    frames: num(o.frames, 'frames'),
+    dropped: num(o.dropped, 'dropped'),
+    format: typeof o.format === 'string' ? o.format : '',
+  };
+}
+
+/**
+ * Drawing only: light visibility-weighted smoothing of the skeleton. The TS
+ * core applies its own One Euro filter to the raw landmarks.
+ */
+export function smoothForDrawing(
+  prev: NativeLandmark[] | null,
+  pose: NativePose | null
+): NativeLandmark[] | null {
+  if (!pose) return null;
+  return pose.landmarks.map((lm, i) => {
+    const p = prev?.[i];
+    if (!p || p.v === 0) return lm;
+    const a = Math.max(0.3, Math.min(0.8, lm.v));
+    return {
+      x: p.x + (lm.x - p.x) * a,
+      y: p.y + (lm.y - p.y) * a,
+      z: lm.z,
+      v: lm.v,
+    };
+  });
+}

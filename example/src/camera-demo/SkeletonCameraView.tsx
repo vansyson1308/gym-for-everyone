@@ -1,11 +1,20 @@
 /**
- * Camera + skeleton overlay. Threading (docs/adr/0003-ts-core-on-js-thread.md):
+ * Camera + skeleton overlay. Threading (docs/adr/0003-ts-core-on-js-thread.md,
+ * docs/adr/0005-device-lab.md):
  *
  *   camera frame ─▶ frame processor worklet ─▶ async runner: native detector
  *        │                                        │
- *        │ (busy → frame dropped, camera fps       ├─▶ shared value → Skia skeleton
- *        │  is never blocked)                      └─▶ JS thread (≤ 30 Hz, one in
- *                                                       flight): TS core engine
+ *        │ (busy → frame dropped, camera fps       └─▶ "latest result" mailbox
+ *        │  is never blocked)                          (string synchronizable)
+ *                                                          │
+ *   JS thread, once per display frame: read the mailbox ◀──┘
+ *        ├─▶ TS core engine (newest result only, nothing queues up)
+ *        └─▶ shared value → Skia skeleton
+ *
+ * The async-runner runtime only writes plain strings and numbers into
+ * synchronizables. R05 device-smoke showed that calling back into JS from that
+ * runtime (scheduleOnRN) failed on every frame with "TypeError: Object is not
+ * a function", so no result ever reached the TS core.
  *
  * Frames stay in memory on the device; only landmark numbers leave the worklet.
  */
@@ -21,29 +30,18 @@ import {
 } from 'react-native-vision-camera';
 import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
-import { createSynchronizable, scheduleOnRN } from 'react-native-worklets';
+import { createSynchronizable } from 'react-native-worklets';
 import {
   nitroPoseExercises,
   type NativeLandmark,
-  type NativePose,
 } from 'react-native-nitro-pose-exercises';
+import {
+  parseMailbox,
+  smoothForDrawing,
+  type DetectionResult,
+} from './mailbox';
 
-/** What the JS thread receives for each processed frame. */
-export type DetectionResult = {
-  pose: NativePose | null;
-  /** Date.now() when the frame reached the frame processor. */
-  tFrame: number;
-  /** Date.now() when the detector returned. */
-  tDetected: number;
-  /** Detector runs since mount (for detection fps). */
-  detections: number;
-  /** Frames that reached the frame processor since mount. */
-  frames: number;
-  /** Frames dropped because the detector was still busy, since mount. */
-  dropped: number;
-  /** Analysis frame format, e.g. "480x640 yuv-420-8-bit-video". */
-  format: string;
-};
+export type { DetectionResult };
 
 /**
  * Analysis frames for pose detection (docs/adr/0005-device-lab.md, MT-1).
@@ -56,8 +54,8 @@ export const ANALYSIS_RESOLUTION = CommonResolutions.VGA_4_3;
 export const CAMERA_FPS = 30;
 
 /**
- * At most one result in flight to JS, and no more often than this. While JS
- * is busy, results are not queued: the newest one is sent once JS is free.
+ * The mailbox is written at most this often. JS reads only the newest result:
+ * while JS is busy, older results are overwritten, never queued.
  */
 const MIN_JS_INTERVAL_MS = 33;
 
@@ -128,7 +126,8 @@ export function SkeletonCameraView({
   // exactly that; VisionCamera's own AsyncRunner uses one for "busy".
   const sync = useMemo(
     () => ({
-      jsBusy: createSynchronizable(false),
+      /** JSON of the newest DetectionResult (with seq), '' before the first. */
+      latest: createSynchronizable(''),
       lastSent: createSynchronizable(0),
       frames: createSynchronizable(0),
       dropped: createSynchronizable(0),
@@ -164,16 +163,38 @@ export function SkeletonCameraView({
   const handlerRef = useRef(onDetection);
   handlerRef.current = onDetection;
 
+  // JS side of the mailbox: once per display frame, take the newest result.
   const deliver = useCallback(
-    (result: DetectionResult) => {
-      try {
-        handlerRef.current(result);
-      } finally {
-        sync.jsBusy.setBlocking(false);
-      }
+    (raw: string) => {
+      const result = parseMailbox(raw);
+      landmarksShared.value = smoothForDrawing(
+        landmarksShared.value,
+        result.pose
+      );
+      handlerRef.current(result);
     },
-    [sync]
+    [landmarksShared]
   );
+
+  useEffect(() => {
+    if (!isActive) return;
+    let lastRaw = '';
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const raw = sync.latest.getDirty();
+      if (raw === '' || raw === lastRaw) return;
+      lastRaw = raw;
+      try {
+        deliver(raw);
+      } catch (e) {
+        sync.errors.setBlocking(sync.errors.getDirty() + 1);
+        sync.lastError.setBlocking(`deliver: ${String(e)}`.slice(0, 300));
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [isActive, sync, deliver]);
 
   const frameOutput = useFrameOutput({
     targetResolution: ANALYSIS_RESOLUTION,
@@ -182,7 +203,7 @@ export function SkeletonCameraView({
     onFrame(frame) {
       'worklet';
       const tFrame = Date.now();
-      sync.frames.setBlocking((n) => n + 1);
+      sync.frames.setBlocking(sync.frames.getDirty() + 1);
       if (sync.format.getDirty() === '') {
         sync.format.setBlocking(
           `${frame.width}x${frame.height} ${frame.pixelFormat}`
@@ -192,58 +213,37 @@ export function SkeletonCameraView({
       try {
         accepted = asyncRunner.runAsync(() => {
           'worklet';
+          let stage = 'detect';
           try {
             const pose =
               Platform.OS === 'ios'
                 ? nitroPoseExercises.detectPoseIOS(frame)
                 : nitroPoseExercises.detectPoseAndroid(frame);
             const tDetected = Date.now();
-            sync.detections.setBlocking((n) => n + 1);
+            stage = 'count';
+            const detections = sync.detections.getDirty() + 1;
+            sync.detections.setBlocking(detections);
 
-            // JS first, drawing second: a drawing failure must never stop
-            // results from reaching the TS core.
-            if (
-              !sync.jsBusy.getBlocking() &&
-              tFrame - sync.lastSent.getDirty() >= MIN_JS_INTERVAL_MS
-            ) {
-              sync.jsBusy.setBlocking(true);
+            if (tFrame - sync.lastSent.getDirty() >= MIN_JS_INTERVAL_MS) {
+              stage = 'mailbox';
               sync.lastSent.setBlocking(tFrame);
-              scheduleOnRN(deliver, {
-                pose: pose ?? null,
-                tFrame,
-                tDetected,
-                detections: sync.detections.getDirty(),
-                frames: sync.frames.getDirty(),
-                dropped: sync.dropped.getDirty(),
-                format: sync.format.getDirty(),
-              });
-            }
-
-            // Drawing only: light visibility-weighted smoothing. The TS core
-            // applies its own One Euro filter to the raw landmarks.
-            if (!pose) {
-              landmarksShared.value = null;
-            } else {
-              const prev = landmarksShared.value;
-              landmarksShared.value = pose.landmarks.map((lm, i) => {
-                const p = prev?.[i];
-                if (!p || p.v === 0) return lm;
-                const a = Math.max(0.3, Math.min(0.8, lm.v));
-                return {
-                  x: p.x + (lm.x - p.x) * a,
-                  y: p.y + (lm.y - p.y) * a,
-                  z: lm.z,
-                  v: lm.v,
-                };
-              });
+              sync.latest.setBlocking(
+                JSON.stringify({
+                  seq: detections,
+                  pose: pose ?? null,
+                  tFrame,
+                  tDetected,
+                  detections,
+                  frames: sync.frames.getDirty(),
+                  dropped: sync.dropped.getDirty(),
+                  format: sync.format.getDirty(),
+                })
+              );
             }
           } catch (e) {
             // Never crash the worklet runtime, but never hide the error.
-            sync.errors.setBlocking((n) => n + 1);
-            sync.lastError.setBlocking(`detect: ${String(e)}`.slice(0, 300));
-            if (sync.jsBusy.getDirty() && sync.lastSent.getDirty() === tFrame) {
-              sync.jsBusy.setBlocking(false);
-            }
+            sync.errors.setBlocking(sync.errors.getDirty() + 1);
+            sync.lastError.setBlocking(`${stage}: ${String(e)}`.slice(0, 300));
           } finally {
             frame.dispose();
           }
@@ -251,11 +251,11 @@ export function SkeletonCameraView({
       } catch (e) {
         // runAsync itself can throw; the frame must still be released or the
         // camera runs out of buffers.
-        sync.errors.setBlocking((n) => n + 1);
+        sync.errors.setBlocking(sync.errors.getDirty() + 1);
         sync.lastError.setBlocking(`runAsync: ${String(e)}`.slice(0, 300));
       }
       if (!accepted) {
-        sync.dropped.setBlocking((n) => n + 1);
+        sync.dropped.setBlocking(sync.dropped.getDirty() + 1);
         frame.dispose();
       }
     },
