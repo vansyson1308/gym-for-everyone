@@ -28,7 +28,7 @@ function readManifest(): ManifestEntry[] {
   );
   const videos = text.slice(text.indexOf('\nvideos:'));
   return videos
-    .split(/\n  - id: /)
+    .split(/\n {2}- id: /)
     .slice(1)
     .map((block) => {
       const field = (k: string) =>
