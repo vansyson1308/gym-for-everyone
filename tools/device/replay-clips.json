@@ -1,0 +1,9 @@
+{
+  "//": "Clips for device-replay (MT-3). Mendeley Multi-View Fitness (CC BY 4.0, registered in docs/ASSET_LICENSES.md), dev split, side view, labelled. Two where the MediaPipe-landmark engine counts the label exactly and two where it is off by one. Downloaded at run time, cached by sha256, never committed.",
+  "clips": [
+    "squat-mendeley-s016-good-side",
+    "squat-mendeley-s004-good-side",
+    "pushup-mendeley-s002-good-side",
+    "pushup-mendeley-s004-good-side"
+  ]
+}

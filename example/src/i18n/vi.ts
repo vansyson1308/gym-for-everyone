@@ -35,6 +35,12 @@ export const vi = {
     'Mã nguồn mở theo giấy phép MIT. Dựa trên thư viện react-native-nitro-pose-exercises của Gautham495 (MIT).',
   'settings.languageNote':
     'Lựa chọn ngôn ngữ chưa được lưu lại khi tắt app (sẽ có ở bản sau).',
+  'settings.diagnostics': 'Nhật ký chẩn đoán',
+  'settings.diagnosticsBody':
+    'App ghi nhật ký kỹ thuật ngay trên máy (loại máy, phiên bản Android, cấu hình camera, tốc độ xử lý, lỗi). Không có ảnh, không có hình từ camera. Nhật ký không tự gửi đi đâu; chỉ khi bạn bấm nút dưới đây và tự chọn nơi gửi.',
+  'settings.shareLog': 'Chia sẻ nhật ký',
+  'settings.shareLogFailed': 'Không mở được bảng chia sẻ trên máy này.',
+  'settings.shareLogSubject': 'Nhật ký Gym for Everyone',
 
   'language.vi': 'Tiếng Việt',
   'language.en': 'English',

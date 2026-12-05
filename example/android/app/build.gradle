@@ -85,6 +85,16 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "0.1.0"
+
+        // Device-lab test build (docs/adr/0005-device-lab.md): replay mode via
+        // an intent extra. Off unless built with -PgfeTestBuild=true, so the
+        // APK for users never reacts to replay extras.
+        def gfeTestBuild = (project.findProperty("gfeTestBuild") ?: "false").toString().toBoolean()
+        buildConfigField "boolean", "GFE_TEST_BUILD", gfeTestBuild.toString()
+        manifestPlaceholders = [gfeTestBuild: gfeTestBuild.toString()]
+    }
+    buildFeatures {
+        buildConfig true
     }
     signingConfigs {
         debug {

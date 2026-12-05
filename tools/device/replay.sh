@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# device-replay (MT-3, docs/adr/0005-device-lab.md): runs labelled clips
+# through the app on a running emulator/device. The test build decodes each
+# MP4 on the device, sends the frames through the same ML Kit path as the
+# camera and the same DemoSession, and writes replay-<id>.json.
+#
+#   bash tools/device/replay.sh <apk> <plan.json> <videos-dir> <out-dir> [timeout-s]
+#
+# Videos are pushed to the app's own storage and deleted at the end.
+set -uo pipefail
+APK=$1
+PLAN=$2
+VIDEOS=$3
+OUT=$4
+TIMEOUT=${5:-1500}
+PKG=com.gymforeveryone.app
+LAB=/sdcard/Android/data/$PKG/files/device-lab
+mkdir -p "$OUT"
+cp "$PLAN" "$OUT/plan.json"
+fail() { echo "$*" | tee -a "$OUT/failures.txt"; }
+
+adb install -r -g "$APK" || { fail "install failed"; exit 1; }
+adb shell getprop ro.product.model > "$OUT/device-model.txt"
+adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
+LOGCAT_PID=$!
+
+wait_done() {
+  local limit=$1 waited=0
+  while [ "$waited" -lt "$limit" ]; do
+    if adb shell "test -f $LAB/replay-done.json" 2>/dev/null; then return 0; fi
+    if [ -z "$(adb shell pidof "$PKG" | tr -d '\r')" ]; then
+      fail "app process gone after ${waited}s"
+      return 1
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+  fail "replay not done after ${limit}s"
+  return 1
+}
+
+launch() {
+  adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/.MainActivity" --es gfeReplay "$1" > /dev/null
+}
+
+status=0
+# 1. Let the app create its own device-lab folder (correct owner), then
+#    clear what that first run wrote.
+launch "none.json"
+wait_done 120 || status=1
+adb shell am force-stop "$PKG"
+adb shell "rm -f $LAB/replay-*.json $LAB/*.mp4 $LAB/manifest.json"
+
+# 2. Inputs: manifest (no URLs) + clips.
+yarn tsx tools/device/replay.ts manifest "$PLAN" "$OUT/manifest.json"
+adb push "$OUT/manifest.json" "$LAB/manifest.json" > /dev/null
+for f in "$VIDEOS"/*.mp4; do adb push "$f" "$LAB/" > /dev/null; done
+
+# 3. Run.
+START=$(date +%s)
+launch "manifest.json"
+wait_done "$TIMEOUT" || status=1
+echo $(( $(date +%s) - START )) > "$OUT/replay-wall-s.txt"
+adb exec-out screencap -p > "$OUT/replay-screen.png" || true
+
+# 4. Collect, then delete the videos from the device.
+for f in $(adb shell "ls $LAB" | tr -d '\r' | grep -E '^replay-.*\.json$'); do
+  adb pull "$LAB/$f" "$OUT/$f" > /dev/null
+done
+adb shell "rm -f $LAB/*.mp4"
+adb shell am force-stop "$PKG"
+sleep 1
+kill "$LOGCAT_PID" 2>/dev/null || true
+
+grep -n -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" > "$OUT/fatal.txt" || true
+if grep -q "Process: $PKG," "$OUT/fatal.txt"; then fail "app crashed (FATAL EXCEPTION)"; status=1; fi
+if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then fail "ANR"; status=1; fi
+if [ -f "$OUT/replay-done.json" ] && grep -q '"errors":\[\]' "$OUT/replay-done.json"; then :; else
+  fail "replay-done.json missing or has errors"; status=1
+fi
+touch "$OUT/failures.txt"
+exit $status

@@ -33,6 +33,12 @@ export const en: Messages = {
     'Open source under the MIT license. Based on react-native-nitro-pose-exercises by Gautham495 (MIT).',
   'settings.languageNote':
     'The language choice is not saved across restarts yet.',
+  'settings.diagnostics': 'Diagnostic log',
+  'settings.diagnosticsBody':
+    'The app keeps a technical log on this phone (device model, Android version, camera setup, processing speed, errors). No photos and no camera images. The log is never sent automatically; only when you tap the button below and choose where to send it.',
+  'settings.shareLog': 'Share log',
+  'settings.shareLogFailed': 'Sharing is not available on this device.',
+  'settings.shareLogSubject': 'Gym for Everyone log',
 
   'language.vi': 'Tiếng Việt',
   'language.en': 'English',

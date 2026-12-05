@@ -1,0 +1,131 @@
+import { describe, expect, it } from '@jest/globals';
+import { squatFrames } from '../../../../packages/core/src/__tests__/helpers';
+import { CUES, findExercise } from '../../content/exercises';
+import {
+  parseManifest,
+  runReplayClip,
+  type ReplayFrameSource,
+  type ReplayVideoFrame,
+} from '../replayRun';
+
+/** A fake native source that replays synthetic landmark frames. */
+function fakeSource(frames: ReturnType<typeof squatFrames>, gapEvery = 0) {
+  let i = 0;
+  let closed = false;
+  const source: ReplayFrameSource & { closed: () => boolean } = {
+    async open(path) {
+      return {
+        path,
+        durationMs: 5000,
+        width: 720,
+        height: 1280,
+        rotation: 90,
+        fps: 30,
+      };
+    },
+    async next(): Promise<ReplayVideoFrame | undefined> {
+      const f = frames[i];
+      if (!f) return undefined;
+      const index = i++;
+      const noPerson = gapEvery > 0 && index % gapEvery === 0;
+      return {
+        index,
+        tMs: f.t,
+        decodeMs: 4,
+        pose: noPerson
+          ? undefined
+          : {
+              landmarks: f.lm.map((p) => ({
+                x: p.x,
+                y: p.y,
+                z: 0,
+                v: p.v ?? 1,
+              })),
+              width: 720,
+              height: 1280,
+              mirrored: false,
+              inferenceMs: 20 + (index % 3),
+            },
+      };
+    },
+    close() {
+      closed = true;
+    },
+    closed: () => closed,
+  };
+  return source;
+}
+
+/** A clock that advances 10 ms per call. */
+const clock = () => {
+  let t = 1000;
+  return () => (t += 10);
+};
+
+describe('replay runner', () => {
+  it('counts reps through DemoSession like the camera demo does', async () => {
+    const source = fakeSource(squatFrames({ reps: 3 }));
+    const samples: unknown[] = [];
+    const report = await runReplayClip(
+      { id: 'clip-a', exercise: 'squat', file: 'a.mp4' },
+      '/lab/a.mp4',
+      findExercise('squat')!,
+      CUES,
+      source,
+      { now: clock(), onSample: (s) => samples.push(s) }
+    );
+    expect(source.closed()).toBe(true);
+    expect(report.reps.total).toBe(3);
+    expect(report.repTimesMs).toHaveLength(3);
+    expect(report.frames).toBe(report.framesWithPose);
+    expect(report.video.rotation).toBe(90);
+    expect(report.posture[0]).toMatchObject({ tMs: 0 });
+    expect(report.posture.some((p) => p.posture === 'ok')).toBe(true);
+    expect(report.perf.inferP50).toBe(21);
+    expect(report.perf.decodeP50).toBe(4);
+    expect(report.perf.detectFps).toBeGreaterThan(0);
+    expect(samples.length).toBeGreaterThan(0);
+    expect(samples[0]).toMatchObject({ src: 'replay' });
+  });
+
+  it('keeps frames without a person and closes the source on errors', async () => {
+    const gaps = fakeSource(squatFrames({ reps: 1 }), 4);
+    const r = await runReplayClip(
+      { id: 'b', exercise: 'squat', file: 'b.mp4' },
+      '/lab/b.mp4',
+      findExercise('squat')!,
+      CUES,
+      gaps,
+      { now: clock() }
+    );
+    expect(r.framesWithPose).toBeLessThan(r.frames);
+
+    const broken = fakeSource(squatFrames({ reps: 1 }));
+    broken.next = async () => {
+      throw new Error('decoder failed');
+    };
+    await expect(
+      runReplayClip(
+        { id: 'c', exercise: 'squat', file: 'c.mp4' },
+        '/lab/c.mp4',
+        findExercise('squat')!,
+        CUES,
+        broken
+      )
+    ).rejects.toThrow('decoder failed');
+    expect(broken.closed()).toBe(true);
+  });
+
+  it('parses and validates the replay manifest', () => {
+    expect(
+      parseManifest('{"clips":[{"id":"x","exercise":"squat","file":"x.mp4"}]}')
+        .clips
+    ).toEqual([{ id: 'x', exercise: 'squat', file: 'x.mp4' }]);
+    expect(() => parseManifest('{}')).toThrow('"clips"');
+    expect(() =>
+      parseManifest(
+        '{"clips":[{"id":"x","exercise":"squat","file":"../x.mp4"}]}'
+      )
+    ).toThrow('clip 0');
+  });
+});
