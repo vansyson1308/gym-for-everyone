@@ -1,0 +1,159 @@
+# ADR-0004: Bộ đếm rep thế hệ 2 — tín hiệu theo góc máy, biên độ tương đối, tách đếm và chấm
+
+- Trạng thái: Đề xuất bởi builder ở R04, theo "Quyết định PM cho R04" trong `docs/qc/QC-R03.md`. Chờ QC duyệt.
+- Liên quan: SPEC §5 (`ExerciseDef`), §6 (chỉ số rep); MILESTONES M1-5 → M1-7; ADR-0003 (TS core trên JS thread).
+- Viết trước khi code (R04 bước a). Các con số cụ thể của từng bài nằm trong `content/exercises/*.json` và được giải
+  thích trong round log R04; ADR này chốt cơ chế và nguyên tắc chọn số.
+
+## Bối cảnh
+
+Bộ đếm R03 phân pha bằng **ngưỡng góc tuyệt đối** (vd. squat: đứng khi gối ≥ 155°, xuống khi gối ≤ 120°) rồi đếm theo
+chuỗi pha. Holdout R03 cho thấy ba lỗi gốc (QC-R03, "Phân tích của QC"):
+
+1. Người tập nhanh không duỗi hết (đỉnh gối 146–157°) nên không bao giờ về pha "đứng" → nhiều rep bị gộp.
+2. Nhìn chính diện, góc gối chiếu 2D gần như không đổi khi squat (đáy 107–127°) → không bao giờ vào pha "xuống".
+3. Đếm và chấm bị gộp: rep nông bị bỏ hẳn, vừa đếm thiếu vừa không nói được "chưa đủ sâu".
+
+Ngoài ra có rep ảo trong đoạn nghỉ: người cúi nhặt đồ hay ngồi xổm một lần trông giống hệt một chu kỳ squat.
+
+## Quyết định
+
+### 1. Tín hiệu tiến trình theo góc máy
+
+`ExerciseDef.counter.signals` khai báo, cho từng góc máy (`side`, `front`), một danh sách tín hiệu 1 chiều theo thứ tự
+ưu tiên. Mỗi tín hiệu là một giá trị đo trong `angles` (góc khớp, độ nghiêng, hoặc hai loại đo mới dưới đây), kèm:
+
+- `direction`: chiều từ tư thế nghỉ tới đỉnh động tác (`decrease`/`increase`), vd. gối squat giảm, góc nâng tay tăng.
+- `scale`: `absolute` (đơn vị của chính giá trị, vd. độ) hoặc `rest` (tỉ lệ so với giá trị lúc nghỉ của chính người
+  đó, dùng cho độ cao).
+- `minAmplitude`: biên độ tối thiểu tuyệt đối (mục 2).
+- `rom`: mục tiêu biên độ tuyệt đối dùng để **chấm** (mục 3), không dùng để đếm.
+
+Hai loại đo mới trong `angles`:
+
+- `height`: khoảng cách dọc giữa hai điểm, vd. độ cao hông so với mắt cá `mid_ankle.y − mid_hip.y`. Với
+  `scale: rest`, tín hiệu = độ cao hiện tại / độ cao lúc nghỉ (đứng). Đây là "độ cao hông / chiều cao chân lúc đứng"
+  của QC, không cần biết khoảng cách tới máy.
+- `clearance`: độ cao của một điểm so với **đường sàn** nối điểm chống thấp nhất (khuỷu hoặc cổ tay) với mũi chân, chia
+  cho độ dài đoạn chống. Dùng cho plank (mục 6).
+
+**Chọn tín hiệu theo góc máy.** `ViewMonitor` (R03) nay giữ "góc máy đã ổn định" (đa số ≥ 80% trong 2 s). Engine dùng
+danh sách tín hiệu của góc máy đó; nếu bài không khai báo góc máy đó thì dùng danh sách của `camera.view`. Trước khi
+góc máy ổn định, dùng `camera.view`.
+
+- `camera.altViews` (mới) liệt kê các góc máy khác cũng được chấp nhận: không phát `VIEW_MISMATCH` cho chúng. Squat
+  khai báo `altViews: ["front"]` với tín hiệu độ cao hông (QC-R03, MILESTONES M1-6).
+
+**Thiếu khớp.** Mỗi frame lấy tín hiệu đầu tiên trong danh sách đo được (không phải NaN). Nếu không tín hiệu nào đo
+được thì frame đó bị bỏ qua (không cập nhật bộ đếm, giống frame ngoài cổng tư thế).
+
+**Đổi tín hiệu giữa chừng** (đổi góc máy, hoặc tín hiệu chính mất và phải dùng dự phòng): chu kỳ đang dở bị bỏ, bộ đếm
+bắt đầu lại từ trạng thái nghỉ với tín hiệu mới. Hai tín hiệu khác đơn vị (độ / tỉ lệ) không so sánh được với nhau, nên
+không nối tiếp được một chu kỳ. Các rep đã đếm và trạng thái "đang tập" (mục 4) giữ nguyên. Hệ quả: tối đa một rep bị
+mất ở thời điểm đổi.
+
+### 2. Đếm theo biên độ tương đối có trễ, cộng biên độ tối thiểu tuyệt đối
+
+Bộ đếm là một máy hai trạng thái trên tín hiệu `s(t)` (đã làm mượt One Euro như trước). Gọi "độ lệch" `e` là khoảng
+cách từ giá trị nghỉ `r` theo chiều `direction` (với `scale: rest` thì chia cho `r`).
+
+- **Nghỉ.** `r` theo dõi điểm cực "phía nghỉ" kể từ đỉnh gần nhất (vd. gối lớn nhất từ khi đứng lên). Vào trạng thái
+  **Đỉnh** khi `e ≥ minAmplitude`.
+- **Đỉnh.** Theo dõi điểm cực `q` của rep (vd. gối nhỏ nhất). Biên độ rep `A = |r − q|`. Rep **kết thúc** khi tín hiệu
+  quay về được ít nhất **65% biên độ của chính rep đó** (tức còn cách `r` không quá 35% `A`). Sau đó `r` bắt đầu theo
+  dõi lại từ giá trị hiện tại.
+
+Vì sao:
+
+- Ngưỡng ra là tương đối so với **rep của chính người đó**, nên người không duỗi hết (đỉnh 150° thay vì 175°) vẫn kết
+  thúc được rep. Đó là lỗi 1.
+- Trễ 35%/65% chống đếm đôi khi nảy ở đáy: một cú nảy nhỏ không thể quay về 65% biên độ.
+- Ngưỡng vào là **tuyệt đối tối thiểu**, không tương đối, để rep nông (ít hơn rep trước) vẫn được đếm (và chấm là
+  `partial`). Cử động vụn (nhún, rung, nhiễu) nhỏ hơn `minAmplitude` không bao giờ vào trạng thái Đỉnh.
+- Rep dở ở đầu clip (bắt đầu ở đáy) không được đếm: lúc đầu `r` chính là đáy, tín hiệu đi lên chỉ cập nhật `r`. Rep dở
+  ở cuối (chưa quay về) cũng không được đếm. Khớp với cách gắn nhãn (R03).
+
+`minAmplitude` chọn theo giải phẫu của bài: biên độ nhỏ nhất mà một người quan sát vẫn gọi là "một lần làm động tác"
+(vd. squat nhìn nghiêng: gối gập thêm ≥ 45°, nửa đường tới squat song song). Không chọn theo "số vừa khớp" fixture.
+
+`tempo.minRepMs` giữ ý nghĩa cũ: chu kỳ ngắn hơn mức này về mặt vật lý không thể là một rep, coi là nhiễu.
+
+`countAt: peak` (vd. lateral raise, sit-up): rep được đếm khi độ lệch đạt 65% biên độ tham chiếu (trung vị 3 rep gần
+nhất, hoặc `minAmplitude` khi chưa có rep nào). Rep không đạt mức đó nhưng vẫn ≥ `minAmplitude` được đếm khi kết thúc
+chu kỳ. Mỗi chu kỳ chỉ đếm một lần.
+
+### 3. Tách đếm và chấm
+
+- `REP_DONE` gồm mọi chu kỳ đủ `minAmplitude` (và qua cổng "đang tập", mục 4).
+- Chất lượng là thuộc tính của rep:
+  - `romPct` so với `rom` tuyệt đối của tín hiệu đang dùng (`start`/`target` tuyệt đối với `scale: absolute`; với
+    `scale: rest`, `start` = 1 và `target` là tỉ lệ mục tiêu).
+  - `outcome`: `partial` khi `romPct < rom.minPct`, `rejected` khi có lỗi mức `danger`, còn lại `valid`.
+  - Tempo, lỗi form như trước.
+- `EngineSnapshot.reps` có thêm `partial`. M1-6 chấm theo **tổng rep** (valid + partial + rejected), vì nhãn dataset
+  đếm mọi rep; số `valid` vẫn được in để tham khảo.
+- UI (camera demo) hiện riêng "rep" và "rep thiếu biên độ". Coach Brain (M3) dùng `partial` để nhắc "Xuống sâu hơn".
+
+### 4. Cổng "đang tập" chống rep ảo
+
+Trong đoạn nghỉ, một lần cúi nhặt đồ hay ngồi xổm có hình dạng y hệt một chu kỳ squat, nên chỉ hình dạng một chu kỳ
+không đủ. Đặc điểm phân biệt một hiệp tập là **tính nhịp**: các rep liên tiếp có biên độ và thời lượng tương đồng.
+
+- Engine ở trạng thái **chưa tập** lúc đầu. Chu kỳ đầu tiên hoàn tất được **giữ chờ**, chưa phát `REP_DONE`.
+- Khi chu kỳ thứ hai hoàn tất, nếu nó tương đồng với chu kỳ chờ (tỉ lệ biên độ và tỉ lệ thời lượng trong khoảng
+  [1/2, 2], và khoảng nghỉ giữa hai chu kỳ không quá `max(2 s, thời lượng chu kỳ đầu)`), engine chuyển sang **đang
+  tập** và phát `REP_DONE` cho cả hai rep. Nếu không tương đồng, chu kỳ cũ bị bỏ và chu kỳ mới thành chu kỳ chờ.
+- **Đang tập**: mỗi chu kỳ hoàn tất được đếm ngay.
+- Hết **đang tập** khi không có chu kỳ nào hoàn tất trong `max(4 s, 2,5 × thời lượng chu kỳ gần nhất)` (nghỉ giữa
+  hiệp), hoặc khi mất cổng tư thế lâu (như R03). Lần sau lại cần hai chu kỳ tương đồng.
+- **Độ trễ rep đầu** = đúng một chu kỳ (rep 1 được báo khi rep 2 xong), thoả ràng buộc của PM. Hệ quả: một hiệp chỉ có
+  một rep thì không được đếm. Trong app, hiệp tập luôn có mục tiêu nhiều rep sau đếm ngược 3-2-1, nên chấp nhận được.
+- **Tư thế bắt đầu** (đứng/chống ổn định ≥ 0,5 s trong cổng tư thế, tín hiệu dao động < 10% `minAmplitude`): không
+  thay thế điều kiện hai chu kỳ (vì người đứng yên rồi cúi nhặt đồ cũng có "tư thế bắt đầu"), mà dùng để **hiệu chỉnh
+  mốc cá nhân** (mục 5) và làm giá trị nghỉ `r` ban đầu.
+
+### 5. Luật form v2 theo mốc hiệu chỉnh cá nhân
+
+- **`squat.torsoLean`** đo **độ lệch song song giữa thân và cẳng chân**: hiệu độ nghiêng thân (hông → vai) và độ
+  nghiêng cẳng chân (mắt cá → gối) so với phương thẳng đứng. Nguyên tắc kỹ thuật squat: thân và cẳng chân gần song
+  song; thân đổ trước nhiều hơn cẳng chân là lỗi "gập người". Đo kiểu này tự chuẩn hoá theo tỉ lệ cơ thể, không phụ
+  thuộc người tập cao hay thấp, xuống sâu hay nông. Luật chỉ chạy ở vùng đáy (`phases: ["down"]`, `inZone`).
+- **`squat.heelsLifting`** chỉ bật khi (a) góc máy cho phép (nhìn nghiêng) và (b) đã có **mốc gót lúc đứng** của
+  chính người đó (vị trí gót so với mũi chân, lấy trong tư thế bắt đầu). Lỗi = gót nhấc cao hơn mốc đó. Chưa có mốc thì
+  luật tắt. Tuỳ chọn luật mới `baseline: "rest"` áp dụng cho mọi luật `relativeOffset`.
+- `inZone` giữ nguyên. Với bài có `counter`, pha của luật lấy từ bộ đếm: `repSequence[0]` khi ở trạng thái Nghỉ,
+  `repSequence[1]` khi ở trạng thái Đỉnh. "Trong vùng" (`inZone`) nghĩa là độ lệch ≥ 65% biên độ tham chiếu (vùng
+  đỉnh) hoặc ≤ 35% (vùng nghỉ).
+
+### 6. Plank: nằm sấp không phải là giữ
+
+Tư thế giữ plank đòi thêm **hông nhấc khỏi sàn**: `clearance` của hông so với đường sàn (khuỷu/cổ tay → mũi chân) ≥
+một ngưỡng bằng bề dày khung chậu khi nằm. Khi nằm sấp chống khuỷu, thân dưới chạm sàn nên đường vai–hông–mắt cá vẫn
+có thể "đủ thẳng" theo luật cũ, nhưng hông nằm trên sàn. Trên fixture dev `plank-dvids-840093-a`: nằm sấp 0,07 lần
+đoạn chống, plank 0,16–0,21 lần.
+
+### 7. Tương thích
+
+- Bài **không** khai báo `counter` giữ nguyên bộ đếm R03 (pha tuyệt đối + `repSequence`). R04 chuyển squat, push-up,
+  lunge, sit-up, lateral raise (rep) và cập nhật plank (hold).
+- Schema và `checkExercise` kiểm: tín hiệu trỏ tới `angles` có thật; mỗi danh sách tín hiệu khác rỗng; `altViews`
+  không chứa `camera.view`; `baseline` chỉ có ở `relativeOffset`.
+
+## Các lựa chọn đã cân nhắc
+
+- **Giữ ngưỡng tuyệt đối, chỉnh số cho từng góc máy.** Không giải quyết được người tập không duỗi hết, và mỗi người,
+  mỗi vị trí đặt máy cần một bộ số khác. Loại.
+- **Chuẩn hoá theo đường bao chạy (min/max trượt) cho cả hai ngưỡng.** Như nguyên mẫu của QC. Đếm tốt, nhưng ngưỡng vào
+  tương đối làm rep nông sau một rep sâu bị bỏ (không còn `partial`), và rep đầu cần biết biên độ trước. Chọn lai:
+  ngưỡng vào tuyệt đối tối thiểu, ngưỡng ra tương đối.
+- **Chỉ dùng tư thế bắt đầu làm cổng chống rep ảo.** Không phân biệt được "đứng yên rồi cúi nhặt đồ". Loại, giữ làm
+  mốc hiệu chỉnh.
+- **Học máy (phân loại chu kỳ).** Cần dữ liệu lớn, khó giải thích và khó kiểm chứng trên Node. Để sau M2 nếu cần.
+
+## Hệ quả
+
+- Đếm được người tập nhanh, không duỗi hết, nhìn chính diện (squat). Rep nông được đếm và gắn `partial`.
+- Rep 1 của mỗi hiệp báo chậm một chu kỳ; hiệp một rep không được đếm.
+- Một rep có thể mất khi đổi góc máy hoặc mất khớp chính giữa chừng.
+- Mỗi bài mới phải khai báo tín hiệu, `minAmplitude`, `rom` kèm lý do giải phẫu; bài chưa khai báo vẫn chạy bộ đếm cũ
+  và (theo M2-9) hiện nhãn "Thử nghiệm" cho tới khi được kiểm chứng.
