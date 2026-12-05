@@ -141,6 +141,12 @@ type RuleBase = {
   minDurationMs?: number;
   /** Minimum time between two FORM_FAULT events of this rule (default 3000). */
   cooldownMs?: number;
+  /**
+   * False: recorded in the rep and the session log, never spoken or shown
+   * (`announce` is always false). For faults docs/FAULT_TAXONOMY.md marks
+   * as not measurable or not reliable enough with one 2D camera (R06).
+   */
+  speak?: boolean;
 };
 
 export type AngleRangeRule = RuleBase & {

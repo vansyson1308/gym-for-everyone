@@ -344,6 +344,43 @@ describe('M1-7 scope follows docs/FAULT_TAXONOMY.md (R06)', () => {
     expect([...UNSCORED_FAULTS].sort()).toEqual(notMeasurable.sort());
   });
 
+  it('content rules use the severity and voice decision of the table', () => {
+    const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+    const rows = taxonomy
+      .split('\n')
+      .filter((l) => /^\| `[a-z-]+\.[A-Za-z]+` \|/.test(l))
+      .map((l) => {
+        const c = l.split('|').map((x) => x.trim());
+        return { id: c[1]!.replace(/`/g, ''), severity: c[4]!, voice: c[6]! };
+      });
+    const rules = new Map(
+      [...defs.values()].flatMap((d) => d.formRules.map((r) => [r.id, r]))
+    );
+    let checked = 0;
+    for (const row of rows) {
+      const rule = rules.get(row.id);
+      if (!rule) {
+        // No rule: the table must not promise a voice for it.
+        expect({ id: row.id, voice: row.voice.startsWith('có') }).toEqual({
+          id: row.id,
+          voice: false,
+        });
+        continue;
+      }
+      checked += 1;
+      expect({
+        id: row.id,
+        severity: rule.severity,
+        speaks: (rule as { speak?: boolean }).speak !== false,
+      }).toEqual({
+        id: row.id,
+        severity: row.severity,
+        speaks: row.voice.startsWith('có'),
+      });
+    }
+    expect(checked).toBeGreaterThanOrEqual(12);
+  });
+
   it('does not score a not-measurable label or a silent rule', () => {
     const r = scoreFaults(
       [{ ruleId: 'squat.torsoLean', fromMs: 0, toMs: 1000 }],

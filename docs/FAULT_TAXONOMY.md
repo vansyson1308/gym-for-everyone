@@ -44,10 +44,10 @@ trước khi chỉnh luật. Nhãn lỗi trong `fixtures/**/*.labels.json` và l
 
 | Id | Định nghĩa | Nhận bằng mắt | An toàn | Đo 2D | Giọng |
 |---|---|---|---|---|---|
-| `squat.torsoLean` | Thân đổ về trước quá mức so với cẳng chân ở đáy squat: ngực gần đùi, góc thân–cẳng chân lớn | Ở đáy: đường vai–hông nghiêng hơn hẳn cẳng chân, vai vượt xa trước mũi chân | warn | không chắc: góc nghiêng "bình thường" phụ thuộc tỉ lệ đùi/thân, người đùi dài nghiêng nhiều mà không sai (QC-R04: báo ảo ở s007-good) | chỉ khi tách được trên dev |
-| `squat.headDown` | Cúi đầu, gập cổ nhìn xuống gối; thường đi kèm lưng tròn | Ở đáy: tai/mũi tụt xuống dưới đường kéo dài vai–hông, cằm chạm ngực, mắt nhìn sàn | warn | không chắc: chỉ thấy qua điểm tai/mũi so với vai, so với mốc của chính người đó lúc đứng | chỉ khi tách được trên dev |
+| `squat.torsoLean` | Thân đổ về trước quá mức so với cẳng chân ở đáy squat: ngực gần đùi, góc thân–cẳng chân lớn | Ở đáy: đường vai–hông nghiêng hơn hẳn cẳng chân, vai vượt xa trước mũi chân | warn | không chắc: góc nghiêng "bình thường" phụ thuộc tỉ lệ đùi/thân, người đùi dài nghiêng nhiều mà không sai (QC-R04: báo ảo ở s007-good) | tắt (`speak: false`): R06 không tách được trên dev |
+| `squat.headDown` | Cúi đầu, gập cổ nhìn xuống gối; thường đi kèm lưng tròn | Ở đáy: tai/mũi tụt xuống dưới đường kéo dài vai–hông, cằm chạm ngực, mắt nhìn sàn | warn | không chắc: chỉ thấy qua điểm tai/mũi so với vai, so với mốc của chính người đó lúc đứng | chưa có luật: R06 không tách được trên dev |
 | `squat.roundedBack` | Cột sống thắt lưng gập (lưng tròn) | Lưng cong như chữ C ở đáy | warn | không đo được: landmark chỉ có vai và hông, không có điểm giữa cột sống | không |
-| `squat.kneesCaving` | Gối đổ vào trong (valgus) khi lên/xuống | Nhìn chính diện: gối lọt vào trong đường hông–cổ chân | warn | không chắc ở góc chính diện; không đo được ở góc ngang (lệch theo trục sâu) | chỉ góc chính diện, khi tách được |
+| `squat.kneesCaving` | Gối đổ vào trong (valgus) khi lên/xuống | Nhìn chính diện: gối lọt vào trong đường hông–cổ chân | warn | không chắc ở góc chính diện; không đo được ở góc ngang (lệch theo trục sâu) | tắt (`speak: false`): dev không có clip chính diện gắn lỗi này để chứng minh tách được |
 | `squat.heelsLifting` | Gót nhấc khỏi sàn, dồn trọng tâm lên mũi chân | Gót tách sàn ở đáy | info | không đo được: nhiễu điểm gót ±0,08 thân, tín hiệu thật ≤ 0,064 (QC-R04) | không (`speak: false`) |
 
 Không phải lỗi: gối vượt mũi chân (phụ thuộc tỉ lệ cơ thể, không có bằng chứng là chấn thương với squat không tạ).
@@ -58,7 +58,7 @@ Không phải lỗi: gối vượt mũi chân (phụ thuộc tỉ lệ cơ thể
 |---|---|---|---|---|---|
 | `pushup.hipSag` | Hông võng xuống dưới đường vai–cổ chân (ưỡn thắt lưng) | Thân không thẳng, hông thấp hơn hẳn đường nối vai–gót | warn | đo được: góc lệch tại hông so với đường vai–cổ chân, nhìn ngang rõ | có |
 | `pushup.hipPike` | Hông nhô cao trên đường vai–cổ chân (thân hình chữ V ngược) | Mông là điểm cao nhất, thân gập ở hông | info | đo được (như trên) | có |
-| `pushup.headDrop` | Đầu rủ xuống trước vai, cổ gập | Đầu chúc xuống sàn trước tay, không thẳng hàng với thân | info | không chắc: điểm mũi/tai so với đường vai–hông, nhiễu cỡ tín hiệu | chỉ khi tách được trên dev |
+| `pushup.headDrop` | Đầu rủ xuống trước vai, cổ gập | Đầu chúc xuống sàn trước tay, không thẳng hàng với thân | info | không chắc: điểm mũi/tai so với đường vai–hông, nhiễu cỡ tín hiệu | chưa có luật |
 | `pushup.elbowFlare` | Khuỷu bè ngang 90° so với thân | Nhìn từ trên/chính diện | info | không đo được ở góc ngang (trục sâu) | không |
 
 ### Plank (nhìn ngang)
@@ -73,14 +73,14 @@ Không phải lỗi: gối vượt mũi chân (phụ thuộc tỉ lệ cơ thể
 
 | Id | Định nghĩa | Nhận bằng mắt | An toàn | Đo 2D | Giọng |
 |---|---|---|---|---|---|
-| `lunge.torsoLean` | Thân đổ về trước khi xuống | Vai vượt xa trước gối trước | info | không chắc (như squat) | chỉ khi tách được |
+| `lunge.torsoLean` | Thân đổ về trước khi xuống | Vai vượt xa trước gối trước | info | không chắc (như squat) | tắt (`speak: false`): dev chưa có clip lunge gắn lỗi |
 | `lunge.kneeCaving` | Gối trước đổ vào trong | Nhìn chính diện | warn | không đo được ở góc ngang | không |
 
 ### Sit-up (nhìn ngang, máy đặt sàn)
 
 | Id | Định nghĩa | Nhận bằng mắt | An toàn | Đo 2D | Giọng |
 |---|---|---|---|---|---|
-| `situp.jerking` | Giật người lên bằng quán tính thay vì cuộn thân | Thân bật lên rất nhanh, chân/hông nảy | info | không chắc: tốc độ góc hông nhiễu khi hông bị che | chỉ khi tách được |
+| `situp.jerking` | Giật người lên bằng quán tính thay vì cuộn thân | Thân bật lên rất nhanh, chân/hông nảy | info | không chắc: tốc độ góc hông nhiễu khi hông bị che | tắt (`speak: false`): dev chưa có clip sit-up gắn lỗi |
 | `situp.neckPull` | Kéo cổ bằng tay sau đầu | Cằm bị kéo sát ngực, khuỷu khép | warn | không đo được: tay sau đầu che cổ, điểm mặt chi tiết bị bỏ (CLAUDE.md luật 4) | không |
 
 ### Lateral raise (chính diện)
@@ -96,3 +96,10 @@ Không phải lỗi: gối vượt mũi chân (phụ thuộc tỉ lệ cơ thể
 - R06: bản đầu. Thay đổi so với luật R04: `pushup.hipPike` `warn` → `info` (chữ V ngược làm bài dễ hơn, không dồn tải
   lên thắt lưng); `squat.heelsLifting` thôi phát giọng; thêm `squat.headDown`, `squat.roundedBack`, `pushup.headDrop`
   vào bảng (chưa có luật); `lateral-raise.uneven` `warn` → `info` (không tạ, lệch tay không gây chấn thương).
+- R06, sau khi gắn lại nhãn (cột "Giọng" ghi quyết định): đo tách tốt/xấu trên dev bằng giá trị của từng rep ở đáy.
+  `squat.torsoLean` không tách được (độ đổ thân–cẳng chân trung vị: s007-good 45,8° > s007-bad 16,7°;
+  s002-good 26,4° > s002-bad −28,2°) → tắt giọng. Luật cúi đầu so với mốc lúc đứng (độ gập cổ ở đáy trừ mốc) không
+  tách được (s013-bad, s016-bad không gắn lỗi cúi đầu nhưng lệch như clip có lỗi) → không thêm luật. `pushup.hipSag`
+  giữ 15°: lệch hông "bình thường" khác nhau theo người (s004-good 12,2°), hạ ngưỡng sẽ báo ảo; `pushup.hipPike`
+  không tách được (s016-bad −2,6° so với s016-good −1,9°; s004-bad lại võng 9,4°) nhưng không báo ảo trên dev, giữ ở
+  `info`. `plank.hipPike` `warn` → `info` như push-up.

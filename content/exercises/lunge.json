@@ -105,8 +105,9 @@
       "type": "angleRange",
       "angle": "torsoTilt",
       "max": 25,
-      "severity": "warn",
-      "cueConcept": "torso-upright"
+      "severity": "info",
+      "cueConcept": "torso-upright",
+      "speak": false
     }
   ],
   "tempo": {

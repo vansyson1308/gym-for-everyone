@@ -33,13 +33,18 @@ describe('DemoSession', () => {
   });
 
   it('shows the Vietnamese cue of a form fault, then clears it', () => {
-    const s = new DemoSession(findExercise('squat')!, CUES, 'vi');
-    // Counter v2 confirms a set with its second rep (ADR-0004): two reps.
-    const states = drive(s, squatFrames({ reps: 2, bottomTorso: 78 }));
+    const s = new DemoSession(findExercise('plank')!, CUES, 'vi');
+    // Hips sag 18° (plank.hipSag, warn, > 12°) between 2 s and 4 s.
+    const frames = renderSequence(
+      (t) => (t > 2000 && t < 4000 ? plank(18) : plank(0)),
+      4000 + CUE_SHOW_MS + 2000,
+      { mirrorFarSide: 0.5 }
+    );
+    const states = drive(s, frames);
     const shown = states.find((st) => st.message?.kind === 'cue');
     expect(shown?.message).toMatchObject({
       kind: 'cue',
-      text: CUES['chest-up']!.vi,
+      text: CUES['hips-up']!.vi,
       severity: 'warn',
     });
     // Gone after CUE_SHOW_MS once nothing new happens.
@@ -48,9 +53,17 @@ describe('DemoSession', () => {
     expect(states.length - shownAt).toBeGreaterThan((CUE_SHOW_MS / 1000) * 30);
     expect(last.message).toBeNull();
     expect(s.faultList()[0]).toMatchObject({
-      ruleId: 'squat.torsoLean',
-      cue: CUES['chest-up']!.vi,
+      ruleId: 'plank.hipSag',
+      cue: CUES['hips-up']!.vi,
     });
+  });
+
+  it('records a silent fault without showing it (speak: false, R06)', () => {
+    const s = new DemoSession(findExercise('squat')!, CUES, 'vi');
+    // squat.torsoLean is not reliable in 2D (docs/FAULT_TAXONOMY.md).
+    const states = drive(s, squatFrames({ reps: 2, bottomTorso: 78 }));
+    expect(states.some((st) => st.message?.kind === 'cue')).toBe(false);
+    expect(s.faultList()[0]).toMatchObject({ ruleId: 'squat.torsoLean' });
   });
 
   it('uses English cues when the app language is English', () => {

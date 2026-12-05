@@ -326,7 +326,8 @@ export class FaultTracker {
       this.active.add(id);
       const last = this.lastAnnounced.get(id);
       const announce =
-        last === undefined || t - last >= (rule.cooldownMs ?? 3000);
+        rule.speak !== false &&
+        (last === undefined || t - last >= (rule.cooldownMs ?? 3000));
       if (announce) this.lastAnnounced.set(id, t);
       onsets.push({
         ruleId: id,

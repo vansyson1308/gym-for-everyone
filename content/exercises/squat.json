@@ -160,7 +160,8 @@
       "phases": [
         "down"
       ],
-      "inZone": true
+      "inZone": true,
+      "speak": false
     },
     {
       "id": "squat.kneesCaving",
@@ -180,7 +181,8 @@
         "down"
       ],
       "severity": "warn",
-      "cueConcept": "knees-out"
+      "cueConcept": "knees-out",
+      "speak": false
     },
     {
       "id": "squat.heelsLifting",
@@ -193,7 +195,8 @@
       "view": "side",
       "severity": "info",
       "cueConcept": "heels-down",
-      "baseline": "rest"
+      "baseline": "rest",
+      "speak": false
     }
   ],
   "tempo": {

@@ -128,7 +128,7 @@
       "type": "symmetryDiff",
       "angle": "armRaiseSides",
       "maxDiffDeg": 20,
-      "severity": "warn",
+      "severity": "info",
       "cueConcept": "even-arms",
       "phases": [
         "up"

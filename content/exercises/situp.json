@@ -131,7 +131,8 @@
       "angle": "hip",
       "maxDegPerSec": 300,
       "severity": "info",
-      "cueConcept": "slow-down"
+      "cueConcept": "slow-down",
+      "speak": false
     }
   ],
   "tempo": {

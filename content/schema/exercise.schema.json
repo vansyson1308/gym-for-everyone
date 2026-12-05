@@ -296,7 +296,8 @@
         "inZone": { "type": "boolean" },
         "view": { "$ref": "#/definitions/view" },
         "minDurationMs": { "type": "integer", "minimum": 0 },
-        "cooldownMs": { "type": "integer", "minimum": 0 }
+        "cooldownMs": { "type": "integer", "minimum": 0 },
+        "speak": { "type": "boolean", "description": "false: recorded, never spoken or shown (R06, docs/FAULT_TAXONOMY.md)." }
       }
     },
     "rule": {
@@ -310,7 +311,7 @@
             "max": { "$ref": "#/definitions/deg" }
           },
           "required": ["angle"],
-          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "angle", "min", "max"] }
+          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "speak", "angle", "min", "max"] }
         },
         {
           "properties": {
@@ -321,7 +322,7 @@
             "direction": { "enum": ["below", "above", "any"] }
           },
           "required": ["points", "maxDeg"],
-          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "points", "side", "maxDeg", "direction"] }
+          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "speak", "points", "side", "maxDeg", "direction"] }
         },
         {
           "properties": {
@@ -337,7 +338,7 @@
             "baseline": { "const": "rest" }
           },
           "required": ["from", "to", "axis"],
-          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "measure", "from", "to", "axis", "normalizeBy", "side", "min", "max", "baseline"] }
+          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "speak", "measure", "from", "to", "axis", "normalizeBy", "side", "min", "max", "baseline"] }
         },
         {
           "properties": {
@@ -351,7 +352,7 @@
             "baseline": { "const": "rest" }
           },
           "required": ["measure", "numerator", "denominator"],
-          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "measure", "numerator", "denominator", "side", "min", "max", "baseline"] }
+          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "speak", "measure", "numerator", "denominator", "side", "min", "max", "baseline"] }
         },
         {
           "properties": {
@@ -360,7 +361,7 @@
             "maxDiffDeg": { "type": "number", "minimum": 0, "maximum": 180 }
           },
           "required": ["angle", "maxDiffDeg"],
-          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "angle", "maxDiffDeg"] }
+          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "speak", "angle", "maxDiffDeg"] }
         },
         {
           "properties": {
@@ -369,7 +370,7 @@
             "maxDegPerSec": { "type": "number", "exclusiveMinimum": 0 }
           },
           "required": ["angle", "maxDegPerSec"],
-          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "angle", "maxDegPerSec"] }
+          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "speak", "angle", "maxDegPerSec"] }
         },
         {
           "properties": {
@@ -379,7 +380,7 @@
             "side": { "$ref": "#/definitions/side" }
           },
           "required": ["landmarks"],
-          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "landmarks", "minVisibility", "side"] }
+          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "speak", "landmarks", "minVisibility", "side"] }
         }
       ]
     }

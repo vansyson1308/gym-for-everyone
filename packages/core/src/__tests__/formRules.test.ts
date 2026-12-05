@@ -296,6 +296,18 @@ describe('FaultTracker', () => {
     expect(ft.activeIds.size).toBe(0);
   });
 
+  it('records a speak:false rule but never announces it (R06)', () => {
+    const ft = new FaultTracker([{ ...rule, speak: false }]);
+    ft.update(on, 0);
+    const first = ft.update(on, 250);
+    expect(first).toHaveLength(1);
+    expect(first[0]!.announce).toBe(false);
+    expect(ft.activeIds.has('a.b')).toBe(true);
+    ft.update(off, 2000);
+    ft.update(on, 3000);
+    expect(ft.update(on, 3300)[0]!.announce).toBe(false);
+  });
+
   it('treats unmeasurable readings as clear', () => {
     const ft = new FaultTracker([rule]);
     ft.update(on, 0);

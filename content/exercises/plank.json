@@ -115,7 +115,7 @@
       ],
       "maxDeg": 20,
       "direction": "above",
-      "severity": "warn",
+      "severity": "info",
       "cueConcept": "hips-down",
       "phases": [
         "hold"
