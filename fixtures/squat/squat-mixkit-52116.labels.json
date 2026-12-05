@@ -1,0 +1,18 @@
+{
+  "id": "squat-mixkit-52116",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 1,
+      "repEndsMs": [
+        4500
+      ],
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Contact sheet of source video frames every 0.5 s (temporary, .cache/preview, deleted after labelling). Low-angle, moving camera; arm stretches until 3 s, one squat ending at ~4.5 s, a second descent cut by the clip end. Counting rule: a rep is one full cycle of the definition's repSequence starting from its first phase; partial cycles cut by the clip start or end are not counted.",
+  "labeledBy": "builder (R02)",
+  "reviewed": false
+}

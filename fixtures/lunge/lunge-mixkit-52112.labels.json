@@ -1,0 +1,20 @@
+{
+  "id": "lunge-mixkit-52112",
+  "evaluate": [
+    {
+      "exercise": "lunge",
+      "kind": "positive",
+      "reps": 3,
+      "repEndsMs": [
+        2600,
+        4700,
+        6700
+      ],
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Contact sheet of source video frames every 0.5 s (temporary, .cache/preview, deleted after labelling). Side view, walking forward lunges with a panning camera (the definition describes a reverse lunge; knee angles are the same). Starts at the bottom, 3 full lunges, a 4th descent cut by the clip end. Counting rule: a rep is one full cycle of the definition's repSequence starting from its first phase; partial cycles cut by the clip start or end are not counted.",
+  "labeledBy": "builder (R02)",
+  "reviewed": false
+}

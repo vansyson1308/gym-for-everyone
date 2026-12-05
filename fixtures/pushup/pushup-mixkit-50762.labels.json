@@ -1,0 +1,23 @@
+{
+  "id": "pushup-mixkit-50762",
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 6,
+      "repEndsMs": [
+        5900,
+        7300,
+        8700,
+        10100,
+        11500,
+        12900
+      ],
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Contact sheet every 0.2 s for 4.5-13.5 s (temporary). Side view, backlit, slowly panning camera. Walks in, gets into plank at ~4.5 s, 6 push-ups (arms extended again at ~5.9, 7.3, 8.7, 10.1, 11.5, 12.9 s). Counting rule: a rep is one full cycle of the definition's repSequence starting from its first phase; partial cycles cut by the clip start or end are not counted.",
+  "labeledBy": "builder (R02)",
+  "reviewed": false
+}

@@ -1,0 +1,26 @@
+{
+  "id": "shoulder-press-mixkit-42899",
+  "evaluate": [
+    {
+      "exercise": "shoulder-press",
+      "kind": "positive",
+      "reps": 2,
+      "repEndsMs": [
+        5300,
+        9500
+      ],
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "squat",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Contact sheet of source video frames every 0.5 s (temporary, .cache/preview, deleted after labelling). Low front view, light dumbbell overhead press, legs out of frame. Dumbbells back at shoulder level at ~5.3 s and ~9.5 s; a third press reaches the top at ~11 s. Counting rule: a rep is one full cycle of the definition's repSequence starting from its first phase; partial cycles cut by the clip start or end are not counted. Also a negative clip for squat (no squats).",
+  "labeledBy": "builder (R02)",
+  "reviewed": false
+}
