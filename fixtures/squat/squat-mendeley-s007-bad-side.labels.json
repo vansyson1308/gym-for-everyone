@@ -16,12 +16,17 @@
           "ruleId": "squat.torsoLean",
           "fromMs": 3300,
           "toMs": 35300
+        },
+        {
+          "ruleId": "squat.headDown",
+          "fromMs": 3300,
+          "toMs": 35300
         }
       ],
       "faultsComplete": true
     }
   ],
-  "method": "By eye on the original video frames (temporary, deleted): a slit-scan contact sheet (one 5-px pixel column per frame through the hips for squats or the shoulders for push-ups, 60-120 px per second, 1 s ticks; the fixture was used only to place the column) to count the cycles, checked against frame strips of the person's region (every 0.25-0.5 s) at the clip start, the clip end and any unclear stretch. Counting rule: a rep is one full cycle of the definition's repSequence (up-down-up) that starts inside the clip; partial cycles cut by the clip start or end are not counted. Form judged on enlarged frames at the bottom of several reps, compared with the same person's clip of the other label. The dataset's clip-level good/bad label was the starting point; the fault id and interval are the builder's. Clip notes: Person walks in and starts at ~3.3 s. Head goes down to the knees with a rounded, forward-pitched back at every bottom, more than in the good clip. R04 re-check (builder; done only because counter v2 disagreed with the R03 count, the other clip re-checked for that reason was squat-mendeley-s002-bad-side, whose label was confirmed): frame strips every 0.4 s show 18 squats; the last returns upright at 35.3 s, about 0.1 s before the clip ends, so it counts under the clip-edge rule written in R04. R03 counted 17.",
-  "labeledBy": "builder (R03; count corrected R04); window R06",
+  "method": "By eye on the original video frames (temporary, deleted): a slit-scan contact sheet (one 5-px pixel column per frame through the hips for squats or the shoulders for push-ups, 60-120 px per second, 1 s ticks; the fixture was used only to place the column) to count the cycles, checked against frame strips of the person's region (every 0.25-0.5 s) at the clip start, the clip end and any unclear stretch. Counting rule: a rep is one full cycle of the definition's repSequence (up-down-up) that starts inside the clip; partial cycles cut by the clip start or end are not counted. Form judged on enlarged frames at the bottom of several reps, compared with the same person's clip of the other label. The dataset's clip-level good/bad label was the starting point; the fault id and interval are the builder's. Clip notes: Person walks in and starts at ~3.3 s. Head goes down to the knees with a rounded, forward-pitched back at every bottom, more than in the good clip. R04 re-check (builder; done only because counter v2 disagreed with the R03 count, the other clip re-checked for that reason was squat-mendeley-s002-bad-side, whose label was confirmed): frame strips every 0.4 s show 18 squats; the last returns upright at 35.3 s, about 0.1 s before the clip ends, so it counts under the clip-edge rule written in R04. R03 counted 17. R06 relabel against docs/FAULT_TAXONOMY.md (good and bad clips of the same person compared at the bottoms, 0.4 s frames): torso folds further than in the good clip and the head goes down to the knees; the good clip also leans (long thighs) but keeps the head up more, borderline, not labelled.",
+  "labeledBy": "builder (R03; count corrected R04); window R06; faults relabelled R06",
   "reviewed": false
 }

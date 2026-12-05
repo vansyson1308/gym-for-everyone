@@ -146,6 +146,29 @@ export function matchReps(
   return { matched: used.size, errorsMs };
 }
 
+/**
+ * Faults that docs/FAULT_TAXONOMY.md marks "không đo được" (not measurable in
+ * 2D from one camera): they are labelled for the record but not scored by
+ * M1-7, neither as misses nor as hits.
+ */
+export const UNSCORED_FAULTS: ReadonlySet<string> = new Set([
+  'squat.roundedBack',
+  'squat.heelsLifting',
+  'pushup.elbowFlare',
+  'lunge.kneeCaving',
+  'situp.neckPull',
+]);
+
+/** Rules the coach never says aloud (`speak: false`): the user cannot hear
+ * their detections, so they are left out of M1-7 precision. */
+export function silentRules(def: ExerciseDef): Set<string> {
+  return new Set(
+    def.formRules
+      .filter((r) => (r as { speak?: boolean }).speak === false)
+      .map((r) => r.id)
+  );
+}
+
 type FaultEvent = { t: number; ruleId: string };
 
 /** Groups detections of the same rule into episodes [from, to]. */
@@ -232,7 +255,14 @@ export function evaluateClip(
       matched = Math.min(labelReps, repEnds.length);
     }
   }
-  const f = scoreFaults(ev.faults ?? [], faults, ev.faultsComplete ?? false);
+  const silent = silentRules(def);
+  const f = scoreFaults(
+    (ev.faults ?? []).filter((l) => !UNSCORED_FAULTS.has(l.ruleId)),
+    faults.filter(
+      (e) => !silent.has(e.ruleId) && !UNSCORED_FAULTS.has(e.ruleId)
+    ),
+    ev.faultsComplete ?? false
+  );
   return {
     clipId: clip.id,
     split: clip.labels.split ?? null,

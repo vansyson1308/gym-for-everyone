@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import {
   accuracyGate,
@@ -15,7 +16,9 @@ import {
   matchReps,
   readManifestViews,
   scoreFaults,
+  silentRules,
   toMarkdown,
+  UNSCORED_FAULTS,
   type ClipResult,
 } from '../evalLib';
 import { syntheticClips } from '../synthetic';
@@ -322,5 +325,40 @@ describe('scoring window and excluded clips (R06)', () => {
       expect(c.frames[0]!.t).toBeGreaterThanOrEqual(w.fromMs);
       expect(c.frames[c.frames.length - 1]!.t).toBeLessThanOrEqual(w.toMs);
     }
+  });
+});
+
+describe('M1-7 scope follows docs/FAULT_TAXONOMY.md (R06)', () => {
+  const taxonomy = readFileSync(
+    path.resolve(__dirname, '../../../docs/FAULT_TAXONOMY.md'),
+    'utf8'
+  );
+
+  it('leaves out exactly the faults the table marks as not measurable', () => {
+    const rows = taxonomy
+      .split('\n')
+      .filter((l) => /^\| `[a-z-]+\.[A-Za-z]+` \|/.test(l));
+    const notMeasurable = rows
+      .filter((l) => l.split('|')[5]!.trim().startsWith('không đo được'))
+      .map((l) => l.match(/`([^`]+)`/)![1]);
+    expect([...UNSCORED_FAULTS].sort()).toEqual(notMeasurable.sort());
+  });
+
+  it('does not score a not-measurable label or a silent rule', () => {
+    const r = scoreFaults(
+      [{ ruleId: 'squat.torsoLean', fromMs: 0, toMs: 1000 }],
+      [
+        { t: 500, ruleId: 'squat.torsoLean' },
+        { t: 600, ruleId: 'squat.heelsLifting' },
+      ],
+      true
+    );
+    // scoreFaults itself is neutral: the filtering happens in evaluateClip.
+    expect(r.faultFalsePos).toBe(1);
+    expect(
+      silentRules({
+        formRules: [{ id: 'a', speak: false }, { id: 'b' }],
+      } as never)
+    ).toEqual(new Set(['a']));
   });
 });
