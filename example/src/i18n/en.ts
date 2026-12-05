@@ -54,6 +54,8 @@ export const en: Messages = {
   'camera.stop': 'Stop',
   'camera.backInFrame': 'Get back in frame!',
   'camera.backInPosition': 'Get back into position',
+  'camera.viewSide': 'Place the phone to see you from the side',
+  'camera.viewFront': 'Place the phone in front of you',
   'camera.sessionComplete': 'Set complete',
   'camera.totalReps': 'Total reps',
   'camera.avgRep': 'Avg rep time',

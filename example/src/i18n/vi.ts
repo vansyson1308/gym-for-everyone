@@ -54,6 +54,8 @@ export const vi = {
   'camera.stop': 'Dừng',
   'camera.backInFrame': 'Quay lại khung hình!',
   'camera.backInPosition': 'Vào lại tư thế',
+  'camera.viewSide': 'Hãy đặt máy nhìn nghiêng',
+  'camera.viewFront': 'Hãy đặt máy ở chính diện',
   'camera.sessionComplete': 'Hoàn thành hiệp',
   'camera.totalReps': 'Tổng số rep',
   'camera.avgRep': 'Thời gian TB mỗi rep',

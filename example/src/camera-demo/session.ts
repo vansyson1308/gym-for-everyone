@@ -4,10 +4,12 @@
  *
  * Message priority (docs/COACH_BRAIN.md, safety first): a `danger` form cue
  * always wins and is never replaced by a lower-priority message while shown;
- * then "back in frame"/"back in position"; then `warn`, then `info` cues.
+ * then "back in frame"/"back in position"/"move the phone" (wrong camera
+ * view); then `warn`, then `info` cues.
  */
 import {
   ExerciseEngine,
+  type CameraView,
   type EngineEvent,
   type EngineSnapshot,
   type ExerciseDef,
@@ -36,6 +38,13 @@ export const CUE_SHOW_MS = 3000;
 
 const PRIORITY: Record<Severity, number> = { danger: 3, warn: 1, info: 0 };
 const STATUS_PRIORITY = 2;
+
+const VIEW_KEYS: Record<CameraView, MessageKey> = {
+  side: 'camera.viewSide',
+  front: 'camera.viewFront',
+};
+const isViewKey = (k: MessageKey) =>
+  k === VIEW_KEYS.side || k === VIEW_KEYS.front;
 
 function priorityOf(m: DemoMessage): number {
   return m.kind === 'cue' ? PRIORITY[m.severity] : m.priority;
@@ -129,9 +138,32 @@ export class DemoSession {
           now
         );
         return;
+      case 'VIEW_MISMATCH':
+        // Ask for the view the exercise needs (not the one detected).
+        this.offer(
+          {
+            kind: 'status',
+            key: VIEW_KEYS[e.expected],
+            priority: STATUS_PRIORITY,
+            until: Number.POSITIVE_INFINITY,
+          },
+          now
+        );
+        return;
+      case 'VIEW_OK':
+        if (this.message?.kind === 'status' && isViewKey(this.message.key)) {
+          this.message = null;
+        }
+        return;
       case 'POSE_FOUND':
       case 'POSTURE_OK':
-        if (this.message?.kind === 'status') this.message = null;
+        // A wrong camera view stays on screen until VIEW_OK.
+        if (
+          this.message?.kind === 'status' &&
+          !(isViewKey(this.message.key) && this.engine.snapshot().viewMismatch)
+        ) {
+          this.message = null;
+        }
         return;
       default:
         return;

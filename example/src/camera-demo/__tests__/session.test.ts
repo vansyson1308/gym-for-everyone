@@ -1,6 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 import type { PoseFrame } from '@gfe/core';
-import { renderSequence, sideBody } from '../../../../packages/core/src/synth';
+import {
+  frontBody,
+  renderSequence,
+  sideBody,
+} from '../../../../packages/core/src/synth';
 import { squatFrames } from '../../../../packages/core/src/__tests__/helpers';
 import { CUES, findExercise } from '../../content/exercises';
 import { CUE_SHOW_MS, DemoSession } from '../session';
@@ -93,5 +97,41 @@ describe('DemoSession', () => {
     expect(back.message).toBeNull();
     s.reset();
     expect(s.engine.snapshot().reps.total).toBe(0);
+  });
+
+  it('asks to move the phone when the camera view is wrong', () => {
+    const s = new DemoSession(findExercise('squat')!, CUES);
+    const front = renderSequence(
+      () => frontBody({ hip: { x: 0.28, y: 0.5 } }),
+      3000,
+      {},
+      { fps: 30, seed: 2 }
+    );
+    const states = drive(s, front);
+    const last = states[states.length - 1]!;
+    expect(last.message).toMatchObject({
+      kind: 'status',
+      key: 'camera.viewSide',
+    });
+    expect(last.snapshot.viewMismatch).toBe('front');
+    // Back to a side view: the message goes away and squats count again.
+    const side = squatFrames({ reps: 2 }).map((f) => ({ ...f, t: f.t + 3100 }));
+    const after = drive(s, side);
+    expect(after.some((x) => x.events.some((e) => e.type === 'VIEW_OK'))).toBe(
+      true
+    );
+    expect(after[after.length - 1]!.message).toBeNull();
+    expect(after[after.length - 1]!.snapshot.reps.total).toBe(2);
+  });
+
+  it('asks for a front view on a front exercise filmed from the side', () => {
+    const s = new DemoSession(findExercise('lateral-raise')!, CUES, 'en');
+    const states = drive(
+      s,
+      squatFrames({ reps: 1 }).filter((f) => f.t <= 3000)
+    );
+    expect(states[states.length - 1]!.message).toMatchObject({
+      key: 'camera.viewFront',
+    });
   });
 });

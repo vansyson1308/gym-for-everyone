@@ -34,6 +34,7 @@ import { classifyPhase, PhaseDebouncer } from './phases';
 import type { Landmark, PoseFrame } from './pose';
 import { PostureGate, type GateState } from './posture';
 import { LandmarkSmoother, type OneEuroParams } from './smoothing';
+import { ViewMonitor } from './view';
 
 export type EngineEvent =
   | { type: 'POSE_LOST'; t: number }
@@ -52,6 +53,14 @@ export type EngineEvent =
       /** False inside the rule cooldown: recorded, but do not speak/show. */
       announce: boolean;
     }
+  /** The camera sees the person from the wrong side for this exercise. */
+  | {
+      type: 'VIEW_MISMATCH';
+      t: number;
+      expected: CameraView;
+      detected: CameraView;
+    }
+  | { type: 'VIEW_OK'; t: number }
   | { type: 'HOLD_START'; t: number }
   | { type: 'HOLD_BREAK'; t: number; heldMs: number }
   | { type: 'HOLD_TARGET'; t: number; heldMs: number };
@@ -75,6 +84,8 @@ export type EngineSnapshot = {
   posture: GateState;
   phase: string | null;
   view: CameraView | null;
+  /** Wrong camera view currently detected (see VIEW_MISMATCH), or null. */
+  viewMismatch: CameraView | null;
   angles: AngleValues;
   reps: { total: number; valid: number };
   lastRep: RepRecord | null;
@@ -436,6 +447,7 @@ export class ExerciseEngine {
   private readonly faults: FaultTracker;
   private readonly reps: RepTracker;
   private readonly hold: HoldTracker;
+  private readonly viewMonitor: ViewMonitor;
   private readonly angleDefs: Map<string, AngleDef>;
   private readonly poseLostAfterMs: number;
   private readonly abandonRepAfterMs: number;
@@ -479,6 +491,7 @@ export class ExerciseEngine {
         ? def.defaults.holdSec * 1000
         : undefined);
     this.hold = new HoldTracker(def.hold?.graceMs ?? 700, target);
+    this.viewMonitor = new ViewMonitor(def.camera.view);
     this.poseLostAfterMs = options.poseLostAfterMs ?? 500;
     this.abandonRepAfterMs = options.abandonRepAfterMs ?? 3000;
   }
@@ -518,7 +531,20 @@ export class ExerciseEngine {
     const lm = this.smoother ? this.smoother.smooth(frame.lm, t) : frame.lm;
     const minVis = this.def.postureGate.minVisibility;
     this.angles = this.meter.measure(lm, aspect);
-    this.view = estimateView(lm, aspect, minVis) ?? this.view;
+    const rawView = estimateView(lm, aspect, minVis);
+    this.view = rawView ?? this.view;
+    // Checked before the posture gate: a wrong view often keeps it closed.
+    const viewChange = this.viewMonitor.update(t, rawView);
+    if (viewChange?.type === 'mismatch') {
+      events.push({
+        type: 'VIEW_MISMATCH',
+        t,
+        expected: this.def.camera.view,
+        detected: viewChange.detected,
+      });
+    } else if (viewChange?.type === 'ok') {
+      events.push({ type: 'VIEW_OK', t });
+    }
 
     const required = this.def.postureGate.required ?? ['shoulder', 'hip'];
     const side: Side = this.gateSide.select(lm, required);
@@ -602,6 +628,7 @@ export class ExerciseEngine {
       posture: this.gate.state,
       phase: this.debouncer.current,
       view: this.view,
+      viewMismatch: this.viewMonitor.mismatch,
       angles: { ...this.angles },
       reps: {
         total: this.records.length,
@@ -640,6 +667,7 @@ export class ExerciseEngine {
     this.faults.reset();
     this.reps.reset();
     this.hold.reset();
+    this.viewMonitor.reset();
     this.records = [];
     this.holdFaults = [];
     this.pose = 'unknown';

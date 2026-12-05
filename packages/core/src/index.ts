@@ -56,3 +56,4 @@ export {
   APPLE_VISION_MISSING,
   type AppleVisionJoint,
 } from './appleVision';
+export { ViewMonitor, type ViewChange, type ViewMonitorOptions } from './view';
