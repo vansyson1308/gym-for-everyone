@@ -52,6 +52,10 @@ yarn validate:content        # từ M1: kiểm tra schema bài tập, câu tho�
 yarn example android         # build/run app Android (cần Android SDK); nếu môi trường không có SDK → dựa vào CI
 ```
 
+Phòng thử thiết bị (ADR-0005, `docs/TESTING.md`): job `device-smoke` và `device-replay` trong `.github/workflows/device.yml`
+chạy mỗi PR; Test Lab (`test-lab.yml`) chạy tay/hằng đêm. Artifact `device-smoke-<sha>`, `device-replay-<sha>` là bằng
+chứng cho luật 13.
+
 Nếu môi trường cloud không có Android SDK/macOS, build qua GitHub Actions (job Android + job iOS simulator trên macOS runner, miễn phí cho repo public). Đọc kết quả CI bằng `gh` hoặc công cụ GitHub nếu có; nếu không đọc được, ghi rõ trong round log.
 
 ## Git

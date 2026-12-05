@@ -13,9 +13,11 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import {
   Camera,
+  CommonResolutions,
   useAsyncRunner,
   useFrameOutput,
   type CameraDevice,
+  type CameraSessionConfig,
 } from 'react-native-vision-camera';
 import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
@@ -35,12 +37,29 @@ export type DetectionResult = {
   tDetected: number;
   /** Detector runs since mount (for detection fps). */
   detections: number;
+  /** Frames that reached the frame processor since mount. */
+  frames: number;
+  /** Frames dropped because the detector was still busy, since mount. */
+  dropped: number;
+  /** Analysis frame format, e.g. "480x640 yuv-420-8-bit-video". */
+  format: string;
 };
 
-/** At most one result in flight to JS, and no more often than this. */
+/**
+ * Analysis frames for pose detection (docs/adr/0005-device-lab.md, MT-1).
+ * ML Kit asks for at least 480x360 for pose and recommends small inputs and
+ * dropping frames while the detector runs; 640x480 (4:3, VGA) is enough for
+ * a full body 2–3 m away. The preview keeps its own resolution.
+ */
+export const ANALYSIS_RESOLUTION = CommonResolutions.VGA_4_3;
+/** Camera frame rate requested from the session. */
+export const CAMERA_FPS = 30;
+
+/**
+ * At most one result in flight to JS, and no more often than this. While JS
+ * is busy, results are not queued: the newest one is sent once JS is free.
+ */
 const MIN_JS_INTERVAL_MS = 33;
-/** If JS has not acknowledged a result for this long, send anyway. */
-const JS_STALL_MS = 500;
 
 const SKELETON_CONNECTIONS: [number, number][] = [
   [11, 12],
@@ -73,6 +92,7 @@ interface SkeletonCameraViewProps {
   /** True when the TS core says the person is in the starting posture. */
   postureOk: boolean;
   onDetection: (result: DetectionResult) => void;
+  onSessionConfig?: (config: CameraSessionConfig) => void;
 }
 
 export function SkeletonCameraView({
@@ -81,6 +101,7 @@ export function SkeletonCameraView({
   cameraPosition = 'front',
   postureOk,
   onDetection,
+  onSessionConfig,
 }: SkeletonCameraViewProps) {
   const asyncRunner = useAsyncRunner();
 
@@ -90,6 +111,9 @@ export function SkeletonCameraView({
   const jsBusy = useSharedValue(false);
   const lastSent = useSharedValue(0);
   const detections = useSharedValue(0);
+  const frames = useSharedValue(0);
+  const dropped = useSharedValue(0);
+  const format = useSharedValue('');
 
   useEffect(() => {
     postureShared.value = postureOk;
@@ -110,10 +134,16 @@ export function SkeletonCameraView({
   );
 
   const frameOutput = useFrameOutput({
+    targetResolution: ANALYSIS_RESOLUTION,
     pixelFormat: 'yuv',
+    dropFramesWhileBusy: true,
     onFrame(frame) {
       'worklet';
       const tFrame = Date.now();
+      frames.value = frames.value + 1;
+      if (format.value === '') {
+        format.value = `${frame.width}x${frame.height} ${frame.pixelFormat}`;
+      }
       const accepted = asyncRunner.runAsync(() => {
         'worklet';
         try {
@@ -143,11 +173,7 @@ export function SkeletonCameraView({
             });
           }
 
-          const stalled = tFrame - lastSent.value > JS_STALL_MS;
-          if (
-            (!jsBusy.value || stalled) &&
-            tFrame - lastSent.value >= MIN_JS_INTERVAL_MS
-          ) {
+          if (!jsBusy.value && tFrame - lastSent.value >= MIN_JS_INTERVAL_MS) {
             jsBusy.value = true;
             lastSent.value = tFrame;
             scheduleOnRN(deliver, {
@@ -155,6 +181,9 @@ export function SkeletonCameraView({
               tFrame,
               tDetected,
               detections: detections.value,
+              frames: frames.value,
+              dropped: dropped.value,
+              format: format.value,
             });
           }
         } catch {
@@ -163,7 +192,10 @@ export function SkeletonCameraView({
           frame.dispose();
         }
       });
-      if (!accepted) frame.dispose();
+      if (!accepted) {
+        dropped.value = dropped.value + 1;
+        frame.dispose();
+      }
     },
   });
 
@@ -244,6 +276,8 @@ export function SkeletonCameraView({
         device={device}
         isActive={isActive}
         outputs={[frameOutput]}
+        constraints={[{ fps: CAMERA_FPS }, { binned: true }]}
+        onSessionConfigSelected={onSessionConfig}
       />
       <Canvas
         style={StyleSheet.absoluteFill}

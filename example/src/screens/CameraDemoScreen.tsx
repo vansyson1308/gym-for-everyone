@@ -16,6 +16,7 @@ import {
 import {
   useCameraDevice,
   useCameraPermission,
+  type CameraSessionConfig,
 } from 'react-native-vision-camera';
 import { nitroPoseExercises } from 'react-native-nitro-pose-exercises';
 import {
@@ -38,6 +39,8 @@ import {
   type FaultCount,
 } from '../camera-demo/session';
 import { CUES, V1_EXERCISES } from '../content/exercises';
+import { diag, logPerf } from '../diagnostics';
+import { PerfSampler } from '../diagnostics/perf';
 import { useI18n, type MessageKey } from '../i18n';
 import { useExperimentSettings } from '../settings/experimentSettings';
 
@@ -75,7 +78,23 @@ const src = Platform.OS === 'ios' ? 'apple-vision' : 'mlkit';
 const fmt = (x: number | null | undefined, digits = 0) =>
   x === null || x === undefined ? '–' : x.toFixed(digits);
 
-export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
+/**
+ * Device-lab auto run (test build only, Test Lab game loop scenario 1): start
+ * the given exercise as soon as the detector is ready, stop after `seconds`.
+ */
+export type AutoRun = {
+  exerciseId: string;
+  seconds: number;
+  onDone: (summary: SetSummary | null) => void;
+};
+
+export function CameraDemoScreen({
+  onBack,
+  auto,
+}: {
+  onBack: () => void;
+  auto?: AutoRun;
+}) {
   const { t, locale } = useI18n();
   const settings = useExperimentSettings();
   const { hasPermission, requestPermission } = useCameraPermission();
@@ -84,7 +103,10 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
   );
   const device = useCameraDevice(cameraPosition);
 
-  const [exercise, setExercise] = useState<ExerciseDef>(V1_EXERCISES[3]!);
+  const [exercise, setExercise] = useState<ExerciseDef>(
+    () =>
+      V1_EXERCISES.find((e) => e.id === auto?.exerciseId) ?? V1_EXERCISES[3]!
+  );
   const [appPhase, setAppPhase] = useState<AppPhase>('setup');
   const [ready, setReady] = useState(false);
   const [view, setView] = useState<ActiveView>(EMPTY_VIEW);
@@ -98,6 +120,8 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
   const lastLmRef = useRef<Landmark[] | null>(null);
   const viewKeyRef = useRef('');
   const detectRef = useRef<{ t: number; n: number } | null>(null);
+  const perfRef = useRef(new PerfSampler('camera'));
+  const formatLoggedRef = useRef(false);
 
   const model = settings.accurateModel ? 'accurate' : 'fast';
 
@@ -109,12 +133,15 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     let cancelled = false;
     setReady(false);
+    const t0 = Date.now();
     nitroPoseExercises
       .initialize(model)
       .then(() => {
+        diag.log('detector-init', { model, ms: Date.now() - t0 });
         if (!cancelled) setReady(true);
       })
-      .catch(() => {
+      .catch((e: unknown) => {
+        diag.log('detector-error', { model, message: String(e) });
         if (!cancelled) setReady(false);
       });
     return () => {
@@ -157,6 +184,17 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
     }
     lastLmRef.current = frame?.lm ?? null;
 
+    // MT-4: one GFE_PERF sample per second (numbers only).
+    const perf = perfRef.current;
+    if (!formatLoggedRef.current && r.format !== '') {
+      formatLoggedRef.current = true;
+      perf.setFormat(r.format);
+      diag.log('analysis-format', { format: r.format });
+    }
+    perf.result(tEvent, r.pose?.inferenceMs ?? null, tEvent - r.tDetected);
+    const sample = perf.flush(tEvent, r);
+    if (sample) logPerf(sample);
+
     const snap = state.snapshot;
     const framingHint =
       snap.posture === 'ok'
@@ -181,6 +219,14 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
     }
   }, []);
 
+  const onSessionConfig = useCallback((c: CameraSessionConfig) => {
+    diag.log('camera-config', {
+      fps: c.selectedFPS ?? null,
+      binned: c.isBinned,
+      pixelFormat: c.nativePixelFormat,
+    });
+  }, []);
+
   // Stats panel refresh.
   useEffect(() => {
     if (appPhase !== 'active') return;
@@ -195,16 +241,23 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
     trackerRef.current.reset();
     detectRef.current = null;
     viewKeyRef.current = '';
+    perfRef.current = new PerfSampler('camera');
+    formatLoggedRef.current = false;
+    diag.log('session-start', { exercise: exercise.id, model });
     setView(EMPTY_VIEW);
     setSummary(null);
     setFaults([]);
     setStats(null);
     setAppPhase('active');
-  }, [exercise, locale]);
+  }, [exercise, locale, model]);
 
   const stop = useCallback(() => {
     const session = sessionRef.current;
     if (session) {
+      diag.log('session-stop', {
+        exercise: session.def.id,
+        reps: session.summary().reps.total,
+      });
       setSummary(session.summary());
       setFaults(session.faultList());
     }
@@ -212,6 +265,22 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
     sessionRef.current = null;
     setAppPhase('results');
   }, []);
+
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (!auto || autoStartedRef.current || !ready || !hasPermission) return;
+    autoStartedRef.current = true;
+    start();
+  }, [auto, ready, hasPermission, start]);
+  useEffect(() => {
+    if (!auto || appPhase !== 'active') return;
+    const id = setTimeout(() => {
+      const s = sessionRef.current?.summary() ?? null;
+      stop();
+      auto.onDone(s);
+    }, auto.seconds * 1000);
+    return () => clearTimeout(id);
+  }, [auto, appPhase, stop]);
 
   const setupHint = useMemo(() => {
     const c = exercise.camera;
@@ -268,6 +337,7 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
         cameraPosition={cameraPosition}
         postureOk={view.posture === 'ok'}
         onDetection={onDetection}
+        onSessionConfig={onSessionConfig}
       />
 
       <View style={styles.overlay}>

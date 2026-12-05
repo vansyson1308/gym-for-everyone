@@ -5,8 +5,10 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
+import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.PoseLandmark
@@ -31,6 +33,14 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   private val replayLock = Any()
   private var detector: PoseDetector? = null
   private var currentModel: PoseModel = PoseModel.FAST
+
+  /**
+   * The detection ML Kit is still running, if any. A new frame is never sent
+   * while one is in flight (ML Kit: "throttle calls to the detector"), so
+   * work cannot pile up inside the detector when it is slower than the
+   * camera. Guarded by [lock].
+   */
+  private var inFlight: Task<Pose>? = null
 
   override val model: PoseModel
     get() = currentModel
@@ -99,9 +109,19 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
       val height = (if (rotated) mediaImage.width else mediaImage.height).toDouble()
 
       // Synchronous on the calling thread: the Image is only valid until the
-      // caller releases it after this returns.
+      // caller releases it after this returns. If the previous detection is
+      // still running (it outlived its timeout), skip this frame instead of
+      // queueing another one behind it.
+      val task = synchronized(lock) {
+        val busy = inFlight
+        if (busy != null && !busy.isComplete) {
+          skippedBusy++
+          return null
+        }
+        poseDetector.process(inputImage).also { inFlight = it }
+      }
       val start = SystemClock.elapsedRealtimeNanos()
-      val pose = Tasks.await(poseDetector.process(inputImage), timeoutMs, TimeUnit.MILLISECONDS)
+      val pose = Tasks.await(task, timeoutMs, TimeUnit.MILLISECONDS)
       val inferenceMs = (SystemClock.elapsedRealtimeNanos() - start) / 1_000_000.0
 
       val detected = pose.allPoseLandmarks
@@ -127,11 +147,19 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         inferenceMs = inferenceMs,
       )
     } catch (e: Exception) {
-      // Timeout or detector failure: skip this frame.
-      Log.w(TAG, "detectImage: ${e.javaClass.simpleName}: ${e.message}")
+      // Timeout or detector failure: skip this frame. Rate-limited so a slow
+      // phone does not flood logcat.
+      val now = SystemClock.elapsedRealtime()
+      if (now - lastWarnMs > 5_000) {
+        lastWarnMs = now
+        Log.w(TAG, "detectImage: ${e.javaClass.simpleName}: ${e.message} (busy skips: $skippedBusy)")
+      }
       null
     }
   }
+
+  private var skippedBusy = 0L
+  @Volatile private var lastWarnMs = 0L
 
   // ---- Replay (test build only; docs/adr/0005-device-lab.md, MT-3) ----
 
@@ -183,7 +211,13 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   companion object {
     private const val TAG = "NitroPoseExercises"
     private const val LANDMARK_COUNT = 33
-    private const val TIMEOUT_MS = 200L
+    /**
+     * Upper bound for one camera detection. The async runner drops camera
+     * frames while it waits, so a long wait never blocks the camera; a short
+     * one (200 ms before R05) abandoned detections that were still using the
+     * frame's Image after it was released.
+     */
+    private const val TIMEOUT_MS = 1_000L
     /** Replay is offline: wait for slow detections instead of dropping them. */
     private const val REPLAY_TIMEOUT_MS = 10_000L
     private val EMPTY = NativeLandmark(x = 0.0, y = 0.0, z = 0.0, v = 0.0)
