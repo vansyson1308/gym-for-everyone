@@ -1,593 +1,114 @@
-<a href="https://gauthamvijay.com">
-  <picture>
-    <img alt="react-native-nitro-pose-exercises-banner" src="./docs/img/banner.png" />
-  </picture>
-</a>
+# Gym for Everyone
 
-# react-native-nitro-pose-exercises
+**PT ảo miễn phí, mã nguồn mở, cho dân văn phòng tập tại nhà.**
+Camera điện thoại theo dõi tư thế, đếm rep, chấm form; huấn luyện viên ảo nói tiếng Việt; avatar tự vẽ mô phỏng
+động tác chuẩn. Không cần tài khoản, không quảng cáo, không gửi hình ảnh đi đâu cả.
 
-A **React Native Nitro Module** for real-time, on-device exercise tracking using pose estimation. Uses **OS-native pose detection** — Apple Vision on iOS and Google ML Kit on Android — with **VisionCamera v5**.
+> Trạng thái: **M0 — Nền móng** (đang phát triển). App hiện có màn hình chính tạm và mục "Thử nghiệm" với camera nhận
+> diện tư thế. Lộ trình: [`docs/MILESTONES.md`](docs/MILESTONES.md).
 
-* 🏋️ **38 Built-In Exercises** — Push-ups, squats, deadlifts, yoga poses, and more
-* 🔄 **Rep Counting** — Automatic rep detection with configurable state machines
-* 🧘 **Hold Tracking** — Duration and stability tracking for planks, yoga poses, and isometric holds
-* 📐 **Form Validation** — Real-time form feedback with angle-based rules
-* 🚦 **Posture Gating** — Refuses to count reps unless the user is in valid posture; "Get in position" feedback before sessions start
-* 💀 **Skeleton Overlay** — Skia-powered skeleton with glow effects and live angle badges
-* ⚡ **Fully Native** — OS-level pose detection via Nitro Modules, zero JS bridge overhead
-* 📦 **Zero Model Bundling** — No ML model files to download or ship with your app
-* 🪶 **~200 KB** — Virtually zero app size impact
+## Vì sao có dự án này
 
----
+Thuê PT đắt, ra phòng gym ngại. Chỉ cần một chiếc điện thoại, một khoảng sàn nhỏ (có thể thêm ghế, tường, chai nước),
+Gym for Everyone muốn mang lại ba cảm giác:
 
-> [!IMPORTANT]
->
-> * Requires React Native **0.76+** with Nitro Modules and VisionCamera **v5**.
-> * Must be tested on a **physical device** — camera + ML inference don't work on simulators.
-> * iOS requires **iOS 14+** (Vision body pose API). Android requires **API 23+** (ML Kit).
+1. **Có người thật đang kèm mình** — HLV ảo nói tiếng Việt tự nhiên, đúng lúc, có tính cách và ký ức.
+2. **Biết rõ mình tập thế nào** — rep hợp lệ, điểm form, biên độ, nhịp, thời gian giữ, cân đối trái/phải.
+3. **Tập đúng và an toàn** — lỗi form được nhắc ngay, lời nhắc an toàn luôn ưu tiên.
 
----
+Chi tiết sản phẩm: [`docs/SPEC.md`](docs/SPEC.md).
 
-## 📦 Installation
+## Riêng tư
+
+- Hình ảnh camera **chỉ xử lý trên máy**: không lưu, không upload.
+- Không tài khoản, không analytics/telemetry. Dữ liệu tập lưu cục bộ, có xuất và xoá.
+- Avatar tự vẽ, không dùng mặt người thật.
+
+## Thử app trên Android (không cần cài công cụ)
+
+1. Mở tab **Actions** của repo → chọn lần chạy **CI** mới nhất (màu xanh) của nhánh cần thử.
+2. Tải artifact **`gym-for-everyone-android-apk`** (file zip, cần đăng nhập GitHub) → giải nén ra `app-release.apk`.
+3. Chép APK vào điện thoại Android (64-bit, Android 8.0 trở lên), cho phép "Cài ứng dụng không rõ nguồn gốc", cài đặt.
+
+APK này ký bằng khoá debug, chỉ dùng để thử nghiệm.
+
+## Cấu trúc repo
+
+| Thư mục | Nội dung |
+|---|---|
+| `/` (`src/`, `android/`, `ios/`, `nitrogen/`) | Thư viện native nhận diện tư thế `react-native-nitro-pose-exercises` (Apple Vision / ML Kit, Nitro Modules) |
+| `example/` | **App Gym for Everyone** (React Native 0.85, VisionCamera v5, Skia, Reanimated 4) — giữ tên thư mục theo [ADR-0002](docs/adr/0002-repo-layout-storage-audio.md) |
+| `packages/core` | `@gfe/core` — TypeScript thuần: hợp đồng dữ liệu tư thế, engine bài tập, chỉ số (từ M1) |
+| `packages/coach` | `@gfe/coach` — Coach Brain: luật thoại, đạo diễn, ký ức (từ M3) |
+| `content/` | Định nghĩa bài tập, câu thoại, motion clip (JSON/YAML) |
+| `tools/` | Pipeline fixture, giọng nói (VieNeu), motion; công cụ kiểm tra i18n |
+| `fixtures/` | Landmark JSON + nhãn để test (không chứa video) |
+| `docs/` | Đặc tả, milestone, ADR, round log, phản hồi QC |
+
+## Build từ mã nguồn
+
+Yêu cầu: Node.js theo [`.nvmrc`](.nvmrc) (v24), Yarn 4 (đi kèm repo qua Corepack/`.yarn/releases`).
+Android: JDK 17, Android SDK (API 36, NDK 27). iOS: macOS + Xcode + CocoaPods.
 
 ```bash
-npm install react-native-nitro-pose-exercises react-native-nitro-modules
-npm install react-native-vision-camera react-native-nitro-image
-npm install react-native-vision-camera-worklets react-native-worklets
-npm install react-native-reanimated
-```
-
-**For Skia skeleton overlay (optional):**
-
-```bash
-npm install @shopify/react-native-skia react-native-vision-camera-skia
+yarn install
 ```
 
 ```bash
-cd ios && pod install
+yarn lint && yarn typecheck && yarn test
 ```
 
-> [!NOTE]
-> This package uses **OS-native pose detection** on both platforms.
-> iOS uses Apple's **Vision framework** (`VNDetectHumanBodyPoseRequest`) — built into iOS, no extra dependencies.
-> Android uses **Google ML Kit Pose Detection** (`com.google.mlkit:pose-detection:18.0.0-beta5`) — model auto-managed via Play Services.
-> **No model files to bundle, no extra downloads, no color format conversions.**
+Chạy app ở chế độ dev (cần Metro):
 
----
-
-## Demo
-
-<table>
-  <tr>
-    <th align="center">📸 Normal Mode</th>
-    <th align="center">💀 Skeleton + Angle Overlay</th>
-  </tr>
-  <tr>
-    <td align="center">
-      <img alt="normal-mode" src="https://github.com/user-attachments/assets/762c9b40-ab2e-4e37-ad4c-ac208d555e4f" height="650" width="300"/>
-    </td>
-    <td align="center">
-      <img alt="skeleton-mode" src="https://github.com/user-attachments/assets/f65981b3-0c71-4ce1-957e-d35786fc3fdb" height="650" width="300"/>
-    </td>
-  </tr>
-</table>
-
----
-
-## 🧠 Overview
-
-| Feature | Description |
-| --- | --- |
-| **Rep-Based Exercises** | Cyclic state machine (UP → DOWN → UP = 1 rep). Push-ups, squats, curls, and more. |
-| **Hold-Based Exercises** | Single target pose with duration + stability tracking. Planks, wall sits, yoga poses. |
-| **Posture Gate** | Family-based posture validation. Refuses to start or count reps until user is in correct position (e.g. horizontal for pushups, upright for squats). |
-| **Form Feedback** | Angle-based rules with throttled real-time callbacks. Bad form blocks rep counting. |
-| **Skeleton Overlay** | Glow-effect bones, color-coded joints, and live angle badges drawn over camera via Skia. |
-| **Bilateral Tracking** | Left and right side angles tracked independently. |
-| **Fatigue Guard** | Minimum 800ms per rep prevents false counts. Form score gate rejects bad reps. |
-
----
-
-## 🔧 Setup
-
-### No Model File Needed
-
-Unlike MediaPipe-based solutions, this library uses OS-native APIs. There is **no model file to download or bundle**.
-
-* **iOS:** Apple Vision is a system framework — already on every iPhone running iOS 14+.
-* **Android:** ML Kit manages its own model via Google Play Services — downloads and updates automatically.
-
-### Permissions
-
-**iOS — `Info.plist`:**
-
-```xml
-<key>NSCameraUsageDescription</key>
-<string>Camera is needed for pose detection during exercises</string>
-<key>NSMicrophoneUsageDescription</key>
-<string>Microphone access for audio during exercise sessions</string>
+```bash
+yarn example start
 ```
 
-**Android — `AndroidManifest.xml`:**
-
-```xml
-<uses-permission android:name="android.permission.CAMERA" />
+```bash
+yarn example android
 ```
 
-### Babel Config
+Build APK release giống CI (JS đóng gói sẵn, chỉ `arm64-v8a`):
 
-```javascript
-module.exports = {
-  presets: ['module:@react-native/babel-preset'],
-  plugins: [
-    'react-native-worklets/plugin',
-    'react-native-reanimated/plugin', // must be last
-  ],
-};
+```bash
+yarn example build:android
 ```
 
-### Podspec (for library authors)
+APK nằm ở `example/android/app/build/outputs/apk/release/app-release.apk`.
 
-```ruby
-s.frameworks = ['Vision', 'AVFoundation']
+iOS (trên Mac):
+
+```bash
+cd example && bundle install && bundle exec pod install --project-directory=ios && cd ..
 ```
 
-No CocoaPods dependencies required — Vision is built into iOS.
-
-### Android Gradle (for library authors)
-
-```groovy
-dependencies {
-    implementation 'com.google.mlkit:pose-detection:18.0.0-beta5'
-}
+```bash
+yarn example build:ios
 ```
 
----
+Khi sửa file `*.nitro.ts` của thư viện native, chạy lại `yarn nitrogen`.
 
-## ⚙️ Usage
+## CI
 
-### Basic — Normal Camera (No Skeleton)
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) chạy trên mọi PR vào `main`: `lint`, `typecheck`, `test`,
+`build-library`, `build-android` (artifact APK), `build-ios` (artifact `.app` cho iOS Simulator, runner macOS `macos-15-intel`).
+Repo **không** publish gì lên npm.
 
-```tsx
-import { useEffect, useState } from 'react';
-import { StyleSheet, View, Text } from 'react-native';
-import {
-  Camera,
-  useCameraDevice,
-  useCameraPermission,
-  useFrameOutput,
-  useAsyncRunner,
-} from 'react-native-vision-camera';
-import {
-  nitroPoseExercises,
-  PUSHUP_CONFIG,
-  type RepData,
-  type SessionResult,
-} from 'react-native-nitro-pose-exercises';
+## Đóng góp
 
-export default function App() {
-  const { hasPermission, requestPermission } = useCameraPermission();
-  const device = useCameraDevice('back');
-  const asyncRunner = useAsyncRunner();
-  const [repCount, setRepCount] = useState(0);
+Mọi đóng góp đều quý: sửa lỗi, thêm bài tập, câu thoại tiếng Việt, góp ý phát âm, tài liệu.
 
-  useEffect(() => {
-    if (!hasPermission) requestPermission();
-  }, [hasPermission]);
+- Đọc [`CONTRIBUTING.md`](CONTRIBUTING.md) và [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+- Commit theo [Conventional Commits](https://www.conventionalcommits.org/) (tiếng Anh); tài liệu trong `docs/` viết tiếng Việt.
+- Logic bài tập/HLV phải nằm trong TypeScript thuần (`packages/*`) và có test chạy trên Node.
+- Chuỗi giao diện đi qua i18n (`example/src/i18n`), không hard-code — có test kiểm tra.
+- Chỉ dùng code/dữ liệu có license MIT, BSD, Apache-2.0, Unlicense hoặc CC0 và đăng ký trong
+  [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md). Không commit video, không dùng file Mixamo.
+- App không đưa lời khuyên y tế. Nếu đau khi tập, hãy dừng lại và hỏi ý kiến bác sĩ.
 
-  useEffect(() => {
-    async function init() {
-      await nitroPoseExercises.initialize('');
-      nitroPoseExercises.loadExercise(PUSHUP_CONFIG);
+## Giấy phép và ghi công
 
-      nitroPoseExercises.onRepComplete = (data: RepData) => {
-        setRepCount(data.repNumber);
-      };
-
-      nitroPoseExercises.onSessionComplete = (result: SessionResult) => {
-        console.log(`Done! ${result.totalReps} reps, form: ${result.averageFormScore}`);
-      };
-
-      nitroPoseExercises.startSession(10, 3);
-    }
-
-    init();
-    return () => { nitroPoseExercises.release(); };
-  }, []);
-
-  const frameOutput = useFrameOutput({
-    pixelFormat: 'rgb',
-    onFrame(frame) {
-      'worklet';
-      const accepted = asyncRunner.runAsync(() => {
-        'worklet';
-        try {
-          nitroPoseExercises.processFrame(frame);
-        } finally {
-          frame.dispose();
-        }
-      });
-      if (!accepted) frame.dispose();
-    },
-  });
-
-  if (!hasPermission || !device) return null;
-
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      <Camera
-        style={StyleSheet.absoluteFill}
-        device={device}
-        isActive={true}
-        outputs={[frameOutput]}
-      />
-      <Text style={styles.repText}>{repCount} REPS</Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  repText: {
-    position: 'absolute',
-    top: 100,
-    alignSelf: 'center',
-    fontSize: 48,
-    fontFamily: 'System',
-    color: '#4CAF50',
-  },
-});
-```
-
----
-
-## 🧩 API Reference
-
-### Lifecycle
-
-```ts
-// Initialize the pose engine (modelPath is ignored — OS-native, no model file needed)
-initialize(modelPath: string): Promise<void>
-
-// Clean up resources
-release(): void
-```
-
-### Exercise Setup
-
-```ts
-loadExercise(config: ExerciseConfig): void
-```
-
-### Session Control
-
-```ts
-startSession(targetReps: number, countdownSeconds: number): void
-pauseSession(): void
-resumeSession(): void
-stopSession(): void
-// Returns true if the user is currently in valid posture for the loaded exercise.
-// Poll this before starting a session, e.g. show "Get in position" until ready.
-isReady(): boolean
-```
-
-### Frame Processing
-
-```ts
-// Call from VisionCamera frame processor worklet
-processFrame(frame: Frame): void
-```
-
-### State (Readable)
-
-```ts
-readonly status: SessionStatus        // 'idle' | 'countdown' | 'active' | 'paused' | 'completed'
-readonly currentPhase: ExercisePhase   // 'up' | 'down' | 'hold' | 'transition' | 'unknown'
-readonly repCount: number
-readonly landmarks: Landmark[]         // Body landmarks mapped to MediaPipe indices
-```
-
-### Callbacks
-
-```ts
-onRepComplete: ((data: RepData) => void) | undefined
-onPhaseChange: ((phase: ExercisePhase) => void) | undefined
-onFormFeedback: ((feedback: FormFeedback) => void) | undefined
-onHoldProgress: ((progress: HoldProgress) => void) | undefined
-onPoseLost: (() => void) | undefined
-onPoseRegained: (() => void) | undefined
-onPostureLost: (() => void) | undefined        
-onPostureRegained: (() => void) | undefined
-onSessionComplete: ((result: SessionResult) => void) | undefined
-```
-
-### Callback Payloads
-
-#### RepData
-
-```ts
-{
-  repNumber: number
-  durationMs: number
-  formScore: number        // 0-100
-  angles: AngleSnapshot[]  // all tracked angles at rep completion
-}
-```
-
-#### FormFeedback
-
-```ts
-{
-  ruleName: string
-  message: string
-  severity: FormSeverity   // 'info' | 'warning' | 'error'
-}
-```
-
-#### SessionResult
-
-```ts
-{
-  totalReps: number
-  totalDurationMs: number
-  averageRepDurationMs: number
-  averageFormScore: number
-  formViolations: FormFeedback[]
-  angleHistory: AngleSnapshot[]
-}
-```
----
-
-## 🚦 Posture Gating
-
-Each exercise config declares a **posture family** that defines what body position is required before reps are counted. This prevents false counts — e.g. waving your arm while standing won't count as a push-up.
-
-### Posture Families
-
-| Family | Description | Used For |
-| --- | --- | --- |
-| `horizontalProne` | Body horizontal, face down. Shoulders, hips, ankles in a horizontal band. | Push-ups, planks, cobra, mountain climbers |
-| `standingUpright` | Standing, shoulders above hips above knees. | Squats, lunges, curls, presses, most yoga poses |
-| `seated` | Hips near knees, shoulders above hips. | Boat pose, seated yoga, child's pose |
-| `supine` | Body horizontal, face up. | Sit-ups, glute bridge, leg raises |
-| `sidePlank` | Body horizontal, rotated to one side. | Side plank, side leg raises |
-| `inverted` | Hips higher than shoulders and ankles. | Downward dog, handstand |
-| `none` | No posture gating. | Custom or unconstrained exercises |
-
-### Flow
-
-loadExercise(config)  →  poll isReady()  →  user gets in position  →
-isReady() returns true  →  startSession()  →  reps counted normally
-↓
-if posture breaks mid-session
-→ onPostureLost fires
-→ phase detection pauses
-→ in-progress rep discarded
-↓
-user re-enters position
-→ onPostureRegained fires
-→ counting resumes
-
-### Example: Wait for Position Before Starting
-
-```tsx
-const [isInPosition, setIsInPosition] = useState(false);
-
-useEffect(() => {
-// Wait for the user to get into position before starting
-const checkInterval = setInterval(() => {
-  if (nitroPoseExercises.isReady()) {
-    clearInterval(checkInterval);
-    nitroPoseExercises.startSession(10, 3);
-  }
-}, 300);
-  return () => clearInterval(interval);
-}, []);
-
-useEffect(() => {
-  nitroPoseExercises.onPostureLost = () => {
-    setMessage('Get back into position');
-  };
-  nitroPoseExercises.onPostureRegained = () => {
-    setMessage('');
-  };
-}, []);
-
-return (
-  <>
-    {!isInPosition && <Text>Get into push-up position</Text>}
-    {isInPosition && <Text>Hold still — starting...</Text>}
-  </>
-);
-```
-
-### Tuning
-
-Posture gates use a **10-frame hysteresis** (about 1 second at 30fps with frame throttling) — single-frame failures don't pause the session. This prevents flicker from momentary occlusion or visibility drops.
-
----
-
-## 🏋️ All 38 Built-In Exercise Configs
-
-### Rep-Based: Strength (15 exercises)
-
-| Config | Exercise | Primary Angle | Camera View |
-| --- | --- | --- | --- |
-| `PUSHUP_CONFIG` | Push-Up | Elbow 140°–180° / 30°–110° | Side |
-| `PULL_UP_CONFIG` | Pull-Up | Elbow 150°–180° / 40°–90° | Side |
-| `SQUAT_CONFIG` | Squat | Knee 155°–180° / 50°–105° | Side |
-| `SUMO_SQUAT_CONFIG` | Sumo Squat | Knee 155°–180° / 60°–110° | Front |
-| `BICEP_CURL_CONFIG` | Bicep Curl | Elbow 150°–180° / 25°–70° | Side |
-| `SHOULDER_PRESS_CONFIG` | Shoulder Press | Elbow 155°–180° / 60°–100° | Side |
-| `LUNGE_CONFIG` | Lunge | Front knee 155°–180° / 70°–110° | Side |
-| `SIDE_LUNGE_CONFIG` | Side Lunge | Bent knee 155°–180° / 70°–110° | Front |
-| `TRICEP_DIP_CONFIG` | Tricep Dip | Elbow 150°–180° / 60°–100° | Side |
-| `DEADLIFT_CONFIG` | Deadlift | Hip 160°–180° / 60°–120° | Side |
-| `LATERAL_RAISE_CONFIG` | Lateral Raise | Shoulder abduction 5°–30° / 75°–110° | Front |
-| `FRONT_RAISE_CONFIG` | Front Raise | Shoulder flexion 0°–25° / 75°–110° | Side |
-| `CALF_RAISE_CONFIG` | Calf Raise | Ankle 70°–95° / 110°–150° | Side |
-| `OVERARM_REACH_CONFIG` | Overarm Reach | Shoulder abduction 0°–30° / 155°–180° | Front |
-| `HIP_ABDUCTION_CONFIG` | Hip Abduction | Leg spread 0°–15° / 30°–60° | Front |
-
-### Rep-Based: Core (6 exercises)
-
-| Config | Exercise | Primary Angle | Camera View |
-| --- | --- | --- | --- |
-| `SITUP_CONFIG` | Sit-Up | Hip 130°–180° / 40°–90° | Side |
-| `LEG_RAISE_CONFIG` | Leg Raise | Hip 150°–180° / 60°–110° | Side |
-| `V_UP_CONFIG` | V-Up | Hip fold 150°–180° / 30°–80° | Side |
-| `GLUTE_BRIDGE_CONFIG` | Glute Bridge | Hip extension 80°–120° / 155°–180° | Side |
-| `COBRA_WINGS_CONFIG` | Cobra Wings | Hip extension 160°–180° / 120°–155° | Side |
-| `KNEE_RAISE_CONFIG` | Knee Raise | Hip 155°–180° / 60°–110° | Side |
-
-### Hold-Based: Strength (3 exercises)
-
-| Config | Exercise | Hold Angle | Default Duration |
-| --- | --- | --- | --- |
-| `PLANK_CONFIG` | Plank | Hip 155°–180° | 60s |
-| `SIDE_PLANK_CONFIG` | Side Plank | Hip lateral 155°–180° | 30s |
-| `WALL_SIT_CONFIG` | Wall Sit | Knee 80°–110° | 45s |
-
-### Hold-Based: Yoga (14 exercises)
-
-| Config | Exercise | Hold Angle | Default Duration |
-| --- | --- | --- | --- |
-| `MOUNTAIN_POSE_CONFIG` | Mountain Pose (Tadasana) | Knee 170°–180° | 30s |
-| `TREE_POSE_CONFIG` | Tree Pose (Vrksasana) | Standing leg 165°–180° | 30s |
-| `CHAIR_POSE_CONFIG` | Chair Pose (Utkatasana) | Knee 90°–130° | 30s |
-| `WARRIOR_I_CONFIG` | Warrior I (Virabhadrasana I) | Front knee 80°–110° | 30s |
-| `WARRIOR_II_CONFIG` | Warrior II (Virabhadrasana II) | Front knee 80°–110° | 30s |
-| `WARRIOR_III_CONFIG` | Warrior III (Virabhadrasana III) | Hip hinge 70°–110° | 30s |
-| `REVERSE_WARRIOR_CONFIG` | Reverse Warrior | Front knee 80°–110° | 30s |
-| `DOWNWARD_DOG_CONFIG` | Downward Dog (Adho Mukha Svanasana) | Hip 55°–100° | 30s |
-| `COBRA_POSE_CONFIG` | Cobra Pose (Bhujangasana) | Hip extension 120°–170° | 30s |
-| `TRIANGLE_POSE_CONFIG` | Triangle Pose (Trikonasana) | Front leg 160°–180° | 30s |
-| `EXTENDED_SIDE_ANGLE_CONFIG` | Extended Side Angle (Utthita Parsvakonasana) | Front knee 80°–110° | 30s |
-| `BRIDGE_POSE_CONFIG` | Bridge Pose (Setu Bandhasana) | Knee 80°–110° | 30s |
-| `BOAT_POSE_CONFIG` | Boat Pose (Navasana) | Hip flexion 60°–110° | 30s |
-| `CAMEL_POSE_CONFIG` | Camel Pose (Ustrasana) | Hip extension 120°–165° | 30s |
-| `CHILDS_POSE_CONFIG` | Child's Pose (Balasana) | Hip fold 30°–80° | 60s |
-| `BOW_POSE_CONFIG` | Bow Pose (Dhanurasana) | Knee 50°–100° | 30s |
-| `FISH_POSE_CONFIG` | Fish Pose (Matsyasana) | Chest open 130°–170° | 30s |
-
-### Custom Exercise Config
-
-```ts
-import type { ExerciseConfig } from 'react-native-nitro-pose-exercises';
-
-const MY_EXERCISE: ExerciseConfig = {
-  name: 'Custom Exercise',
-  type: 'rep',  // 'rep' | 'hold'
-  postureFamily: 'standingUpright',  // ← required: see table above
-  angles: [
-    { name: 'myAngle', landmarkA: 11, landmarkB: 13, landmarkC: 15 },
-  ],
-  phases: [
-    { phase: 'up', angleName: 'myAngle', minAngle: 150, maxAngle: 180 },
-    { phase: 'down', angleName: 'myAngle', minAngle: 30, maxAngle: 100 },
-  ],
-  repSequence: ['up', 'down', 'up'],
-  formRules: [],
-  holdDurationMs: 0,
-};
-```
-
----
-
-## 📐 Landmark Index Reference
-
-Landmarks are mapped to MediaPipe-compatible indices on both platforms. iOS Vision provides 19 joints (all exercise-critical joints covered), Android ML Kit provides the full 33.
-
-| Index | Landmark | Index | Landmark |
-| --- | --- | --- | --- |
-| 0 | Nose | 16 | Right wrist |
-| 11 | Left shoulder | 23 | Left hip |
-| 12 | Right shoulder | 24 | Right hip |
-| 13 | Left elbow | 25 | Left knee |
-| 14 | Right elbow | 26 | Right knee |
-| 15 | Left wrist | 27 | Left ankle |
-
-**iOS note:** Vision provides 19 joints. Indices not available (face 1-10, hands 17-22, feet 29-32) are filled with `visibility: 0`.
-
-**Android note:** ML Kit provides all 33 landmarks matching MediaPipe indices exactly.
-
----
-
-## 📏 Camera Angle Guide
-
-| ✅ Good | ❌ Bad |
-| --- | --- |
-| Side view, full body visible | Front-facing view |
-| Phone at waist height, 6-8 ft away | Ground-level angle |
-| Well-lit environment | Heavy glare or backlight |
-
-Each exercise config includes a `cameraAngle` recommendation (`'side'` or `'front'`). Side view works for most exercises. Front view is needed for lateral raises, sumo squats, warrior II, and hip abductions.
-
----
-
-## 🏗️ Architecture — OS-Native vs MediaPipe
-
-| | OS-Native (current) | MediaPipe (previous) |
-| --- | --- | --- |
-| **iOS** | Apple Vision framework (built-in) | MediaPipeTasksVision (CocoaPod) |
-| **Android** | Google ML Kit (Play Services) | com.google.mediapipe:tasks-vision |
-| **Model file** | None needed | ~3 MB bundled `.task` file |
-| **Color conversion** | None — takes CVPixelBuffer/InputImage directly | BGRA required (iOS), NV21→RGB (Android) |
-| **App size impact** | ~200 KB (Nitro module code only) | ~11-15 MB (SDK + model) |
-| **Updates** | OS/Play Services updates | Manual model file replacement |
-
----
-
-## 🛡️ Safety Features
-
-| Feature | Description |
-| --- | --- |
-| **Min rep duration** | 800ms minimum per rep — prevents false counts from sensor noise |
-| **Form score gate** | Reps with form score below 30/100 are rejected and not counted |
-| **Feedback throttle** | Same form warning fires max once every 5 seconds to avoid UI spam |
-| **Pose lost detection** | `onPoseLost` / `onPoseRegained` callbacks when user exits/enters frame |
-| **Frame throttle** | Processes every 3rd frame to reduce CPU load without losing accuracy |
-| **Visibility filter** | Landmarks with confidence below 0.3 are excluded from angle calculations |
-| **Posture entry gate** | Sessions don't start counting until `isReady()` returns true |
-| **Posture hysteresis** | 10 consecutive failed frames required to fire `onPostureLost` — prevents flicker |
-
----
-
-## 🧩 Supported Platforms
-
-| Platform | Status | Notes |
-| --- | --- | --- |
-| **iOS** | ✅ Supported | Physical device, iOS 14+ (Vision body pose) |
-| **Android** | ✅ Supported | API 23+, Google Play Services required |
-| **iOS Simulator** | ❌ Not supported | No camera access |
-| **Android Emulator** | ❌ Not supported | No real camera feed |
-
----
-
-## 📊 App Size Impact
-
-| Component | Size |
-| --- | --- |
-| Nitro module code (Swift + Kotlin) | ~200 KB |
-| ML Kit (Android, via Play Services) | ~0 KB (managed externally) |
-| Vision framework (iOS, built-in) | ~0 KB (system framework) |
-| **Total new addition** | **~200 KB** |
-
----
-
-## 🤝 Contributing
-
-PRs welcome! Adding a new exercise is as simple as creating a config file — no native code changes needed.
-
-* [Development Workflow](CONTRIBUTING.md#development-workflow)
-* [Sending a PR](CONTRIBUTING.md#sending-a-pull-request)
-* [Code of Conduct](CODE_OF_CONDUCT.md)
-
----
-
-## 🪪 License
-
-MIT © [**Gautham Vijayan**](https://gauthamvijay.com)
-
----
-
-Made with ❤️ and [**Nitro Modules**](https://nitro.margelo.com) + [**VisionCamera**](https://visioncamera.margelo.com) + [**Apple Vision**](https://developer.apple.com/documentation/vision) + [**ML Kit**](https://developers.google.com/ml-kit/vision/pose-detection)
+Mã nguồn theo giấy phép [MIT](LICENSE). Dự án là bản fork của
+[react-native-nitro-pose-exercises](https://github.com/Gautham495/react-native-nitro-pose-exercises) của
+Gautham Vijayan (MIT) — xem [`NOTICE`](NOTICE). README gốc của thư viện (tài liệu API native):
+[`docs/upstream/README.library.md`](docs/upstream/README.library.md).

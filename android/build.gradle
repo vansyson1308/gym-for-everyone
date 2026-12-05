@@ -37,6 +37,14 @@ apply from: '../nitrogen/generated/android/nitroposeexercises+autolinking.gradle
 
 apply plugin: "com.facebook.react"
 
+// Scan only the library's own sources for RN codegen specs. The default
+// (repo root) also picks up specs from dev dependencies such as Skia, which
+// generates duplicate classes (e.g. SkiaPictureViewManagerDelegate) and breaks
+// the release dex merge. This library is a Nitro module and has no RN specs.
+react {
+  jsRootDir = file("../src")
+}
+
 android {
   namespace "com.margelo.nitro.nitroposeexercises"
 

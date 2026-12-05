@@ -1,0 +1,18 @@
+Gym for Everyone
+Copyright (c) 2026 Gym for Everyone contributors
+Licensed under the MIT License (see LICENSE).
+
+This project is a fork of and includes code from:
+
+  react-native-nitro-pose-exercises
+  https://github.com/Gautham495/react-native-nitro-pose-exercises
+  Copyright (c) 2026 Gautham495 (Gautham Vijayan)
+  Licensed under the MIT License.
+
+  Included parts: the native pose library at the repository root (src/, ios/,
+  android/, nitrogen/, NitroPoseExercises.podspec), the exercise configs in
+  src/config/, and the example app in example/ (camera demo, skeleton overlay,
+  framing helper), which this project modifies and extends.
+
+Third-party dependencies, models and data sources, with their licenses, are
+listed in docs/ASSET_LICENSES.md.

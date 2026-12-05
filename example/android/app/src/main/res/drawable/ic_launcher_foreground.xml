@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Temporary Gym for Everyone icon: dumbbell. Source: example/assets/icon/gfe-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#F8FAFC" android:pathData="M36,51h36v6h-36z" />
+    <path android:fillColor="#F8FAFC" android:pathData="M31,38h4a2,2 0,0 1,2 2v28a2,2 0,0 1,-2 2h-4a2,2 0,0 1,-2 -2v-28a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="#F8FAFC" android:pathData="M24,44h3a2,2 0,0 1,2 2v16a2,2 0,0 1,-2 2h-3a2,2 0,0 1,-2 -2v-16a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="#F8FAFC" android:pathData="M73,38h4a2,2 0,0 1,2 2v28a2,2 0,0 1,-2 2h-4a2,2 0,0 1,-2 -2v-28a2,2 0,0 1,2 -2z" />
+    <path android:fillColor="#F8FAFC" android:pathData="M81,44h3a2,2 0,0 1,2 2v16a2,2 0,0 1,-2 2h-3a2,2 0,0 1,-2 -2v-16a2,2 0,0 1,2 -2z" />
+</vector>
