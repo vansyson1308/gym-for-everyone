@@ -12,18 +12,28 @@ import android.media.Image
  */
 internal object YuvPacking {
 
-  /** True when the luma rows are padded or the image is cropped. */
-  fun isPadded(image: Image): Boolean {
+  /**
+   * True when ML Kit's fromMediaImage is known to fail on this layout: padded
+   * or cropped luma rows, or a width that is not a multiple of 4. Seen on the
+   * emulator with 810x1440 video: ML Kit converts to RGB with 4-byte aligned
+   * rows (810 * 3 = 2430 -> 2432) and then rejects the buffer
+   * ("The size of the buffer should be: 3502080 but is 3499200").
+   */
+  fun needsPacking(image: Image): Boolean {
     if (image.format != ImageFormat.YUV_420_888) return false
     val crop = image.cropRect
     return image.planes[0].rowStride != crop.width() ||
-      crop.width() != image.width || crop.height() != image.height
+      crop.width() != image.width || crop.height() != image.height ||
+      crop.width() % 4 != 0
   }
+
+  /** Packed width: rounded down to a multiple of 4 (see [needsPacking]). */
+  fun packedWidth(cropWidth: Int): Int = cropWidth and 3.inv()
 
   fun toNv21(image: Image): ByteArray {
     val crop = image.cropRect
-    val w = crop.width() and 1.inv() // even sizes for 4:2:0
-    val h = crop.height() and 1.inv()
+    val w = packedWidth(crop.width())
+    val h = crop.height() and 1.inv() // even for 4:2:0
     val out = ByteArray(w * h + 2 * (w / 2) * (h / 2))
     val (yPlane, uPlane, vPlane) = image.planes
 
@@ -54,7 +64,7 @@ internal object YuvPacking {
    */
   fun toBitmap(image: Image): Bitmap {
     val crop = image.cropRect
-    val w = crop.width() and 1.inv()
+    val w = packedWidth(crop.width())
     val h = crop.height() and 1.inv()
     val nv21 = toNv21(image)
     val argb = IntArray(w * h)

@@ -94,9 +94,9 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
    * The one detection path for every frame source (docs/adr/0005-device-lab.md):
    * a YUV_420_888 [Image] goes to the same ML Kit PoseDetector. Camera frames
    * and decoded replay frames both arrive here. Camera frames use
-   * InputImage.fromMediaImage. Decoded frames of some videos (seen on the
-   * 810x1440 portrait squat clips) make ML Kit fail with "Internal error", so
-   * replay can hand the pixels over as packed NV21
+   * InputImage.fromMediaImage. Decoded frames whose width is not a multiple
+   * of 4 (the 810x1440 squat clips) make ML Kit fail with "Internal error"
+   * (see YuvPacking.needsPacking), so replay hands the pixels over as packed NV21
    * (InputImage.fromByteArray) or, as a last resort, as a bitmap; see
    * [ReplayInput].
    */
@@ -111,8 +111,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     lastError = null
     return try {
       val crop = mediaImage.cropRect
-      // Packed size: the crop rounded down to even (4:2:0), as in toNv21.
-      val packedW = crop.width() and 1.inv()
+      // Packed size, as in YuvPacking.toNv21: width a multiple of 4, height even.
+      val packedW = YuvPacking.packedWidth(crop.width())
       val packedH = crop.height() and 1.inv()
       val inputImage = when (input) {
         ReplayInput.MEDIA_IMAGE -> InputImage.fromMediaImage(mediaImage, rotation)
@@ -235,7 +235,7 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
                 "rotation=${decoder.rotation}",
             )
           }
-          if (decoded.index == 0 && YuvPacking.isPadded(image)) {
+          if (decoded.index == 0 && YuvPacking.needsPacking(image)) {
             replayInput = ReplayInput.NV21
           }
           var pose = detectImage(image, decoder.rotation, false, REPLAY_TIMEOUT_MS, replayInput)
