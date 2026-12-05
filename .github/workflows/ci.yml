@@ -176,6 +176,8 @@ jobs:
 
       - name: Cache turborepo for iOS
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
           key: ${{ runner.os }}-turborepo-ios-${{ github.sha }}
@@ -203,9 +205,16 @@ jobs:
           xcodebuild -version
           xcodebuild -downloadComponent MetalToolchain
 
+      # A restore that times out part-way leaves a half-filled Pods folder
+      # (ff0b01f: "Failed to restore ... timeout" at 80%, then pod install could
+      # not find the React Native core tarball). Bound the download and start
+      # from an empty Pods folder unless the exact key was restored.
       - name: Cache CocoaPods
+        id: pods-cache
         if: env.turbo_cache_hit != 1
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
         with:
           path: example/ios/Pods
           key: ${{ runner.os }}-pods-${{ hashFiles('example/ios/Podfile.lock', 'yarn.lock') }}
@@ -215,6 +224,10 @@ jobs:
       - name: Install CocoaPods
         if: env.turbo_cache_hit != 1
         run: |
+          if [[ "${{ steps.pods-cache.outputs.cache-hit }}" != 'true' ]]; then
+            echo "No exact Pods cache hit: removing any partial restore"
+            rm -rf example/ios/Pods
+          fi
           cd example
           bundle install
           bundle exec pod install --project-directory=ios
