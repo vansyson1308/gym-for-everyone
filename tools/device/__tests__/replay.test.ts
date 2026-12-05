@@ -92,3 +92,15 @@ describe('replay comparison', () => {
     expect(ok).toContain('40 / 60');
   });
 });
+
+describe('replay gate', () => {
+  it('fails a clip where the detector never sees the person', () => {
+    const plan = planClips(YAML, ['a-side']);
+    const blind = { ...report('a-side', 0), framesWithPose: 0 };
+    const md = replayMarkdown(
+      compareReplay(plan, new Map([['a-side', blind]]), new Map(), new Map())
+    );
+    expect(md).toContain('KHÔNG ĐẠT');
+    expect(md).toContain('không thấy người ở khung nào: a-side');
+  });
+});

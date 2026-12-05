@@ -29,6 +29,7 @@ import {
 import {
   SkeletonCameraView,
   type DetectionResult,
+  type PipelineCounters,
 } from '../camera-demo/SkeletonCameraView';
 import { styles } from '../camera-demo/camera-styles';
 import { getFramingStatus } from '../camera-demo/framing';
@@ -122,6 +123,8 @@ export function CameraDemoScreen({
   const detectRef = useRef<{ t: number; n: number } | null>(null);
   const perfRef = useRef(new PerfSampler('camera'));
   const formatLoggedRef = useRef(false);
+  const countersRef = useRef<(() => PipelineCounters) | null>(null);
+  const errorsLoggedRef = useRef(0);
 
   const model = settings.accurateModel ? 'accurate' : 'fast';
 
@@ -185,15 +188,11 @@ export function CameraDemoScreen({
     lastLmRef.current = frame?.lm ?? null;
 
     // MT-4: one GFE_PERF sample per second (numbers only).
-    const perf = perfRef.current;
-    if (!formatLoggedRef.current && r.format !== '') {
-      formatLoggedRef.current = true;
-      perf.setFormat(r.format);
-      diag.log('analysis-format', { format: r.format });
-    }
-    perf.result(tEvent, r.pose?.inferenceMs ?? null, tEvent - r.tDetected);
-    const sample = perf.flush(tEvent, r);
-    if (sample) logPerf(sample);
+    perfRef.current.result(
+      tEvent,
+      r.pose?.inferenceMs ?? null,
+      tEvent - r.tDetected
+    );
 
     const snap = state.snapshot;
     const framingHint =
@@ -226,6 +225,34 @@ export function CameraDemoScreen({
       pixelFormat: c.nativePixelFormat,
     });
   }, []);
+
+  // MT-4/MT-6: once a second, read the frame-pipeline counters (they do not
+  // depend on results reaching JS), log a GFE_PERF sample and any new
+  // worklet errors.
+  useEffect(() => {
+    if (appPhase !== 'active') return;
+    const id = setInterval(() => {
+      const c = countersRef.current?.();
+      if (!c) return;
+      const perf = perfRef.current;
+      if (!formatLoggedRef.current && c.format !== '') {
+        formatLoggedRef.current = true;
+        perf.setFormat(c.format);
+        diag.log('analysis-format', { format: c.format });
+      }
+      if (c.errors > errorsLoggedRef.current) {
+        diag.log('error', {
+          where: 'frame-pipeline',
+          count: c.errors,
+          message: c.lastError,
+        });
+        errorsLoggedRef.current = c.errors;
+      }
+      const sample = perf.flush(Date.now(), c);
+      if (sample) logPerf({ ...sample, errors: c.errors });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [appPhase]);
 
   // Stats panel refresh.
   useEffect(() => {
@@ -338,6 +365,7 @@ export function CameraDemoScreen({
         postureOk={view.posture === 'ok'}
         onDetection={onDetection}
         onSessionConfig={onSessionConfig}
+        countersRef={countersRef}
       />
 
       <View style={styles.overlay}>

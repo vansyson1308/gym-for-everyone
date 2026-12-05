@@ -21,7 +21,7 @@ import {
 } from 'react-native-vision-camera';
 import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { createSynchronizable, scheduleOnRN } from 'react-native-worklets';
 import {
   nitroPoseExercises,
   type NativeLandmark,
@@ -93,7 +93,20 @@ interface SkeletonCameraViewProps {
   postureOk: boolean;
   onDetection: (result: DetectionResult) => void;
   onSessionConfig?: (config: CameraSessionConfig) => void;
+  /** Filled with a function that reads the pipeline counters. */
+  countersRef?: React.MutableRefObject<(() => PipelineCounters) | null>;
 }
+
+/** Frame-pipeline counters, readable from JS at any time (MT-4/MT-6). */
+export type PipelineCounters = {
+  frames: number;
+  dropped: number;
+  detections: number;
+  /** Errors thrown inside the worklets (would otherwise be silent). */
+  errors: number;
+  lastError: string;
+  format: string;
+};
 
 export function SkeletonCameraView({
   device,
@@ -102,22 +115,51 @@ export function SkeletonCameraView({
   postureOk,
   onDetection,
   onSessionConfig,
+  countersRef,
 }: SkeletonCameraViewProps) {
   const asyncRunner = useAsyncRunner();
 
   const landmarksShared = useSharedValue<NativeLandmark[] | null>(null);
   const canvasSize = useSharedValue({ width: 0, height: 0 });
   const postureShared = useSharedValue(postureOk);
-  const jsBusy = useSharedValue(false);
-  const lastSent = useSharedValue(0);
-  const detections = useSharedValue(0);
-  const frames = useSharedValue(0);
-  const dropped = useSharedValue(0);
-  const format = useSharedValue('');
+
+  // State shared between the frame-processor runtime, the async-runner
+  // runtime and JS. Synchronizables (react-native-worklets) are made for
+  // exactly that; VisionCamera's own AsyncRunner uses one for "busy".
+  const sync = useMemo(
+    () => ({
+      jsBusy: createSynchronizable(false),
+      lastSent: createSynchronizable(0),
+      frames: createSynchronizable(0),
+      dropped: createSynchronizable(0),
+      detections: createSynchronizable(0),
+      errors: createSynchronizable(0),
+      lastError: createSynchronizable(''),
+      format: createSynchronizable(''),
+    }),
+    []
+  );
 
   useEffect(() => {
     postureShared.value = postureOk;
   }, [postureOk, postureShared]);
+
+  // Lets the screen poll the counters once a second, even if no result
+  // ever reaches JS.
+  useEffect(() => {
+    if (!countersRef) return;
+    countersRef.current = () => ({
+      frames: sync.frames.getDirty(),
+      dropped: sync.dropped.getDirty(),
+      detections: sync.detections.getDirty(),
+      errors: sync.errors.getDirty(),
+      lastError: sync.lastError.getDirty(),
+      format: sync.format.getDirty(),
+    });
+    return () => {
+      countersRef.current = null;
+    };
+  }, [countersRef, sync]);
 
   const handlerRef = useRef(onDetection);
   handlerRef.current = onDetection;
@@ -127,10 +169,10 @@ export function SkeletonCameraView({
       try {
         handlerRef.current(result);
       } finally {
-        jsBusy.value = false;
+        sync.jsBusy.setBlocking(false);
       }
     },
-    [jsBusy]
+    [sync]
   );
 
   const frameOutput = useFrameOutput({
@@ -140,60 +182,80 @@ export function SkeletonCameraView({
     onFrame(frame) {
       'worklet';
       const tFrame = Date.now();
-      frames.value = frames.value + 1;
-      if (format.value === '') {
-        format.value = `${frame.width}x${frame.height} ${frame.pixelFormat}`;
+      sync.frames.setBlocking((n) => n + 1);
+      if (sync.format.getDirty() === '') {
+        sync.format.setBlocking(
+          `${frame.width}x${frame.height} ${frame.pixelFormat}`
+        );
       }
-      const accepted = asyncRunner.runAsync(() => {
-        'worklet';
-        try {
-          const pose =
-            Platform.OS === 'ios'
-              ? nitroPoseExercises.detectPoseIOS(frame)
-              : nitroPoseExercises.detectPoseAndroid(frame);
-          const tDetected = Date.now();
-          detections.value = detections.value + 1;
+      let accepted = false;
+      try {
+        accepted = asyncRunner.runAsync(() => {
+          'worklet';
+          try {
+            const pose =
+              Platform.OS === 'ios'
+                ? nitroPoseExercises.detectPoseIOS(frame)
+                : nitroPoseExercises.detectPoseAndroid(frame);
+            const tDetected = Date.now();
+            sync.detections.setBlocking((n) => n + 1);
 
-          // Drawing only: light visibility-weighted smoothing. The TS core
-          // applies its own One Euro filter to the raw landmarks.
-          if (!pose) {
-            landmarksShared.value = null;
-          } else {
-            const prev = landmarksShared.value;
-            landmarksShared.value = pose.landmarks.map((lm, i) => {
-              const p = prev?.[i];
-              if (!p || p.v === 0) return lm;
-              const a = Math.max(0.3, Math.min(0.8, lm.v));
-              return {
-                x: p.x + (lm.x - p.x) * a,
-                y: p.y + (lm.y - p.y) * a,
-                z: lm.z,
-                v: lm.v,
-              };
-            });
-          }
+            // JS first, drawing second: a drawing failure must never stop
+            // results from reaching the TS core.
+            if (
+              !sync.jsBusy.getBlocking() &&
+              tFrame - sync.lastSent.getDirty() >= MIN_JS_INTERVAL_MS
+            ) {
+              sync.jsBusy.setBlocking(true);
+              sync.lastSent.setBlocking(tFrame);
+              scheduleOnRN(deliver, {
+                pose: pose ?? null,
+                tFrame,
+                tDetected,
+                detections: sync.detections.getDirty(),
+                frames: sync.frames.getDirty(),
+                dropped: sync.dropped.getDirty(),
+                format: sync.format.getDirty(),
+              });
+            }
 
-          if (!jsBusy.value && tFrame - lastSent.value >= MIN_JS_INTERVAL_MS) {
-            jsBusy.value = true;
-            lastSent.value = tFrame;
-            scheduleOnRN(deliver, {
-              pose: pose ?? null,
-              tFrame,
-              tDetected,
-              detections: detections.value,
-              frames: frames.value,
-              dropped: dropped.value,
-              format: format.value,
-            });
+            // Drawing only: light visibility-weighted smoothing. The TS core
+            // applies its own One Euro filter to the raw landmarks.
+            if (!pose) {
+              landmarksShared.value = null;
+            } else {
+              const prev = landmarksShared.value;
+              landmarksShared.value = pose.landmarks.map((lm, i) => {
+                const p = prev?.[i];
+                if (!p || p.v === 0) return lm;
+                const a = Math.max(0.3, Math.min(0.8, lm.v));
+                return {
+                  x: p.x + (lm.x - p.x) * a,
+                  y: p.y + (lm.y - p.y) * a,
+                  z: lm.z,
+                  v: lm.v,
+                };
+              });
+            }
+          } catch (e) {
+            // Never crash the worklet runtime, but never hide the error.
+            sync.errors.setBlocking((n) => n + 1);
+            sync.lastError.setBlocking(`detect: ${String(e)}`.slice(0, 300));
+            if (sync.jsBusy.getDirty() && sync.lastSent.getDirty() === tFrame) {
+              sync.jsBusy.setBlocking(false);
+            }
+          } finally {
+            frame.dispose();
           }
-        } catch {
-          // Never crash the worklet runtime; the frame is simply skipped.
-        } finally {
-          frame.dispose();
-        }
-      });
+        });
+      } catch (e) {
+        // runAsync itself can throw; the frame must still be released or the
+        // camera runs out of buffers.
+        sync.errors.setBlocking((n) => n + 1);
+        sync.lastError.setBlocking(`runAsync: ${String(e)}`.slice(0, 300));
+      }
       if (!accepted) {
-        dropped.value = dropped.value + 1;
+        sync.dropped.setBlocking((n) => n + 1);
         frame.dispose();
       }
     },

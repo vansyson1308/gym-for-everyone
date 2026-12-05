@@ -92,21 +92,42 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
 
   /**
    * The one detection path for every frame source (docs/adr/0005-device-lab.md):
-   * a YUV_420_888 [Image] goes to ML Kit through InputImage.fromMediaImage.
-   * Camera frames and decoded replay frames both arrive here.
+   * a YUV_420_888 [Image] goes to the same ML Kit PoseDetector. Camera frames
+   * and decoded replay frames both arrive here. Camera frames use
+   * InputImage.fromMediaImage. A decoded frame whose rows are padded (row
+   * stride ≠ width, e.g. 810 px wide video) makes ML Kit fail with "Internal
+   * error", so replay passes `packNv21 = true` for those and the pixels are
+   * copied into a packed NV21 buffer (InputImage.fromByteArray).
    */
   private fun detectImage(
     mediaImage: Image,
     rotation: Int,
     mirrored: Boolean,
     timeoutMs: Long,
+    packNv21: Boolean = false,
   ): NativePose? {
     val poseDetector = synchronized(lock) { detector } ?: return null
     return try {
-      val inputImage = InputImage.fromMediaImage(mediaImage, rotation)
+      val crop = mediaImage.cropRect
+      // Packed size: the crop rounded down to even (4:2:0), as in toNv21.
+      val packedW = crop.width() and 1.inv()
+      val packedH = crop.height() and 1.inv()
+      val inputImage = if (packNv21) {
+        InputImage.fromByteArray(
+          YuvPacking.toNv21(mediaImage),
+          packedW,
+          packedH,
+          rotation,
+          InputImage.IMAGE_FORMAT_NV21,
+        )
+      } else {
+        InputImage.fromMediaImage(mediaImage, rotation)
+      }
+      val srcW = if (packNv21) packedW else mediaImage.width
+      val srcH = if (packNv21) packedH else mediaImage.height
       val rotated = rotation == 90 || rotation == 270
-      val width = (if (rotated) mediaImage.height else mediaImage.width).toDouble()
-      val height = (if (rotated) mediaImage.width else mediaImage.height).toDouble()
+      val width = (if (rotated) srcH else srcW).toDouble()
+      val height = (if (rotated) srcW else srcH).toDouble()
 
       // Synchronous on the calling thread: the Image is only valid until the
       // caller releases it after this returns. If the previous detection is
@@ -187,7 +208,13 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         val decoder = replay ?: return@async null
         val decoded = decoder.next() ?: return@async null
         try {
-          val pose = detectImage(decoded.image, decoder.rotation, false, REPLAY_TIMEOUT_MS)
+          val pose = detectImage(
+            decoded.image,
+            decoder.rotation,
+            false,
+            REPLAY_TIMEOUT_MS,
+            packNv21 = YuvPacking.isPadded(decoded.image),
+          )
           ReplayFrame(
             index = decoded.index.toDouble(),
             tMs = decoded.ptsUs / 1000.0,

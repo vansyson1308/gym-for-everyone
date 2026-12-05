@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { summarizePerf } from '../perf';
-import { smokeReport } from '../report';
+import { pipelineProblem, smokeReport } from '../report';
 import {
   parseGfxinfo,
   parseMeminfoPssKb,
@@ -167,5 +167,33 @@ describe('smoke report', () => {
     const good = smokeReport(dir);
     expect(good).toContain('# device-smoke — ĐẠT');
     expect(good).toContain('chưa ghi số đo');
+  });
+});
+
+describe('camera pipeline check', () => {
+  it('fails when no detector result reaches JS', () => {
+    expect(pipelineProblem([], [])).toBeNull();
+    expect(
+      pipelineProblem(
+        [{ frames: 30, detections: 10, jsLag: [] }, { frames: 30 }],
+        [
+          {
+            kind: 'error',
+            where: 'frame-pipeline',
+            count: 3,
+            message: 'detect: boom',
+          },
+        ]
+      )
+    ).toBe(
+      'Không có kết quả nhận diện nào tới JS trong 2 giây đo (lỗi worklet: detect: boom)'
+    );
+    expect(pipelineProblem([{ jsLag: [5] }], [])).toBeNull();
+    expect(
+      pipelineProblem(
+        [{ jsLag: [5] }],
+        [{ kind: 'error', where: 'frame-pipeline', count: 1, message: 'x' }]
+      )
+    ).toBe('Lỗi worklet 1 lần: x');
   });
 });

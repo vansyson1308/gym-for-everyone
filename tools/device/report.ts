@@ -24,6 +24,35 @@ const read = (dir: string, f: string): string | null => {
   return existsSync(p) ? readFileSync(p, 'utf8') : null;
 };
 
+/**
+ * The camera pipeline works when detector results reach JS: GFE_PERF samples
+ * carry their JS lag. Null when the build logs no GFE_PERF (before R05).
+ */
+export function pipelineProblem(
+  perf: Record<string, unknown>[],
+  diag: Record<string, unknown>[]
+): string | null {
+  if (perf.length === 0) return null;
+  const s = summarizePerf(perf)!;
+  const results = perf.reduce(
+    (a, p) => a + (Array.isArray(p.jsLag) ? p.jsLag.length : 0),
+    0
+  );
+  const errors = diag.filter(
+    (d) => d.kind === 'error' && d.where === 'frame-pipeline'
+  );
+  const last = errors[errors.length - 1];
+  if (results === 0) {
+    return (
+      `Không có kết quả nhận diện nào tới JS trong ${s.samples} giây đo` +
+      (last ? ` (lỗi worklet: ${String(last.message)})` : '')
+    );
+  }
+  if (last)
+    return `Lỗi worklet ${String(last.count)} lần: ${String(last.message)}`;
+  return null;
+}
+
 export function smokeReport(dir: string, commit = ''): string {
   const failures = (read(dir, 'failures.txt') ?? '').trim();
   const logcat = read(dir, 'logcat.txt') ?? '';
@@ -38,8 +67,12 @@ export function smokeReport(dir: string, commit = ''): string {
   const perf = summarizePerf(scan.perf);
   const stalls = scan.diag.filter((d) => d.kind === 'js-stall');
 
+  const pipeline = pipelineProblem(scan.perf, scan.diag);
   const ok =
-    failures === '' && scan.fatal.length === 0 && scan.anr.length === 0;
+    failures === '' &&
+    scan.fatal.length === 0 &&
+    scan.anr.length === 0 &&
+    pipeline === null;
   const lines: string[] = [];
   lines.push(`# device-smoke — ${ok ? 'ĐẠT' : 'KHÔNG ĐẠT'}`);
   lines.push('');
@@ -57,6 +90,7 @@ export function smokeReport(dir: string, commit = ''): string {
   lines.push('## Lỗi');
   lines.push('');
   lines.push(failures === '' ? 'Không có.' : '```\n' + failures + '\n```');
+  if (pipeline) lines.push(`- Đường camera → JS: ${pipeline}`);
   for (const f of scan.fatal) lines.push('```\n' + f + '\n```');
   for (const a of scan.anr) lines.push(`- ${a}`);
   lines.push('');
@@ -146,7 +180,9 @@ function main() {
     console.error('usage: report.ts smoke <out-dir> [commit]');
     process.exit(2);
   }
-  process.stdout.write(smokeReport(dir, commit));
+  const report = smokeReport(dir, commit);
+  process.stdout.write(report);
+  if (report.includes('KHÔNG ĐẠT')) process.exitCode = 1;
 }
 
 if (require.main === module) main();

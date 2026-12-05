@@ -120,9 +120,12 @@ const signed = (x: number | null) =>
   x === null ? '–' : x > 0 ? `+${x}` : String(x);
 
 export function replayMarkdown(rows: ReplayRow[], commit = ''): string {
+  // A labelled clip always shows a person: no pose in any frame means the
+  // detector path is broken, not that the count is off.
   const missing = rows.filter((r) => r.report === null);
+  const blind = rows.filter((r) => r.report !== null && r.poseRatio === 0);
   const lines = [
-    `# device-replay — ${missing.length === 0 ? 'ĐẠT' : 'KHÔNG ĐẠT'} (đường ống chạy hết các clip)`,
+    `# device-replay — ${missing.length === 0 && blind.length === 0 ? 'ĐẠT' : 'KHÔNG ĐẠT'} (đường ống chạy hết các clip, có người trong khung)`,
     '',
     commit ? `- Commit: \`${commit}\`` : '',
     '- App: giải mã MP4 trên máy → ML Kit (cùng đường với camera) → DemoSession (cùng TS core).',
@@ -175,6 +178,12 @@ export function replayMarkdown(rows: ReplayRow[], commit = ''): string {
     ),
     '',
   ];
+  if (blind.length > 0) {
+    lines.push(
+      `Bộ phát hiện không thấy người ở khung nào: ${blind.map((r) => r.id).join(', ')}`,
+      ''
+    );
+  }
   if (missing.length > 0) {
     lines.push(`Thiếu báo cáo: ${missing.map((r) => r.id).join(', ')}`, '');
   }

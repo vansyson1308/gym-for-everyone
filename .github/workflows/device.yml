@@ -142,8 +142,10 @@ jobs:
         if: always()
         run: |
           mkdir -p .cache/device-smoke
-          yarn tsx tools/device/report.ts smoke .cache/device-smoke "${{ github.sha }}" > .cache/device-smoke/device-report.md
+          code=0
+          yarn tsx tools/device/report.ts smoke .cache/device-smoke "${{ github.sha }}" > .cache/device-smoke/device-report.md || code=$?
           cat .cache/device-smoke/device-report.md >> "$GITHUB_STEP_SUMMARY"
+          exit $code
 
       - name: Upload smoke artifacts
         if: always()

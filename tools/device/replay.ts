@@ -65,7 +65,14 @@ function main() {
       loadDefs(path.join(ROOT, 'content/exercises'))
     );
     process.stdout.write(replayMarkdown(rows, b));
-    if (rows.some((r) => r.report === null || r.report.frames === 0)) {
+    if (
+      rows.some(
+        (r) =>
+          r.report === null ||
+          r.report.frames === 0 ||
+          r.report.framesWithPose === 0
+      )
+    ) {
       process.exitCode = 1;
     }
     return;

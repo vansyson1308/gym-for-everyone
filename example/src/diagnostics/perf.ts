@@ -18,6 +18,8 @@ export type PerfSample = {
   stalls: number;
   /** Longest gap between results reaching JS (ms). */
   maxGap: number;
+  /** Errors thrown in the frame-pipeline worklets so far (camera only). */
+  errors?: number;
 };
 
 /** A result that takes longer than this to arrive counts as a stall (MT-4). */
