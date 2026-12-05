@@ -40,6 +40,21 @@ Mục tiêu: logic bài tập chuyển sang TS core có test bằng dữ liệu 
 | M1-8 | Test coverage `packages/core` ≥ 80%; benchmark xử lý 1 frame < 2 ms trên Node |
 | M1-9 📱 | Trên máy thật: squat và push-up đếm đúng ≥ 9/10 rep khi đặt máy theo hướng dẫn |
 
+## MT — Phòng thử thiết bị (thêm ở QC-R04, làm trước khi đóng M0/M1; tiếp tục trên `m1-core-engine`)
+
+Bối cảnh: APK R04 khựng rồi đơ ngay khi mở camera trên Oppo A6 Pro (MediaTek, Mali-G57), máy tầm trung–thấp phổ biến ở Việt Nam. PM đã đặt kiểm thử thiết bị quá muộn (M2-8, M6-1). Từ nay **không APK nào tới tay anh Sơn khi `device-smoke` và `device-replay` chưa xanh**.
+
+| AC | Tiêu chí |
+|---|---|
+| MT-1 | Nguyên nhân gốc của lỗi đơ khi mở camera được chứng minh bằng log/trace (emulator, Test Lab hoặc máy anh Sơn) và đã sửa; ghi trong ADR hoặc round log |
+| MT-2 | CI job `device-smoke`: Android emulator x86_64 có KVM trên `ubuntu-latest`, build release x86_64; Maestro mở Home → Thử nghiệm → Camera demo → cấp quyền → chọn squat → Bắt đầu → chạy 5 phút → quay lại. Đạt khi: không crash, không ANR, UI còn phản hồi ở cuối. Artifact: logcat, ảnh chụp mỗi màn chính và mỗi phút, video màn hình, `gfxinfo`, `meminfo` đầu/cuối, `device-report.md` |
+| MT-3 | Chế độ **phát lại** (chỉ có trong bản test, người dùng không thấy): nạp MP4 từ bộ nhớ riêng của app → **cùng bộ phát hiện native của app (ML Kit)** → cùng TS core → báo cáo JSON (rep, rep thiếu biên độ, dòng thời gian tư thế, fps phát hiện, thời gian suy luận, độ trễ JS). CI job `device-replay` tải clip CC BY lúc chạy (cache theo sha256, xoá sau job, không commit), chạy phát lại, in bảng rep app đếm so với nhãn và so với bộ đếm trên landmark MediaPipe |
+| MT-4 | Ngân sách hiệu năng có số đo ở cả camera và phát lại: fps phát hiện, suy luận p50/p95, độ trễ JS p95, khung hình đứng > 700 ms, tăng bộ nhớ sau 5 phút. Emulator chỉ báo cáo; ngưỡng tuyệt đối áp trên máy thật (MT-5, MT-7) |
+| MT-5 | Workflow Firebase Test Lab (chạy tay + hằng đêm, không chạy mỗi PR để giữ hạn mức miễn phí): cùng smoke + phát lại trên ≥ 2 máy thật tầm trung–thấp. Khi chưa có secrets thì `BLOCKED`, kèm hướng dẫn tiếng Việt từng bước cho anh Sơn |
+| MT-6 | Nhật ký chẩn đoán trong app: log xoay vòng cục bộ ≤ 1 MB (không ảnh, không frame), gồm model máy, Android, định dạng camera đã chọn, fps, lỗi, các lần JS đứng > 2 s; nút "Chia sẻ nhật ký" qua share sheet do người dùng bấm. Không gửi tự động |
+| MT-7 📱 | Trên Oppo A6 Pro của anh Sơn: camera demo chạy 5 phút không khựng/đơ (đóng M0-8), rồi bộ câu hỏi thử của QC-R04 |
+| MT-8 | `docs/TESTING.md`: tháp kiểm thử (Node → eval fixture → emulator smoke → phát lại → Test Lab → máy anh Sơn), mỗi tầng bắt lỗi gì, QC đọc artifact ở đâu. `CLAUDE.md` thêm luật cổng thiết bị |
+
 ## M2 — Trình tập MVP (branch `m2-workout-player`)
 
 Mục tiêu: dùng được app để tập một buổi thật (chưa có giọng).

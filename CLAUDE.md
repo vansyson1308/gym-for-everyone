@@ -41,6 +41,7 @@ Bạn **không** tự tuyên bố milestone đã nghiệm thu. Chỉ QC đóng m
 10. **Quyết định kỹ thuật lớn → ADR** trong `docs/adr/` (bối cảnh, lựa chọn, lý do, hệ quả). Được phép đổi một quyết định trong SPEC nếu có ADR giải thích.
 11. **Dọn dẹp.** Cuối round: tắt tiến trình nền (Metro, Gradle daemon, server), xoá file tạm và video tải về. Thư mục tạm dùng `.cache/` (đã gitignore).
 12. **Không publish npm.** Workflows `publish.yml` / `release.yml` của upstream phải tắt ở M0. Không đổi tên package/Nitro module khi chưa có ADR.
+13. **Cổng thiết bị (thêm ở QC-R04).** Không giao APK cho anh Sơn khi `device-smoke` và `device-replay` (milestone MT) chưa xanh trên đúng commit đó. Khi hai job này chưa có, phải nói rõ APK chưa được thử trên thiết bị.
 
 ## Lệnh thường dùng
 

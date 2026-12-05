@@ -79,9 +79,33 @@ Holdout v3 phải khắc phục cả ba (mục "Dữ liệu").
   - MM-Fit: các buổi trong tập kiểm tra tác giả để riêng mà chưa dùng;
   - clip âm khó: đứng vung tay, đi lại, cúi nhặt đồ;
   - lunge và plank đúng setup nếu tìm được nguồn hợp lệ.
-- **Prompt R05 chờ kết quả thử APK của anh Sơn**, vì số liệu máy thật có thể đổi thứ tự ưu tiên. Hướng R05 dự kiến:
+- **Hướng bộ đếm/luật form (dời sang R06**, xem "Cập nhật sau thử APK"):
   1. Cổng tư thế v2: bất biến theo tỉ lệ, bỏ nhánh push-up chính diện. `VIEW_MISMATCH` chặn đếm với bài không có tín hiệu cho góc đang thấy. Thêm test âm "đứng vung tay".
   2. `minAmplitude` mọi bài lấy theo ngưỡng nhiễu đo trên clip nghỉ/âm. Chất lượng do ROM mục tiêu quyết định. Sit-up thêm tín hiệu độ cao vai so với hông.
   3. `docs/FAULT_TAXONOMY.md` (bảng phân loại lỗi): định nghĩa từng lỗi, cách nhận bằng mắt, mức an toàn, mức đo được bằng 2D. Gắn lại nhãn lỗi Mendeley trước khi chỉnh luật, trong commit riêng. Tắt `heelsLifting` khỏi giọng nói. Luật cúi đầu so với mốc cá nhân chỉ bật nếu tách được trên dev.
   4. Trim mép clip dev theo quy tắc ở mục 5.
   5. Chỉ đo holdout v3 khi dev đạt.
+
+## Cập nhật sau thử APK (05/12/2026)
+
+- **Kết quả máy thật:** Oppo A6 Pro (MediaTek, Mali-G57). Vừa mở camera demo đã khựng rồi đơ hẳn. **M0-8 FAIL.** Bộ câu hỏi thử không làm được.
+- **Lỗi quy trình của PM:** kiểm thử trên thiết bị bị xếp ở M2-8 và M6-1, quá muộn. App đã qua 4 round mà chưa ai chạy nó như người dùng trước khi tới tay anh Sơn.
+- **Phát hiện thêm:** mọi số M1-6/M1-7 đo trên landmark của MediaPipe Pose Landmarker, trong khi app Android dùng ML Kit, app iOS dùng Apple Vision. Độ chính xác trong app **chưa từng được đo**.
+- **Quyết định:**
+  - thêm milestone **MT — Phòng thử thiết bị** (`docs/MILESTONES.md`), làm ở R05;
+  - bộ đếm/luật form ở mục "Quyết định PM" dời sang R06;
+  - luật mới: không giao APK khi `device-smoke` và `device-replay` chưa xanh.
+
+### 8 câu hỏi thử trên máy thật (dùng cho MT-7)
+
+Đặt máy ngang hông, cách 2–3 m, thấy trọn người.
+
+0. Máy gì, Android bản mấy?
+1. Để camera demo chạy 5 phút, đi lại trong khung hình: app có văng, đơ, nóng máy không? Khung xương có bám người không?
+2. Squat nhìn ngang, 2 lần × 10 rep đủ sâu: mỗi lần app đếm bao nhiêu, "Rep thiếu biên độ" bao nhiêu? Số 1 hiện sau rep 1 hay rep 2? Độ trễ đó có khó chịu không?
+3. 5 squat nửa chừng: số rep và số "thiếu biên độ" tăng thế nào?
+4. Squat quay mặt vào máy, 10 rep: app đếm bao nhiêu?
+5. Push-up nhìn ngang, 2 lần × 10 rep (hoặc số rep làm thật): app đếm bao nhiêu?
+6. Chọn push-up, đứng trước máy vung tay, đi lại 20 giây: app có đếm rep nào không?
+7. Plank: nằm sấp 5 giây, rồi lên plank 20 giây (bấm đồng hồ riêng). Đồng hồ trong app có chạy lúc nằm sấp không? App báo bao nhiêu giây?
+8. Có chữ nhắc nào sai, khó hiểu hoặc vô lý không?
