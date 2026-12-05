@@ -70,6 +70,22 @@
     "down"
   ],
   "countAt": "peak",
+  "counter": {
+    "signals": {
+      "side": [
+        {
+          "measure": "hip",
+          "direction": "decrease",
+          "minAmplitude": 35,
+          "rom": {
+            "start": 140,
+            "target": 70,
+            "minPct": 70
+          }
+        }
+      ]
+    }
+  },
   "formRules": [
     {
       "id": "situp.jerking",
@@ -81,7 +97,7 @@
     }
   ],
   "tempo": {
-    "minRepMs": 1000
+    "minRepMs": 400
   },
   "defaults": {
     "sets": 3,

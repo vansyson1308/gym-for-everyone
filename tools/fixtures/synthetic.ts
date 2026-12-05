@@ -51,6 +51,9 @@ function plankBody(sag: number): BodyPoints {
     torso: 80 - sag,
     upperArm: 180,
     forearm: 90,
+    // Toes down on the floor, below the ankle (the forearms rest lower
+    // than the ankles): needed by the plank hip-clearance check.
+    foot: 180,
   });
 }
 

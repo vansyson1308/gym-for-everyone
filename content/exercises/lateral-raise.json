@@ -90,6 +90,22 @@
     "down"
   ],
   "countAt": "peak",
+  "counter": {
+    "signals": {
+      "front": [
+        {
+          "measure": "armRaise",
+          "direction": "increase",
+          "minAmplitude": 30,
+          "rom": {
+            "start": 15,
+            "target": 90,
+            "minPct": 80
+          }
+        }
+      ]
+    }
+  },
   "formRules": [
     {
       "id": "lateral-raise.tooHigh",
@@ -120,7 +136,7 @@
     }
   ],
   "tempo": {
-    "minRepMs": 900
+    "minRepMs": 400
   },
   "defaults": {
     "sets": 3,

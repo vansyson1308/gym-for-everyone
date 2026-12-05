@@ -43,6 +43,16 @@
         "hip",
         "ankle"
       ]
+    },
+    {
+      "id": "kneeClearance",
+      "kind": "clearance",
+      "points": [
+        "knee",
+        "elbow",
+        "wrist",
+        "foot_index"
+      ]
     }
   ],
   "phases": [
@@ -52,6 +62,10 @@
         {
           "angle": "body",
           "min": 145
+        },
+        {
+          "angle": "kneeClearance",
+          "min": 0.055
         }
       ]
     }
@@ -69,7 +83,10 @@
       "maxDeg": 12,
       "direction": "below",
       "severity": "warn",
-      "cueConcept": "hips-up"
+      "cueConcept": "hips-up",
+      "phases": [
+        "hold"
+      ]
     },
     {
       "id": "plank.hipSagSevere",
@@ -83,7 +100,10 @@
       "direction": "below",
       "severity": "danger",
       "cueConcept": "hips-up-now",
-      "minDurationMs": 2000
+      "minDurationMs": 2000,
+      "phases": [
+        "hold"
+      ]
     },
     {
       "id": "plank.hipPike",
@@ -96,7 +116,10 @@
       "maxDeg": 20,
       "direction": "above",
       "severity": "warn",
-      "cueConcept": "hips-down"
+      "cueConcept": "hips-down",
+      "phases": [
+        "hold"
+      ]
     }
   ],
   "tempo": {
@@ -116,8 +139,12 @@
   "demoClip": null,
   "requiresLandmarks": [
     "ankle",
+    "elbow",
+    "foot_index",
     "hip",
-    "shoulder"
+    "knee",
+    "shoulder",
+    "wrist"
   ],
   "source": {
     "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/plank.ts",

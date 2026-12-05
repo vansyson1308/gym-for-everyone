@@ -7,9 +7,10 @@ import { lerp, renderSequence, repProfile, toLandmarks } from '../synth';
 import { squatBody } from './helpers';
 
 /**
- * Guards against double counting with the shipped squat definition (minRepMs
- * 500 since R03): landmark noise of 2-3 % of body height and small swings
- * around the phase thresholds must not add reps.
+ * Guards against double counting with the shipped squat definition (rep
+ * counter v2 since R04, ADR-0004: knee signal, 45° minimum amplitude, 65%
+ * return): landmark noise of 2-3 % of body height, swings around the old R03
+ * phase thresholds and bounces at the bottom must not add reps.
  */
 const ROOT = path.resolve(__dirname, '../../../..');
 const squat = JSON.parse(
@@ -46,8 +47,12 @@ function countReps(
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 describe('no double counting (shipped squat, noisy landmarks)', () => {
-  it('uses the R03 squat thresholds', () => {
-    expect(squat.tempo.minRepMs).toBe(500);
+  it('uses the counter v2 squat signal', () => {
+    expect(squat.counter?.signals.side?.[0]).toMatchObject({
+      measure: 'knee',
+      minAmplitude: 45,
+    });
+    expect(squat.tempo.minRepMs).toBe(400);
     expect(bodyHeight).toBeGreaterThan(0.3);
   });
 
@@ -89,6 +94,22 @@ describe('no double counting (shipped squat, noisy landmarks)', () => {
     const knee = (t: number) => (t < 2000 ? 178 : rep(t - 2000));
     for (const seed of SEEDS) {
       expect(countReps(knee, 2000 + 4 * 3000 + 1500, 0.025, seed)).toBe(4);
+    }
+  });
+
+  it('counts one rep when the bottom bounces by almost the minimum amplitude', () => {
+    // Down to 85°, bounce up to 125° (40°, < 45° minimum) and down again.
+    const rep = (t: number) => {
+      const local = t % 3200;
+      if (local < 700) return lerp(178, 85, local / 700);
+      if (local < 1000) return lerp(85, 125, (local - 700) / 300);
+      if (local < 1300) return lerp(125, 88, (local - 1000) / 300);
+      if (local < 2000) return lerp(88, 178, (local - 1300) / 700);
+      return 178;
+    };
+    const knee = (t: number) => (t < 1500 ? 178 : rep(t - 1500));
+    for (const seed of SEEDS) {
+      expect(countReps(knee, 1500 + 4 * 3200 + 1000, 0.02, seed)).toBe(4);
     }
   });
 

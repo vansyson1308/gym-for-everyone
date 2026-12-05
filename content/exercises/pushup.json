@@ -74,6 +74,22 @@
     "up"
   ],
   "countAt": "cycleEnd",
+  "counter": {
+    "signals": {
+      "side": [
+        {
+          "measure": "elbow",
+          "direction": "decrease",
+          "minAmplitude": 15,
+          "rom": {
+            "start": 170,
+            "target": 80,
+            "minPct": 75
+          }
+        }
+      ]
+    }
+  },
   "formRules": [
     {
       "id": "pushup.hipSag",
@@ -103,7 +119,7 @@
     }
   ],
   "tempo": {
-    "minRepMs": 800
+    "minRepMs": 400
   },
   "defaults": {
     "sets": 3,

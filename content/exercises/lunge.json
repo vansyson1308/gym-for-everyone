@@ -83,6 +83,22 @@
     "up"
   ],
   "countAt": "cycleEnd",
+  "counter": {
+    "signals": {
+      "side": [
+        {
+          "measure": "knee",
+          "direction": "decrease",
+          "minAmplitude": 40,
+          "rom": {
+            "start": 175,
+            "target": 90,
+            "minPct": 80
+          }
+        }
+      ]
+    }
+  },
   "formRules": [
     {
       "id": "lunge.torsoLean",
@@ -94,7 +110,7 @@
     }
   ],
   "tempo": {
-    "minRepMs": 900
+    "minRepMs": 400
   },
   "defaults": {
     "sets": 3,

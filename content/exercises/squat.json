@@ -25,7 +25,10 @@
     "view": "side",
     "distanceM": 2.5,
     "phoneHeight": "waist",
-    "orientation": "portrait"
+    "orientation": "portrait",
+    "altViews": [
+      "front"
+    ]
   },
   "postureGate": {
     "family": "standingUpright",
@@ -62,6 +65,25 @@
         "shoulder"
       ],
       "reference": "vertical"
+    },
+    {
+      "id": "hipHeight",
+      "kind": "height",
+      "points": [
+        "mid_ankle",
+        "mid_hip"
+      ]
+    },
+    {
+      "id": "torsoShin",
+      "kind": "tiltDiff",
+      "points": [
+        "hip",
+        "shoulder",
+        "ankle",
+        "knee"
+      ],
+      "reference": "vertical"
     }
   ],
   "phases": [
@@ -90,17 +112,48 @@
     "up"
   ],
   "countAt": "cycleEnd",
+  "counter": {
+    "signals": {
+      "side": [
+        {
+          "measure": "knee",
+          "direction": "decrease",
+          "minAmplitude": 45,
+          "rom": {
+            "start": 175,
+            "target": 90,
+            "minPct": 80
+          }
+        }
+      ],
+      "front": [
+        {
+          "measure": "hipHeight",
+          "direction": "decrease",
+          "scale": "rest",
+          "minAmplitude": 0.08,
+          "rom": {
+            "start": 1,
+            "target": 0.5,
+            "minPct": 80
+          }
+        }
+      ]
+    }
+  },
   "formRules": [
     {
       "id": "squat.torsoLean",
       "type": "angleRange",
-      "angle": "torsoTilt",
-      "max": 50,
+      "angle": "torsoShin",
+      "max": 25,
+      "view": "side",
       "severity": "warn",
       "cueConcept": "chest-up",
       "phases": [
         "down"
-      ]
+      ],
+      "inZone": true
     },
     {
       "id": "squat.kneesCaving",
@@ -129,14 +182,15 @@
       "to": "heel",
       "axis": "y",
       "normalizeBy": "torso",
-      "min": -0.08,
+      "min": -0.05,
       "view": "side",
       "severity": "info",
-      "cueConcept": "heels-down"
+      "cueConcept": "heels-down",
+      "baseline": "rest"
     }
   ],
   "tempo": {
-    "minRepMs": 500
+    "minRepMs": 400
   },
   "defaults": {
     "sets": 3,
