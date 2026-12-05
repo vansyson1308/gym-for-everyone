@@ -1,6 +1,6 @@
 # ADR-0003: TS core chạy trên JS thread, native chỉ trả landmark
 
-- Trạng thái: Đề xuất (builder, R02). Chờ PM/QC duyệt.
+- Trạng thái: Chấp nhận (PM duyệt ở QC-R02, 05/12/2026). Đề xuất bởi builder ở R02.
 - Liên quan: SPEC §4 (kiến trúc), §5 (hợp đồng `PoseFrame`), §6 (chỉ số); MILESTONES M1 (AC M1-1, M1-9); ADR-0001, ADR-0002.
 
 ## Bối cảnh
