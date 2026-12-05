@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# device-smoke (MT-2, docs/adr/0005-device-lab.md). Runs inside
+# reactivecircus/android-emulator-runner with one emulator attached.
+#
+#   tools/device/smoke.sh <apk> <out-dir> [run-seconds]
+#
+# Installs the APK, drives Home → Thử nghiệm → Camera demo → permission →
+# Squat → Bắt đầu with Maestro, lets the camera run, then checks that the UI
+# still responds (Dừng → results → back). Collects logcat, a screenshot per
+# main screen and per minute, a screen recording, gfxinfo and meminfo at the
+# start and end (device-report.md is written by report.ts). Fails on FATAL EXCEPTION, an
+# ANR, the app process dying, or a Maestro step failing.
+set -uo pipefail
+
+APK=$1
+OUT=$2
+RUN_SECONDS=${3:-300}
+PKG=com.gymforeveryone.app
+HERE=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$OUT/screens" "$OUT/video"
+OUT=$(cd "$OUT" && pwd)
+
+status=0
+fail() { echo "FAIL: $*" | tee -a "$OUT/failures.txt"; status=1; }
+
+adb wait-for-device
+adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
+adb shell getprop ro.product.model > "$OUT/device-model.txt"
+adb shell wm size > "$OUT/screen-size.txt"
+
+adb install -r -g "$APK" > "$OUT/install.txt" 2>&1 || fail "adb install"
+# -g grants runtime permissions at install time; revoke the camera so the
+# flow sees the real permission dialog like a first-time user.
+adb shell pm revoke "$PKG" android.permission.CAMERA || true
+
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
+LOGCAT_PID=$!
+
+maestro_flow() {
+  local flow=$1 name=$2
+  maestro test --format junit --output "$OUT/maestro-$name.xml" \
+    -e OUT="$OUT/screens" "$HERE/maestro/$flow" > "$OUT/maestro-$name.log" 2>&1
+}
+
+app_pid() { adb shell pidof "$PKG" 2>/dev/null | tr -d '\r'; }
+
+T0=$(date +%s)
+if ! maestro_flow open-camera-demo.yaml open; then
+  fail "Maestro: open camera demo and start (see maestro-open.log)"
+fi
+T_STARTED=$(date +%s)
+echo "$((T_STARTED - T0))" > "$OUT/time-to-active-s.txt"
+
+PID_START=$(app_pid)
+adb shell dumpsys meminfo "$PKG" > "$OUT/meminfo-start.txt" 2>&1
+adb shell dumpsys gfxinfo "$PKG" reset > /dev/null 2>&1
+
+# Screen recording: screenrecord stops at 180 s, so record in segments.
+record_segment() {
+  local n=$1 secs=$2
+  adb shell screenrecord --time-limit "$secs" --bit-rate 2000000 \
+    "/sdcard/gfe-smoke-$n.mp4" > /dev/null 2>&1
+}
+( record_segment 1 170; record_segment 2 $((RUN_SECONDS > 170 ? RUN_SECONDS - 170 : 1)) ) &
+REC_PID=$!
+
+elapsed=0
+minute=0
+while [ "$elapsed" -lt "$RUN_SECONDS" ]; do
+  step=$(( RUN_SECONDS - elapsed < 60 ? RUN_SECONDS - elapsed : 60 ))
+  sleep "$step"
+  elapsed=$((elapsed + step))
+  minute=$((minute + 1))
+  adb exec-out screencap -p > "$OUT/screens/minute-$(printf %02d "$minute").png" 2>/dev/null
+  pid=$(app_pid)
+  echo "t=${elapsed}s pid=${pid:-none}" >> "$OUT/heartbeat.txt"
+  if [ -z "$pid" ]; then
+    fail "app process gone at ${elapsed}s"
+    break
+  fi
+done
+
+wait "$REC_PID" 2>/dev/null || true
+adb pull /sdcard/gfe-smoke-1.mp4 "$OUT/video/" > /dev/null 2>&1 || true
+adb pull /sdcard/gfe-smoke-2.mp4 "$OUT/video/" > /dev/null 2>&1 || true
+
+adb shell dumpsys gfxinfo "$PKG" > "$OUT/gfxinfo.txt" 2>&1
+adb shell dumpsys meminfo "$PKG" > "$OUT/meminfo-end.txt" 2>&1
+PID_END=$(app_pid)
+[ -n "$PID_START" ] && [ "$PID_START" != "$PID_END" ] && \
+  fail "app restarted during the run (pid $PID_START → ${PID_END:-none})"
+
+if ! maestro_flow stop-and-back.yaml stop; then
+  fail "Maestro: UI did not respond after the run (see maestro-stop.log)"
+fi
+
+sleep 2
+kill "$LOGCAT_PID" 2>/dev/null || true
+adb shell dumpsys activity anr > "$OUT/dumpsys-anr.txt" 2>&1 || true
+adb pull /data/anr "$OUT/anr" > /dev/null 2>&1 || true
+
+# Only crashes of our process count (other emulator apps may crash too).
+grep -n -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" > "$OUT/fatal.txt"
+grep -q "Process: $PKG," "$OUT/fatal.txt" && fail "FATAL EXCEPTION in $PKG"
+grep -n "ANR in $PKG" "$OUT/logcat.txt" > "$OUT/anr.txt" && fail "ANR in logcat"
+
+# device-report.md is written by tools/device/report.ts in the next CI step.
+exit $status
