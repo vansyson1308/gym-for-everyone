@@ -75,6 +75,7 @@ Vì sao:
 
 `minAmplitude` chọn theo giải phẫu của bài: biên độ nhỏ nhất mà một người quan sát vẫn gọi là "một lần làm động tác"
 (vd. squat nhìn nghiêng: gối gập thêm ≥ 45°, nửa đường tới squat song song). Không chọn theo "số vừa khớp" fixture.
+**Sửa ở R06 (mục 8.4):** `minAmplitude` là ngưỡng nhiễu, bằng 3 lần nhiễu đo được trên dev; chất lượng chỉ do ROM.
 
 `tempo.minRepMs` giữ ý nghĩa cũ: chu kỳ ngắn hơn mức này về mặt vật lý không thể là một rep, coi là nhiễu.
 
@@ -167,7 +168,7 @@ Không giữ góc khuỷu làm tín hiệu dự phòng, vì góc khuỷu cần c
 - Schema và `checkExercise` kiểm: tín hiệu trỏ tới `angles` có thật; mỗi danh sách tín hiệu khác rỗng; `altViews`
   không chứa `camera.view`; `baseline` chỉ có ở `relativeOffset`.
 
-### 8. Bổ sung R06: cổng tư thế v2, chặn góc máy sai, tập tại chỗ (QC-R04)
+### 8. Bổ sung R06: cổng tư thế v2, chặn góc máy sai, tập tại chỗ, ngưỡng nhiễu (QC-R04)
 
 Nguyên tắc chung của QC-R04: **không thấy rõ thì không đếm**, và `minAmplitude` là ngưỡng nhiễu, không phải ngưỡng chất
 lượng. Mọi số dưới đây có lý do vật lý/giải phẫu hoặc là số đo nhiễu, đo trên dev (holdout không được mở).
@@ -210,7 +211,35 @@ khác làm dự phòng. Ví dụ: push-up quay chính diện, lunge quay chính 
   chung hơn ("tư thế hỏng 300 ms giữa rep thì bỏ rep") làm sai thêm 6 clip dev (4 squat, 1 lunge, 1 push-up: ở đáy
   rep thật, thân đổ quá ngưỡng đứng 60° hoặc hông xuống thấp hơn gối), nên chỉ giữ giới hạn khai báo theo bài.
 
-#### 8.4. Giới hạn đã biết
+#### 8.4. `minAmplitude` = 3 × ngưỡng nhiễu (`yarn noise:fixtures`, `tools/fixtures/noise.ts`)
+
+- Với mỗi clip dev đúng setup (clip rep và clip nghỉ), engine chạy như trong app; đọc tín hiệu đã làm mượt ở các frame
+  cổng tư thế đạt và góc máy có tín hiệu đó, **lúc nghỉ**: cả clip nghỉ, và đoạn trước rep đầu / sau rep cuối của clip
+  rep (cửa sổ R06 làm mọi clip dev bắt đầu và kết thúc ở tư thế nghỉ). Rep được tìm bằng một bộ đếm thăm dò có
+  `minAmplitude` = 50% khoảng ROM, để đoạn nghỉ không phụ thuộc vào chính giá trị đang đo.
+- Tách tín hiệu thành phần chậm (trung vị chạy 0,5 s, là cử động của người) và phần còn lại (rung của bộ nhận dạng).
+  Chỉ lấy các cửa sổ 1 s mà phần chậm thay đổi < 10% khoảng ROM (người đứng yên). Nhiễu = phân vị 99 của biên độ
+  đỉnh–đỉnh của phần rung trong các cửa sổ đó: dao động lớn nhất mà rung đơn thuần tạo ra trong khoảng nửa rep.
+- `minAmplitude` = 3 × nhiễu, làm tròn lên (độ: số nguyên; thang `rest`: 0,01). Một chu kỳ do rung tạo ra nhỏ hơn chu
+  kỳ nhỏ nhất được đếm ba lần. Test `tools/fixtures/__tests__/noise.test.ts` kiểm nội dung khớp số đo.
+- Chất lượng (`valid`/`partial`) chỉ do ROM mục tiêu. Rep nông (squat 1/4, gập bụng) được đếm là `partial`.
+- Test chống đếm đôi (`doubleCount.test.ts`) chạy ở nhiễu landmark 0,7% chiều cao người, mức cho cùng ngưỡng nhiễu gối
+  (6,5°) với clip thật, và gấp đôi mức đó. Bản R04 dùng 2–3%, gấp 3–4,5 lần nhiễu thật.
+
+#### 8.5. Sit-up: tín hiệu đầu–hông–gối
+
+- Tín hiệu theo thứ tự: `headHip` (góc mũi–hông–gối, giảm khi gập người), `torsoRise` (độ nghiêng hông→vai so với
+  phương ngang), `hip` (góc vai–hông–gối, dự phòng). Engine dùng tín hiệu đầu tiên thấy được.
+- QC-R04 gợi ý "độ cao vai so với hông, thang `rest`". Khi nằm, độ cao đó ≈ 0, chia cho giá trị nghỉ ≈ 0 thì vô nghĩa;
+  độ cao vai so với hông theo chiều dài thân chính là sin của `torsoRise`, nên dùng dạng góc. Nhưng trên các hiệp gập
+  bụng w20, vai chỉ nhấc 6–16° trong khi nhiễu `torsoRise` là 4,9° (3 × = 15): không tách được. Góc mũi–hông–gối giảm
+  25–30° ở cùng các lần gập, nhiễu 5,8° (3 × = 18): tách rõ, vì khi gập bụng phần trên cuộn lại, đầu đi xa nhất.
+- Chỉ gập cổ (không nhấc vai): mũi di chuyển khoảng 0,12 m ở cách hông khoảng 0,75 m, tức ≈ 9°, dưới ngưỡng 18°.
+- ROM `headHip` 115° → 30°: nằm co gối (đùi nghiêng khoảng 45°) góc mũi–hông–gối khoảng 115°; sit-up đủ đưa ngực về
+  sát đùi, khoảng 30°. `minPct` 70.
+- Dùng điểm mũi: điểm mặt duy nhất fixture và app giữ lại (luật 4 bỏ các điểm mặt chi tiết 1–10).
+
+#### 8.6. Giới hạn đã biết
 
 - Người bắt đầu đi ngay từ frame đầu (engine chưa có lịch sử) có thể tạo một chu kỳ dở trước khi khoảng chạy vượt
   2 thân; test đi lại bắt đầu bằng 2 s đứng yên, như lúc app đã chạy giữa hai hiệp.

@@ -43,6 +43,23 @@
         "hip",
         "knee"
       ]
+    },
+    {
+      "id": "torsoRise",
+      "kind": "tilt",
+      "points": [
+        "hip",
+        "shoulder"
+      ],
+      "reference": "horizontal"
+    },
+    {
+      "id": "headHip",
+      "points": [
+        "nose",
+        "hip",
+        "knee"
+      ]
     }
   ],
   "phases": [
@@ -75,9 +92,29 @@
     "signals": {
       "side": [
         {
+          "measure": "headHip",
+          "direction": "decrease",
+          "minAmplitude": 18,
+          "rom": {
+            "start": 115,
+            "target": 30,
+            "minPct": 70
+          }
+        },
+        {
+          "measure": "torsoRise",
+          "direction": "increase",
+          "minAmplitude": 15,
+          "rom": {
+            "start": 0,
+            "target": 60,
+            "minPct": 70
+          }
+        },
+        {
           "measure": "hip",
           "direction": "decrease",
-          "minAmplitude": 35,
+          "minAmplitude": 14,
           "rom": {
             "start": 140,
             "target": 70,
