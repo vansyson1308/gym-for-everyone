@@ -90,14 +90,20 @@ def main() -> None:
     frames = []
     width = height = 0
     with vision.PoseLandmarker.create_from_options(options) as landmarker:
-        index = 0
+        # Seek straight to the trim start (long session videos); timestamps stay
+        # relative to the source so trims in the manifest keep their meaning.
+        index = int(start_ms * fps / 1000.0)
+        if index > 0:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, index)
         while True:
             ok, bgr = cap.read()
             if not ok:
                 break
             ts = int(round(index * 1000.0 / fps))
             index += 1
-            if ts < start_ms or (end_ms is not None and ts > end_ms):
+            if end_ms is not None and ts > end_ms:
+                break
+            if ts < start_ms:
                 continue
             height, width = bgr.shape[:2]
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)

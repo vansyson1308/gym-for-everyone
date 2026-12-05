@@ -85,3 +85,21 @@ Dùng clip để trích landmark rồi tinh chỉnh bộ đếm rep có rủi ro
   và nhắc "Hãy đặt máy nhìn nghiêng". Có test.
 - **`yarn bench:core`** thành script chính thức, chạy trong CI (chỉ in số, không làm job fail).
 - Kích thước fixture: được làm tròn toạ độ còn 4 chữ số thập phân. Giữ `z` vì M4 cần.
+
+## Cập nhật sau QC (05/12/2026)
+
+Anh Sơn quyết định không tự quay mà dùng dataset công khai có license hợp lệ, để động tác chuẩn hơn. PM đã làm:
+
+- Nhập **34 clip MM-Fit** (CC BY 4.0, Zenodo doi:10.5281/zenodo.7672767), tất cả quay trong phòng, máy đặt cố định, góc nghiêng cho push-up/lunge/sit-up:
+  - buổi w16 là tập **dev** (19 clip), buổi w19 là tập **holdout** (15 clip);
+  - gồm squat, push-up, lunge, sit-up, lateral raise và 4 đoạn nghỉ làm clip âm;
+  - số rep lấy từ nhãn của chính dataset. PM đếm bằng mắt kiểm tra một hiệp squat: 10/10 khớp.
+- Sửa `tools/fixtures/extract.py`: tua thẳng tới khung bắt đầu của trim thay vì giải mã từ đầu video (video MM-Fit dài 29 phút). Kết quả trích không đổi.
+- Đăng ký nguồn Mendeley (lỗi form) và jumping jack MM-Fit; ghi công trong `docs/ASSET_LICENSES.md` và `NOTICE`.
+
+`eval:fixtures` lần đầu trên dữ liệu MM-Fit (chưa tinh chỉnh), điểm chính cho builder:
+
+- Lunge, push-up, sit-up, lateral raise: nhiều hiệp đếm 9/10. Có vẻ hệ thống sót đúng một rep (rep đầu hoặc rep cuối của hiệp), cần xem quy tắc bắt đầu chu kỳ và `countAt`.
+- Squat quay gần chính diện, tay đưa ra trước: đếm 0–5/10. Đây là lỗi lớn nhất.
+- `pushup-mmfit-w16-s1`, `situp-mmfit-w16-s1/s2`, `lateral-raise-mmfit-w19-s1`: đếm 0. Cần xem cổng tư thế.
+- 1 rep ảo (đánh giá như push-up) trên đoạn nghỉ `neg-mmfit-w19-rest1`.

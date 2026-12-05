@@ -50,6 +50,9 @@ của repo) hay nguồn không rõ license.
 
 | id | URL | Nền tảng | License | Tác giả | Đoạn dùng | sha256 | Dùng cho |
 |---|---|---|---|---|---|---|---|
+| squat/pushup/lunge/situp/lateral-raise-mmfit-w16-s*, neg-mmfit-w16-rest* (19 clip, split dev) | https://zenodo.org/records/7672767/files/w16_rgb.mp4 | Zenodo (MM-Fit) | CC BY 4.0 | David Strömbäck, Sangxia Huang, Valentin Radu | từng hiệp theo `w16_labels.csv` ±0,5 s; 2 đoạn nghỉ 20 s | `4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966` | `fixtures/*/` (PM, 05/12) |
+| squat/pushup/lunge/situp/lateral-raise-mmfit-w19-s*, neg-mmfit-w19-rest* (15 clip, split holdout) | https://zenodo.org/records/7672767/files/w19_rgb.mp4 | Zenodo (MM-Fit) | CC BY 4.0 | David Strömbäck, Sangxia Huang, Valentin Radu | như trên, theo `w19_labels.csv` | `8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36` | `fixtures/*/` (PM, 05/12) |
+| jumping-jack-mmfit-w16-s1…s4 (chưa trích) | https://zenodo.org/records/7672767/files/w16_rgb.mp4 | Zenodo (MM-Fit) | CC BY 4.0 | như trên | theo `w16_labels.csv` | như trên | chờ ExerciseDef jumping-jack (M2) |
 | squat-wmc-fitnessscape-a | https://commons.wikimedia.org/wiki/File:Squat_-_exercise_demonstration_video.webm | Wikimedia Commons | CC BY 3.0 | FitnessScape | cả clip (7,1 s) | `2440985661c3533a4ce78472b0f4577dbdf023aff3f8f9a225bbb5ff8071b1e9` | `fixtures/squat/` (R02) |
 | shoulder-press-wmc-fitnessscape-a | https://commons.wikimedia.org/wiki/File:Shoulder_press_-_exercise_demonstration_video.webm | Wikimedia Commons | CC BY 3.0 | FitnessScape | cả clip (6,9 s) | `c0ffde36fca4e9702460ffe35ce2dea50f4c0a5ad9ef426d134466a45d0e3b7a` | `fixtures/shoulder-press/` (R02) |
 | situp-wmc-nesnad-a | https://commons.wikimedia.org/wiki/File:Situps-tokyoarea-2018.webm | Wikimedia Commons | CC BY 4.0 | Nesnad | cả clip (9.8 s) | `fbdda4c8afea5a61b6858e42d70b7112e685f79bbaa6a9bac8cab5a0a558ca20` | `fixtures/situp/` (R02) |
@@ -72,3 +75,8 @@ Ghi chú R02:
 - Các clip đã tải, xem và loại vì không dùng được (không trích, không commit): Mixkit 52082 (squat, cận cảnh nửa trên,
   không thấy chân), 5048 (push-up, cận cảnh đầu), 52098 (lunge, góc thấp, không thấy bàn chân), 5355 (sit-up, cận
   mặt). Pexels và Pixabay trả 403 từ môi trường cloud (BLOCKED, xem round log R02).
+
+### Ghi chú MM-Fit và Mendeley (PM, 05/12/2026)
+
+- **MM-Fit** (Strömbäck, Huang, Radu, *MM-Fit: Multimodal Deep Learning for Automatic Exercise Logging Across Sensing Devices*, IMWUT 4(4), 2020; video: doi:10.5281/zenodo.7672767; nhãn: https://s3.eu-west-2.amazonaws.com/vradu.uk/mm-fit.zip). CC BY 4.0, ghi công như trên. Thay đổi: cắt theo hiệp, chỉ giữ toạ độ khớp đã bỏ điểm mặt chi tiết; không phân phối video. Số rep lấy từ nhãn của dataset.
+- **Multi-View Fitness Exercise Video Dataset (Good/Bad Form)**, Mendeley Data, doi:10.17632/kgbb3yn47p.2, CC BY 4.0. 26 người, 7 bài, 3 góc máy, nhãn form đúng/sai ở mức clip; mặt người đã được làm mờ sẵn. Đã đăng ký làm nguồn cho fixture lỗi form (M1-7) — builder gắn nhãn ở R03, xem `docs/prompts/R03.md`. File lấy lẻ từ `Dataset Exercise-wise.zip` (đọc từng file trong zip bằng HTTP range, không cần tải cả 3,1 GB).
