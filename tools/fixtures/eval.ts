@@ -17,6 +17,7 @@ import {
   gateLine,
   loadClips,
   loadDefs,
+  readManifestViews,
   SPLITS,
   toMarkdown,
   type ClipResult,
@@ -47,9 +48,13 @@ function main(argv: string[]): void {
   const fileClips = loadClips(path.join(ROOT, 'fixtures')).filter(
     (c) => only === null || c.labels.split === only
   );
+  const views = readManifestViews(
+    path.join(ROOT, 'tools/fixtures/manifest.yaml')
+  );
   const results: ClipResult[] = evaluateAll(
     [...fileClips, ...syntheticClips()],
-    defs
+    defs,
+    views
   );
   if (argv.includes('--json')) {
     console.log(JSON.stringify(results, null, 2));
@@ -68,8 +73,26 @@ function main(argv: string[]): void {
       continue;
     }
     console.log(toMarkdown(aggregate(real)));
-    console.log(`\n${gateLine(accuracyGate(real))}`);
-    console.log(`\n${faultGateLine(faultGate(real))}\n`);
+    // MILESTONES M1-6: thresholds only on clips filmed in the exercise's
+    // view (camera.view or altViews); the others are reported apart.
+    for (const [title, group] of [
+      ['Đúng setup (tính vào ngưỡng M1-6/M1-7)', real.filter((r) => r.onSetup)],
+      [
+        'Lệch setup (báo cáo riêng, không tính ngưỡng)',
+        real.filter((r) => !r.onSetup),
+      ],
+    ] as const) {
+      const n = new Set(group.map((r) => r.clipId)).size;
+      console.log(`\n### ${title}: ${n} clip, ${group.length} lượt chấm\n`);
+      if (!group.length) {
+        console.log('(không có)');
+        continue;
+      }
+      console.log(toMarkdown(aggregate(group)));
+      console.log(`\n${gateLine(accuracyGate(group))}`);
+      console.log(`\n${faultGateLine(faultGate(group))}`);
+    }
+    console.log('');
   }
   console.log(
     `\n## Clip tổng hợp (${synth.length} lượt chấm, không đo độ chính xác thật)\n`
@@ -77,15 +100,15 @@ function main(argv: string[]): void {
   console.log(toMarkdown(aggregate(synth)));
   console.log('\n## Theo clip\n');
   console.log(
-    '| Clip | Tập | Chấm như | Loại | Rep nhãn | Rep đếm (hợp lệ) | Giữ nhãn | Giữ đo | Lỗi nhãn trúng/sót | Lỗi phát hiện đúng/ảo |'
+    '| Clip | Tập | Góc máy (setup) | Chấm như | Loại | Rep nhãn | Rep đếm (hợp lệ) | Giữ nhãn | Giữ đo | Lỗi nhãn trúng/sót | Lỗi phát hiện đúng/ảo |'
   );
-  console.log(`|${'---|'.repeat(10)}`);
+  console.log(`|${'---|'.repeat(11)}`);
   for (const r of results) {
     const s = (x: number | null) => (x === null ? '—' : String(x));
     const sec = (x: number | null) =>
       x === null ? '—' : `${(x / 1000).toFixed(1)} s`;
     console.log(
-      `| ${r.clipId} | ${r.split ?? 'tổng hợp'} | ${r.exercise} | ${r.kind} | ${s(r.labelReps)} | ${r.mode === 'rep' ? `${r.predReps} (${r.predValidReps})` : '—'} | ${sec(r.labelHoldMs)} | ${sec(r.predHoldMs)} | ${r.faultHits}/${r.faultMisses} | ${r.faultTruePos}/${r.faultFalsePos} |`
+      `| ${r.clipId} | ${r.split ?? 'tổng hợp'} | ${r.view ?? '—'}${r.onSetup === null ? '' : r.onSetup ? ' (đúng)' : ' (lệch)'} | ${r.exercise} | ${r.kind} | ${s(r.labelReps)} | ${r.mode === 'rep' ? `${r.predReps} (${r.predValidReps})` : '—'} | ${sec(r.labelHoldMs)} | ${sec(r.predHoldMs)} | ${r.faultHits}/${r.faultMisses} | ${r.faultTruePos}/${r.faultFalsePos} |`
     );
   }
 }

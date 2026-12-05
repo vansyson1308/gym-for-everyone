@@ -57,6 +57,14 @@ export type ClipResult = {
   clipId: string;
   /** null for synthetic clips. */
   split: Split | null;
+  /** Camera view from the manifest (`side`, `front`, `oblique`, ...). */
+  view: string | null;
+  /**
+   * The clip was filmed in a view the exercise supports (`camera.view` or
+   * `camera.altViews`, ADR-0004). Only these count towards M1-6 / M1-7.
+   * null for synthetic clips.
+   */
+  onSetup: boolean | null;
   exercise: string;
   kind: Evaluation['kind'];
   synthetic: boolean;
@@ -170,13 +178,18 @@ export function scoreFaults(
 export function evaluateClip(
   clip: Clip,
   ev: Evaluation,
-  def: ExerciseDef
+  def: ExerciseDef,
+  view: string | null = null
 ): ClipResult {
   const engine = new ExerciseEngine(def);
   const events: EngineEvent[] = [];
   for (const f of clip.frames) events.push(...engine.process(f));
   const summary = engine.summary();
-  const repEnds = events.flatMap((e) => (e.type === 'REP_DONE' ? [e.t] : []));
+  // When each rep was (or would have been) counted live: the first rep of
+  // a set is only reported once the second confirms it (ADR-0004 §4).
+  const repEnds = events.flatMap((e) =>
+    e.type === 'REP_DONE' ? [e.rep.countT] : []
+  );
   const faults = events.flatMap((e) =>
     e.type === 'FORM_FAULT' ? [{ t: e.t, ruleId: e.ruleId }] : []
   );
@@ -196,6 +209,8 @@ export function evaluateClip(
   return {
     clipId: clip.id,
     split: clip.labels.split ?? null,
+    view: clip.synthetic ? null : view,
+    onSetup: clip.synthetic ? null : isOnSetup(def, view),
     exercise: ev.exercise,
     kind: ev.kind,
     synthetic: clip.synthetic,
@@ -293,6 +308,10 @@ export type AccuracyGate = {
   exactClips: number;
   repClips: number;
   labelReps: number;
+  /** Reps counted (valid + partial + rejected): what M1-6 scores. */
+  predReps: number;
+  /** Of those, reps graded `valid` (for reference only, ADR-0004 §3). */
+  validReps: number;
   /** Sum over rep clips of |detected - labelled|. */
   absCountError: number;
   /** Reps detected on negative clips. */
@@ -335,6 +354,8 @@ export function accuracyGate(results: readonly ClipResult[]): AccuracyGate {
     exactClips,
     repClips: rep.length,
     labelReps,
+    predReps: rep.reduce((s, r) => s + r.predReps, 0),
+    validReps: rep.reduce((s, r) => s + r.predValidReps, 0),
     absCountError,
     negativeFalseReps,
     negativeRuns: neg.length,
@@ -357,6 +378,7 @@ export function gateLine(g: AccuracyGate): string {
   return [
     `**M1-6:** clip đếm đúng ${g.exactClips}/${g.repClips} = ${ratio}% (≥ 90%)`,
     `tổng sai số ${g.absCountError}/${g.labelReps} rep = ${err}% (≤ 5%)`,
+    `rep đếm ${g.predReps} (hợp lệ ${g.validReps}, chỉ tham khảo)`,
     `rep ảo trên clip âm ${g.negativeFalseReps} trên ${g.negativeRuns} lượt (= 0)`,
     `sai số giữ lớn nhất ${hold}`,
     g.pass ? '**ĐẠT**' : '**CHƯA ĐẠT**',
@@ -449,6 +471,30 @@ export function toMarkdown(rows: readonly ExerciseRow[]): string {
   return [head, sep, ...lines].join('\n');
 }
 
+/** View the exercise is filmed in correctly (ADR-0004, MILESTONES M1-6). */
+export function isOnSetup(def: ExerciseDef, view: string | null): boolean {
+  if (view === null) return false;
+  return (
+    view === def.camera.view ||
+    (def.camera.altViews ?? []).includes(view as never)
+  );
+}
+
+/**
+ * Minimal reader for the flat `videos:` list of tools/fixtures/manifest.yaml:
+ * clip id → `view`.
+ */
+export function readManifestViews(file: string): Map<string, string> {
+  const text = readFileSync(file, 'utf8');
+  const out = new Map<string, string>();
+  for (const block of text.split(/\n {2}- id: /).slice(1)) {
+    const id = block.split('\n')[0]!.trim();
+    const m = block.match(/\n {4}view: *([^\s#]+)/);
+    if (m) out.set(id, m[1]!);
+  }
+  return out;
+}
+
 /** Loads every `<id>.labels.json` with its `<id>.landmarks.json` under `dir`. */
 export function loadClips(dir: string): Clip[] {
   const clips: Clip[] = [];
@@ -490,13 +536,14 @@ export function loadDefs(dir: string): Map<string, ExerciseDef> {
 
 export function evaluateAll(
   clips: readonly Clip[],
-  defs: ReadonlyMap<string, ExerciseDef>
+  defs: ReadonlyMap<string, ExerciseDef>,
+  views: ReadonlyMap<string, string> = new Map()
 ): ClipResult[] {
   return clips.flatMap((clip) =>
     clip.labels.evaluate.map((ev) => {
       const def = defs.get(ev.exercise);
       if (!def) throw new Error(`${clip.id}: unknown exercise ${ev.exercise}`);
-      return evaluateClip(clip, ev, def);
+      return evaluateClip(clip, ev, def, views.get(clip.id) ?? null);
     })
   );
 }

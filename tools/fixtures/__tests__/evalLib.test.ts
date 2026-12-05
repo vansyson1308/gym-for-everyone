@@ -8,14 +8,17 @@ import {
   faultGateLine,
   gateLine,
   faultEpisodes,
+  isOnSetup,
   loadClips,
   loadDefs,
   matchReps,
+  readManifestViews,
   scoreFaults,
   toMarkdown,
   type ClipResult,
 } from '../evalLib';
 import { syntheticClips } from '../synthetic';
+import type { ExerciseDef } from '@gfe/core';
 
 const ROOT = path.resolve(__dirname, '../../..');
 
@@ -108,6 +111,8 @@ describe('evaluation on fixtures', () => {
     const base: ClipResult = {
       clipId: 'x',
       split: 'dev',
+      view: 'side',
+      onSetup: true,
       exercise: 'e',
       kind: 'fault',
       synthetic: false,
@@ -138,6 +143,8 @@ describe('accuracyGate (M1-6)', () => {
   const rep = (labelReps: number, predReps: number): ClipResult => ({
     clipId: `c${labelReps}-${predReps}`,
     split: 'holdout',
+    view: 'side',
+    onSetup: true,
     exercise: 'squat',
     kind: labelReps === 0 ? 'negative' : 'positive',
     synthetic: false,
@@ -202,6 +209,8 @@ describe('faultGate (M1-7)', () => {
   ): ClipResult => ({
     clipId: `${exercise}-${kind}`,
     split: 'holdout',
+    view: 'side',
+    onSetup: true,
     exercise,
     kind,
     synthetic: false,
@@ -261,5 +270,27 @@ describe('faultGate (M1-7)', () => {
     expect(g.pass).toBe(false);
     expect(faultGateLine(g)).toMatch(/thiếu plank, lunge.*CHƯA ĐẠT/);
     expect(faultGate([]).precision).toBeNull();
+  });
+});
+
+describe('setup groups (MILESTONES M1-6)', () => {
+  const def = (view: 'side' | 'front', alt?: Array<'side' | 'front'>) =>
+    ({ camera: { view, altViews: alt } }) as unknown as ExerciseDef;
+
+  it('counts camera.view and altViews as on-setup, anything else as off', () => {
+    expect(isOnSetup(def('side'), 'side')).toBe(true);
+    expect(isOnSetup(def('side'), 'front')).toBe(false);
+    expect(isOnSetup(def('side', ['front']), 'front')).toBe(true);
+    expect(isOnSetup(def('side', ['front']), 'oblique')).toBe(false);
+    expect(isOnSetup(def('front'), null)).toBe(false);
+  });
+
+  it('reads the view of every manifest entry', () => {
+    const views = readManifestViews(
+      path.resolve(__dirname, '../manifest.yaml')
+    );
+    expect(views.size).toBeGreaterThan(30);
+    expect(views.get('squat-wmc-fitnessscape-a')).toBe('oblique');
+    for (const v of views.values()) expect(v).toMatch(/^[a-z]+$/);
   });
 });
