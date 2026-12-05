@@ -14,6 +14,8 @@ export type ViewMonitorOptions = {
   agreement?: number;
   /** Decided frames needed in the window before judging (default 10). */
   minFrames?: number;
+  /** Other views that are also fine for the exercise (ADR-0004 §1). */
+  altViews?: readonly CameraView[];
 };
 
 export type ViewChange =
@@ -21,10 +23,11 @@ export type ViewChange =
 
 export class ViewMonitor {
   private samples: Array<{ t: number; view: CameraView }> = [];
-  private mismatched: CameraView | null = null;
+  private settled: CameraView;
   private readonly windowMs: number;
   private readonly agreement: number;
   private readonly minFrames: number;
+  private readonly accepted: ReadonlySet<CameraView>;
 
   constructor(
     readonly expected: CameraView,
@@ -33,11 +36,21 @@ export class ViewMonitor {
     this.windowMs = options.windowMs ?? 2000;
     this.agreement = options.agreement ?? 0.8;
     this.minFrames = options.minFrames ?? 10;
+    this.accepted = new Set([expected, ...(options.altViews ?? [])]);
+    this.settled = expected;
+  }
+
+  /**
+   * The settled view: the last view seen in ≥ `agreement` of a full window.
+   * Starts as the expected view.
+   */
+  get current(): CameraView {
+    return this.settled;
   }
 
   /** The wrong view currently detected, or null. */
   get mismatch(): CameraView | null {
-    return this.mismatched;
+    return this.accepted.has(this.settled) ? null : this.settled;
   }
 
   /**
@@ -53,20 +66,20 @@ export class ViewMonitor {
     if (n < this.minFrames) return null;
     // The window must really span most of windowMs (not a burst of frames).
     if (t - this.samples[0]!.t < this.windowMs * 0.75) return null;
-    const wrong = this.samples.filter((s) => s.view !== this.expected).length;
-    if (this.mismatched === null && wrong / n >= this.agreement) {
-      this.mismatched = this.samples[n - 1]!.view;
-      return { type: 'mismatch', detected: this.mismatched };
-    }
-    if (this.mismatched !== null && (n - wrong) / n >= this.agreement) {
-      this.mismatched = null;
-      return { type: 'ok' };
-    }
+    const latest = this.samples[n - 1]!.view;
+    if (latest === this.settled) return null;
+    const agree = this.samples.filter((s) => s.view === latest).length;
+    if (agree / n < this.agreement) return null;
+    const wasOk = this.accepted.has(this.settled);
+    this.settled = latest;
+    const isOk = this.accepted.has(latest);
+    if (wasOk && !isOk) return { type: 'mismatch', detected: latest };
+    if (!wasOk && isOk) return { type: 'ok' };
     return null;
   }
 
   reset(): void {
     this.samples = [];
-    this.mismatched = null;
+    this.settled = this.expected;
   }
 }

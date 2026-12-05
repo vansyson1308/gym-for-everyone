@@ -114,6 +114,32 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
     }
   }
 
+  if (def.counter) {
+    if (def.mode !== 'rep') err('counter is only for rep exercises');
+    const lists = Object.entries(def.counter.signals);
+    if (lists.length === 0) err('counter has no signals');
+    if (!def.counter.signals[def.camera.view]) {
+      err(`counter has no signals for camera.view "${def.camera.view}"`);
+    }
+    for (const [view, list] of lists) {
+      if (!list || list.length === 0) err(`counter.signals.${view} is empty`);
+      list?.forEach((sig, i) => {
+        const where = `counter.signals.${view}[${i}]`;
+        angle(sig.measure, where);
+        if (!(sig.minAmplitude > 0)) err(`${where}: minAmplitude must be > 0`);
+        if (sig.rom && sig.rom.start === sig.rom.target) {
+          err(`${where}: rom start equals target`);
+        }
+        if (sig.rom && sig.scale === 'rest' && sig.rom.start !== 1) {
+          err(`${where}: rom.start must be 1 with scale "rest"`);
+        }
+      });
+    }
+  }
+  def.camera.altViews?.forEach((v) => {
+    if (v === def.camera.view) err(`altViews repeats camera.view "${v}"`);
+  });
+
   if (def.rom) {
     angle(def.rom.angle, 'rom');
     if (def.rom.start === def.rom.target) err('rom start equals target');

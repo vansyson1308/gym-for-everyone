@@ -24,7 +24,7 @@ describe('ExerciseEngine — reps', () => {
     const reps = ofType(events, 'REP_DONE');
     expect(reps).toHaveLength(5);
     expect(reps.every((r) => r.rep.outcome === 'valid')).toBe(true);
-    expect(engine.snapshot().reps).toEqual({ total: 5, valid: 5 });
+    expect(engine.snapshot().reps).toEqual({ total: 5, valid: 5, partial: 0 });
     expect(ofType(events, 'POSTURE_OK')).toHaveLength(1);
     const first = reps[0]!.rep;
     // Timed from leaving the 'up' zone to returning to it.
@@ -203,6 +203,9 @@ function plankBody(sag: number) {
     wristTarget: undefined,
     upperArm: 180,
     forearm: 90,
+    // Toes down on the floor, below the ankle (the forearms rest lower
+    // than the ankles): needed by the plank hip-clearance check.
+    foot: 180,
   });
 }
 

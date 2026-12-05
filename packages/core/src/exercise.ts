@@ -28,7 +28,18 @@ export type PostureFamily =
 
 export type LocalizedText = { vi: string; en: string };
 
-/** A measured value: joint angle (3 points) or tilt of a segment (2 points). */
+/**
+ * A measured value (ADR-0004 §1):
+ * - `joint`: interior angle at points[1], degrees;
+ * - `tilt`: angle of segment points[0]→points[1] to an axis, degrees;
+ * - `tiltDiff`: tilt of points[0]→points[1] minus tilt of points[2]→points[3]
+ *   (e.g. torso lean minus shin lean), degrees;
+ * - `height`: vertical distance points[0].y − points[1].y (image units, > 0
+ *   when points[1] is higher), e.g. ankle → hip;
+ * - `clearance`: height of points[0] above the floor line from the lower of
+ *   points[1]/points[2] (the support: elbow or wrist) to points[3] (the foot),
+ *   divided by the length of that line.
+ */
 export type AngleDef =
   | {
       id: string;
@@ -42,7 +53,55 @@ export type AngleDef =
       points: [JointRef, JointRef];
       reference: 'vertical' | 'horizontal';
       side?: SideChoice;
+    }
+  | {
+      id: string;
+      kind: 'tiltDiff';
+      points: [JointRef, JointRef, JointRef, JointRef];
+      reference: 'vertical' | 'horizontal';
+      side?: SideChoice;
+    }
+  | {
+      id: string;
+      kind: 'height';
+      points: [JointRef, JointRef];
+      side?: SideChoice;
+    }
+  | {
+      id: string;
+      kind: 'clearance';
+      points: [JointRef, JointRef, JointRef, JointRef];
+      side?: SideChoice;
     };
+
+export type AngleKind = NonNullable<AngleDef['kind']>;
+
+/**
+ * One progress signal of the rep counter v2 (ADR-0004 §1–3). `direction` goes
+ * from the rest pose to the peak of the movement.
+ */
+export type CounterSignal = {
+  /** Id of an entry in `angles`. */
+  measure: string;
+  direction: 'decrease' | 'increase';
+  /**
+   * `absolute`: amplitudes in the measure's own unit; `rest`: as a fraction of
+   * the value at rest (for heights, independent of the distance to the phone).
+   */
+  scale?: 'absolute' | 'rest';
+  /** Smallest rest→peak excursion that counts as a rep (same unit as scale). */
+  minAmplitude: number;
+  /**
+   * Absolute target used to grade the rep (not to count it). With
+   * `scale: rest` the values are fractions of the rest value (start = 1).
+   */
+  rom?: { start: number; target: number; minPct: number };
+};
+
+export type CounterDef = {
+  /** Ordered signals per camera view; the first measurable one is used. */
+  signals: Partial<Record<CameraView, CounterSignal[]>>;
+};
 
 /** Inclusive bounds on a measured angle (degrees). */
 export type AngleCondition = { angle: string; min?: number; max?: number };
@@ -93,6 +152,12 @@ export type RelativeOffsetRule = RuleBase & {
   side?: SideChoice;
   min?: number;
   max?: number;
+  /**
+   * `rest`: compare with the value measured in the person's own rest pose
+   * (counter at rest and still, ADR-0004 §5); the rule is off until that
+   * baseline exists. Bounds then apply to (value − baseline).
+   */
+  baseline?: 'rest';
 } & (
     | {
         measure?: 'offset';
@@ -206,6 +271,8 @@ export type ExerciseDef = {
   mode: ExerciseMode;
   camera: {
     view: CameraView;
+    /** Other views that also work (no VIEW_MISMATCH), e.g. squat from front. */
+    altViews?: CameraView[];
     distanceM: number;
     phoneHeight: 'floor' | 'waist';
     orientation: 'portrait' | 'landscape';
@@ -221,6 +288,12 @@ export type ExerciseDef = {
    * at lockout. With `peak` the next rep still needs the way back.
    */
   countAt?: RepCountAt;
+  /**
+   * Rep counter v2 (ADR-0004). Without it the R03 counter is used (absolute
+   * phases + repSequence). With it, `repSequence[0]`/`[1]` name the rest and
+   * peak phases for rules, and `rom` is replaced by each signal's `rom`.
+   */
+  counter?: CounterDef;
   formRules: FormRule[];
   rom?: RomDef;
   tempo: TempoDef;

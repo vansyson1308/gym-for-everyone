@@ -59,3 +59,16 @@ export function lineDeviation(
   const signed = cross > 0 ? 1 : cross < 0 ? -1 : 0;
   return { deg: Number.isNaN(angle) ? Number.NaN : 180 - angle, signed };
 }
+
+/**
+ * Height of `p` above the line through `a` and `b`, as a fraction of |ab|
+ * (positive when `p` is above the line, i.e. smaller y). NaN if degenerate.
+ */
+export function heightAboveLine(p: Vec2, a: Vec2, b: Vec2): number {
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (len === 0) return Number.NaN;
+  const [l, r] = a.x <= b.x ? [a, b] : [b, a];
+  // Cross product sign: negative = p above the left→right line (y down).
+  const cross = (r.x - l.x) * (p.y - l.y) - (r.y - l.y) * (p.x - l.x);
+  return -cross / (len * len);
+}

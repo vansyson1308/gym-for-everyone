@@ -8,6 +8,11 @@ export type RepRecord = {
   /** Movement start (left the start phase) and end, ms. */
   startT: number;
   endT: number;
+  /**
+   * When the rep was (or, for the first rep of a set, would have been)
+   * counted live: the cycle end, or the peak with `countAt: peak`.
+   */
+  countT: number;
   durationMs: number;
   outcome: RepOutcome;
   /** 0..100. */

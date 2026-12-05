@@ -27,6 +27,11 @@ export type RuleContext = {
   observedPhase?: string | null;
   view: CameraView | null;
   minVisibility: number;
+  /**
+   * The person is still in the rest pose (counter v2): rules with
+   * `baseline: "rest"` take their personal baseline now (ADR-0004 §5).
+   */
+  atRest?: boolean;
 };
 
 /** Result of one rule on one frame; `null` when it could not be measured. */
@@ -104,11 +109,33 @@ function readRelativeOffset(
   return { violating: !inRange(value, rule.min, rule.max), value };
 }
 
+/** Raw relative-offset value, without bounds or baseline. */
+function relativeOffsetValue(
+  rule: RelativeOffsetRule,
+  ctx: RuleContext,
+  side: Side
+): number | null {
+  const r = readRelativeOffset(
+    { ...rule, min: undefined, max: undefined },
+    ctx,
+    side
+  );
+  return r ? r.value : null;
+}
+
+function offsetRefs(rule: RelativeOffsetRule): string[] {
+  return rule.measure === 'distanceRatio'
+    ? [...rule.numerator, ...rule.denominator]
+    : [rule.from, rule.to];
+}
+
 /** Evaluates rules frame by frame; keeps per-rule side and velocity state. */
 export class RuleEvaluator {
   private readonly selectors = new Map<string, SideSelector>();
   private readonly prevAngle = new Map<string, { v: number; t: number }>();
   private readonly speed = new Map<string, number>();
+  /** Personal rest-pose values for `baseline: "rest"` rules. */
+  private readonly baselines = new Map<string, number>();
 
   constructor(private readonly rules: readonly FormRule[]) {
     for (const rule of rules) {
@@ -126,6 +153,9 @@ export class RuleEvaluator {
         rule.type === 'velocity'
           ? this.readVelocity(rule.id, rule.angle, rule.maxDegPerSec, ctx)
           : null;
+      if (rule.type === 'relativeOffset' && rule.baseline === 'rest') {
+        this.takeBaseline(rule, ctx);
+      }
       const phase = rule.inZone ? (ctx.observedPhase ?? null) : ctx.phase;
       if (rule.phases && (!phase || !rule.phases.includes(phase))) {
         continue;
@@ -137,6 +167,19 @@ export class RuleEvaluator {
       );
     }
     return out;
+  }
+
+  private takeBaseline(rule: RelativeOffsetRule, ctx: RuleContext): void {
+    if (!ctx.atRest) return;
+    const side = this.sideFor(rule, ctx, offsetRefs(rule));
+    const raw = relativeOffsetValue(rule, ctx, side);
+    if (raw === null) return;
+    const prev = this.baselines.get(rule.id);
+    // Light averaging: one noisy frame should not move the baseline much.
+    this.baselines.set(
+      rule.id,
+      prev === undefined ? raw : 0.8 * prev + 0.2 * raw
+    );
   }
 
   private sideFor(rule: FormRule, ctx: RuleContext, refs: string[]): Side {
@@ -164,11 +207,16 @@ export class RuleEvaluator {
         return { violating: sideOk && dev.deg > rule.maxDeg, value: dev.deg };
       }
       case 'relativeOffset': {
-        const refs =
-          rule.measure === 'distanceRatio'
-            ? [...rule.numerator, ...rule.denominator]
-            : [rule.from, rule.to];
-        return readRelativeOffset(rule, ctx, this.sideFor(rule, ctx, refs));
+        const side = this.sideFor(rule, ctx, offsetRefs(rule));
+        if (rule.baseline !== 'rest') {
+          return readRelativeOffset(rule, ctx, side);
+        }
+        // Off until the person's own rest value is known.
+        const base = this.baselines.get(rule.id);
+        const raw = relativeOffsetValue(rule, ctx, side);
+        if (base === undefined || raw === null) return null;
+        const value = raw - base;
+        return { violating: !inRange(value, rule.min, rule.max), value };
       }
       case 'symmetryDiff': {
         const def = ctx.angleDefs.get(rule.angle);
@@ -232,6 +280,7 @@ export class RuleEvaluator {
     this.selectors.forEach((s) => s.reset());
     this.prevAngle.clear();
     this.speed.clear();
+    this.baselines.clear();
   }
 }
 

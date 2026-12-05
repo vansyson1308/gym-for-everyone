@@ -181,6 +181,7 @@ describe('metrics', () => {
     index: i,
     startT: i * 3000,
     endT: i * 3000 + ms,
+    countT: i * 3000 + ms,
     durationMs: ms,
     outcome: 'valid',
     formScore: score,

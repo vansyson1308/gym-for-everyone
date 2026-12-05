@@ -1,10 +1,11 @@
 import type { AngleDef, CameraView, SideChoice } from './exercise';
-import { jointAngle, tiltAngle, distance } from './geometry';
+import { distance, heightAboveLine, jointAngle, tiltAngle } from './geometry';
 import {
   isSideless,
   minVisibility,
   resolvePoint,
   type JointRef,
+  type Point,
   type Side,
 } from './joints';
 import type { Landmark } from './pose';
@@ -25,11 +26,31 @@ export function measureAngleOnSide(
   minVis: number
 ): number {
   const pts = def.points.map((ref) => resolvePoint(lm, ref, side, aspect));
-  if (pts.some((p) => !p || p.v < minVis)) return Number.NaN;
-  if (def.kind === 'tilt') {
-    return tiltAngle(pts[0]!, pts[1]!, def.reference);
+  const seen = (p: Point | null | undefined): p is Point =>
+    !!p && p.v >= minVis;
+  if (def.kind === 'clearance') {
+    // The support is whichever of elbow/wrist is visible and lower.
+    const [target, s1, s2, foot] = pts;
+    if (!seen(target) || !seen(foot)) return Number.NaN;
+    const supports = [s1, s2].filter(seen);
+    if (supports.length === 0) return Number.NaN;
+    const support = supports.reduce((a, b) => (b.y > a.y ? b : a));
+    return heightAboveLine(target, support, foot);
   }
-  return jointAngle(pts[0]!, pts[1]!, pts[2]!);
+  if (pts.some((p) => !seen(p))) return Number.NaN;
+  switch (def.kind) {
+    case 'tilt':
+      return tiltAngle(pts[0]!, pts[1]!, def.reference);
+    case 'tiltDiff':
+      return (
+        tiltAngle(pts[0]!, pts[1]!, def.reference) -
+        tiltAngle(pts[2]!, pts[3]!, def.reference)
+      );
+    case 'height':
+      return pts[0]!.y - pts[1]!.y;
+    default:
+      return jointAngle(pts[0]!, pts[1]!, pts[2]!);
+  }
 }
 
 /**

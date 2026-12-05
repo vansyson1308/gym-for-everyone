@@ -5,11 +5,13 @@
 import type {
   AngleDef,
   CameraView,
+  CounterSignal,
   ExerciseDef,
   RepCountAt,
   RomDef,
   Severity,
 } from './exercise';
+import { RepCounter } from './counter';
 import { FaultTracker, RuleEvaluator } from './formRules';
 import { distance } from './geometry';
 import { isSideless, resolvePoint, type Side } from './joints';
@@ -87,7 +89,8 @@ export type EngineSnapshot = {
   /** Wrong camera view currently detected (see VIEW_MISMATCH), or null. */
   viewMismatch: CameraView | null;
   angles: AngleValues;
-  reps: { total: number; valid: number };
+  /** `partial` = counted but short of the ROM target (ADR-0004 §3). */
+  reps: { total: number; valid: number; partial: number };
   lastRep: RepRecord | null;
   hold: { holding: boolean; heldMs: number; breaks: number };
   activeFaults: string[];
@@ -95,6 +98,9 @@ export type EngineSnapshot = {
 
 /** Joints whose visibility decides whether a person is in view at all. */
 const PRESENCE_JOINTS = [11, 12, 23, 24];
+
+/** A fallback/primary counter signal must be preferred this long to switch. */
+const SIGNAL_SWITCH_MS = 300;
 
 /** Angles within this many degrees of the deepest point count as "bottom". */
 const BOTTOM_BAND_DEG = 5;
@@ -258,7 +264,7 @@ class RepTracker {
       if (this.counted) {
         Object.assign(
           this.counted,
-          this.buildRecord(this.counted.index, start, t)
+          this.buildRecord(this.counted.index, start, t, this.counted.countT)
         );
       }
       restart();
@@ -274,7 +280,12 @@ class RepTracker {
     return record;
   }
 
-  private buildRecord(index: number, start: number, t: number): RepRecord {
+  private buildRecord(
+    index: number,
+    start: number,
+    t: number,
+    countT = t
+  ): RepRecord {
     const duration = t - start;
     const rom = this.rom;
     const romPct =
@@ -294,6 +305,7 @@ class RepTracker {
       index,
       startT: start,
       endT: t,
+      countT,
       durationMs: duration,
       outcome: repOutcome(faults, romPct, rom ? rom.minPct : null),
       formScore: scoreRep(faults, romPct),
@@ -446,6 +458,10 @@ export class ExerciseEngine {
   private readonly rules: RuleEvaluator;
   private readonly faults: FaultTracker;
   private readonly reps: RepTracker;
+  private readonly counter: RepCounter | null;
+  /** Counter v2 signal switch hysteresis (ADR-0004 §1). */
+  private signalCandidate: { key: string; since: number } | null = null;
+  private counterPhase: string | null = null;
   private readonly hold: HoldTracker;
   private readonly viewMonitor: ViewMonitor;
   private readonly angleDefs: Map<string, AngleDef>;
@@ -491,7 +507,17 @@ export class ExerciseEngine {
         ? def.defaults.holdSec * 1000
         : undefined);
     this.hold = new HoldTracker(def.hold?.graceMs ?? 700, target);
-    this.viewMonitor = new ViewMonitor(def.camera.view);
+    this.viewMonitor = new ViewMonitor(def.camera.view, {
+      altViews: def.camera.altViews,
+    });
+    this.counter =
+      def.mode === 'rep' && def.counter
+        ? new RepCounter({
+            minRepMs: def.tempo.minRepMs,
+            maxRepMs: def.tempo.maxRepMs,
+            countAt: def.countAt,
+          })
+        : null;
     this.poseLostAfterMs = options.poseLostAfterMs ?? 500;
     this.abandonRepAfterMs = options.abandonRepAfterMs ?? 3000;
   }
@@ -556,6 +582,11 @@ export class ExerciseEngine {
       return events;
     }
 
+    if (this.counter) {
+      this.processCounter(t, lm, aspect, events);
+      return events;
+    }
+
     const observed = classifyPhase(this.def.phases, this.angles);
     const accepted = this.debouncer.update(observed, t);
     if (accepted !== null) events.push({ type: 'PHASE', t, phase: accepted });
@@ -611,12 +642,117 @@ export class ExerciseEngine {
     return events;
   }
 
+  /**
+   * Picks the counter signal for the settled camera view (ADR-0004 §1): the
+   * first measurable one in the list. Switching to another signal needs it
+   * to be the preferred one for SIGNAL_SWITCH_MS, so one missing frame does
+   * not abandon a cycle. Returns null when the frame must be skipped.
+   */
+  private selectSignal(t: number): { sig: CounterSignal; v: number } | null {
+    const counter = this.counter!;
+    const signals = this.def.counter!.signals;
+    const view = this.viewMonitor.current;
+    const listView = signals[view] ? view : this.def.camera.view;
+    const list = signals[listView] ?? [];
+    const keyOf = (i: number) => `${listView}:${i}`;
+    const value = (s: CounterSignal) => this.angles[s.measure] ?? Number.NaN;
+    const first = list.findIndex((s) => !Number.isNaN(value(s)));
+    if (first === -1) return null;
+    const activeIdx = list.findIndex((_, i) => keyOf(i) === counter.signalKey);
+    if (activeIdx === -1 || activeIdx === first) {
+      this.signalCandidate = null;
+      if (activeIdx === -1) counter.setSignal(list[first]!, keyOf(first));
+      const sig = list[first]!;
+      return { sig, v: value(sig) };
+    }
+    const key = keyOf(first);
+    if (this.signalCandidate?.key !== key) {
+      this.signalCandidate = { key, since: t };
+    }
+    if (t - this.signalCandidate.since >= SIGNAL_SWITCH_MS) {
+      this.signalCandidate = null;
+      counter.setSignal(list[first]!, key);
+      return { sig: list[first]!, v: value(list[first]!) };
+    }
+    const sig = list[activeIdx]!;
+    const v = value(sig);
+    return Number.isNaN(v) ? null : { sig, v };
+  }
+
+  private processCounter(
+    t: number,
+    lm: readonly Landmark[],
+    aspect: number,
+    events: EngineEvent[]
+  ): void {
+    const counter = this.counter!;
+    const selected = this.selectSignal(t);
+    const [restPhase, peakPhase] = this.def.repSequence;
+    const phaseOf = (s: 'rest' | 'peak' | null) =>
+      s === 'rest' ? restPhase! : s === 'peak' ? peakPhase! : null;
+
+    const readings = this.rules.evaluate({
+      t,
+      lm,
+      aspect,
+      angles: this.angles,
+      angleDefs: this.angleDefs,
+      phase: selected ? phaseOf(counter.state) : this.counterPhase,
+      observedPhase: selected ? phaseOf(counter.zone()) : null,
+      view: this.view,
+      minVisibility: this.def.postureGate.minVisibility,
+      atRest: selected !== null && counter.atRestStill,
+    });
+    for (const onset of this.faults.update(readings, t)) {
+      events.push({ type: 'FORM_FAULT', t, ...onset });
+    }
+    if (!selected) return;
+
+    counter.addFaults(
+      [...this.faults.activeIds].map((id): [string, Severity] => [
+        id,
+        this.def.formRules.find((r) => r.id === id)!.severity,
+      ])
+    );
+    const reps = counter.update(
+      t,
+      selected.v,
+      this.sideValues(selected.sig, lm, aspect)
+    );
+    const phase = phaseOf(counter.state);
+    if (phase !== this.counterPhase) {
+      this.counterPhase = phase;
+      if (phase !== null) events.push({ type: 'PHASE', t, phase });
+    }
+    for (const rep of reps) {
+      this.records.push(rep);
+      events.push({ type: 'REP_DONE', t, rep });
+    }
+  }
+
+  /** Per-side values of a sideless joint/tilt signal (for side ROM). */
+  private sideValues(
+    sig: CounterSignal,
+    lm: readonly Landmark[],
+    aspect: number
+  ): { left: number; right: number } | undefined {
+    const def = this.angleDefs.get(sig.measure);
+    if (!def || sig.scale === 'rest') return undefined;
+    if (!def.points.some((p) => isSideless(p))) return undefined;
+    const minVis = this.def.postureGate.minVisibility;
+    return {
+      left: measureAngleOnSide(def, lm, 'left', aspect, minVis),
+      right: measureAngleOnSide(def, lm, 'right', aspect, minVis),
+    };
+  }
+
   private onPostureFail(t: number, events: EngineEvent[]): void {
     this.faults.clearActive();
     if (this.def.mode === 'hold') {
       events.push(...this.hold.update(t, false, [], 1));
     } else if (this.gate.failingFor(t) >= this.abandonRepAfterMs) {
       this.reps.abandon();
+      this.counter?.abandon();
       this.debouncer.reset();
     }
   }
@@ -627,13 +763,14 @@ export class ExerciseEngine {
       t: this.lastT,
       pose: this.pose,
       posture: this.gate.state,
-      phase: this.debouncer.current,
+      phase: this.counter ? this.counterPhase : this.debouncer.current,
       view: this.view,
       viewMismatch: this.viewMonitor.mismatch,
       angles: { ...this.angles },
       reps: {
         total: this.records.length,
         valid: this.records.filter((r) => r.outcome === 'valid').length,
+        partial: this.records.filter((r) => r.outcome === 'partial').length,
       },
       lastRep: last,
       hold: {
@@ -667,6 +804,9 @@ export class ExerciseEngine {
     this.rules.reset();
     this.faults.reset();
     this.reps.reset();
+    this.counter?.reset();
+    this.signalCandidate = null;
+    this.counterPhase = null;
     this.hold.reset();
     this.viewMonitor.reset();
     this.records = [];
