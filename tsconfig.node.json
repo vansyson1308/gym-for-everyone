@@ -1,0 +1,20 @@
+{
+  "//": "Node-side code: tests, tools, content and fixture checks.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "tools",
+    "content",
+    "fixtures",
+    "packages/*/src/**/__tests__",
+    "example/src/**/__tests__"
+  ],
+  "exclude": [
+    "node_modules",
+    "lib"
+  ]
+}

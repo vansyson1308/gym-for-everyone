@@ -1,45 +1,17 @@
 {
+  "//": "App + pure-TS packages: no Node globals, so RN code cannot reach Node APIs by mistake.",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": ".",
-    "paths": {
-      "react-native-nitro-pose-exercises": [
-        "./src/index"
-      ],
-      "@gfe/core": [
-        "./packages/core/src/index"
-      ],
-      "@gfe/coach": [
-        "./packages/coach/src/index"
-      ]
-    },
-    "allowUnreachableCode": false,
-    "allowUnusedLabels": false,
-    "customConditions": [
-      "react-native-strict-api"
-    ],
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "jsx": "react-jsx",
-    "lib": [
-      "ESNext"
-    ],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "noEmit": true,
-    "noFallthroughCasesInSwitch": true,
-    "noImplicitReturns": true,
-    "noImplicitUseStrict": false,
-    "noStrictGenericChecks": false,
-    "noUncheckedIndexedAccess": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "target": "ESNext",
-    "verbatimModuleSyntax": true,
-    "types": [
-      "node"
-    ]
-  }
+    "types": []
+  },
+  "include": [
+    "src",
+    "example/src",
+    "packages/*/src"
+  ],
+  "exclude": [
+    "**/__tests__/**",
+    "node_modules",
+    "lib"
+  ]
 }

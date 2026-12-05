@@ -27,8 +27,20 @@ describe('app identity', () => {
     );
     const plist = read('ios/NitroPoseExercisesExample/Info.plist');
     expect(plist).toMatch(
+      /<key>CFBundleShortVersionString<\/key>\s*<string>\$\(MARKETING_VERSION\)<\/string>/
+    );
+    expect(plist).toMatch(
       /<key>CFBundleDisplayName<\/key>\s*<string>Gym for Everyone<\/string>/
     );
+  });
+
+  it('uses the same marketing version on iOS as on Android', () => {
+    const pbx = read('ios/NitroPoseExercisesExample.xcodeproj/project.pbxproj');
+    const versions = [...pbx.matchAll(/MARKETING_VERSION = ([^;]+);/g)].map(
+      (m) => m[1]
+    );
+    expect(versions.length).toBeGreaterThan(0);
+    expect(new Set(versions)).toEqual(new Set([APP_VERSION]));
   });
 
   it('registers the same component name in JS, Android and iOS', () => {

@@ -89,9 +89,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turborepo-android-
 
+      # Only the app workspace has build:android; other workspaces show up as
+      # MISS in the dry run, so select the app task explicitly.
       - name: Check turborepo cache for Android
         run: |
-          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:android --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.task === 'build:android').cache.status")
+          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:android --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.taskId === 'gym-for-everyone-app#build:android').cache.status")
           echo "Turbo cache status: $TURBO_CACHE_STATUS"
           if [[ $TURBO_CACHE_STATUS == "HIT" ]]; then
             echo "turbo_cache_hit=1" >> $GITHUB_ENV
@@ -126,7 +128,7 @@ jobs:
         env:
           JAVA_OPTS: '-XX:MaxHeapSize=6g'
         run: |
-          yarn turbo run build:android --cache-dir="${{ env.TURBO_CACHE_DIR }}"
+          yarn turbo run build:android --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}"
 
       - name: Verify APK
         run: |
@@ -170,7 +172,7 @@ jobs:
 
       - name: Check turborepo cache for iOS
         run: |
-          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:ios --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.task === 'build:ios').cache.status")
+          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:ios --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.taskId === 'gym-for-everyone-app#build:ios').cache.status")
           echo "Turbo cache status: $TURBO_CACHE_STATUS"
           if [[ $TURBO_CACHE_STATUS == "HIT" ]]; then
             echo "turbo_cache_hit=1" >> $GITHUB_ENV
@@ -207,7 +209,7 @@ jobs:
 
       - name: Build iOS Simulator app (release, JS bundled)
         run: |
-          yarn turbo run build:ios --cache-dir="${{ env.TURBO_CACHE_DIR }}"
+          yarn turbo run build:ios --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}"
 
       - name: Upload iOS Simulator artifact
         uses: actions/upload-artifact@v4
