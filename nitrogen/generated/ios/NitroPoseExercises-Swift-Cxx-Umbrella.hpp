@@ -8,66 +8,41 @@
 #pragma once
 
 // Forward declarations of C++ defined types
-// Forward declaration of `AngleDefinition` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct AngleDefinition; }
-// Forward declaration of `AngleSnapshot` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct AngleSnapshot; }
-// Forward declaration of `CameraAngleType` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class CameraAngleType; }
-// Forward declaration of `ExerciseConfig` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct ExerciseConfig; }
-// Forward declaration of `ExercisePhase` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class ExercisePhase; }
-// Forward declaration of `ExerciseType` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class ExerciseType; }
-// Forward declaration of `FormFeedback` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct FormFeedback; }
-// Forward declaration of `FormRule` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct FormRule; }
-// Forward declaration of `FormSeverity` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class FormSeverity; }
-// Forward declaration of `HoldProgress` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct HoldProgress; }
+// Forward declaration of `DeviceInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct DeviceInfo; }
+// Forward declaration of `FrameSourceKind` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class FrameSourceKind; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `HybridGfeDeviceSpec` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { class HybridGfeDeviceSpec; }
 // Forward declaration of `HybridNitroPoseExercisesSpec` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { class HybridNitroPoseExercisesSpec; }
-// Forward declaration of `Landmark` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct Landmark; }
-// Forward declaration of `PhaseThreshold` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct PhaseThreshold; }
-// Forward declaration of `PostureFamily` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class PostureFamily; }
-// Forward declaration of `RepData` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct RepData; }
-// Forward declaration of `SessionResult` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct SessionResult; }
-// Forward declaration of `SessionStatus` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class SessionStatus; }
+// Forward declaration of `NativeLandmark` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
+// Forward declaration of `NativePose` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct NativePose; }
+// Forward declaration of `PoseModel` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
+// Forward declaration of `ReplayFrame` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
+// Forward declaration of `ReplayInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
 
 // Include C++ defined types
-#include "AngleDefinition.hpp"
-#include "AngleSnapshot.hpp"
-#include "CameraAngleType.hpp"
-#include "ExerciseConfig.hpp"
-#include "ExercisePhase.hpp"
-#include "ExerciseType.hpp"
-#include "FormFeedback.hpp"
-#include "FormRule.hpp"
-#include "FormSeverity.hpp"
-#include "HoldProgress.hpp"
+#include "DeviceInfo.hpp"
+#include "FrameSourceKind.hpp"
+#include "HybridGfeDeviceSpec.hpp"
 #include "HybridNitroPoseExercisesSpec.hpp"
-#include "Landmark.hpp"
-#include "PhaseThreshold.hpp"
-#include "PostureFamily.hpp"
-#include "RepData.hpp"
-#include "SessionResult.hpp"
-#include "SessionStatus.hpp"
+#include "NativeLandmark.hpp"
+#include "NativePose.hpp"
+#include "PoseModel.hpp"
+#include "ReplayFrame.hpp"
+#include "ReplayInfo.hpp"
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/Result.hpp>
 #include <VisionCamera/HybridFrameSpec.hpp>
 #include <exception>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -85,6 +60,8 @@ namespace margelo::nitro::nitroposeexercises { enum class SessionStatus; }
 // Forward declarations of Swift defined types
 // Forward declaration of `HybridFrameSpec_cxx` to properly resolve imports.
 namespace VisionCamera { class HybridFrameSpec_cxx; }
+// Forward declaration of `HybridGfeDeviceSpec_cxx` to properly resolve imports.
+namespace NitroPoseExercises { class HybridGfeDeviceSpec_cxx; }
 // Forward declaration of `HybridNitroPoseExercisesSpec_cxx` to properly resolve imports.
 namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 

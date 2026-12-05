@@ -6,5 +6,54 @@ export {
   type LandmarkName,
   type PoseFrame,
   type PoseSource,
+  type DetectorLandmark,
+  type DetectorPose,
+  poseFrameFromDetector,
 } from './pose';
 export { validatePoseFrame, isPoseFrame } from './validate';
+export {
+  JOINT_INDEX,
+  SIDED_JOINTS,
+  isKnownJointRef,
+  resolvePoint,
+  type JointRef,
+  type Side,
+} from './joints';
+export { jointAngle, tiltAngle, lineDeviation, distance } from './geometry';
+export {
+  OneEuroFilter,
+  LandmarkSmoother,
+  DEFAULT_ONE_EURO,
+  type OneEuroParams,
+} from './smoothing';
+export * from './exercise';
+export { checkExerciseDef } from './checkExercise';
+export { AngleMeter, estimateView, type AngleValues } from './measures';
+export { isPostureFamily, PostureGate, type GateState } from './posture';
+export { classifyPhase, PhaseDebouncer } from './phases';
+export { RuleEvaluator, FaultTracker } from './formRules';
+export {
+  scoreRep,
+  repOutcome,
+  romPercent,
+  summarize,
+  SEVERITY_PENALTY,
+  type RepRecord,
+  type RepOutcome,
+  type SetSummary,
+  type HoldStats,
+} from './metrics';
+export {
+  ExerciseEngine,
+  type EngineEvent,
+  type EngineEventType,
+  type EngineOptions,
+  type EngineSnapshot,
+} from './engine';
+export {
+  APPLE_VISION_JOINTS,
+  APPLE_VISION_TO_MEDIAPIPE,
+  APPLE_VISION_MISSING,
+  type AppleVisionJoint,
+} from './appleVision';
+export { ViewMonitor, type ViewChange, type ViewMonitorOptions } from './view';

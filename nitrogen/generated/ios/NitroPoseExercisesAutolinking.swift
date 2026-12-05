@@ -23,4 +23,16 @@ public final class NitroPoseExercisesAutolinking {
   public static func isNitroPoseExercisesRecyclable() -> Bool {
     return NitroPoseExercises.self is any RecyclableView.Type
   }
+  
+  public static func createGfeDevice() -> bridge.std__shared_ptr_HybridGfeDeviceSpec_ {
+    let hybridObject = GfeDevice()
+    return { () -> bridge.std__shared_ptr_HybridGfeDeviceSpec_ in
+      let __cxxWrapped = hybridObject.getCxxWrapper()
+      return __cxxWrapped.getCxxPart()
+    }()
+  }
+  
+  public static func isGfeDeviceRecyclable() -> Bool {
+    return GfeDevice.self is any RecyclableView.Type
+  }
 }

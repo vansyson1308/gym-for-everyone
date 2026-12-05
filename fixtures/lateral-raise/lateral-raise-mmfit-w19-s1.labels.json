@@ -1,0 +1,21 @@
+{
+  "id": "lateral-raise-mmfit-w19-s1",
+  "split": "dev",
+  "window": {
+    "fromMs": 0,
+    "toMs": 16480,
+    "reason": "Starts seated, arms low (this person's rest holds the dumbbells about 30° out). Arms low at 16.15-16.48 s after the last counted raise; the next raise from 16.8 s is cut by the clip end (after the dataset's set end), so the window ends at 16.48 s."
+  },
+  "evaluate": [
+    {
+      "exercise": "lateral-raise",
+      "kind": "positive",
+      "reps": 9,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Rep count taken from the MM-Fit dataset's own labels (w19_labels.csv: start/end frame at 30 fps, reps), independent of the pose detector; clip = labelled set from 3.0 s before to 1.5 s after (R03; was +/- 0.5 s, which cut the first rep's start and the last rep's end). No per-rep timestamps (repEndsMs omitted), form faults not labelled. Video frames spot-checked by PM: squat-mmfit-w19-s1 counted 10 reps by eye, matches.",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM; window R06",
+  "reviewed": false
+}

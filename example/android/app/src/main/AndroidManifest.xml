@@ -12,6 +12,8 @@
     android:theme="@style/AppTheme"
     android:usesCleartextTraffic="${usesCleartextTraffic}"
     android:supportsRtl="true">
+    <!-- Read by GfeDevice.deviceInfo().testBuild (docs/adr/0005-device-lab.md). -->
+    <meta-data android:name="gfe.testBuild" android:value="${gfeTestBuild}" />
     <activity
       android:name=".MainActivity"
       android:label="@string/app_name"
@@ -24,5 +26,21 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <!--
+      Firebase Test Lab game loop (docs/adr/0005-device-lab.md, MT-5). Enabled
+      only in the device-lab test build (-PgfeTestBuild=true); in builds for
+      users the alias is disabled, so the intent cannot be resolved.
+    -->
+    <activity-alias
+      android:name=".GameLoopActivity"
+      android:targetActivity=".MainActivity"
+      android:enabled="${gfeTestBuild}"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.intent.action.TEST_LOOP" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/javascript" />
+      </intent-filter>
+    </activity-alias>
   </application>
 </manifest>

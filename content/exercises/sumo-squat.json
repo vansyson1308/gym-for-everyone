@@ -1,0 +1,152 @@
+{
+  "id": "sumo-squat",
+  "name": {
+    "vi": "Squat chân rộng",
+    "en": "Sumo Squat"
+  },
+  "catalog": "v1",
+  "category": "lower",
+  "level": "beginner",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "quadriceps",
+      "adductors",
+      "glutes"
+    ],
+    "secondary": []
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "ankle",
+      "hip",
+      "knee",
+      "mid_hip",
+      "mid_shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "knee",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "side": "mean"
+    },
+    {
+      "id": "torsoTilt",
+      "kind": "tilt",
+      "points": [
+        "mid_hip",
+        "mid_shoulder"
+      ],
+      "reference": "vertical"
+    }
+  ],
+  "phases": [
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "knee",
+          "min": 155
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "knee",
+          "max": 120
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "up",
+    "down",
+    "up"
+  ],
+  "countAt": "cycleEnd",
+  "formRules": [
+    {
+      "id": "sumo-squat.kneesCaving",
+      "type": "relativeOffset",
+      "measure": "distanceRatio",
+      "numerator": [
+        "left_knee",
+        "right_knee"
+      ],
+      "denominator": [
+        "left_ankle",
+        "right_ankle"
+      ],
+      "min": 0.85,
+      "view": "front",
+      "phases": [
+        "down"
+      ],
+      "severity": "warn",
+      "cueConcept": "knees-out"
+    },
+    {
+      "id": "sumo-squat.torsoLean",
+      "type": "angleRange",
+      "angle": "torsoTilt",
+      "max": 20,
+      "severity": "warn",
+      "cueConcept": "torso-upright"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 10,
+    "restSec": 60
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "hip",
+    "knee",
+    "left_ankle",
+    "left_knee",
+    "mid_hip",
+    "mid_shoulder",
+    "right_ankle",
+    "right_knee"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/sumo-squat.ts",
+    "license": "MIT",
+    "notes": "Both knees averaged; knee tracking checked as knee/ankle width ratio; hip-angle lean replaced by torso tilt (front view shows sideways lean)."
+  },
+  "rom": {
+    "angle": "knee",
+    "start": 175,
+    "target": 95,
+    "minPct": 80
+  }
+}

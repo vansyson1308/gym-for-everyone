@@ -1,0 +1,130 @@
+{
+  "id": "calf-raise",
+  "name": {
+    "vi": "Nhón gót",
+    "en": "Calf Raise"
+  },
+  "catalog": "v1",
+  "category": "lower",
+  "level": "beginner",
+  "equipment": [
+    "wall"
+  ],
+  "muscles": {
+    "primary": [
+      "calves"
+    ],
+    "secondary": []
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2,
+    "phoneHeight": "floor",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "ankle",
+      "foot_index",
+      "hip",
+      "knee"
+    ]
+  },
+  "angles": [
+    {
+      "id": "ankle",
+      "points": [
+        "knee",
+        "ankle",
+        "foot_index"
+      ]
+    },
+    {
+      "id": "knee",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "ankle",
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "ankle",
+          "min": 112
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "countAt": "peak",
+  "formRules": [
+    {
+      "id": "calf-raise.kneesBending",
+      "type": "angleRange",
+      "angle": "knee",
+      "min": 160,
+      "severity": "info",
+      "cueConcept": "legs-straight"
+    },
+    {
+      "id": "calf-raise.bouncing",
+      "type": "velocity",
+      "angle": "ankle",
+      "maxDegPerSec": 250,
+      "severity": "info",
+      "cueConcept": "slow-down"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 700
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 15,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "foot_index",
+    "hip",
+    "knee"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/calf-raise.ts",
+    "license": "MIT",
+    "notes": "Catalog uses a side view; upstream used front. Side view; added a speed rule for bouncing; bent knees lowered to info."
+  },
+  "rom": {
+    "angle": "ankle",
+    "start": 90,
+    "target": 125,
+    "minPct": 70
+  }
+}

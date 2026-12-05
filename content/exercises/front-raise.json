@@ -1,0 +1,129 @@
+{
+  "id": "front-raise",
+  "name": {
+    "vi": "Nâng tay trước",
+    "en": "Front Raise"
+  },
+  "catalog": "hidden",
+  "category": "upper",
+  "level": "beginner",
+  "equipment": [
+    "bottle"
+  ],
+  "muscles": {
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": []
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "hip",
+      "shoulder",
+      "wrist"
+    ]
+  },
+  "angles": [
+    {
+      "id": "shoulderFlexion",
+      "points": [
+        "hip",
+        "shoulder",
+        "wrist"
+      ]
+    },
+    {
+      "id": "elbow",
+      "points": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "shoulderFlexion",
+          "max": 25
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "shoulderFlexion",
+          "min": 75,
+          "max": 110
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "countAt": "peak",
+  "formRules": [
+    {
+      "id": "front-raise.elbowBending",
+      "type": "angleRange",
+      "angle": "elbow",
+      "min": 155,
+      "severity": "warn",
+      "cueConcept": "elbow-bending"
+    },
+    {
+      "id": "front-raise.tooHigh",
+      "type": "angleRange",
+      "angle": "shoulderFlexion",
+      "max": 115,
+      "severity": "info",
+      "cueConcept": "arms-too-high"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 10,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "elbow",
+    "hip",
+    "shoulder",
+    "wrist"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/front-raise.ts",
+    "license": "MIT"
+  },
+  "rom": {
+    "angle": "shoulderFlexion",
+    "start": 25,
+    "target": 110,
+    "minPct": 80
+  }
+}

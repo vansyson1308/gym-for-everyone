@@ -1,0 +1,163 @@
+{
+  "id": "pushup",
+  "name": {
+    "vi": "Chống đẩy",
+    "en": "Push-up"
+  },
+  "catalog": "v1",
+  "category": "upper",
+  "level": "intermediate",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "chest",
+      "triceps"
+    ],
+    "secondary": [
+      "shoulders",
+      "core"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2,
+    "phoneHeight": "floor",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "horizontalProne",
+    "minVisibility": 0.3,
+    "required": [
+      "shoulder",
+      "elbow",
+      "wrist",
+      "hip",
+      "ankle"
+    ]
+  },
+  "angles": [
+    {
+      "id": "elbow",
+      "points": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ]
+    },
+    {
+      "id": "shoulderLift",
+      "kind": "height",
+      "points": [
+        "wrist",
+        "shoulder"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "elbow",
+          "min": 140
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "elbow",
+          "max": 110
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "up",
+    "down",
+    "up"
+  ],
+  "countAt": "cycleEnd",
+  "counter": {
+    "signals": {
+      "side": [
+        {
+          "measure": "shoulderLift",
+          "direction": "decrease",
+          "scale": "rest",
+          "minAmplitude": 0.11,
+          "rom": {
+            "start": 1,
+            "target": 0.5,
+            "minPct": 75
+          }
+        }
+      ]
+    }
+  },
+  "formRules": [
+    {
+      "id": "pushup.hipSag",
+      "type": "lineDeviation",
+      "points": [
+        "shoulder",
+        "hip",
+        "ankle"
+      ],
+      "maxDeg": 15,
+      "direction": "below",
+      "severity": "warn",
+      "cueConcept": "hips-up"
+    },
+    {
+      "id": "pushup.hipPike",
+      "type": "lineDeviation",
+      "points": [
+        "shoulder",
+        "hip",
+        "ankle"
+      ],
+      "maxDeg": 20,
+      "direction": "above",
+      "severity": "info",
+      "cueConcept": "hips-down"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 400
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 8,
+    "restSec": 60
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "elbow",
+    "hip",
+    "shoulder",
+    "wrist"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/pushup.ts",
+    "license": "MIT",
+    "notes": "Catalog uses a side view with the phone on the floor; upstream used front. Side view with the phone on the floor; visibility 0.3 instead of 0.1; added sagging and piking hip rules (upstream had none)."
+  },
+  "rom": {
+    "angle": "elbow",
+    "start": 170,
+    "target": 80,
+    "minPct": 75
+  }
+}

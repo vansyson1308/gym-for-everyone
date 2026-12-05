@@ -1,0 +1,16 @@
+{
+  "id": "plank-dvids-840093-a",
+  "split": "dev",
+  "evaluate": [
+    {
+      "exercise": "plank",
+      "kind": "positive",
+      "holdMs": 2900,
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "method": "By eye on original video frames (0.4 s strip, PM): the soldier lies prone on the floor until ~6.0 s, lifts into a forearm plank at ~6.2 s (+/- 0.2 s) and holds it with a straight body line until the scene cut at 9.1 s, which ends the clip. holdMs = 9.1 - 6.2 s. Good form throughout (no fault visible).",
+  "labeledBy": "PM (QC-R03)",
+  "reviewed": false
+}

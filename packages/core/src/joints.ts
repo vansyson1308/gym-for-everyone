@@ -1,0 +1,100 @@
+import { LM, type Landmark } from './pose';
+
+export type Side = 'left' | 'right';
+
+/**
+ * A point reference used by exercise definitions:
+ * - a full MediaPipe name: `left_knee`, `right_foot_index`, `nose`;
+ * - a sideless joint (`knee`, `hip`...) resolved with the side chosen by the
+ *   caller (best visible side, left, right);
+ * - a midpoint `mid_<joint>` = average of the left and right joint.
+ */
+export type JointRef = string;
+
+/** snake_case MediaPipe names → index, e.g. `left_foot_index` → 31. */
+export const JOINT_INDEX: Readonly<Record<string, number>> = Object.freeze(
+  Object.fromEntries(
+    Object.entries(LM).map(([name, index]) => [name.toLowerCase(), index])
+  )
+);
+
+/** Joints that exist on both sides of the body (MediaPipe naming). */
+export const SIDED_JOINTS: readonly string[] = [
+  'eye_inner',
+  'eye',
+  'eye_outer',
+  'ear',
+  'shoulder',
+  'elbow',
+  'wrist',
+  'pinky',
+  'index',
+  'thumb',
+  'hip',
+  'knee',
+  'ankle',
+  'heel',
+  'foot_index',
+];
+
+const SIDED = new Set(SIDED_JOINTS);
+
+export type Point = { x: number; y: number; v: number };
+
+export function isSideless(ref: JointRef): boolean {
+  return SIDED.has(ref);
+}
+
+/** True when `ref` names a joint, a sideless joint or a midpoint. */
+export function isKnownJointRef(ref: JointRef): boolean {
+  if (ref in JOINT_INDEX || SIDED.has(ref)) return true;
+  if (ref.startsWith('mid_')) return SIDED.has(ref.slice(4));
+  return false;
+}
+
+/** Index of a joint ref for the given side, or undefined for midpoints. */
+export function jointIndex(ref: JointRef, side: Side): number | undefined {
+  if (ref in JOINT_INDEX) return JOINT_INDEX[ref];
+  if (SIDED.has(ref)) return JOINT_INDEX[`${side}_${ref}`];
+  return undefined;
+}
+
+/**
+ * Resolves a joint ref to a point. Coordinates are scaled to an aspect-correct
+ * space (x multiplied by `aspect` = width / height) so that angles measured
+ * on a 9:16 portrait frame are not distorted.
+ */
+export function resolvePoint(
+  lm: readonly Landmark[],
+  ref: JointRef,
+  side: Side,
+  aspect = 1
+): Point | null {
+  if (ref.startsWith('mid_')) {
+    const base = ref.slice(4);
+    const l = resolvePoint(lm, base, 'left', aspect);
+    const r = resolvePoint(lm, base, 'right', aspect);
+    if (!l || !r) return null;
+    return { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2, v: Math.min(l.v, r.v) };
+  }
+  const index = jointIndex(ref, side);
+  if (index === undefined) return null;
+  const p = lm[index];
+  if (!p) return null;
+  return { x: p.x * aspect, y: p.y, v: p.v };
+}
+
+/** Lowest visibility among the given refs on one side (0 if any is missing). */
+export function minVisibility(
+  lm: readonly Landmark[],
+  refs: readonly JointRef[],
+  side: Side
+): number {
+  let min = 1;
+  for (const ref of refs) {
+    const p = resolvePoint(lm, ref, side);
+    if (!p) return 0;
+    if (p.v < min) min = p.v;
+  }
+  return min;
+}

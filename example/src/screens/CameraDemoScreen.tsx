@@ -1,268 +1,323 @@
 /**
- * Upstream camera demo (react-native-nitro-pose-exercises, MIT), kept under
- * "Thử nghiệm" so the product owner can check pose detection on a real phone.
- * Form feedback messages still come from the native library in English; they
- * are replaced when exercise logic moves to packages/core in M1.
+ * Camera demo under "Thử nghiệm": the 22 v1 exercises from content/exercises
+ * run through the TS core (@gfe/core). Native code only detects the pose;
+ * reps, holds, form cues (Vietnamese, from _cues.json) and the summary come
+ * from the engine. A stats panel shows frame → event latency for M1-9.
  */
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import {
   useCameraDevice,
   useCameraPermission,
+  type CameraSessionConfig,
 } from 'react-native-vision-camera';
+import { nitroPoseExercises } from 'react-native-nitro-pose-exercises';
 import {
-  BICEP_CURL_CONFIG,
-  nitroPoseExercises,
-  PUSHUP_CONFIG,
-  SQUAT_CONFIG,
-  type ExerciseConfig,
-  type ExercisePhase,
-  type FormFeedback,
-  type RepData,
-  type SessionResult,
-} from 'react-native-nitro-pose-exercises';
-import { SkeletonCameraView } from '../camera-demo/SkeletonCameraView';
+  poseFrameFromDetector,
+  type EngineSnapshot,
+  type ExerciseDef,
+  type Landmark,
+  type SetSummary,
+} from '@gfe/core';
+import {
+  SkeletonCameraView,
+  type DetectionResult,
+  type PipelineCounters,
+} from '../camera-demo/SkeletonCameraView';
 import { styles } from '../camera-demo/camera-styles';
 import { getFramingStatus } from '../camera-demo/framing';
+import { LatencyTracker, type LatencySummary } from '../camera-demo/latency';
+import {
+  DemoSession,
+  type DemoMessage,
+  type FaultCount,
+} from '../camera-demo/session';
+import { CUES, V1_EXERCISES } from '../content/exercises';
+import { diag, logPerf } from '../diagnostics';
+import { PerfSampler } from '../diagnostics/perf';
 import { useI18n, type MessageKey } from '../i18n';
+import { useExperimentSettings } from '../settings/experimentSettings';
 
-type AppPhase = 'setup' | 'positioning' | 'countdown' | 'active' | 'results';
+type AppPhase = 'setup' | 'active' | 'results';
 
-type DemoExercise = {
-  id: string;
-  label: MessageKey;
-  config: ExerciseConfig;
-  floorPose: boolean;
+type ActiveView = {
+  posture: EngineSnapshot['posture'];
+  phase: string | null;
+  reps: number;
+  /** Counted reps short of the target range (counter v2, ADR-0004). */
+  partial: number;
+  heldSec: number;
+  message: DemoMessage | null;
+  framingHint: MessageKey | null;
 };
 
-const DEMO_EXERCISES: DemoExercise[] = [
-  {
-    id: 'squat',
-    label: 'exercise.squat',
-    config: SQUAT_CONFIG,
-    floorPose: false,
-  },
-  {
-    id: 'pushup',
-    label: 'exercise.pushup',
-    config: PUSHUP_CONFIG,
-    floorPose: true,
-  },
-  {
-    id: 'bicepCurl',
-    label: 'exercise.bicepCurl',
-    config: BICEP_CURL_CONFIG,
-    floorPose: false,
-  },
-];
+const EMPTY_VIEW: ActiveView = {
+  posture: 'unknown',
+  phase: null,
+  reps: 0,
+  partial: 0,
+  heldSec: 0,
+  message: null,
+  framingHint: 'framing.noPerson',
+};
 
-const TARGET_REPS = 10;
+const PHASE_KEYS: Record<string, MessageKey> = {
+  up: 'camera.phaseUp',
+  down: 'camera.phaseDown',
+  hold: 'camera.phaseHold',
+};
 
-export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
-  const { t } = useI18n();
+const src = Platform.OS === 'ios' ? 'apple-vision' : 'mlkit';
+
+const fmt = (x: number | null | undefined, digits = 0) =>
+  x === null || x === undefined ? '–' : x.toFixed(digits);
+
+/**
+ * Device-lab auto run (test build only, Test Lab game loop scenario 1): start
+ * the given exercise as soon as the detector is ready, stop after `seconds`.
+ */
+export type AutoRun = {
+  exerciseId: string;
+  seconds: number;
+  onDone: (summary: SetSummary | null) => void;
+};
+
+export function CameraDemoScreen({
+  onBack,
+  auto,
+}: {
+  onBack: () => void;
+  auto?: AutoRun;
+}) {
+  const { t, locale } = useI18n();
+  const settings = useExperimentSettings();
   const { hasPermission, requestPermission } = useCameraPermission();
-
-  // ─── Camera State ───────────────────────────────────────────
   const [cameraPosition, setCameraPosition] = useState<'front' | 'back'>(
     'front'
   );
   const device = useCameraDevice(cameraPosition);
 
-  // ─── App State ──────────────────────────────────────────────
-  const [exercise, setExercise] = useState<DemoExercise>(DEMO_EXERCISES[0]!);
-  const [appPhase, setAppPhase] = useState<AppPhase>('setup');
-  const [repCount, setRepCount] = useState(0);
-  const [currentPhase, setCurrentPhase] = useState<ExercisePhase>('unknown');
-  // Native feedback text (English) or a translated status message.
-  const [formMessage, setFormMessage] = useState('');
-  const [countdownValue, setCountdownValue] = useState(3);
-  const [sessionResult, setSessionResult] = useState<SessionResult | null>(
-    null
+  const [exercise, setExercise] = useState<ExerciseDef>(
+    () =>
+      V1_EXERCISES.find((e) => e.id === auto?.exerciseId) ?? V1_EXERCISES[3]!
   );
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [isInPosition, setIsInPosition] = useState(false);
-  const [framingHint, setFramingHint] =
-    useState<MessageKey>('framing.noPerson');
+  const [appPhase, setAppPhase] = useState<AppPhase>('setup');
+  const [ready, setReady] = useState(false);
+  const [view, setView] = useState<ActiveView>(EMPTY_VIEW);
+  const [summary, setSummary] = useState<SetSummary | null>(null);
+  const [faults, setFaults] = useState<FaultCount[]>([]);
+  const [stats, setStats] = useState<LatencySummary | null>(null);
+  const [detectFps, setDetectFps] = useState<number | null>(null);
 
-  // ─── Posture Readiness Polling ──────────────────────────────
-  useEffect(() => {
-    if (appPhase !== 'positioning') return;
+  const sessionRef = useRef<DemoSession | null>(null);
+  const trackerRef = useRef(new LatencyTracker());
+  const lastLmRef = useRef<Landmark[] | null>(null);
+  const viewKeyRef = useRef('');
+  const detectRef = useRef<{ t: number; n: number } | null>(null);
+  const perfRef = useRef(new PerfSampler('camera'));
+  const formatLoggedRef = useRef(false);
+  const countersRef = useRef<(() => PipelineCounters) | null>(null);
+  const errorsLoggedRef = useRef(0);
 
-    const interval = setInterval(() => {
-      try {
-        const lms = nitroPoseExercises.landmarks;
-        const framing = getFramingStatus(lms, exercise.config.cameraAngle, {
-          floorPose: exercise.floorPose,
-        });
-
-        if (!framing.ready) {
-          setFramingHint(framing.hint);
-          setIsInPosition(false);
-          return;
-        }
-
-        if (nitroPoseExercises.isReady()) {
-          setFramingHint('framing.ready');
-          setIsInPosition(true);
-        } else {
-          setFramingHint(
-            exercise.floorPose
-              ? 'framing.getIntoPushup'
-              : 'framing.getIntoPosition'
-          );
-          setIsInPosition(false);
-        }
-      } catch {
-        setIsInPosition(false);
-      }
-    }, 300);
-
-    return () => clearInterval(interval);
-  }, [appPhase, exercise]);
-
-  useEffect(() => {
-    if (appPhase !== 'positioning' || !isInPosition) return;
-
-    let tick: ReturnType<typeof setInterval> | undefined;
-    // Stay in position briefly before the countdown — avoids false triggers.
-    const timer = setTimeout(() => {
-      setAppPhase('countdown');
-      setCountdownValue(3);
-
-      let count = 3;
-      tick = setInterval(() => {
-        count -= 1;
-        setCountdownValue(count);
-        if (count <= 0) {
-          if (tick) clearInterval(tick);
-          setAppPhase('active');
-        }
-      }, 1000);
-    }, 500);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [appPhase, isInPosition]);
+  const model = settings.accurateModel ? 'accurate' : 'fast';
 
   useEffect(() => {
     if (!hasPermission) requestPermission();
   }, [hasPermission, requestPermission]);
 
-  // ─── Initialize Pose Engine ─────────────────────────────────
+  // (Re)create the detector when the model setting changes.
   useEffect(() => {
     let cancelled = false;
-    async function init() {
-      try {
-        await nitroPoseExercises.initialize('');
-        if (!cancelled) setIsInitialized(true);
-      } catch (error) {
-        console.error('Failed to initialize pose engine:', error);
-      }
-    }
-
-    init();
-
+    setReady(false);
+    const t0 = Date.now();
+    nitroPoseExercises
+      .initialize(model)
+      .then(() => {
+        diag.log('detector-init', { model, ms: Date.now() - t0 });
+        if (!cancelled) setReady(true);
+      })
+      .catch((e: unknown) => {
+        diag.log('detector-error', { model, message: String(e) });
+        if (!cancelled) setReady(false);
+      });
     return () => {
       cancelled = true;
       try {
         nitroPoseExercises.release();
       } catch {}
     };
-  }, []);
+  }, [model]);
 
   useEffect(() => {
-    if (!isInitialized) return;
-    try {
-      nitroPoseExercises.loadExercise(exercise.config);
-    } catch (error) {
-      console.error('Failed to load exercise:', error);
+    sessionRef.current?.setLocale(locale);
+  }, [locale]);
+
+  const onDetection = useCallback((r: DetectionResult) => {
+    const session = sessionRef.current;
+    if (!session) return;
+    const tJs = Date.now();
+    const frame = r.pose ? poseFrameFromDetector(r.pose, r.tFrame, src) : null;
+    const state = session.handle(frame, r.tFrame);
+    const tEvent = Date.now();
+    const hadRep = state.events.some((e) => e.type === 'REP_DONE');
+    if (r.pose) {
+      trackerRef.current.record(
+        {
+          tFrame: r.tFrame,
+          tDetected: r.tDetected,
+          tJs,
+          tEvent,
+          inferenceMs: r.pose.inferenceMs,
+        },
+        hadRep
+      );
     }
-  }, [isInitialized, exercise]);
+    const d = detectRef.current;
+    if (!d) detectRef.current = { t: tJs, n: r.detections };
+    else if (tJs - d.t >= 1000) {
+      setDetectFps(((r.detections - d.n) * 1000) / (tJs - d.t));
+      detectRef.current = { t: tJs, n: r.detections };
+    }
+    lastLmRef.current = frame?.lm ?? null;
 
-  // ─── Callbacks ──────────────────────────────────────────────
+    // MT-4: one GFE_PERF sample per second (numbers only).
+    perfRef.current.result(tEvent, r.inferenceMs, tEvent - r.tDetected);
+
+    const snap = state.snapshot;
+    const framingHint =
+      snap.posture === 'ok'
+        ? null
+        : getFramingStatus(frame?.lm, session.def.camera.view, {
+            floorPose: session.def.camera.phoneHeight === 'floor',
+          }).hint;
+    const next: ActiveView = {
+      posture: snap.posture,
+      phase: snap.phase,
+      reps: snap.reps.total,
+      partial: snap.reps.partial,
+      heldSec: Math.floor(snap.hold.heldMs / 1000),
+      message: state.message,
+      framingHint,
+    };
+    // Re-render only when something visible changed (results arrive ~30 Hz).
+    const key = JSON.stringify(next);
+    if (key !== viewKeyRef.current) {
+      viewKeyRef.current = key;
+      setView(next);
+    }
+  }, []);
+
+  const onSessionConfig = useCallback((c: CameraSessionConfig) => {
+    diag.log('camera-config', {
+      fps: c.selectedFPS ?? null,
+      binned: c.isBinned,
+      pixelFormat: c.nativePixelFormat,
+    });
+  }, []);
+
+  // MT-4/MT-6: once a second, read the frame-pipeline counters (they do not
+  // depend on results reaching JS), log a GFE_PERF sample and any new
+  // worklet errors.
   useEffect(() => {
-    if (!isInitialized) return;
+    if (appPhase !== 'active') return;
+    const id = setInterval(() => {
+      const c = countersRef.current?.();
+      if (!c) return;
+      const perf = perfRef.current;
+      if (!formatLoggedRef.current && c.format !== '') {
+        formatLoggedRef.current = true;
+        perf.setFormat(c.format);
+        diag.log('analysis-format', { format: c.format });
+      }
+      if (c.errors > errorsLoggedRef.current) {
+        diag.log('error', {
+          where: 'frame-pipeline',
+          count: c.errors,
+          message: c.lastError,
+        });
+        errorsLoggedRef.current = c.errors;
+      }
+      const sample = perf.flush(Date.now(), c);
+      if (sample) logPerf({ ...sample, errors: c.errors });
+    }, 1000);
+    return () => clearInterval(id);
+  }, [appPhase]);
 
-    nitroPoseExercises.onRepComplete = (data: RepData) => {
-      setRepCount(data.repNumber);
-    };
+  // Stats panel refresh.
+  useEffect(() => {
+    if (appPhase !== 'active') return;
+    const id = setInterval(() => setStats(trackerRef.current.summary()), 1000);
+    return () => clearInterval(id);
+  }, [appPhase]);
 
-    nitroPoseExercises.onPhaseChange = (phase: ExercisePhase) => {
-      setCurrentPhase(phase);
-    };
+  const start = useCallback(() => {
+    sessionRef.current = new DemoSession(exercise, CUES, locale, {
+      targetHoldMs: (exercise.defaults.holdSec ?? 30) * 1000,
+    });
+    trackerRef.current.reset();
+    detectRef.current = null;
+    viewKeyRef.current = '';
+    perfRef.current = new PerfSampler('camera');
+    formatLoggedRef.current = false;
+    diag.log('session-start', { exercise: exercise.id, model });
+    setView(EMPTY_VIEW);
+    setSummary(null);
+    setFaults([]);
+    setStats(null);
+    setAppPhase('active');
+  }, [exercise, locale, model]);
 
-    nitroPoseExercises.onFormFeedback = (feedback: FormFeedback) => {
-      setFormMessage(feedback.message);
-      setTimeout(() => setFormMessage(''), 3000);
-    };
-
-    nitroPoseExercises.onPoseLost = () => {
-      setFormMessage(t('camera.backInFrame'));
-    };
-
-    nitroPoseExercises.onPoseRegained = () => {
-      setFormMessage('');
-    };
-
-    nitroPoseExercises.onPostureLost = () => {
-      setFormMessage(t('camera.backInPosition'));
-    };
-
-    nitroPoseExercises.onPostureRegained = () => {
-      setFormMessage('');
-    };
-
-    nitroPoseExercises.onSessionComplete = (result: SessionResult) => {
-      setSessionResult(result);
-      setAppPhase('results');
-    };
-  }, [isInitialized, t]);
-
-  // ─── Actions ────────────────────────────────────────────────
-  const toggleCamera = useCallback(() => {
-    setCameraPosition((prev) => (prev === 'front' ? 'back' : 'front'));
+  const stop = useCallback(() => {
+    const session = sessionRef.current;
+    if (session) {
+      diag.log('session-stop', {
+        exercise: session.def.id,
+        reps: session.summary().reps.total,
+      });
+      setSummary(session.summary());
+      setFaults(session.faultList());
+    }
+    setStats(trackerRef.current.summary());
+    sessionRef.current = null;
+    setAppPhase('results');
   }, []);
 
-  const startSession = useCallback(() => {
-    if (!isInitialized) return;
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (!auto || autoStartedRef.current || !ready || !hasPermission) return;
+    autoStartedRef.current = true;
+    start();
+  }, [auto, ready, hasPermission, start]);
+  useEffect(() => {
+    if (!auto || appPhase !== 'active') return;
+    const id = setTimeout(() => {
+      const s = sessionRef.current?.summary() ?? null;
+      stop();
+      auto.onDone(s);
+    }, auto.seconds * 1000);
+    return () => clearTimeout(id);
+  }, [auto, appPhase, stop]);
 
-    setRepCount(0);
-    setCurrentPhase('unknown');
-    setFormMessage('');
-    setSessionResult(null);
-    setIsInPosition(false);
-    setAppPhase('positioning');
+  const setupHint = useMemo(() => {
+    const c = exercise.camera;
+    return [
+      t(c.view === 'side' ? 'camera.setupView.side' : 'camera.setupView.front'),
+      t(
+        c.phoneHeight === 'floor'
+          ? 'camera.setupHeight.floor'
+          : 'camera.setupHeight.waist',
+        { distance: c.distanceM }
+      ),
+    ].join('. ');
+  }, [exercise, t]);
 
-    nitroPoseExercises.startSession(TARGET_REPS, 0); // countdown handled in JS
-  }, [isInitialized]);
-
-  const stopSession = useCallback(() => {
-    nitroPoseExercises.stopSession();
-  }, []);
-
-  const resetSession = useCallback(() => {
-    try {
-      nitroPoseExercises.stopSession();
-    } catch {}
-    setRepCount(0);
-    setCurrentPhase('unknown');
-    setFormMessage('');
-    setSessionResult(null);
-    setAppPhase('setup');
-  }, []);
-
-  const backButton = (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onBack}
-      style={styles.iconButton}
-    >
-      <Text style={styles.stopButtonText}>{`‹ ${t('common.back')}`}</Text>
-    </Pressable>
-  );
-
-  // ─── Render Guards ──────────────────────────────────────────
   if (!hasPermission) {
     return (
       <View style={styles.container}>
@@ -288,189 +343,337 @@ export function CameraDemoScreen({ onBack }: { onBack: () => void }) {
     );
   }
 
-  // ─── Render ─────────────────────────────────────────────────
+  const isHold = exercise.mode === 'hold';
+  const message = view.message;
+  const messageText =
+    message === null
+      ? null
+      : message.kind === 'cue'
+        ? message.text
+        : t(message.key);
+
   return (
     <View style={styles.container}>
       <SkeletonCameraView
         device={device}
-        isActive={appPhase !== 'results'}
+        isActive={appPhase === 'active'}
         cameraPosition={cameraPosition}
+        postureOk={view.posture === 'ok'}
+        onDetection={onDetection}
+        onSessionConfig={onSessionConfig}
+        countersRef={countersRef}
       />
 
       <View style={styles.overlay}>
         {appPhase !== 'results' && (
           <View style={styles.topButtons}>
-            {appPhase === 'setup' ? backButton : <View />}
-            <TouchableOpacity style={styles.iconButton} onPress={toggleCamera}>
-              <Text style={styles.stopButtonText}>{t('camera.switch')}</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {appPhase === 'positioning' && (
-          <View style={styles.positioningContainer}>
-            <Text style={styles.positioningTitle}>
-              {isInPosition ? t('camera.holdStill') : t('camera.getReady')}
-            </Text>
-            <Text style={styles.subtitleText}>{t(framingHint)}</Text>
-            <View
-              style={[
-                styles.readinessIndicator,
-                isInPosition && styles.readinessIndicatorReady,
-              ]}
-            />
+            {appPhase === 'setup' ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onBack}
+                style={styles.iconButton}
+              >
+                <Text style={styles.stopButtonText}>
+                  {`‹ ${t('common.back')}`}
+                </Text>
+              </Pressable>
+            ) : (
+              <View />
+            )}
             <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={resetSession}
+              style={styles.iconButton}
+              onPress={() =>
+                setCameraPosition((p) => (p === 'front' ? 'back' : 'front'))
+              }
             >
-              <Text style={styles.stopButtonText}>{t('camera.cancel')}</Text>
+              <Text style={styles.stopButtonText}>{t('camera.switch')}</Text>
             </TouchableOpacity>
           </View>
         )}
 
         {appPhase === 'setup' && (
           <View style={styles.setupContainer}>
-            <Text style={styles.titleText}>{t(exercise.label)}</Text>
+            <Text style={styles.titleText}>{exercise.name[locale]}</Text>
             <Text style={styles.subtitleText}>
-              {isInitialized
-                ? t('camera.positionPhone')
-                : t('camera.loadingEngine')}
+              {ready ? setupHint : t('camera.loadingEngine')}
             </Text>
             <Text style={styles.subtitleText}>
               {t('camera.chooseExercise')}
             </Text>
-            <View style={styles.exercisePicker}>
-              {DEMO_EXERCISES.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  accessibilityState={{ selected: item.id === exercise.id }}
-                  style={[
-                    styles.exerciseChip,
-                    item.id === exercise.id && styles.exerciseChipSelected,
-                  ]}
-                  onPress={() => setExercise(item)}
-                >
-                  <Text style={styles.exerciseChipText}>{t(item.label)}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+            <ScrollView style={styles.pickerScroll}>
+              <View style={styles.exercisePicker}>
+                {V1_EXERCISES.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    accessibilityState={{ selected: item.id === exercise.id }}
+                    style={[
+                      styles.exerciseChip,
+                      item.id === exercise.id && styles.exerciseChipSelected,
+                    ]}
+                    onPress={() => setExercise(item)}
+                  >
+                    <Text style={styles.exerciseChipText}>
+                      {item.name[locale]}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
             <TouchableOpacity
-              style={[styles.button, !isInitialized && styles.buttonDisabled]}
-              onPress={startSession}
-              disabled={!isInitialized}
+              style={[styles.button, !ready && styles.buttonDisabled]}
+              onPress={start}
+              disabled={!ready}
             >
               <Text style={styles.buttonText}>
-                {isInitialized
-                  ? t('camera.start', { reps: TARGET_REPS })
-                  : t('camera.loading')}
+                {!ready
+                  ? t('camera.loading')
+                  : isHold
+                    ? t('camera.startHold', {
+                        sec: exercise.defaults.holdSec ?? 30,
+                      })
+                    : t('camera.start', { reps: exercise.defaults.reps ?? 10 })}
               </Text>
             </TouchableOpacity>
-          </View>
-        )}
-
-        {appPhase === 'countdown' && (
-          <View style={styles.countdownContainer}>
-            <Text style={styles.countdownText}>{countdownValue}</Text>
-            <Text style={styles.subtitleText}>{t('camera.getInPosition')}</Text>
           </View>
         )}
 
         {appPhase === 'active' && (
           <>
             <View style={styles.repContainer}>
-              <Text style={styles.repCount}>{repCount}</Text>
-              <Text style={styles.repLabel}>{t('camera.reps')}</Text>
-            </View>
-
-            <View style={styles.phaseContainer}>
-              <View
-                style={[
-                  styles.phaseIndicator,
-                  currentPhase === 'down' ? styles.phaseDown : styles.phaseUp,
-                ]}
-              />
-              <Text style={styles.phaseText}>
-                {currentPhase === 'down'
-                  ? t('camera.phaseDown')
-                  : t('camera.phaseUp')}
+              <Text style={styles.repCount}>
+                {isHold ? view.heldSec : view.reps}
               </Text>
+              <Text style={styles.repLabel}>
+                {isHold ? t('camera.holdLabel') : t('camera.reps')}
+              </Text>
+              {!isHold && (
+                <Text style={styles.partialLabel}>
+                  {t('camera.partialLive', { count: view.partial })}
+                </Text>
+              )}
             </View>
 
-            {formMessage !== '' && (
-              <View style={styles.feedbackContainer}>
-                <Text style={styles.feedbackText}>{formMessage}</Text>
+            {view.phase !== null && PHASE_KEYS[view.phase] && (
+              <View style={styles.phaseContainer}>
+                <View
+                  style={[
+                    styles.phaseIndicator,
+                    view.phase === 'down' ? styles.phaseDown : styles.phaseUp,
+                  ]}
+                />
+                <Text style={styles.phaseText}>
+                  {t(PHASE_KEYS[view.phase]!)}
+                </Text>
               </View>
             )}
 
-            <TouchableOpacity style={styles.stopButton} onPress={stopSession}>
+            {view.posture !== 'ok' && (
+              <View style={styles.positioningContainer}>
+                <Text style={styles.positioningTitle}>
+                  {t('camera.waitPosture')}
+                </Text>
+                {view.framingHint && (
+                  <Text style={styles.subtitleText}>{t(view.framingHint)}</Text>
+                )}
+              </View>
+            )}
+
+            {messageText !== null && (
+              <View
+                style={[
+                  styles.feedbackContainer,
+                  message?.kind === 'cue' &&
+                    message.severity === 'danger' &&
+                    styles.feedbackDanger,
+                ]}
+              >
+                <Text style={styles.feedbackText}>{messageText}</Text>
+              </View>
+            )}
+
+            {settings.showStats && (
+              <StatsPanel
+                stats={stats}
+                detectFps={detectFps}
+                modelLabel={t(
+                  model === 'accurate' ? 'model.accurate' : 'model.fast'
+                )}
+              />
+            )}
+
+            <TouchableOpacity style={styles.stopButton} onPress={stop}>
               <Text style={styles.stopButtonText}>{t('camera.stop')}</Text>
             </TouchableOpacity>
           </>
         )}
 
-        {appPhase === 'results' && sessionResult && (
-          <View style={styles.resultsContainer}>
+        {appPhase === 'results' && summary && (
+          <ScrollView contentContainerStyle={styles.resultsContainer}>
             <Text style={styles.titleText}>{t('camera.sessionComplete')}</Text>
-
-            <View style={styles.resultRow}>
-              <Text style={styles.resultLabel}>{t('camera.totalReps')}</Text>
-              <Text style={styles.resultValue}>{sessionResult.totalReps}</Text>
-            </View>
-
-            <View style={styles.resultRow}>
-              <Text style={styles.resultLabel}>{t('camera.duration')}</Text>
-              <Text style={styles.resultValue}>
-                {t('camera.seconds', {
-                  value: (sessionResult.totalDurationMs / 1000).toFixed(1),
-                })}
-              </Text>
-            </View>
-
-            <View style={styles.resultRow}>
-              <Text style={styles.resultLabel}>{t('camera.avgRep')}</Text>
-              <Text style={styles.resultValue}>
-                {t('camera.seconds', {
-                  value: (sessionResult.averageRepDurationMs / 1000).toFixed(1),
-                })}
-              </Text>
-            </View>
-
-            <View style={styles.resultRow}>
-              <Text style={styles.resultLabel}>{t('camera.formScore')}</Text>
-              <Text style={styles.resultValue}>
-                {t('camera.scoreOutOf100', {
-                  value: sessionResult.averageFormScore.toFixed(0),
-                })}
-              </Text>
-            </View>
-
-            {sessionResult.formViolations.length > 0 && (
-              <View style={styles.violationsContainer}>
-                <Text style={styles.violationsTitle}>
-                  {t('camera.formIssues')}
-                </Text>
-                {sessionResult.formViolations
-                  .filter(
-                    (v, i, arr) =>
-                      arr.findIndex((x) => x.ruleName === v.ruleName) === i
-                  )
-                  .map((violation, index) => (
-                    <Text key={index} style={styles.violationText}>
-                      {`• ${violation.message}`}
-                    </Text>
-                  ))}
-              </View>
+            <Text style={styles.subtitleText}>{exercise.name[locale]}</Text>
+            {summary.mode === 'rep' ? (
+              <>
+                <Row label={t('camera.totalReps')} value={summary.reps.total} />
+                <Row label={t('camera.validReps')} value={summary.reps.valid} />
+                <Row
+                  label={t('camera.partialReps')}
+                  value={summary.reps.partial}
+                />
+                <Row
+                  label={t('camera.rejectedReps')}
+                  value={summary.reps.rejected}
+                />
+                <Row
+                  label={t('camera.formScore')}
+                  value={t('camera.scoreOutOf100', {
+                    value: fmt(summary.avgFormScore),
+                  })}
+                />
+                <Row
+                  label={t('camera.avgRom')}
+                  value={t('camera.percent', { value: fmt(summary.avgRomPct) })}
+                />
+                <Row
+                  label={t('camera.avgRep')}
+                  value={t('camera.seconds', {
+                    value: fmt(
+                      summary.avgRepMs === null
+                        ? null
+                        : summary.avgRepMs / 1000,
+                      1
+                    ),
+                  })}
+                />
+                {summary.tempo && (
+                  <Row
+                    label={t('camera.tempo')}
+                    value={t('camera.tempoValue', {
+                      down: fmt(summary.tempo.downMs / 1000, 1),
+                      bottom: fmt(summary.tempo.bottomMs / 1000, 1),
+                      up: fmt(summary.tempo.upMs / 1000, 1),
+                    })}
+                  />
+                )}
+                {summary.fatigue && (
+                  <Row
+                    label={t('camera.fatigue')}
+                    value={t(
+                      summary.fatigue.likely ? 'camera.yes' : 'camera.no'
+                    )}
+                  />
+                )}
+              </>
+            ) : (
+              summary.hold && (
+                <>
+                  <Row
+                    label={t('camera.heldTime')}
+                    value={t('camera.seconds', {
+                      value: fmt(summary.hold.heldMs / 1000, 1),
+                    })}
+                  />
+                  <Row label={t('camera.breaks')} value={summary.hold.breaks} />
+                  <Row
+                    label={t('camera.stability')}
+                    value={t('camera.scoreOutOf100', {
+                      value: fmt(summary.hold.stability),
+                    })}
+                  />
+                </>
+              )
             )}
 
-            <TouchableOpacity style={styles.button} onPress={resetSession}>
+            <View style={styles.violationsContainer}>
+              <Text style={styles.violationsTitle}>
+                {t('camera.formIssues')}
+              </Text>
+              {faults.length === 0 ? (
+                <Text style={styles.violationText}>{t('camera.noFaults')}</Text>
+              ) : (
+                faults.map((f) => (
+                  <Text key={f.ruleId} style={styles.violationText}>
+                    {`• ${t('camera.faultCount', { cue: f.cue, count: f.count })}`}
+                  </Text>
+                ))
+              )}
+            </View>
+
+            {settings.showStats && (
+              <StatsPanel
+                stats={stats}
+                detectFps={detectFps}
+                modelLabel={t(
+                  model === 'accurate' ? 'model.accurate' : 'model.fast'
+                )}
+              />
+            )}
+
+            <TouchableOpacity
+              style={styles.button}
+              onPress={() => setAppPhase('setup')}
+            >
               <Text style={styles.buttonText}>{t('camera.anotherSet')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.cancelButton} onPress={onBack}>
               <Text style={styles.stopButtonText}>{t('common.back')}</Text>
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         )}
       </View>
+    </View>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string | number }) {
+  return (
+    <View style={styles.resultRow}>
+      <Text style={styles.resultLabel}>{label}</Text>
+      <Text style={styles.resultValue}>{value}</Text>
+    </View>
+  );
+}
+
+function StatsPanel({
+  stats,
+  detectFps,
+  modelLabel,
+}: {
+  stats: LatencySummary | null;
+  detectFps: number | null;
+  modelLabel: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <View style={styles.statsPanel}>
+      <Text style={styles.statsTitle}>{t('stats.title')}</Text>
+      <Text style={styles.statsText}>
+        {t('stats.model', { value: modelLabel })}
+      </Text>
+      <Text style={styles.statsText}>
+        {t('stats.latency', {
+          avg: fmt(stats?.totalAvgMs),
+          p95: fmt(stats?.totalP95Ms),
+        })}
+      </Text>
+      <Text style={styles.statsText}>
+        {t('stats.parts', {
+          inference: fmt(stats?.inferenceAvgMs),
+          hop: fmt(stats?.hopAvgMs),
+          core: fmt(stats?.coreAvgMs, 1),
+        })}
+      </Text>
+      <Text style={styles.statsText}>
+        {t('stats.fps', {
+          core: fmt(stats?.processedFps, 1),
+          detect: fmt(detectFps, 1),
+        })}
+      </Text>
+      <Text style={styles.statsText}>
+        {t('stats.rep', {
+          value: fmt(stats?.repP95Ms),
+          count: stats?.repEvents ?? 0,
+        })}
+      </Text>
     </View>
   );
 }

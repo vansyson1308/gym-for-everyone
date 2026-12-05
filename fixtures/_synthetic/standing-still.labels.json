@@ -1,0 +1,15 @@
+{
+  "id": "synthetic-standing-still",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "method": "Hand-built, labels exact by construction (no movement).",
+  "labeledBy": "builder (M0)",
+  "reviewed": true
+}

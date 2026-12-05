@@ -1,0 +1,27 @@
+{
+  "id": "pushup-mendeley-s013-bad-side",
+  "split": "dev",
+  "window": {
+    "fromMs": 700,
+    "toMs": 29900,
+    "reason": "Starts at the bottom, at the top and still 0.67-1.67 s. At the top 29.2-29.8 s after the last rep; a leg moves to get up at 30.2 s."
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "fault",
+      "reps": 11,
+      "faults": [
+        {
+          "ruleId": "pushup.hipSag",
+          "fromMs": 700,
+          "toMs": 29500
+        }
+      ],
+      "faultsComplete": true
+    }
+  ],
+  "method": "By eye on the original video frames (temporary, deleted): a slit-scan contact sheet (one 5-px pixel column per frame through the hips for squats or the shoulders for push-ups, 60-120 px per second, 1 s ticks; the fixture was used only to place the column) to count the cycles, checked against frame strips of the person's region (every 0.25-0.5 s) at the clip start, the clip end and any unclear stretch. Counting rule: a rep is one full cycle of the definition's repSequence (up-down-up) that starts inside the clip; partial cycles cut by the clip start or end are not counted (R04 precision: the first cycle counts when the first frame is still at the start position, within about the top quarter of the range; the last counts when the person is back there in the last frames). Form judged on enlarged frames at the bottom of several reps, compared with the same person's clip of the other label. The dataset's clip-level good/bad label was the starting point; the fault id and interval are the builder's. R04 cross-check: the cycle count was compared with a second engine-independent signal, the height of the shirt-colour pixel centroid per video frame (no landmarks). Clip notes: First frame at the bottom after getting into position (not counted); gets up at ~30 s. At every bottom the hips drop to the floor before the chest, body bent at the hips with the head up. R06 relabel against docs/FAULT_TAXONOMY.md: hips and thighs reach the floor before the chest at the bottoms (8.0, 10.0, 20.4 s; hipSag kept).",
+  "labeledBy": "builder (R04); window R06; faults relabelled R06",
+  "reviewed": false
+}

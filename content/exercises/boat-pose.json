@@ -1,0 +1,114 @@
+{
+  "id": "boat-pose",
+  "name": {
+    "vi": "Tư thế con thuyền",
+    "en": "Boat Pose (Navasana)"
+  },
+  "catalog": "hidden",
+  "category": "yoga",
+  "level": "intermediate",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "abdominals",
+      "hip-flexors"
+    ],
+    "secondary": []
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "side",
+    "distanceM": 2,
+    "phoneHeight": "floor",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "seated",
+    "minVisibility": 0.3,
+    "required": [
+      "hip",
+      "knee",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "hipFlexion",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "kneeAngle",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "hipFlexion",
+          "min": 60,
+          "max": 110
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [
+    {
+      "id": "boat-pose.backRounding",
+      "type": "angleRange",
+      "angle": "hipFlexion",
+      "min": 60,
+      "max": 110,
+      "severity": "warn",
+      "cueConcept": "back-rounding"
+    },
+    {
+      "id": "boat-pose.legsDropping",
+      "type": "angleRange",
+      "angle": "kneeAngle",
+      "min": 150,
+      "severity": "warn",
+      "cueConcept": "legs-dropping"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "holdSec": 30,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "hip",
+    "knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/boat-pose.ts",
+    "license": "MIT"
+  },
+  "hold": {
+    "graceMs": 700
+  }
+}

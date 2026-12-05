@@ -17,6 +17,16 @@
         "language": "kotlin",
         "implementationClassName": "NitroPoseExercises"
       }
+    },
+    "GfeDevice": {
+      "ios": {
+        "language": "swift",
+        "implementationClassName": "GfeDevice"
+      },
+      "android": {
+        "language": "kotlin",
+        "implementationClassName": "GfeDevice"
+      }
     }
   },
   "ignorePaths": [

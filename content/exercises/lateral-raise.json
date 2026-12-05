@@ -1,0 +1,170 @@
+{
+  "id": "lateral-raise",
+  "name": {
+    "vi": "Dang tay ngang",
+    "en": "Lateral Raise"
+  },
+  "catalog": "v1",
+  "category": "upper",
+  "level": "beginner",
+  "equipment": [
+    "none",
+    "bottle"
+  ],
+  "muscles": {
+    "primary": [
+      "shoulders"
+    ],
+    "secondary": [
+      "upper-back"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "elbow",
+      "hip",
+      "shoulder",
+      "wrist"
+    ]
+  },
+  "angles": [
+    {
+      "id": "armRaise",
+      "points": [
+        "hip",
+        "shoulder",
+        "wrist"
+      ],
+      "side": "mean"
+    },
+    {
+      "id": "elbow",
+      "points": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "side": "mean"
+    },
+    {
+      "id": "armRaiseSides",
+      "points": [
+        "hip",
+        "shoulder",
+        "wrist"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "armRaise",
+          "max": 35
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "armRaise",
+          "min": 70
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "countAt": "peak",
+  "counter": {
+    "signals": {
+      "front": [
+        {
+          "measure": "armRaise",
+          "direction": "increase",
+          "minAmplitude": 24,
+          "rom": {
+            "start": 15,
+            "target": 90,
+            "minPct": 80
+          }
+        }
+      ]
+    }
+  },
+  "formRules": [
+    {
+      "id": "lateral-raise.tooHigh",
+      "type": "angleRange",
+      "angle": "armRaise",
+      "max": 115,
+      "severity": "info",
+      "cueConcept": "shoulder-height"
+    },
+    {
+      "id": "lateral-raise.elbowBending",
+      "type": "angleRange",
+      "angle": "elbow",
+      "min": 140,
+      "severity": "info",
+      "cueConcept": "arms-long"
+    },
+    {
+      "id": "lateral-raise.uneven",
+      "type": "symmetryDiff",
+      "angle": "armRaiseSides",
+      "maxDiffDeg": 20,
+      "severity": "info",
+      "cueConcept": "even-arms",
+      "phases": [
+        "up"
+      ]
+    }
+  ],
+  "tempo": {
+    "minRepMs": 400
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 12,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "elbow",
+    "hip",
+    "shoulder",
+    "wrist"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/lateral-raise.ts",
+    "license": "MIT",
+    "notes": "Both arms averaged; added a left/right symmetry rule; bent elbows lowered to info."
+  },
+  "rom": {
+    "angle": "armRaise",
+    "start": 15,
+    "target": 90,
+    "minPct": 80
+  }
+}

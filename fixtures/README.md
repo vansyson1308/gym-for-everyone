@@ -1,26 +1,55 @@
 # fixtures/
 
-Dữ liệu tư thế để test hồi quy TS core trên Node. **Không chứa video**, chỉ toạ độ khớp đã trích xuất.
+Dữ liệu tư thế để đo độ chính xác và test hồi quy TS core trên Node. **Không chứa video, không chứa ảnh**, chỉ toạ độ
+khớp đã trích xuất và nhãn do người gắn.
 
-Định dạng một file (`fixtures/<bài>/<clip-id>.json`):
+Mỗi clip gồm hai file cùng tên trong `fixtures/<bài>/` (hoặc `_negative/`, `_synthetic/`):
 
-```json
-{
-  "meta": {
-    "id": "squat-pexels-123-a",
-    "exercise": "squat",
-    "kind": "positive | negative | fault",
-    "synthetic": false,
-    "source": { "url": "...", "license": "Pexels License", "sha256": "..." },
-    "fps": 30,
-    "labels": { "reps": 8, "holds": [], "faults": [] }
-  },
-  "frames": [ { "t": 0, "lm": [ { "x": 0.5, "y": 0.4, "v": 0.98 } ], "src": "mediapipe", "width": 720, "height": 1280, "mirrored": false } ]
-}
-```
+- `<id>.landmarks.json`: do `tools/fixtures/extract.py` sinh ra.
 
-- Mỗi frame phải hợp lệ theo `validatePoseFrame` của `@gfe/core` (33 điểm).
-- Điểm mặt chi tiết (mắt, tai, miệng — `DETAILED_FACE_LANDMARKS`) phải là `{ "x": 0, "y": 0, "v": 0 }`.
-- Nguồn video đăng ký trong `docs/ASSET_LICENSES.md`.
+  ```json
+  {
+    "meta": {
+      "id": "squat-wmc-fitnessscape-a", "exercise": "squat", "view": "oblique", "synthetic": false,
+      "source": { "url": "...", "licensePage": "...", "license": "CC BY 3.0", "author": "...", "sha256": "...", "trim": null },
+      "extractor": { "tool": "mediapipe", "version": "1.3.0", "model": "pose_landmarker_full.task", "modelSha256": "..." },
+      "fps": 30
+    },
+    "frames": [ { "t": 0, "lm": [ { "x": 0.5, "y": 0.4, "z": -0.1, "v": 0.98 } ], "src": "mediapipe", "width": 1280, "height": 720, "mirrored": false } ]
+  }
+  ```
 
-`_synthetic/standing-still.json` là fixture tự dựng bằng tay (3 frame, không từ video) chỉ để kiểm tra bộ nạp ở M0.
+- `<id>.labels.json`: nhãn ground truth do người gắn (xem `tools/fixtures/README.md`, mục "Gắn nhãn").
+
+  ```json
+  {
+    "id": "squat-wmc-fitnessscape-a",
+    "evaluate": [
+      { "exercise": "squat", "kind": "positive", "reps": 2, "repEndsMs": [3500, 6500],
+        "faults": [ { "ruleId": "squat.kneesCaving", "fromMs": 1200, "toMs": 2400 } ], "faultsComplete": true }
+    ],
+    "method": "cách gắn nhãn", "labeledBy": "builder (R02)", "reviewed": false
+  }
+  ```
+
+  - `kind`: `positive` (làm đúng), `fault` (có lỗi form đã gắn nhãn), `negative` (không phải bài này: phải đếm 0 rep).
+    Một clip có thể được chấm như nhiều bài (vd. clip jumping jack là clip âm cho squat và lunge).
+  - `reps` + `repEndsMs` (bài rep): số rep người đếm và thời điểm kết thúc từng rep (về lại tư thế bắt đầu).
+    `repEndsMs` có thể bỏ nếu quy ước bắt đầu/kết thúc của clip khác định nghĩa bài (ghi lý do trong `method`).
+  - `holdMs` (bài giữ): tổng thời gian giữ đúng tư thế.
+  - `faults`: lỗi form theo `ruleId` của `content/exercises/<bài>.json` và khoảng thời gian.
+    `faultsComplete: true` nghĩa là mọi lỗi trong clip đều đã gắn nhãn, nên phát hiện ngoài nhãn là báo ảo.
+
+Ràng buộc (kiểm tra bởi `fixtures/__tests__/fixtures.test.ts`):
+
+- Mỗi frame hợp lệ theo `validatePoseFrame` của `@gfe/core` (33 điểm), `t` tăng dần.
+- Điểm mặt chi tiết (mắt, tai, miệng — `DETAILED_FACE_LANDMARKS`) là `{ "x": 0, "y": 0, "v": 0 }`. Mũi được giữ làm
+  mốc đầu thô.
+- Fixture thật có sha256 của video nguồn và của model. Nguồn video đăng ký trong `docs/ASSET_LICENSES.md`.
+- Chỉ có file `.landmarks.json` / `.labels.json`, mỗi file < 5 MB.
+
+`_synthetic/standing-still` là fixture tự dựng bằng tay (3 frame, không từ video). Các clip tổng hợp khác được sinh lúc
+chạy bởi `tools/fixtures/synthetic.ts` (không commit) và được báo cáo riêng: chúng kiểm tra khung đo, **không** đo độ
+chính xác thật.
+
+Chạy đánh giá: `yarn eval:fixtures` (bảng markdown theo bài) hoặc `yarn eval:fixtures --json` (kết quả từng clip).

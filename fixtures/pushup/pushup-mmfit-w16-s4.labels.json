@@ -1,0 +1,21 @@
+{
+  "id": "pushup-mmfit-w16-s4",
+  "split": "dev",
+  "window": {
+    "fromMs": 1650,
+    "toMs": 24200,
+    "reason": "Walking the hands out into the plank until ~1.3 s; at the top from 1.65 s. At the top 23.8-24.1 s after the last rep; hips rise to get up from 24.46 s."
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 10,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Rep count taken from the MM-Fit dataset's own labels (w16_labels.csv: start/end frame at 30 fps, reps), independent of the pose detector; clip = labelled set from 3.0 s before to 1.5 s after (R03; was +/- 0.5 s, which cut the first rep's start and the last rep's end). No per-rep timestamps (repEndsMs omitted), form faults not labelled. Video frames spot-checked by PM: squat-mmfit-w19-s1 counted 10 reps by eye, matches.",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM; window R06",
+  "reviewed": false
+}
