@@ -1,0 +1,16 @@
+{
+  "id": "plank-dvids-825280-a",
+  "split": "holdout",
+  "evaluate": [
+    {
+      "exercise": "plank",
+      "kind": "positive",
+      "holdMs": 18000,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "By eye on original video frames (PM): the airman is already in a forearm plank (side view, straight body line) when the segment starts at 8.0 s and is still holding it when it ends at 26.0 s; segment bounds are the on-screen title overlays of the video, checked on frames 0.4 s either side. holdMs = whole segment (26.0 - 8.0 s). The clip starts mid-hold (no lift-in), so the engine must recognise an ongoing plank. Form faults not exhaustively reviewed (plank faults are out of M1-7 scope).",
+  "labeledBy": "PM (QC-R03, sealed holdout v2)",
+  "reviewed": false
+}

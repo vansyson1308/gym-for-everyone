@@ -1,0 +1,37 @@
+{
+  "id": "neg-mmfit-w20-rest2",
+  "split": "holdout",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "pushup",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "lunge",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "situp",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Rest between sets in MM-Fit session w20 (20 s from the middle of a gap of 24 s or more between labelled sets); visually checked by PM on source frames sampled every 5-8 s (person standing, sitting or crouching by the chair, no exercise). Not a repetition clip.",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM (QC-R03, sealed holdout v2)",
+  "reviewed": false
+}
