@@ -28,10 +28,11 @@ fail() { echo "FAIL: $*" | tee -a "$OUT/failures.txt"; status=1; }
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
 adb shell getprop ro.product.model > "$OUT/device-model.txt"
-# A phone-sized screen for the screenshots (the default AVD is 320x640).
-adb shell wm size 1080x2400
+# A phone-sized screen for the screenshots: the CI AVD runs with
+# -skin 1080x2400 (device.yml); the density is set here.
 adb shell wm density 420
 { adb shell wm size; adb shell wm density; } | tr -d '\r' > "$OUT/screen-size.txt"
+grep -q '1080x2400' "$OUT/screen-size.txt" || fail "screen is not 1080x2400 (see screen-size.txt)"
 
 adb install -r -g "$APK" > "$OUT/install.txt" 2>&1 || fail "adb install"
 # -g grants runtime permissions at install time; revoke the camera so the
