@@ -34,7 +34,7 @@ import {
 } from './metrics';
 import { classifyPhase, PhaseDebouncer } from './phases';
 import type { Landmark, PoseFrame } from './pose';
-import { PostureGate, type GateState } from './posture';
+import { PostureGate, TravelMonitor, type GateState } from './posture';
 import { LandmarkSmoother, type OneEuroParams } from './smoothing';
 import { ViewMonitor } from './view';
 
@@ -104,6 +104,25 @@ const SIGNAL_SWITCH_MS = 300;
 
 /** Angles within this many degrees of the deepest point count as "bottom". */
 const BOTTOM_BAND_DEG = 5;
+
+/** Mid-hip x and torso length, aspect-correct (for `counter.maxHipDrift`). */
+function hipPosition(
+  lm: readonly Landmark[],
+  aspect: number
+): { x: number; torso: number } | null {
+  const ls = lm[11];
+  const rs = lm[12];
+  const lh = lm[23];
+  const rh = lm[24];
+  if (!ls || !rs || !lh || !rh) return null;
+  const x = ((lh.x + rh.x) / 2) * aspect;
+  const hy = (lh.y + rh.y) / 2;
+  const torso = Math.hypot(
+    ((ls.x + rs.x) / 2) * aspect - x,
+    (ls.y + rs.y) / 2 - hy
+  );
+  return torso > 0 ? { x, torso } : null;
+}
 
 function personPresent(lm: readonly Landmark[]): boolean {
   return PRESENCE_JOINTS.some((i) => (lm[i]?.v ?? 0) >= 0.1);
@@ -453,6 +472,7 @@ export class ExerciseEngine {
   private readonly smoother: LandmarkSmoother | null;
   private readonly meter: AngleMeter;
   private readonly gate: PostureGate;
+  private readonly travel: TravelMonitor | null;
   private readonly gateSide = new SideSelector('best');
   private readonly debouncer: PhaseDebouncer;
   private readonly rules: RuleEvaluator;
@@ -467,6 +487,9 @@ export class ExerciseEngine {
   private readonly angleDefs: Map<string, AngleDef>;
   private readonly poseLostAfterMs: number;
   private readonly abandonRepAfterMs: number;
+  /** Outside `counter.peakLimits` this long drops the cycle (R06). */
+  private readonly peakLimitMs: number;
+  private outsideSince: number | null = null;
 
   private records: RepRecord[] = [];
   private holdFaults: Array<{ ruleId: string; severity: Severity }> = [];
@@ -488,6 +511,8 @@ export class ExerciseEngine {
           });
     this.meter = new AngleMeter(def.angles, minVis);
     this.gate = new PostureGate(def.postureGate, def.mode === 'hold');
+    this.travel =
+      def.postureGate.family === 'standingUpright' ? new TravelMonitor() : null;
     this.debouncer = new PhaseDebouncer(def.tempo.minPhaseMs ?? 100);
     this.rules = new RuleEvaluator(def.formRules);
     this.faults = new FaultTracker(def.formRules);
@@ -516,10 +541,12 @@ export class ExerciseEngine {
             minRepMs: def.tempo.minRepMs,
             maxRepMs: def.tempo.maxRepMs,
             countAt: def.countAt,
+            maxHipDrift: def.counter.maxHipDrift,
           })
         : null;
     this.poseLostAfterMs = options.poseLostAfterMs ?? 500;
     this.abandonRepAfterMs = options.abandonRepAfterMs ?? 3000;
+    this.peakLimitMs = def.postureGate.okAfterMs ?? 300;
   }
 
   /**
@@ -574,11 +601,29 @@ export class ExerciseEngine {
 
     const required = this.def.postureGate.required ?? ['shoulder', 'hip'];
     const side: Side = this.gateSide.select(lm, required);
-    const change = this.gate.update(this.gate.check(lm, side), t);
+    // Walking is not an exercise done in place (R06): treat it as out of the
+    // starting posture, so nothing is counted while the person travels.
+    const travelling = this.travel?.update(t, lm, aspect) ?? false;
+    const change = this.gate.update(
+      this.gate.check(lm, side, aspect) && !travelling,
+      t
+    );
     if (change === 'ok') events.push({ type: 'POSTURE_OK', t });
     if (change === 'lost') events.push({ type: 'POSTURE_LOST', t });
     if (this.gate.state !== 'ok') {
       this.onPostureFail(t, events);
+      return events;
+    }
+    // Walking ends the set at once (no posture-loss delay): a pending first
+    // rep or a cycle in progress was a step, not a rep (ADR-0004 §8).
+    if (travelling) {
+      this.counter?.abandon();
+      return events;
+    }
+    // ADR-0004 §8 (R06): filmed from a view the exercise does not support,
+    // nothing is counted or graded; the coach asks to turn the phone.
+    if (this.viewMonitor.mismatch !== null) {
+      this.onViewBlocked(t, events);
       return events;
     }
 
@@ -652,7 +697,8 @@ export class ExerciseEngine {
     const counter = this.counter!;
     const signals = this.def.counter!.signals;
     const view = this.viewMonitor.current;
-    const listView = signals[view] ? view : this.def.camera.view;
+    // No signal for the view the camera sees: do not count (R06).
+    const listView = view;
     const list = signals[listView] ?? [];
     const keyOf = (i: number) => `${listView}:${i}`;
     const value = (s: CounterSignal) => this.angles[s.measure] ?? Number.NaN;
@@ -714,6 +760,26 @@ export class ExerciseEngine {
         this.def.formRules.find((r) => r.id === id)!.severity,
       ])
     );
+    // A rep never leaves `peakLimits` (R06, ADR-0004 §8): outside them for
+    // as long as it takes to accept a posture, the cycle was another
+    // movement (bending over to pick something up during a squat set).
+    const outside = (this.def.counter?.peakLimits ?? []).some((c) => {
+      const v = this.angles[c.angle];
+      if (v === undefined || Number.isNaN(v)) return false;
+      return (
+        (c.min !== undefined && v < c.min) || (c.max !== undefined && v > c.max)
+      );
+    });
+    if (!outside) this.outsideSince = null;
+    else this.outsideSince ??= t;
+    if (
+      this.outsideSince !== null &&
+      t - this.outsideSince >= this.peakLimitMs
+    ) {
+      counter.abandon();
+      return;
+    }
+    counter.setPosition(hipPosition(lm, aspect));
     const reps = counter.update(
       t,
       selected.v,
@@ -744,6 +810,18 @@ export class ExerciseEngine {
       left: measureAngleOnSide(def, lm, 'left', aspect, minVis),
       right: measureAngleOnSide(def, lm, 'right', aspect, minVis),
     };
+  }
+
+  /** Wrong camera view: drop the rep in progress, stop holds and faults. */
+  private onViewBlocked(t: number, events: EngineEvent[]): void {
+    this.faults.clearActive();
+    if (this.def.mode === 'hold') {
+      events.push(...this.hold.update(t, false, [], 1));
+      return;
+    }
+    this.reps.abandon();
+    this.counter?.abandon();
+    this.debouncer.reset();
   }
 
   private onPostureFail(t: number, events: EngineEvent[]): void {
@@ -799,6 +877,8 @@ export class ExerciseEngine {
     this.smoother?.reset();
     this.meter.reset();
     this.gate.reset();
+    this.travel?.reset();
+    this.outsideSince = null;
     this.gateSide.reset();
     this.debouncer.reset();
     this.rules.reset();

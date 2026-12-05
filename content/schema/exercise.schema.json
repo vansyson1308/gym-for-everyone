@@ -84,6 +84,16 @@
             "side": { "$ref": "#/definitions/signalList" },
             "front": { "$ref": "#/definitions/signalList" }
           }
+        },
+        "maxHipDrift": {
+          "description": "Exercises done in place (R06): cycles whose hips end more than this many torso lengths from where they started are steps, not reps.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "peakLimits": {
+          "description": "Bounds a rep never leaves (R06): a cycle outside one of them for postureGate.okAfterMs is another movement and is dropped.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/angleCondition" }
         }
       }
     },
@@ -262,17 +272,18 @@
         "when": {
           "type": "array",
           "minItems": 1,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["angle"],
-            "properties": {
-              "angle": { "$ref": "#/definitions/id" },
-              "min": { "$ref": "#/definitions/deg" },
-              "max": { "$ref": "#/definitions/deg" }
-            }
-          }
+          "items": { "$ref": "#/definitions/angleCondition" }
         }
+      }
+    },
+    "angleCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["angle"],
+      "properties": {
+        "angle": { "$ref": "#/definitions/id" },
+        "min": { "$ref": "#/definitions/deg" },
+        "max": { "$ref": "#/definitions/deg" }
       }
     },
     "ruleBase": {

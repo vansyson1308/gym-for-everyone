@@ -135,6 +135,13 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
         }
       });
     }
+    def.counter.peakLimits?.forEach((c, i) => {
+      const where = `counter.peakLimits[${i}]`;
+      angle(c.angle, where);
+      if (c.min === undefined && c.max === undefined) {
+        err(`${where}: needs min or max`);
+      }
+    });
   }
   def.camera.altViews?.forEach((v) => {
     if (v === def.camera.view) err(`altViews repeats camera.view "${v}"`);

@@ -110,7 +110,7 @@
     }
   ],
   "tempo": {
-    "minRepMs": 400
+    "minRepMs": 700
   },
   "defaults": {
     "sets": 3,

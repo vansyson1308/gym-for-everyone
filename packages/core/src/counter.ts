@@ -44,6 +44,8 @@ export type CounterOptions = {
   minRepMs: number;
   maxRepMs?: number;
   countAt?: RepCountAt;
+  /** See CounterDef.maxHipDrift (torso lengths). */
+  maxHipDrift?: number;
 };
 
 export class RepCounter {
@@ -72,6 +74,9 @@ export class RepCounter {
 
   private activeSet = false;
   private pending: Cycle | null = null;
+  /** Hip x and torso length now and when the cycle left rest. */
+  private pos: { x: number; torso: number } | null = null;
+  private posAtLeave: { x: number; torso: number } | null = null;
   private lastEnd: number | null = null;
   private lastDur = 0;
   private amplitudes: number[] = [];
@@ -149,6 +154,11 @@ export class RepCounter {
     return this.stillSince !== null;
   }
 
+  /** Current hip x and torso length, same units (for `maxHipDrift`). */
+  setPosition(p: { x: number; torso: number } | null): void {
+    this.pos = p;
+  }
+
   addFaults(faults: Iterable<[string, Severity]>): void {
     if (this.st !== 'peak') return;
     for (const [id, sev] of faults) this.faults.set(id, sev);
@@ -170,6 +180,7 @@ export class RepCounter {
     if (this.r === null) {
       this.r = v;
       this.leaveT = t;
+      this.posAtLeave = this.pos;
       this.samples = [{ t, v }];
       return [];
     }
@@ -192,6 +203,7 @@ export class RepCounter {
     if (Number.isNaN(e)) return [];
     if (e <= REST_BAND * sig.minAmplitude) {
       this.leaveT = t;
+      this.posAtLeave = this.pos;
       this.samples = [{ t, v }];
     } else {
       this.samples.push({ t, v });
@@ -333,6 +345,9 @@ export class RepCounter {
         this.buildRecord(counted.index, start, t, counted.countT)
       );
       this.noteCycle(t, dur, amplitude);
+    } else if (this.drifted()) {
+      // A step, not a rep: it also breaks a pending pair (ADR-0004 §8).
+      this.pending = null;
     } else if (dur >= this.opts.minRepMs) {
       const countT = this.opts.countAt === 'peak' ? (this.crossT ?? t) : t;
       const cycle: Cycle = {
@@ -348,8 +363,18 @@ export class RepCounter {
     this.restartCycle();
     this.r = v;
     this.leaveT = t;
+    this.posAtLeave = this.pos;
     this.samples = anchor === undefined ? [{ t, v }] : kept;
     return out;
+  }
+
+  private drifted(): boolean {
+    const max = this.opts.maxHipDrift;
+    if (max === undefined || this.pos === null || this.posAtLeave === null) {
+      return false;
+    }
+    const torso = (this.pos.torso + this.posAtLeave.torso) / 2;
+    return Math.abs(this.pos.x - this.posAtLeave.x) > max * torso;
   }
 
   private noteCycle(t: number, dur: number, amplitude: number): void {

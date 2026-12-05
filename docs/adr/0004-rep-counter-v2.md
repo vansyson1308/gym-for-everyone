@@ -167,6 +167,55 @@ Không giữ góc khuỷu làm tín hiệu dự phòng, vì góc khuỷu cần c
 - Schema và `checkExercise` kiểm: tín hiệu trỏ tới `angles` có thật; mỗi danh sách tín hiệu khác rỗng; `altViews`
   không chứa `camera.view`; `baseline` chỉ có ở `relativeOffset`.
 
+### 8. Bổ sung R06: cổng tư thế v2, chặn góc máy sai, tập tại chỗ (QC-R04)
+
+Nguyên tắc chung của QC-R04: **không thấy rõ thì không đếm**, và `minAmplitude` là ngưỡng nhiễu, không phải ngưỡng chất
+lượng. Mọi số dưới đây có lý do vật lý/giải phẫu hoặc là số đo nhiễu, đo trên dev (holdout không được mở).
+
+#### 8.1. Cổng tư thế v2 (`posture.ts`, `POSTURE_V2`)
+
+- Mọi ngưỡng là góc hoặc bội số **chiều dài thân của chính người đó** (vai giữa – hông giữa), đo trên toạ độ đã sửa
+  tỉ lệ khung hình. Đứng xa hay gần, khung 720×1280 hay 1080×2400 đều cho cùng kết quả (test "standing still while the
+  camera is far away or close", "accepts a push-up plank at any distance").
+- Mọi họ tư thế cần thấy rõ thân (vai và hông). Thiếu thân thì cổng không mở.
+- `horizontalProne` (push-up, plank): **bỏ nhánh chính diện**. Chỉ còn nhìn nghiêng: vai–cổ chân gần nằm ngang
+  (≤ 35°), cách nhau ≥ 1,5 thân, cổ tay không giơ cao hơn vai quá 0,25 thân. Hông võng/nhô vẫn qua cổng (đó là lỗi
+  form, không phải tư thế khác).
+- `supine` (sit-up, mới ở R06; trước đó sit-up không có cổng): hông–cổ chân gần nằm ngang (≤ 35°), cổ chân cách hông
+  theo phương ngang ≥ 0,4 thân. Kéo gót sát mông vẫn còn khoảng nửa đùi (≈ 0,4 thân); gập bụng w20 đo được 0,64–0,82.
+  Ngồi ghế và đứng bị loại vì độ nghiêng hông–cổ chân. Sit-up cần thêm `ankle` trong `required`.
+- `standingUpright`: thân lệch dọc ≤ 60°, cổ chân thấp hơn hông ≥ 0,5 thân, hông thấp hơn gối không quá 0,3 thân
+  (squat sâu).
+
+#### 8.2. Góc máy không có tín hiệu thì không đếm
+
+Khi `VIEW_MISMATCH` đang bật (bài không có `counter.signals` cho góc máy đang thấy), engine không đếm, không chấm, bỏ
+chu kỳ đang dở; coach nhắc xoay máy. `selectSignal` chỉ dùng tín hiệu của góc máy hiện tại, không lấy tín hiệu của góc
+khác làm dự phòng. Ví dụ: push-up quay chính diện, lunge quay chính diện (w05/w20) cho 0 rep.
+
+#### 8.3. Tập tại chỗ: đi lại, bước chân, cúi nhặt đồ
+
+- **`TravelMonitor`** (chỉ họ `standingUpright`): khoảng chạy ngang của hông giữa trong 4 s, tính bằng chiều dài thân.
+  Vượt **2,0** thân thì coi là đang đi lại; dưới **1,7** thì hết (trễ để một hiệp lunge có thể tiếp ngay sau khi đi).
+  Lý do: squat trên dev chạy ngang ≤ 0,5 thân, lunge bước tới ≤ 1,56 thân (w05/w16/w19/w20, cửa sổ 4 s); đi chậm
+  0,5 m/s đi được 2 m ≈ 4 thân trong 4 s. Ngưỡng vào cao hơn lunge lớn nhất khoảng 30%. Khi đang đi lại, cổng coi như
+  không đạt và bộ đếm bỏ ngay cả chu kỳ đang dở lẫn rep chờ ghép cặp (không đợi 1 s mất tư thế).
+- **`counter.maxHipDrift`** (squat 0,5 thân): chu kỳ mà hông lúc kết thúc lệch khỏi chỗ bắt đầu hơn 0,5 thân là một
+  bước chân, không phải rep. Đo trên dev: squat lệch p99 0,29, lớn nhất 0,41; một bước đi 0,8 m/s lệch khoảng 0,75.
+  Lunge không dùng (bước tới rồi về là động tác).
+- **Lunge `tempo.minRepMs` 700**: pha đu chân khi đi chỉ khoảng 0,45 s; lunge trên dev dài 0,87–2,7 s.
+- **`counter.peakLimits`** (squat: `torsoTilt ≤ 75°`): chu kỳ nằm ngoài giới hạn quá `postureGate.okAfterMs`
+  (300 ms, cùng thời gian cổng cần để nhận một tư thế) là động tác khác và bị bỏ. Ở đáy 230 rep squat nhìn nghiêng của
+  dev, thân đổ trước lớn nhất **66°** (s007, người đùi dài); cúi gập nhặt đồ dưới sàn đưa thân tới 80–90°. Thử cách
+  chung hơn ("tư thế hỏng 300 ms giữa rep thì bỏ rep") làm sai thêm 6 clip dev (4 squat, 1 lunge, 1 push-up: ở đáy
+  rep thật, thân đổ quá ngưỡng đứng 60° hoặc hông xuống thấp hơn gối), nên chỉ giữ giới hạn khai báo theo bài.
+
+#### 8.4. Giới hạn đã biết
+
+- Người bắt đầu đi ngay từ frame đầu (engine chưa có lịch sử) có thể tạo một chu kỳ dở trước khi khoảng chạy vượt
+  2 thân; test đi lại bắt đầu bằng 2 s đứng yên, như lúc app đã chạy giữa hai hiệp.
+- `peakLimits` mới có cho squat. Bài mới đứng tại chỗ cần cân nhắc giới hạn tương tự.
+
 ## Các lựa chọn đã cân nhắc
 
 - **Giữ ngưỡng tuyệt đối, chỉnh số cho từng góc máy.** Không giải quyết được người tập không duỗi hết, và mỗi người,

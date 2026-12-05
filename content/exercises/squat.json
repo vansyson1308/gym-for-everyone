@@ -139,7 +139,14 @@
           }
         }
       ]
-    }
+    },
+    "maxHipDrift": 0.5,
+    "peakLimits": [
+      {
+        "angle": "torsoTilt",
+        "max": 75
+      }
+    ]
   },
   "formRules": [
     {

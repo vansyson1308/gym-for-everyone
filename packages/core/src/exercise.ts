@@ -101,6 +101,19 @@ export type CounterSignal = {
 export type CounterDef = {
   /** Ordered signals per camera view; the first measurable one is used. */
   signals: Partial<Record<CameraView, CounterSignal[]>>;
+  /**
+   * Exercises done in place (R06): a cycle whose start and end hip positions
+   * are more than this many torso lengths apart is a step, not a rep, and is
+   * not counted (walking bends the knees like a shallow squat).
+   */
+  maxHipDrift?: number;
+  /**
+   * Bounds a rep never leaves (R06, ADR-0004 §8). A cycle that stays outside
+   * one of them for the posture gate's `okAfterMs` is a different movement
+   * and is dropped, e.g. squat torso tilt beyond 75°: bending over to pick
+   * something up, not a squat.
+   */
+  peakLimits?: AngleCondition[];
 };
 
 /** Inclusive bounds on a measured angle (degrees). */

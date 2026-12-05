@@ -26,12 +26,13 @@
     "orientation": "portrait"
   },
   "postureGate": {
-    "family": "none",
+    "family": "supine",
     "minVisibility": 0.3,
     "required": [
       "hip",
       "knee",
-      "shoulder"
+      "shoulder",
+      "ankle"
     ]
   },
   "angles": [
