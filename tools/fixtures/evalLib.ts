@@ -490,10 +490,14 @@ export type FaultGate = {
   pass: boolean;
 };
 
+/**
+ * MILESTONES M1-7 (revised in QC-R03): the exercises with real fault clips,
+ * squat and push-up; plank and lunge move to M2-9 when data exists.
+ */
 export const M1_7 = {
   precision: 0.8,
   recall: 0.7,
-  exercises: ['squat', 'pushup', 'plank', 'lunge'],
+  exercises: ['squat', 'pushup'],
 } as const;
 
 /**

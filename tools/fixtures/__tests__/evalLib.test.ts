@@ -270,9 +270,11 @@ describe('faultGate (M1-7)', () => {
         clip('plank', 'fault', missed),
       ]).pass
     ).toBe(false);
-    const g = faultGate(all.slice(0, 2));
+    // M1-7 asks for squat and push-up only (QC-R03).
+    expect(faultGate(all.slice(0, 2)).pass).toBe(true);
+    const g = faultGate(all.slice(1));
     expect(g.pass).toBe(false);
-    expect(faultGateLine(g)).toMatch(/thiếu plank, lunge.*CHƯA ĐẠT/);
+    expect(faultGateLine(g)).toMatch(/thiếu squat.*CHƯA ĐẠT/);
     expect(faultGate([]).precision).toBeNull();
   });
 });
