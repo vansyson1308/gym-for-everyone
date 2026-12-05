@@ -51,6 +51,7 @@ namespace margelo::nitro::nitroposeexercises {
   public:
     // Properties
     PoseModel getModel() override;
+    FrameSourceKind getFrameSource() override;
 
   public:
     // Methods
@@ -59,6 +60,9 @@ namespace margelo::nitro::nitroposeexercises {
     bool isReady() override;
     std::optional<NativePose> detectPoseAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override;
     std::optional<NativePose> detectPoseIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override;
+    std::shared_ptr<Promise<ReplayInfo>> openReplay(const std::string& path) override;
+    std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() override;
+    void closeReplay() override;
 
   private:
     jni::global_ref<JHybridNitroPoseExercisesSpec::JavaPart> _javaPart;

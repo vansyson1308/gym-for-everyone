@@ -12,6 +12,7 @@ import VisionCamera
 public protocol HybridNitroPoseExercisesSpec_protocol: HybridObject {
   // Properties
   var model: PoseModel { get }
+  var frameSource: FrameSourceKind { get }
 
   // Methods
   func initialize(model: PoseModel) throws -> Promise<Void>
@@ -19,6 +20,9 @@ public protocol HybridNitroPoseExercisesSpec_protocol: HybridObject {
   func isReady() throws -> Bool
   func detectPoseAndroid(frame: (any HybridFrameSpec)) throws -> NativePose?
   func detectPoseIOS(frame: (any HybridFrameSpec)) throws -> NativePose?
+  func openReplay(path: String) throws -> Promise<ReplayInfo>
+  func nextReplayFrame() throws -> Promise<ReplayFrame?>
+  func closeReplay() throws -> Void
 }
 
 public extension HybridNitroPoseExercisesSpec_protocol {

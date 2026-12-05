@@ -30,6 +30,10 @@ abstract class HybridNitroPoseExercisesSpec: HybridObject() {
   @get:DoNotStrip
   @get:Keep
   abstract val model: PoseModel
+  
+  @get:DoNotStrip
+  @get:Keep
+  abstract val frameSource: FrameSourceKind
 
   // Methods
   @DoNotStrip
@@ -51,6 +55,18 @@ abstract class HybridNitroPoseExercisesSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun detectPoseIOS(frame: com.margelo.nitro.camera.HybridFrameSpec): NativePose?
+  
+  @DoNotStrip
+  @Keep
+  abstract fun openReplay(path: String): Promise<ReplayInfo>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun nextReplayFrame(): Promise<ReplayFrame?>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun closeReplay(): Unit
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

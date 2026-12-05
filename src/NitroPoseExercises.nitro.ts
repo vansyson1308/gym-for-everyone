@@ -40,6 +40,38 @@ interface NativePose {
  */
 type PoseModel = 'fast' | 'accurate';
 
+/**
+ * Where frames come from (docs/adr/0005-device-lab.md). `camera` = live
+ * camera frames passed to detectPose*; `replay` = an MP4 decoded on the device
+ * and passed through the same detector, used by the test build only.
+ */
+type FrameSourceKind = 'camera' | 'replay';
+
+/** An opened replay video. */
+interface ReplayInfo {
+  path: string;
+  durationMs: number;
+  /** Upright size (after the video's rotation). */
+  width: number;
+  height: number;
+  /** Rotation stored in the MP4 (0, 90, 180, 270). */
+  rotation: number;
+  /** Nominal frame rate from the container; 0 when unknown. */
+  fps: number;
+}
+
+/** One decoded replay frame after detection. */
+interface ReplayFrame {
+  /** 0-based index of the decoded frame. */
+  index: number;
+  /** Presentation time in the video, milliseconds. */
+  tMs: number;
+  /** Time spent decoding this frame, milliseconds. */
+  decodeMs: number;
+  /** Undefined when no person was found. */
+  pose?: NativePose;
+}
+
 interface NitroPoseExercises extends HybridObject<{
   ios: 'swift';
   android: 'kotlin';
@@ -58,6 +90,30 @@ interface NitroPoseExercises extends HybridObject<{
    */
   detectPoseAndroid(frame: Frame): NativePose | undefined;
   detectPoseIOS(frame: Frame): NativePose | undefined;
+
+  /** The source the detector was last fed from. */
+  readonly frameSource: FrameSourceKind;
+
+  /**
+   * Opens an MP4 for replay. Frames are decoded to YUV_420_888 images and go
+   * through the same detection code as camera frames. Android only for now;
+   * iOS rejects with "not supported".
+   */
+  openReplay(path: string): Promise<ReplayInfo>;
+  /**
+   * Decodes the next frame and runs the detector on it (off the JS thread).
+   * Resolves undefined at the end of the video.
+   */
+  nextReplayFrame(): Promise<ReplayFrame | undefined>;
+  closeReplay(): void;
 }
 
-export type { NitroPoseExercises, NativeLandmark, NativePose, PoseModel };
+export type {
+  NitroPoseExercises,
+  NativeLandmark,
+  NativePose,
+  PoseModel,
+  FrameSourceKind,
+  ReplayInfo,
+  ReplayFrame,
+};

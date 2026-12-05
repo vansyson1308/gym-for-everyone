@@ -133,5 +133,7 @@ dependencies {
   implementation 'com.google.mlkit:pose-detection-accurate:18.0.0-beta5'
   implementation project(":react-native-vision-camera")
   implementation "androidx.camera:camera-core:1.3.4"
+  // FileProvider for sharing the diagnostic log (MT-6).
+  implementation "androidx.core:core:1.13.1"
 }
 

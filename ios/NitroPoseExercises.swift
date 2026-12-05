@@ -69,6 +69,21 @@ class NitroPoseExercises: HybridNitroPoseExercisesSpec {
     return nil
   }
 
+  // Frame source (docs/adr/0005-device-lab.md). Replay of an MP4 through the
+  // same detector is Android-only for now; the contract is shared so iOS can
+  // add an AVAssetReader-based source later.
+  var frameSource: FrameSourceKind { .camera }
+
+  func openReplay(path: String) throws -> Promise<ReplayInfo> {
+    return Promise.rejected(withError: RuntimeError.error(withMessage: "Replay is not supported on iOS yet"))
+  }
+
+  func nextReplayFrame() throws -> Promise<ReplayFrame?> {
+    return Promise.resolved(withResult: nil)
+  }
+
+  func closeReplay() throws {}
+
   private static func cgOrientation(_ orientation: CameraOrientation, mirrored: Bool) -> CGImagePropertyOrientation {
     switch orientation {
     case .up: return mirrored ? .upMirrored : .up

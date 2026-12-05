@@ -15,17 +15,27 @@
 
 // Forward declaration of `PoseModel` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
+// Forward declaration of `FrameSourceKind` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class FrameSourceKind; }
 // Forward declaration of `NativePose` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct NativePose; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `ReplayInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
+// Forward declaration of `ReplayFrame` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 
 #include "PoseModel.hpp"
+#include "FrameSourceKind.hpp"
 #include <NitroModules/Promise.hpp>
 #include "NativePose.hpp"
 #include <optional>
 #include <memory>
 #include <VisionCamera/HybridFrameSpec.hpp>
+#include "ReplayInfo.hpp"
+#include <string>
+#include "ReplayFrame.hpp"
 
 namespace margelo::nitro::nitroposeexercises {
 
@@ -55,6 +65,7 @@ namespace margelo::nitro::nitroposeexercises {
     public:
       // Properties
       virtual PoseModel getModel() = 0;
+      virtual FrameSourceKind getFrameSource() = 0;
 
     public:
       // Methods
@@ -63,6 +74,9 @@ namespace margelo::nitro::nitroposeexercises {
       virtual bool isReady() = 0;
       virtual std::optional<NativePose> detectPoseAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) = 0;
       virtual std::optional<NativePose> detectPoseIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) = 0;
+      virtual std::shared_ptr<Promise<ReplayInfo>> openReplay(const std::string& path) = 0;
+      virtual std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() = 0;
+      virtual void closeReplay() = 0;
 
     protected:
       // Hybrid Setup

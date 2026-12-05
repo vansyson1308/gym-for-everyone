@@ -15,11 +15,15 @@ namespace margelo::nitro::nitroposeexercises {
     // load custom methods/properties
     registerHybrids(this, [](Prototype& prototype) {
       prototype.registerHybridGetter("model", &HybridNitroPoseExercisesSpec::getModel);
+      prototype.registerHybridGetter("frameSource", &HybridNitroPoseExercisesSpec::getFrameSource);
       prototype.registerHybridMethod("initialize", &HybridNitroPoseExercisesSpec::initialize);
       prototype.registerHybridMethod("release", &HybridNitroPoseExercisesSpec::release);
       prototype.registerHybridMethod("isReady", &HybridNitroPoseExercisesSpec::isReady);
       prototype.registerHybridMethod("detectPoseAndroid", &HybridNitroPoseExercisesSpec::detectPoseAndroid);
       prototype.registerHybridMethod("detectPoseIOS", &HybridNitroPoseExercisesSpec::detectPoseIOS);
+      prototype.registerHybridMethod("openReplay", &HybridNitroPoseExercisesSpec::openReplay);
+      prototype.registerHybridMethod("nextReplayFrame", &HybridNitroPoseExercisesSpec::nextReplayFrame);
+      prototype.registerHybridMethod("closeReplay", &HybridNitroPoseExercisesSpec::closeReplay);
     });
   }
 

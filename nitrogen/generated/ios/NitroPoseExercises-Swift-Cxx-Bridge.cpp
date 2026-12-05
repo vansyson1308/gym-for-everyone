@@ -8,6 +8,7 @@
 #include "NitroPoseExercises-Swift-Cxx-Bridge.hpp"
 
 // Include C++ implementation defined types
+#include "HybridGfeDeviceSpecSwift.hpp"
 #include "HybridNitroPoseExercisesSpecSwift.hpp"
 #include "NitroPoseExercises-Swift-Cxx-Umbrella.hpp"
 #include <NitroModules/NitroDefines.hpp>
@@ -15,6 +16,22 @@
 
 namespace margelo::nitro::nitroposeexercises::bridge::swift {
 
+  // pragma MARK: std::shared_ptr<HybridGfeDeviceSpec>
+  std::shared_ptr<HybridGfeDeviceSpec> create_std__shared_ptr_HybridGfeDeviceSpec_(void* NON_NULL swiftUnsafePointer) noexcept {
+    NitroPoseExercises::HybridGfeDeviceSpec_cxx swiftPart = NitroPoseExercises::HybridGfeDeviceSpec_cxx::fromUnsafe(swiftUnsafePointer);
+    return std::make_shared<margelo::nitro::nitroposeexercises::HybridGfeDeviceSpecSwift>(swiftPart);
+  }
+  void* NON_NULL get_std__shared_ptr_HybridGfeDeviceSpec_(std__shared_ptr_HybridGfeDeviceSpec_ cppType) {
+    std::shared_ptr<margelo::nitro::nitroposeexercises::HybridGfeDeviceSpecSwift> swiftWrapper = std::dynamic_pointer_cast<margelo::nitro::nitroposeexercises::HybridGfeDeviceSpecSwift>(cppType);
+    #ifdef NITRO_DEBUG
+    if (swiftWrapper == nullptr) [[unlikely]] {
+      throw std::runtime_error("Class \"HybridGfeDeviceSpec\" is not implemented in Swift!");
+    }
+    #endif
+    NitroPoseExercises::HybridGfeDeviceSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
+    return swiftPart.toUnsafe();
+  }
+  
   // pragma MARK: std::function<void()>
   Func_void create_Func_void(void* NON_NULL swiftClosureWrapper) noexcept {
     auto swiftClosure = NitroPoseExercises::Func_void::fromUnsafe(swiftClosureWrapper);
@@ -39,6 +56,22 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
   void* NON_NULL get_std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_(std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_ cppType) {
     // Implemented in VisionCamera
     return margelo::nitro::camera::bridge::swift::get_std__shared_ptr_HybridFrameSpec_(cppType);
+  }
+  
+  // pragma MARK: std::function<void(const ReplayInfo& /* result */)>
+  Func_void_ReplayInfo create_Func_void_ReplayInfo(void* NON_NULL swiftClosureWrapper) noexcept {
+    auto swiftClosure = NitroPoseExercises::Func_void_ReplayInfo::fromUnsafe(swiftClosureWrapper);
+    return [swiftClosure = std::move(swiftClosure)](const ReplayInfo& result) mutable -> void {
+      swiftClosure.call(result);
+    };
+  }
+  
+  // pragma MARK: std::function<void(const std::optional<ReplayFrame>& /* result */)>
+  Func_void_std__optional_ReplayFrame_ create_Func_void_std__optional_ReplayFrame_(void* NON_NULL swiftClosureWrapper) noexcept {
+    auto swiftClosure = NitroPoseExercises::Func_void_std__optional_ReplayFrame_::fromUnsafe(swiftClosureWrapper);
+    return [swiftClosure = std::move(swiftClosure)](const std::optional<ReplayFrame>& result) mutable -> void {
+      swiftClosure.call(result);
+    };
   }
   
   // pragma MARK: std::shared_ptr<HybridNitroPoseExercisesSpec>

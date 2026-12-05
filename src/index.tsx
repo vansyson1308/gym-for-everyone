@@ -1,5 +1,6 @@
 import { NitroModules } from 'react-native-nitro-modules';
 
+import type { GfeDevice } from './GfeDevice.nitro';
 import type { NitroPoseExercises } from './NitroPoseExercises.nitro';
 
 /**
@@ -10,11 +11,18 @@ import type { NitroPoseExercises } from './NitroPoseExercises.nitro';
 const nitroPoseExercises =
   NitroModules.createHybridObject<NitroPoseExercises>('NitroPoseExercises');
 
-export { nitroPoseExercises };
+/** Diagnostics log, share sheet and device-lab files (MT-6, ADR-0005). */
+const gfeDevice = NitroModules.createHybridObject<GfeDevice>('GfeDevice');
+
+export { nitroPoseExercises, gfeDevice };
 
 export type {
   NitroPoseExercises,
   NativeLandmark,
   NativePose,
   PoseModel,
+  FrameSourceKind,
+  ReplayInfo,
+  ReplayFrame,
 } from './NitroPoseExercises.nitro';
+export type { GfeDevice, DeviceInfo } from './GfeDevice.nitro';

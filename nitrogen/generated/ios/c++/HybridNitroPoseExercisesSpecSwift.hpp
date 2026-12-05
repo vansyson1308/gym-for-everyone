@@ -14,14 +14,21 @@ namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 
 // Forward declaration of `PoseModel` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
+// Forward declaration of `FrameSourceKind` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class FrameSourceKind; }
 // Forward declaration of `NativePose` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct NativePose; }
 // Forward declaration of `NativeLandmark` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `ReplayInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
+// Forward declaration of `ReplayFrame` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 
 #include "PoseModel.hpp"
+#include "FrameSourceKind.hpp"
 #include <NitroModules/Promise.hpp>
 #include "NativePose.hpp"
 #include <optional>
@@ -29,6 +36,9 @@ namespace margelo::nitro::camera { class HybridFrameSpec; }
 #include <vector>
 #include <memory>
 #include <VisionCamera/HybridFrameSpec.hpp>
+#include "ReplayInfo.hpp"
+#include <string>
+#include "ReplayFrame.hpp"
 
 #include "NitroPoseExercises-Swift-Cxx-Umbrella.hpp"
 
@@ -80,6 +90,10 @@ namespace margelo::nitro::nitroposeexercises {
       auto __result = _swiftPart.getModel();
       return static_cast<PoseModel>(__result);
     }
+    inline FrameSourceKind getFrameSource() noexcept override {
+      auto __result = _swiftPart.getFrameSource();
+      return static_cast<FrameSourceKind>(__result);
+    }
 
   public:
     // Methods
@@ -120,6 +134,28 @@ namespace margelo::nitro::nitroposeexercises {
       }
       auto __value = std::move(__result.value());
       return __value;
+    }
+    inline std::shared_ptr<Promise<ReplayInfo>> openReplay(const std::string& path) override {
+      auto __result = _swiftPart.openReplay(path);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() override {
+      auto __result = _swiftPart.nextReplayFrame();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline void closeReplay() override {
+      auto __result = _swiftPart.closeReplay();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
     }
 
   private:

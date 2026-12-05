@@ -8,25 +8,39 @@
 #pragma once
 
 // Forward declarations of C++ defined types
+// Forward declaration of `DeviceInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct DeviceInfo; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `HybridGfeDeviceSpec` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { class HybridGfeDeviceSpec; }
 // Forward declaration of `HybridNitroPoseExercisesSpec` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { class HybridNitroPoseExercisesSpec; }
 // Forward declaration of `NativeLandmark` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
 // Forward declaration of `NativePose` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct NativePose; }
+// Forward declaration of `ReplayFrame` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
+// Forward declaration of `ReplayInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
 
 // Forward declarations of Swift defined types
 // Forward declaration of `HybridFrameSpec_cxx` to properly resolve imports.
 namespace VisionCamera { class HybridFrameSpec_cxx; }
+// Forward declaration of `HybridGfeDeviceSpec_cxx` to properly resolve imports.
+namespace NitroPoseExercises { class HybridGfeDeviceSpec_cxx; }
 // Forward declaration of `HybridNitroPoseExercisesSpec_cxx` to properly resolve imports.
 namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 
 // Include C++ defined types
+#include "DeviceInfo.hpp"
+#include "HybridGfeDeviceSpec.hpp"
 #include "HybridNitroPoseExercisesSpec.hpp"
 #include "NativeLandmark.hpp"
 #include "NativePose.hpp"
+#include "ReplayFrame.hpp"
+#include "ReplayInfo.hpp"
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/PromiseHolder.hpp>
 #include <NitroModules/Result.hpp>
@@ -35,6 +49,7 @@ namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 /**
@@ -43,6 +58,78 @@ namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
  */
 namespace margelo::nitro::nitroposeexercises::bridge::swift {
 
+  // pragma MARK: std::optional<std::string>
+  /**
+   * Specialized version of `std::optional<std::string>`.
+   */
+  using std__optional_std__string_ = std::optional<std::string>;
+  inline std::optional<std::string> create_std__optional_std__string_(const std::string& value) noexcept {
+    return std::optional<std::string>(value);
+  }
+  inline bool has_value_std__optional_std__string_(const std::optional<std::string>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline std::string get_std__optional_std__string_(const std::optional<std::string>& optional) noexcept {
+    return optional.value();
+  }
+  
+  // pragma MARK: std::shared_ptr<HybridGfeDeviceSpec>
+  /**
+   * Specialized version of `std::shared_ptr<HybridGfeDeviceSpec>`.
+   */
+  using std__shared_ptr_HybridGfeDeviceSpec_ = std::shared_ptr<HybridGfeDeviceSpec>;
+  std::shared_ptr<HybridGfeDeviceSpec> create_std__shared_ptr_HybridGfeDeviceSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
+  void* NON_NULL get_std__shared_ptr_HybridGfeDeviceSpec_(std__shared_ptr_HybridGfeDeviceSpec_ cppType);
+  
+  // pragma MARK: std::weak_ptr<HybridGfeDeviceSpec>
+  using std__weak_ptr_HybridGfeDeviceSpec_ = std::weak_ptr<HybridGfeDeviceSpec>;
+  inline std__weak_ptr_HybridGfeDeviceSpec_ weakify_std__shared_ptr_HybridGfeDeviceSpec_(const std::shared_ptr<HybridGfeDeviceSpec>& strong) noexcept { return strong; }
+  
+  // pragma MARK: Result<DeviceInfo>
+  using Result_DeviceInfo_ = Result<DeviceInfo>;
+  inline Result_DeviceInfo_ create_Result_DeviceInfo_(const DeviceInfo& value) noexcept {
+    return Result<DeviceInfo>::withValue(value);
+  }
+  inline Result_DeviceInfo_ create_Result_DeviceInfo_(const std::exception_ptr& error) noexcept {
+    return Result<DeviceInfo>::withError(error);
+  }
+  
+  // pragma MARK: Result<void>
+  using Result_void_ = Result<void>;
+  inline Result_void_ create_Result_void_() noexcept {
+    return Result<void>::withValue();
+  }
+  inline Result_void_ create_Result_void_(const std::exception_ptr& error) noexcept {
+    return Result<void>::withError(error);
+  }
+  
+  // pragma MARK: Result<std::string>
+  using Result_std__string_ = Result<std::string>;
+  inline Result_std__string_ create_Result_std__string_(const std::string& value) noexcept {
+    return Result<std::string>::withValue(value);
+  }
+  inline Result_std__string_ create_Result_std__string_(const std::exception_ptr& error) noexcept {
+    return Result<std::string>::withError(error);
+  }
+  
+  // pragma MARK: Result<bool>
+  using Result_bool_ = Result<bool>;
+  inline Result_bool_ create_Result_bool_(bool value) noexcept {
+    return Result<bool>::withValue(std::move(value));
+  }
+  inline Result_bool_ create_Result_bool_(const std::exception_ptr& error) noexcept {
+    return Result<bool>::withError(error);
+  }
+  
+  // pragma MARK: Result<std::optional<std::string>>
+  using Result_std__optional_std__string__ = Result<std::optional<std::string>>;
+  inline Result_std__optional_std__string__ create_Result_std__optional_std__string__(const std::optional<std::string>& value) noexcept {
+    return Result<std::optional<std::string>>::withValue(value);
+  }
+  inline Result_std__optional_std__string__ create_Result_std__optional_std__string__(const std::exception_ptr& error) noexcept {
+    return Result<std::optional<std::string>>::withError(error);
+  }
+  
   // pragma MARK: std::shared_ptr<Promise<void>>
   /**
    * Specialized version of `std::shared_ptr<Promise<void>>`.
@@ -137,6 +224,89 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
   using std__weak_ptr_margelo__nitro__camera__HybridFrameSpec_ = std::weak_ptr<margelo::nitro::camera::HybridFrameSpec>;
   inline std__weak_ptr_margelo__nitro__camera__HybridFrameSpec_ weakify_std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& strong) noexcept { return strong; }
   
+  // pragma MARK: std::shared_ptr<Promise<ReplayInfo>>
+  /**
+   * Specialized version of `std::shared_ptr<Promise<ReplayInfo>>`.
+   */
+  using std__shared_ptr_Promise_ReplayInfo__ = std::shared_ptr<Promise<ReplayInfo>>;
+  inline std::shared_ptr<Promise<ReplayInfo>> create_std__shared_ptr_Promise_ReplayInfo__() noexcept {
+    return Promise<ReplayInfo>::create();
+  }
+  inline PromiseHolder<ReplayInfo> wrap_std__shared_ptr_Promise_ReplayInfo__(std::shared_ptr<Promise<ReplayInfo>> promise) noexcept {
+    return PromiseHolder<ReplayInfo>(std::move(promise));
+  }
+  
+  // pragma MARK: std::function<void(const ReplayInfo& /* result */)>
+  /**
+   * Specialized version of `std::function<void(const ReplayInfo&)>`.
+   */
+  using Func_void_ReplayInfo = std::function<void(const ReplayInfo& /* result */)>;
+  /**
+   * Wrapper class for a `std::function<void(const ReplayInfo& / * result * /)>`, this can be used from Swift.
+   */
+  class Func_void_ReplayInfo_Wrapper final {
+  public:
+    explicit Func_void_ReplayInfo_Wrapper(std::function<void(const ReplayInfo& /* result */)>&& func): _function(std::make_unique<std::function<void(const ReplayInfo& /* result */)>>(std::move(func))) {}
+    inline void call(ReplayInfo result) const noexcept {
+      _function->operator()(result);
+    }
+  private:
+    std::unique_ptr<std::function<void(const ReplayInfo& /* result */)>> _function;
+  } SWIFT_NONCOPYABLE;
+  Func_void_ReplayInfo create_Func_void_ReplayInfo(void* NON_NULL swiftClosureWrapper) noexcept;
+  inline Func_void_ReplayInfo_Wrapper wrap_Func_void_ReplayInfo(Func_void_ReplayInfo value) noexcept {
+    return Func_void_ReplayInfo_Wrapper(std::move(value));
+  }
+  
+  // pragma MARK: std::optional<ReplayFrame>
+  /**
+   * Specialized version of `std::optional<ReplayFrame>`.
+   */
+  using std__optional_ReplayFrame_ = std::optional<ReplayFrame>;
+  inline std::optional<ReplayFrame> create_std__optional_ReplayFrame_(const ReplayFrame& value) noexcept {
+    return std::optional<ReplayFrame>(value);
+  }
+  inline bool has_value_std__optional_ReplayFrame_(const std::optional<ReplayFrame>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline ReplayFrame get_std__optional_ReplayFrame_(const std::optional<ReplayFrame>& optional) noexcept {
+    return optional.value();
+  }
+  
+  // pragma MARK: std::shared_ptr<Promise<std::optional<ReplayFrame>>>
+  /**
+   * Specialized version of `std::shared_ptr<Promise<std::optional<ReplayFrame>>>`.
+   */
+  using std__shared_ptr_Promise_std__optional_ReplayFrame___ = std::shared_ptr<Promise<std::optional<ReplayFrame>>>;
+  inline std::shared_ptr<Promise<std::optional<ReplayFrame>>> create_std__shared_ptr_Promise_std__optional_ReplayFrame___() noexcept {
+    return Promise<std::optional<ReplayFrame>>::create();
+  }
+  inline PromiseHolder<std::optional<ReplayFrame>> wrap_std__shared_ptr_Promise_std__optional_ReplayFrame___(std::shared_ptr<Promise<std::optional<ReplayFrame>>> promise) noexcept {
+    return PromiseHolder<std::optional<ReplayFrame>>(std::move(promise));
+  }
+  
+  // pragma MARK: std::function<void(const std::optional<ReplayFrame>& /* result */)>
+  /**
+   * Specialized version of `std::function<void(const std::optional<ReplayFrame>&)>`.
+   */
+  using Func_void_std__optional_ReplayFrame_ = std::function<void(const std::optional<ReplayFrame>& /* result */)>;
+  /**
+   * Wrapper class for a `std::function<void(const std::optional<ReplayFrame>& / * result * /)>`, this can be used from Swift.
+   */
+  class Func_void_std__optional_ReplayFrame__Wrapper final {
+  public:
+    explicit Func_void_std__optional_ReplayFrame__Wrapper(std::function<void(const std::optional<ReplayFrame>& /* result */)>&& func): _function(std::make_unique<std::function<void(const std::optional<ReplayFrame>& /* result */)>>(std::move(func))) {}
+    inline void call(std::optional<ReplayFrame> result) const noexcept {
+      _function->operator()(result);
+    }
+  private:
+    std::unique_ptr<std::function<void(const std::optional<ReplayFrame>& /* result */)>> _function;
+  } SWIFT_NONCOPYABLE;
+  Func_void_std__optional_ReplayFrame_ create_Func_void_std__optional_ReplayFrame_(void* NON_NULL swiftClosureWrapper) noexcept;
+  inline Func_void_std__optional_ReplayFrame__Wrapper wrap_Func_void_std__optional_ReplayFrame_(Func_void_std__optional_ReplayFrame_ value) noexcept {
+    return Func_void_std__optional_ReplayFrame__Wrapper(std::move(value));
+  }
+  
   // pragma MARK: std::shared_ptr<HybridNitroPoseExercisesSpec>
   /**
    * Specialized version of `std::shared_ptr<HybridNitroPoseExercisesSpec>`.
@@ -158,24 +328,6 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
     return Result<std::shared_ptr<Promise<void>>>::withError(error);
   }
   
-  // pragma MARK: Result<void>
-  using Result_void_ = Result<void>;
-  inline Result_void_ create_Result_void_() noexcept {
-    return Result<void>::withValue();
-  }
-  inline Result_void_ create_Result_void_(const std::exception_ptr& error) noexcept {
-    return Result<void>::withError(error);
-  }
-  
-  // pragma MARK: Result<bool>
-  using Result_bool_ = Result<bool>;
-  inline Result_bool_ create_Result_bool_(bool value) noexcept {
-    return Result<bool>::withValue(std::move(value));
-  }
-  inline Result_bool_ create_Result_bool_(const std::exception_ptr& error) noexcept {
-    return Result<bool>::withError(error);
-  }
-  
   // pragma MARK: Result<std::optional<NativePose>>
   using Result_std__optional_NativePose__ = Result<std::optional<NativePose>>;
   inline Result_std__optional_NativePose__ create_Result_std__optional_NativePose__(const std::optional<NativePose>& value) noexcept {
@@ -183,6 +335,24 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
   }
   inline Result_std__optional_NativePose__ create_Result_std__optional_NativePose__(const std::exception_ptr& error) noexcept {
     return Result<std::optional<NativePose>>::withError(error);
+  }
+  
+  // pragma MARK: Result<std::shared_ptr<Promise<ReplayInfo>>>
+  using Result_std__shared_ptr_Promise_ReplayInfo___ = Result<std::shared_ptr<Promise<ReplayInfo>>>;
+  inline Result_std__shared_ptr_Promise_ReplayInfo___ create_Result_std__shared_ptr_Promise_ReplayInfo___(const std::shared_ptr<Promise<ReplayInfo>>& value) noexcept {
+    return Result<std::shared_ptr<Promise<ReplayInfo>>>::withValue(value);
+  }
+  inline Result_std__shared_ptr_Promise_ReplayInfo___ create_Result_std__shared_ptr_Promise_ReplayInfo___(const std::exception_ptr& error) noexcept {
+    return Result<std::shared_ptr<Promise<ReplayInfo>>>::withError(error);
+  }
+  
+  // pragma MARK: Result<std::shared_ptr<Promise<std::optional<ReplayFrame>>>>
+  using Result_std__shared_ptr_Promise_std__optional_ReplayFrame____ = Result<std::shared_ptr<Promise<std::optional<ReplayFrame>>>>;
+  inline Result_std__shared_ptr_Promise_std__optional_ReplayFrame____ create_Result_std__shared_ptr_Promise_std__optional_ReplayFrame____(const std::shared_ptr<Promise<std::optional<ReplayFrame>>>& value) noexcept {
+    return Result<std::shared_ptr<Promise<std::optional<ReplayFrame>>>>::withValue(value);
+  }
+  inline Result_std__shared_ptr_Promise_std__optional_ReplayFrame____ create_Result_std__shared_ptr_Promise_std__optional_ReplayFrame____(const std::exception_ptr& error) noexcept {
+    return Result<std::shared_ptr<Promise<std::optional<ReplayFrame>>>>::withError(error);
   }
 
 } // namespace margelo::nitro::nitroposeexercises::bridge::swift

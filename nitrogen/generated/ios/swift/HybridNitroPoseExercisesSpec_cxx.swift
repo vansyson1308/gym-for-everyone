@@ -128,6 +128,13 @@ open class HybridNitroPoseExercisesSpec_cxx {
       return self.__implementation.model.rawValue
     }
   }
+  
+  public final var frameSource: Int32 {
+    @inline(__always)
+    get {
+      return self.__implementation.frameSource.rawValue
+    }
+  }
 
   // Methods
   @inline(__always)
@@ -213,6 +220,61 @@ open class HybridNitroPoseExercisesSpec_cxx {
     } catch (let __error) {
       let __exceptionPtr = __error.toCpp()
       return bridge.create_Result_std__optional_NativePose__(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func openReplay(path: std.string) -> bridge.Result_std__shared_ptr_Promise_ReplayInfo___ {
+    do {
+      let __result = try self.__implementation.openReplay(path: String(path))
+      let __resultCpp = { () -> bridge.std__shared_ptr_Promise_ReplayInfo__ in
+        let __promise = bridge.create_std__shared_ptr_Promise_ReplayInfo__()
+        let __promiseHolder = bridge.wrap_std__shared_ptr_Promise_ReplayInfo__(__promise)
+        __result
+          .then({ __result in __promiseHolder.resolve(__result) })
+          .catch({ __error in __promiseHolder.reject(__error.toCpp()) })
+        return __promise
+      }()
+      return bridge.create_Result_std__shared_ptr_Promise_ReplayInfo___(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__shared_ptr_Promise_ReplayInfo___(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func nextReplayFrame() -> bridge.Result_std__shared_ptr_Promise_std__optional_ReplayFrame____ {
+    do {
+      let __result = try self.__implementation.nextReplayFrame()
+      let __resultCpp = { () -> bridge.std__shared_ptr_Promise_std__optional_ReplayFrame___ in
+        let __promise = bridge.create_std__shared_ptr_Promise_std__optional_ReplayFrame___()
+        let __promiseHolder = bridge.wrap_std__shared_ptr_Promise_std__optional_ReplayFrame___(__promise)
+        __result
+          .then({ __result in __promiseHolder.resolve({ () -> bridge.std__optional_ReplayFrame_ in
+              if let __unwrappedValue = __result {
+                return bridge.create_std__optional_ReplayFrame_(__unwrappedValue)
+              } else {
+                return .init()
+              }
+            }()) })
+          .catch({ __error in __promiseHolder.reject(__error.toCpp()) })
+        return __promise
+      }()
+      return bridge.create_Result_std__shared_ptr_Promise_std__optional_ReplayFrame____(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__shared_ptr_Promise_std__optional_ReplayFrame____(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func closeReplay() -> bridge.Result_void_ {
+    do {
+      try self.__implementation.closeReplay()
+      return bridge.create_Result_void_()
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_void_(__exceptionPtr)
     }
   }
 }

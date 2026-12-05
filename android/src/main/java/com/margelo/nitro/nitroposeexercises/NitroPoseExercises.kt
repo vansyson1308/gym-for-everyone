@@ -1,5 +1,6 @@
 package com.margelo.nitro.nitroposeexercises
 
+import android.media.Image
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.Keep
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeUnit
 class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
 
   private val lock = Any()
+  private val replayLock = Any()
   private var detector: PoseDetector? = null
   private var currentModel: PoseModel = PoseModel.FAST
 
@@ -66,22 +68,40 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   override fun detectPoseIOS(frame: HybridFrameSpec): NativePose? = null
 
   override fun detectPoseAndroid(frame: HybridFrameSpec): NativePose? {
-    val poseDetector = synchronized(lock) { detector } ?: return null
     val nativeFrame = frame as? NativeFrame ?: return null
     val imageProxy = nativeFrame.image ?: return null
     val mediaImage = imageProxy.image ?: return null
+    synchronized(lock) { source = FrameSourceKind.CAMERA }
+    return detectImage(
+      mediaImage,
+      imageProxy.imageInfo.rotationDegrees,
+      frame.isMirrored,
+      TIMEOUT_MS,
+    )
+  }
 
+  /**
+   * The one detection path for every frame source (docs/adr/0005-device-lab.md):
+   * a YUV_420_888 [Image] goes to ML Kit through InputImage.fromMediaImage.
+   * Camera frames and decoded replay frames both arrive here.
+   */
+  private fun detectImage(
+    mediaImage: Image,
+    rotation: Int,
+    mirrored: Boolean,
+    timeoutMs: Long,
+  ): NativePose? {
+    val poseDetector = synchronized(lock) { detector } ?: return null
     return try {
-      val rotation = imageProxy.imageInfo.rotationDegrees
       val inputImage = InputImage.fromMediaImage(mediaImage, rotation)
       val rotated = rotation == 90 || rotation == 270
       val width = (if (rotated) mediaImage.height else mediaImage.width).toDouble()
       val height = (if (rotated) mediaImage.width else mediaImage.height).toDouble()
 
-      // Synchronous on the frame thread: the ImageProxy is only valid until
-      // VisionCamera disposes the frame after this call returns.
+      // Synchronous on the calling thread: the Image is only valid until the
+      // caller releases it after this returns.
       val start = SystemClock.elapsedRealtimeNanos()
-      val pose = Tasks.await(poseDetector.process(inputImage), TIMEOUT_MS, TimeUnit.MILLISECONDS)
+      val pose = Tasks.await(poseDetector.process(inputImage), timeoutMs, TimeUnit.MILLISECONDS)
       val inferenceMs = (SystemClock.elapsedRealtimeNanos() - start) / 1_000_000.0
 
       val detected = pose.allPoseLandmarks
@@ -103,13 +123,60 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         landmarks = landmarks,
         width = width,
         height = height,
-        mirrored = frame.isMirrored,
+        mirrored = mirrored,
         inferenceMs = inferenceMs,
       )
     } catch (e: Exception) {
       // Timeout or detector failure: skip this frame.
-      Log.w(TAG, "detectPoseAndroid: ${e.message}")
+      Log.w(TAG, "detectImage: ${e.javaClass.simpleName}: ${e.message}")
       null
+    }
+  }
+
+  // ---- Replay (test build only; docs/adr/0005-device-lab.md, MT-3) ----
+
+  private var source: FrameSourceKind = FrameSourceKind.CAMERA
+  private var replay: ReplayDecoder? = null
+
+  override val frameSource: FrameSourceKind
+    get() = synchronized(lock) { source }
+
+  override fun openReplay(path: String): Promise<ReplayInfo> {
+    return Promise.async {
+      synchronized(replayLock) {
+        replay?.close()
+        val decoder = ReplayDecoder(path)
+        replay = decoder
+        synchronized(lock) { source = FrameSourceKind.REPLAY }
+        decoder.info
+      }
+    }
+  }
+
+  override fun nextReplayFrame(): Promise<ReplayFrame?> {
+    return Promise.async {
+      synchronized(replayLock) {
+        val decoder = replay ?: return@async null
+        val decoded = decoder.next() ?: return@async null
+        try {
+          val pose = detectImage(decoded.image, decoder.rotation, false, REPLAY_TIMEOUT_MS)
+          ReplayFrame(
+            index = decoded.index.toDouble(),
+            tMs = decoded.ptsUs / 1000.0,
+            decodeMs = decoded.decodeMs,
+            pose = pose,
+          )
+        } finally {
+          decoder.release(decoded)
+        }
+      }
+    }
+  }
+
+  override fun closeReplay() {
+    synchronized(replayLock) {
+      replay?.close()
+      replay = null
     }
   }
 
@@ -117,6 +184,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     private const val TAG = "NitroPoseExercises"
     private const val LANDMARK_COUNT = 33
     private const val TIMEOUT_MS = 200L
+    /** Replay is offline: wait for slow detections instead of dropping them. */
+    private const val REPLAY_TIMEOUT_MS = 10_000L
     private val EMPTY = NativeLandmark(x = 0.0, y = 0.0, z = 0.0, v = 0.0)
 
     /** ML Kit landmark type → MediaPipe Pose index (same 33-point layout). */

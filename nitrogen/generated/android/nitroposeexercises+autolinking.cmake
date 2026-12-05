@@ -33,8 +33,10 @@ target_sources(
   # Autolinking Setup
   ../nitrogen/generated/android/nitroposeexercisesOnLoad.cpp
   # Shared Nitrogen C++ sources
+  ../nitrogen/generated/shared/c++/HybridGfeDeviceSpec.cpp
   ../nitrogen/generated/shared/c++/HybridNitroPoseExercisesSpec.cpp
   # Android-specific Nitrogen C++ sources
+  ../nitrogen/generated/android/c++/JHybridGfeDeviceSpec.cpp
   ../nitrogen/generated/android/c++/JHybridNitroPoseExercisesSpec.cpp
 )
 

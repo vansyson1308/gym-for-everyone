@@ -9,15 +9,23 @@
 
 // Forward declaration of `PoseModel` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
+// Forward declaration of `FrameSourceKind` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class FrameSourceKind; }
 // Forward declaration of `NativePose` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct NativePose; }
 // Forward declaration of `NativeLandmark` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
+// Forward declaration of `ReplayInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
+// Forward declaration of `ReplayFrame` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
 
 #include "PoseModel.hpp"
 #include "JPoseModel.hpp"
+#include "FrameSourceKind.hpp"
+#include "JFrameSourceKind.hpp"
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/JPromise.hpp>
 #include <NitroModules/JUnit.hpp>
@@ -27,6 +35,11 @@ namespace margelo::nitro::camera { class HybridFrameSpec; }
 #include "NativeLandmark.hpp"
 #include <vector>
 #include "JNativeLandmark.hpp"
+#include "ReplayInfo.hpp"
+#include "JReplayInfo.hpp"
+#include <string>
+#include "ReplayFrame.hpp"
+#include "JReplayFrame.hpp"
 #include <memory>
 #include <VisionCamera/HybridFrameSpec.hpp>
 #include <VisionCamera/JHybridFrameSpec.hpp>
@@ -66,6 +79,11 @@ namespace margelo::nitro::nitroposeexercises {
     auto __result = method(_javaPart);
     return __result->toCpp();
   }
+  FrameSourceKind JHybridNitroPoseExercisesSpec::getFrameSource() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFrameSourceKind>()>("getFrameSource");
+    auto __result = method(_javaPart);
+    return __result->toCpp();
+  }
 
   // Methods
   std::shared_ptr<Promise<void>> JHybridNitroPoseExercisesSpec::initialize(PoseModel model) {
@@ -101,6 +119,42 @@ namespace margelo::nitro::nitroposeexercises {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JNativePose>(jni::alias_ref<margelo::nitro::camera::JHybridFrameSpec::JavaPart> /* frame */)>("detectPoseIOS");
     auto __result = method(_javaPart, std::dynamic_pointer_cast<margelo::nitro::camera::JHybridFrameSpec>(frame)->getJavaPart());
     return __result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt;
+  }
+  std::shared_ptr<Promise<ReplayInfo>> JHybridNitroPoseExercisesSpec::openReplay(const std::string& path) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<jni::JString> /* path */)>("openReplay");
+    auto __result = method(_javaPart, jni::make_jstring(path));
+    return [&]() {
+      auto __promise = Promise<ReplayInfo>::create();
+      __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& __boxedResult) {
+        auto __result = jni::static_ref_cast<JReplayInfo>(__boxedResult);
+        __promise->resolve(__result->toCpp());
+      });
+      __result->cthis()->addOnRejectedListener([=](const jni::alias_ref<jni::JThrowable>& __throwable) {
+        jni::JniException __jniError(__throwable);
+        __promise->reject(std::make_exception_ptr(__jniError));
+      });
+      return __promise;
+    }();
+  }
+  std::shared_ptr<Promise<std::optional<ReplayFrame>>> JHybridNitroPoseExercisesSpec::nextReplayFrame() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>()>("nextReplayFrame");
+    auto __result = method(_javaPart);
+    return [&]() {
+      auto __promise = Promise<std::optional<ReplayFrame>>::create();
+      __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& __boxedResult) {
+        auto __result = jni::static_ref_cast<JReplayFrame>(__boxedResult);
+        __promise->resolve(__result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt);
+      });
+      __result->cthis()->addOnRejectedListener([=](const jni::alias_ref<jni::JThrowable>& __throwable) {
+        jni::JniException __jniError(__throwable);
+        __promise->reject(std::make_exception_ptr(__jniError));
+      });
+      return __promise;
+    }();
+  }
+  void JHybridNitroPoseExercisesSpec::closeReplay() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("closeReplay");
+    method(_javaPart);
   }
 
 } // namespace margelo::nitro::nitroposeexercises

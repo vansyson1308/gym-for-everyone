@@ -8,8 +8,14 @@
 #pragma once
 
 // Forward declarations of C++ defined types
+// Forward declaration of `DeviceInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct DeviceInfo; }
+// Forward declaration of `FrameSourceKind` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class FrameSourceKind; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `HybridGfeDeviceSpec` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { class HybridGfeDeviceSpec; }
 // Forward declaration of `HybridNitroPoseExercisesSpec` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { class HybridNitroPoseExercisesSpec; }
 // Forward declaration of `NativeLandmark` to properly resolve imports.
@@ -18,18 +24,28 @@ namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
 namespace margelo::nitro::nitroposeexercises { struct NativePose; }
 // Forward declaration of `PoseModel` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
+// Forward declaration of `ReplayFrame` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
+// Forward declaration of `ReplayInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
 
 // Include C++ defined types
+#include "DeviceInfo.hpp"
+#include "FrameSourceKind.hpp"
+#include "HybridGfeDeviceSpec.hpp"
 #include "HybridNitroPoseExercisesSpec.hpp"
 #include "NativeLandmark.hpp"
 #include "NativePose.hpp"
 #include "PoseModel.hpp"
+#include "ReplayFrame.hpp"
+#include "ReplayInfo.hpp"
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/Result.hpp>
 #include <VisionCamera/HybridFrameSpec.hpp>
 #include <exception>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 // C++ helpers for Swift
@@ -44,6 +60,8 @@ namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
 // Forward declarations of Swift defined types
 // Forward declaration of `HybridFrameSpec_cxx` to properly resolve imports.
 namespace VisionCamera { class HybridFrameSpec_cxx; }
+// Forward declaration of `HybridGfeDeviceSpec_cxx` to properly resolve imports.
+namespace NitroPoseExercises { class HybridGfeDeviceSpec_cxx; }
 // Forward declaration of `HybridNitroPoseExercisesSpec_cxx` to properly resolve imports.
 namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 
