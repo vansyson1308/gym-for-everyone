@@ -8,6 +8,7 @@ import type { JointRef } from './joints';
 export type Severity = 'info' | 'warn' | 'danger';
 export type ExerciseMode = 'rep' | 'hold';
 export type CameraView = 'side' | 'front';
+export type RepCountAt = 'cycleEnd' | 'peak';
 /**
  * Which side sideless joints are measured on: the best visible side, a fixed
  * side, or both sides combined (mean, or the smaller/larger of the two angles,
@@ -208,6 +209,12 @@ export type ExerciseDef = {
   phases: PhaseDef[];
   /** Phase ids that make one rep, e.g. ["up","down","up"]. Empty for holds. */
   repSequence: string[];
+  /**
+   * When REP_DONE fires (default `cycleEnd`): at the end of the cycle, or when
+   * the peak phase (`repSequence[1]`) is reached, e.g. shoulder press counted
+   * at lockout. With `peak` the next rep still needs the way back.
+   */
+  countAt?: RepCountAt;
   formRules: FormRule[];
   rom?: RomDef;
   tempo: TempoDef;

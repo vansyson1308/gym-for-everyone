@@ -89,6 +89,7 @@
     "up",
     "down"
   ],
+  "countAt": "peak",
   "formRules": [
     {
       "id": "lateral-raise.tooHigh",

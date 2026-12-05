@@ -79,6 +79,7 @@
     "down",
     "up"
   ],
+  "countAt": "cycleEnd",
   "formRules": [
     {
       "id": "side-lunge.straightLegBending",

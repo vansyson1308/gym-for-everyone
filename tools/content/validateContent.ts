@@ -123,6 +123,9 @@ export function validateContent(
       }
     }
     errors.push(...checkRom(def));
+    if (def.mode === 'rep' && def.countAt === undefined) {
+      errors.push(`${def.id}: rep exercise must declare countAt`);
+    }
     for (const p of [...def.progressions.easier, ...def.progressions.harder]) {
       if (!ids.has(p)) errors.push(`${def.id}: unknown progression "${p}"`);
     }

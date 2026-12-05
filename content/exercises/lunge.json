@@ -82,6 +82,7 @@
     "down",
     "up"
   ],
+  "countAt": "cycleEnd",
   "formRules": [
     {
       "id": "lunge.torsoLean",

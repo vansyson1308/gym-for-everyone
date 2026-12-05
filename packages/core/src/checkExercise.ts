@@ -49,7 +49,11 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
         err('repSequence repeats the same phase twice in a row');
       }
     }
+    if (def.countAt === 'peak' && def.repSequence.length < 3) {
+      err('countAt "peak" needs a repSequence of at least 3 phases');
+    }
   } else {
+    if (def.countAt !== undefined) err('hold exercise must not have countAt');
     if (!phaseIds.has('hold')) err('hold exercise needs a phase "hold"');
     if (def.repSequence.length > 0) err('hold exercise must not have reps');
     if (def.defaults.holdSec === undefined) err('hold needs defaults.holdSec');

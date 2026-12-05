@@ -70,6 +70,7 @@
     "down",
     "up"
   ],
+  "countAt": "cycleEnd",
   "formRules": [
     {
       "id": "tricep-dip.goingTooDeep",

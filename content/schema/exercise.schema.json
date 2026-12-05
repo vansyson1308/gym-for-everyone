@@ -68,6 +68,7 @@
     "angles": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/angle" } },
     "phases": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/phase" } },
     "repSequence": { "type": "array", "items": { "$ref": "#/definitions/id" } },
+    "countAt": { "enum": ["cycleEnd", "peak"] },
     "formRules": { "type": "array", "items": { "$ref": "#/definitions/rule" } },
     "rom": {
       "type": "object",

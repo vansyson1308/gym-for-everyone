@@ -81,6 +81,7 @@
     "down",
     "up"
   ],
+  "countAt": "cycleEnd",
   "formRules": [
     {
       "id": "sumo-squat.kneesCaving",

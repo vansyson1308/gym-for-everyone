@@ -89,6 +89,7 @@
     "down",
     "up"
   ],
+  "countAt": "cycleEnd",
   "formRules": [
     {
       "id": "squat.torsoLean",

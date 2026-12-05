@@ -80,6 +80,7 @@
     "up",
     "down"
   ],
+  "countAt": "peak",
   "formRules": [
     {
       "id": "overarm-reach.elbowsBending",

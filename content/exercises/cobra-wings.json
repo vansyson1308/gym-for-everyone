@@ -85,6 +85,7 @@
     "up",
     "down"
   ],
+  "countAt": "peak",
   "formRules": [
     {
       "id": "cobra-wings.legsLifting",

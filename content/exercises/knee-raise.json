@@ -79,6 +79,7 @@
     "up",
     "down"
   ],
+  "countAt": "peak",
   "formRules": [
     {
       "id": "knee-raise.torsoLean",

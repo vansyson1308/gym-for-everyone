@@ -77,6 +77,7 @@
     "up",
     "down"
   ],
+  "countAt": "peak",
   "formRules": [
     {
       "id": "leg-raise.kneesBending",

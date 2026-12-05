@@ -35,6 +35,19 @@ describe('validate:content', () => {
     expect(errors.some((e) => e.includes('schema /mode'))).toBe(true);
   });
 
+  it('needs an explicit countAt on rep exercises, from the enum', () => {
+    const def = squat();
+    expect(def.countAt).toBe('cycleEnd');
+    delete def.countAt;
+    expect(validateContent(withSquat(def)).errors).toContain(
+      'squat: rep exercise must declare countAt'
+    );
+    const bad = squat() as unknown as Record<string, unknown>;
+    bad.countAt = 'top';
+    const { errors } = validateContent(withSquat(bad));
+    expect(errors.some((e) => e.includes('schema /countAt'))).toBe(true);
+  });
+
   it('rejects broken cross references and file names', () => {
     const def = squat();
     def.phases[0]!.when[0]!.angle = 'nope';

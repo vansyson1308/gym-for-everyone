@@ -6,6 +6,7 @@ import type {
   AngleDef,
   CameraView,
   ExerciseDef,
+  RepCountAt,
   RomDef,
   Severity,
 } from './exercise';
@@ -102,6 +103,8 @@ class RepTracker {
   private faults = new Map<string, Severity>();
   private samples: Array<{ t: number; v: number }> = [];
   private count = 0;
+  /** `peak` mode: the rep counted at the peak, finished at cycle end. */
+  private counted: RepRecord | null = null;
 
   constructor(
     private readonly seq: readonly string[],
@@ -109,7 +112,8 @@ class RepTracker {
     private readonly maxRepMs: number | undefined,
     private readonly rom: RomDef | undefined,
     private readonly romAngle: AngleDef | undefined,
-    private readonly minVis: number
+    private readonly minVis: number,
+    private readonly countAt: RepCountAt = 'cycleEnd'
   ) {}
 
   get moving(): boolean {
@@ -125,6 +129,7 @@ class RepTracker {
     this.extremeR = null;
     this.faults.clear();
     this.samples = [];
+    this.counted = null;
   }
 
   abandon(): void {
@@ -198,6 +203,7 @@ class RepTracker {
       this.idx += 1;
       this.enterT[this.idx] = t;
       if (this.idx === this.seq.length - 1) return this.complete(t);
+      if (this.idx === 1 && this.countAt === 'peak') return this.countPeak(t);
       return null;
     }
     if (accepted === first) {
@@ -206,6 +212,21 @@ class RepTracker {
       this.enterT = [t];
     }
     return null;
+  }
+
+  /**
+   * `peak` mode: count when the peak phase is reached. Only part of the cycle
+   * has happened, and the time between leaving the rest zone and entering the
+   * peak zone is short even in a clean fast rep (~300 ms for a 1.2 s squat), so
+   * a quarter of `minRepMs` is used: it only filters phase flicker.
+   */
+  private countPeak(t: number): RepRecord | null {
+    const start = this.moveStart ?? this.enterT[0] ?? t;
+    // Too fast: not counted, and the cycle end adds nothing (counted = null).
+    if (t - start < this.minRepMs / 4) return null;
+    this.count += 1;
+    this.counted = this.buildRecord(this.count, start, t);
+    return this.counted;
   }
 
   private complete(t: number): RepRecord | null {
@@ -220,10 +241,30 @@ class RepTracker {
         this.idx = -1;
       }
     };
+    if (this.countAt === 'peak') {
+      // Already counted at the peak: complete that record with the way back
+      // (duration, tempo, faults, ROM). No second REP_DONE.
+      if (this.counted) {
+        Object.assign(
+          this.counted,
+          this.buildRecord(this.counted.index, start, t)
+        );
+      }
+      restart();
+      return null;
+    }
     if (duration < this.minRepMs) {
       restart();
       return null;
     }
+    this.count += 1;
+    const record = this.buildRecord(this.count, start, t);
+    restart();
+    return record;
+  }
+
+  private buildRecord(index: number, start: number, t: number): RepRecord {
+    const duration = t - start;
     const rom = this.rom;
     const romPct =
       rom && this.extreme !== null
@@ -238,9 +279,8 @@ class RepTracker {
       severity,
     }));
     const tempo = this.tempo(start, t);
-    this.count += 1;
-    const record: RepRecord = {
-      index: this.count,
+    return {
+      index,
       startT: start,
       endT: t,
       durationMs: duration,
@@ -255,8 +295,6 @@ class RepTracker {
       faults,
       slow: this.maxRepMs !== undefined && duration > this.maxRepMs,
     };
-    restart();
-    return record;
   }
 
   /**
@@ -432,7 +470,8 @@ export class ExerciseEngine {
       def.tempo.maxRepMs,
       def.rom,
       def.rom ? this.angleDefs.get(def.rom.angle) : undefined,
-      minVis
+      minVis,
+      def.countAt
     );
     const target =
       options.targetHoldMs ??

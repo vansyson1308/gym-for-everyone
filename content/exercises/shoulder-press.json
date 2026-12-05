@@ -78,6 +78,7 @@
     "up",
     "down"
   ],
+  "countAt": "peak",
   "formRules": [
     {
       "id": "shoulder-press.uneven",

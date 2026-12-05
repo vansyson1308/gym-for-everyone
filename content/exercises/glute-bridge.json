@@ -70,6 +70,7 @@
     "up",
     "down"
   ],
+  "countAt": "peak",
   "formRules": [],
   "tempo": {
     "minRepMs": 900
