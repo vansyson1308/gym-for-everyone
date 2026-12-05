@@ -7,6 +7,7 @@ CLAUDE.md rule 3: no bulk downloading).
 """
 from __future__ import annotations
 
+import shutil
 import sys
 import time
 import urllib.request
@@ -19,8 +20,11 @@ def fetch(url: str, dest, attempts: int = 5) -> None:
     for i in range(attempts):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(req, timeout=120) as r, dest.open("wb") as out:
-                out.write(r.read())
+            part = dest.with_name(dest.name + ".part")
+            # Stream to disk: MM-Fit session videos are 1-2 GB.
+            with urllib.request.urlopen(req, timeout=120) as r, part.open("wb") as out:
+                shutil.copyfileobj(r, out, 1 << 20)
+            part.replace(dest)
             return
         except Exception as e:  # noqa: BLE001 - report and retry
             wait = 30 * 2**i

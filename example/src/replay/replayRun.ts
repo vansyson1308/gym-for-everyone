@@ -80,6 +80,16 @@ export type ReplayReport = {
   reps: { total: number; valid: number; partial: number; rejected: number };
   /** Video time (ms) at which each rep was counted. */
   repTimesMs: number[];
+  /**
+   * Video time (ms) at which each rep would have been counted live (the
+   * first rep of a set is reported when the second confirms it). Scored
+   * like `yarn eval:fixtures` (R06).
+   */
+  repCountMs: number[];
+  /** Every FORM_FAULT onset, spoken or not (R06, M1-7 on ML Kit). */
+  faultEvents: { tMs: number; ruleId: string; announce: boolean }[];
+  /** Hold exercises: time held (ms), else 0. */
+  heldMs: number;
   /** Posture changes over video time. */
   posture: { tMs: number; posture: string }[];
   faults: { ruleId: string; count: number }[];
@@ -133,6 +143,8 @@ export async function runReplayClip(
   const js: number[] = [];
   const hop: number[] = [];
   const repTimesMs: number[] = [];
+  const repCountMs: number[] = [];
+  const faultEvents: ReplayReport['faultEvents'] = [];
   const posture: { tMs: number; posture: string }[] = [];
   let frames = 0;
   let withPose = 0;
@@ -162,7 +174,17 @@ export async function runReplayClip(
       const tDone = now();
       js.push(tDone - tGot);
       for (const e of state.events as EngineEvent[]) {
-        if (e.type === 'REP_DONE') repTimesMs.push(Math.round(e.t));
+        if (e.type === 'REP_DONE') {
+          repTimesMs.push(Math.round(e.t));
+          repCountMs.push(Math.round(e.rep.countT));
+        }
+        if (e.type === 'FORM_FAULT') {
+          faultEvents.push({
+            tMs: Math.round(e.t),
+            ruleId: e.ruleId,
+            announce: e.announce,
+          });
+        }
       }
       const p = state.snapshot.posture;
       if (posture.length === 0 || posture[posture.length - 1]!.posture !== p) {
@@ -194,6 +216,9 @@ export async function runReplayClip(
       rejected: summary.reps.rejected,
     },
     repTimesMs,
+    repCountMs,
+    faultEvents,
+    heldMs: Math.round(summary.hold?.heldMs ?? 0),
     posture,
     faults: session
       .faultList()

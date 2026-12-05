@@ -10,7 +10,7 @@ Quyết định và lý do: `docs/adr/0005-device-lab.md`. Luật cổng (CLAUDE
 | 1. Node | `ci.yml` → `test` | mỗi PR | logic TS core, luật form, nội dung, i18n, công cụ CI | log job `test` |
 | 2. Eval fixture | `ci.yml` → `yarn eval:fixtures` | mỗi PR | độ chính xác đếm/chấm trên **landmark MediaPipe** của clip có nhãn | Summary của job `test` |
 | 3. `device-smoke` | `device.yml`, emulator API 34 x86_64 | mỗi PR | crash, ANR, đơ UI, luồng màn hình, quyền camera, bộ nhớ tăng bất thường | artifact `device-smoke-<sha>` (`device-report.md`, `screens/`, `video/`, `logcat.txt`) và Summary |
-| 4. `device-replay` | `device.yml`, cùng emulator | mỗi PR | độ chính xác của **app thật** (ML Kit trên máy) so với nhãn và so với MediaPipe | artifact `device-replay-<sha>` (`device-report.md`, `replay-*.json`) và Summary |
+| 4. `device-replay` | `device.yml`, cùng emulator | mỗi PR | độ chính xác của **app thật** (ML Kit trên máy) so với nhãn và so với MediaPipe | artifact `device-replay-<sha>` (`device-report.md`, `replay-rows.json`, `run-<n>/replay-*.json`) và Summary |
 | 5. Test Lab | `test-lab.yml`, máy thật | chạy tay + hằng đêm | lỗi riêng hãng/chip (MediaTek, Mali), hiệu năng thật | artifact `test-lab-<sha>` |
 | 6. Máy anh Sơn | APK arm64 `gym-for-everyone-android-apk` từ `ci.yml` | sau khi tầng 3–4 xanh | trải nghiệm thật, người tập thật | phản hồi của anh Sơn, "Chia sẻ nhật ký" |
 
@@ -49,12 +49,19 @@ không bị khởi động lại, bước Maestro cuối chạy được (UI cò
 
 ## device-replay
 
-- Danh sách clip: `tools/device/replay-clips.json` (Mendeley, CC BY 4.0, tập dev, có nhãn). URL và sha256 lấy từ
-  `tools/fixtures/manifest.yaml`; chỉ chấp nhận CC BY 4.0 hoặc CC0.
-- CI tải clip (cách nhau ≥ 30 s), kiểm tra sha256, cache theo khoá băm, đẩy vào bộ nhớ riêng của app
+- Từ R06: **mọi clip dev có video tải được** (`tools/device/replay-clips.json`: tập, số shard, số lần chạy). URL,
+  sha256, `trim` lấy từ `tools/fixtures/manifest.yaml`, đoạn chấm `window` từ nhãn; chỉ chấp nhận CC0, CC BY,
+  public domain.
+- Job `replay-clips`: tải mỗi nguồn một lần (cách nhau ≥ 30 s), kiểm tra sha256, cắt bằng ffmpeg (vừa 640×640),
+  cache clip đã cắt theo khoá băm, xoá nguồn. Video không bao giờ thành artifact.
+- Job `device-replay-shard` (8 shard): đẩy clip của shard vào bộ nhớ riêng của app
   (`/sdcard/Android/data/com.gymforeveryone.app/files/device-lab/`), mở app với extra `gfeReplay=manifest.json`
-  (chỉ bản test đọc extra này), chờ `replay-done.json`, kéo `replay-<id>.json` về, xoá video trên máy và trên runner.
-- Bảng: nhãn, rep app đếm (ML Kit), rep eval đếm (MediaPipe), chênh lệch, tỉ lệ khung có người, hiệu năng phát lại.
+  (chỉ bản test đọc extra này), chờ `replay-done.json`, kéo `replay-<id>.json` về `run-<n>/`; lặp 3 lần; xoá clip.
+- Job `device-replay`: gom báo cáo, chấm bằng cùng `scoreClip` với eval, in bảng M1-6/M1-7 của MediaPipe và ML Kit
+  (trung vị 3 lần, kèm min–max), bảng từng lượt (nhãn, MediaPipe, ML Kit min / trung vị / max, tỉ lệ khung có
+  người) và hiệu năng. Đỏ khi thiếu báo cáo, không thấy người, crash hoặc ANR. Chi tiết: ADR-0005 mục "Phát lại toàn
+  bộ dev (R06)".
+- Chạy lại cục bộ phần chấm: tải artifact `device-replay-<sha>` rồi `yarn tsx tools/device/replay.ts table <thư mục>`.
 
 ## Nhật ký chẩn đoán trong app
 

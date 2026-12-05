@@ -1,9 +1,6 @@
 {
-  "//": "Clips for device-replay (MT-3). Mendeley Multi-View Fitness (CC BY 4.0, registered in docs/ASSET_LICENSES.md), dev split, side view, labelled. Two where the MediaPipe-landmark engine counts the label exactly and two where it is off by one. Downloaded at run time, cached by sha256, never committed.",
-  "clips": [
-    "squat-mendeley-s016-good-side",
-    "squat-mendeley-s004-good-side",
-    "pushup-mendeley-s002-good-side",
-    "pushup-mendeley-s004-good-side"
-  ]
+  "//": "device-replay (MT-3, R06): every clip of this split that has a downloadable source video (all dev clips; sources CC BY 4.0, CC BY 3.0 and US Government public domain, registered in docs/ASSET_LICENSES.md). Sources are downloaded once, cut on the runner to the scored window, cached by sha256, never committed. Clips are spread over `shards` emulator jobs; every clip is replayed `runs` times (ML Kit is not deterministic run to run).",
+  "split": "dev",
+  "shards": 8,
+  "runs": 3
 }

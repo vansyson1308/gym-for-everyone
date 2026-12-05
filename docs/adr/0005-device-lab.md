@@ -55,9 +55,9 @@ Dựng "phòng thử" nhiều tầng. Mỗi tầng bắt một loại lỗi; kh�
   màn phát lại và không đọc extra.
 - Báo cáo `replay-<id>.json` + `replay-done.json` ghi vào `getExternalFilesDir()/device-lab` (bộ nhớ riêng của app;
   adb đọc được không cần root). CI kéo về, in bảng: nhãn, rep app đếm (ML Kit), rep eval đếm (MediaPipe), chênh.
-- Clip: Mendeley Multi-View Fitness (CC BY 4.0, đã đăng ký), tập dev, nhìn ngang, có nhãn. Tải lúc chạy, kiểm tra
-  sha256, cache `actions/cache` theo khoá băm sha256 (không tải lại khi đã có cache), giãn cách ≥ 30 s, xoá sau job.
-  Không commit video, không upload video làm artifact.
+- Clip (sửa ở R06, QC-R05: phát lại ML Kit là **thước đo chính** của app): **mọi clip dev có video tải được**
+  (98 clip, 118 lượt chấm vì clip nghỉ được chấm cho nhiều bài; nguồn CC BY 4.0, CC BY 3.0, công vụ Mỹ PD, đều đã
+  đăng ký). Xem mục "Phát lại toàn bộ dev (R06)" bên dưới.
 - Phát lại **không** đi qua camera HAL, ISP, tự động phơi sáng hay giới hạn buffer của camera: không thay được tầng 4–5
   cho lỗi đơ camera.
 
@@ -87,6 +87,32 @@ App tự đo, mỗi giây một mẫu: khung camera tới frame processor, số 
 độ trễ JS (từ phát hiện tới JS xử lý xong), số lần kết quả tới JS cách nhau > 700 ms. `tools/device/perf.ts` gộp giá
 trị thô (phân vị thật, không trung bình của phân vị). Emulator chỉ báo cáo để so giữa các commit; ngưỡng tuyệt đối áp
 trên máy thật (Test Lab, máy anh Sơn).
+
+### Phát lại toàn bộ dev (R06)
+
+- **Lập kế hoạch** (`tools/device/replay.ts plan`, `replayLib.planClips`): mỗi cặp (clip dev, bài được chấm) là một
+  lượt. Đoạn cắt = `trim` trong manifest + `window` của nhãn (QC-R05: clip bắt đầu và kết thúc ở tư thế nghỉ), nên app
+  thấy đúng các khung mà eval MediaPipe chấm; thời gian app cộng `window.fromMs` để về thời gian nhãn. Bộ lập kế hoạch
+  từ chối license khác CC0 / CC BY / public domain (không SA/NC/ND).
+- **Chuẩn bị clip** (job `replay-clips`, `tools/device/prepare-clips.sh`): mỗi video nguồn tải **một lần** (video cả
+  buổi MM-Fit 1–2 GB chứa nhiều clip), giãn cách ≥ 30 s, kiểm tra sha256, cắt từng clip bằng ffmpeg, xoá nguồn ngay.
+  Clip cắt được thu về vừa khung 640×640 (cùng cỡ khung phân tích VGA của camera, mục MT-1), H.264 CRF 18, bỏ tiếng.
+  Cache `actions/cache` chứa **clip đã cắt**; khoá = băm của (cách cắt, sha256 nguồn, đoạn cắt) từng clip, nên chỉ tải
+  lại khi danh sách clip, nhãn `window` hay cách cắt đổi, hoặc cache hết hạn 7 ngày. Kiểm tra lại bằng
+  `clips.sha256` ở mỗi shard.
+- **Chia shard**: 118 lượt ≈ 50 phút video; emulator chạy 15–31 khung/s (R05) nên một lần chạy cả bộ mất 50–100 phút,
+  ba lần thì quá giới hạn một job. Lượt được chia cho 8 job emulator song song (`device-replay-shard`, ma trận
+  0–7) theo thuật toán "việc dài nhất trước, vào shard đang nhẹ nhất" (≈ 6 phút video mỗi shard mỗi lần). Bộ **đầy
+  đủ** chạy ở **mọi PR** (không dùng bộ con), vì luật 13 cần `device-replay` xanh trên commit cuối và QC cần số ML Kit
+  của đúng commit đó.
+- **Ba lần chạy**: ML Kit trên emulator không tất định (R05: lệch ±1 rep giữa các lần), nên mỗi shard phát lại cả bộ
+  của nó 3 lần (`replay-clips.json` `runs`), báo cáo lần n vào `run-<n>/`.
+- **Chấm** (job `device-replay`, gom báo cáo các shard): báo cáo của app (`repCountMs`, `faultEvents`, `heldMs`) được
+  đổi thành cùng kiểu dự đoán mà eval dùng và chấm bằng **cùng hàm `scoreClip`**, nên M1-6/M1-7 trên ML Kit và trên
+  MediaPipe so được trực tiếp. Mỗi lượt lấy **lần chạy trung vị** (theo số rep, rồi thời gian giữ) để tính bảng
+  "trung vị"; tính riêng từng lần chạy cho khoảng min–max. Bảng in cạnh hàng MediaPipe (cùng tập clip).
+- **Cổng của job** (luật 13): mọi lượt có đủ 3 báo cáo và lần nào cũng có khung thấy người, không crash/ANR. Độ chính
+  xác **không** làm đỏ job: nó là số đo, QC chấm theo AC M1-6/M1-7.
 
 ## Bằng chứng và nguyên nhân (R05, MT-1)
 

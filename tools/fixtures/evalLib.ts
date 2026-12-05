@@ -225,40 +225,64 @@ export function scoreFaults(
 }
 
 /** Runs one clip through the engine as `ev.exercise` and scores it. */
-export function evaluateClip(
-  clip: Clip,
-  ev: Evaluation,
-  def: ExerciseDef,
-  view: string | null = null
-): ClipResult {
+/**
+ * What a detector + engine run produced on one clip, in fixture time (ms).
+ * From the engine on MediaPipe landmarks (`predictWithEngine`) or from the
+ * app's replay report on the phone (ML Kit, tools/device).
+ */
+export type Prediction = {
+  /** When each rep was (or would have been) counted live (`countT`). */
+  repEnds: number[];
+  faults: Array<{ t: number; ruleId: string }>;
+  reps: number;
+  validReps: number;
+  heldMs: number;
+};
+
+export function predictWithEngine(clip: Clip, def: ExerciseDef): Prediction {
   const engine = new ExerciseEngine(def);
   const events: EngineEvent[] = [];
   for (const f of clip.frames) events.push(...engine.process(f));
   const summary = engine.summary();
-  // When each rep was (or would have been) counted live: the first rep of
-  // a set is only reported once the second confirms it (ADR-0004 §4).
-  const repEnds = events.flatMap((e) =>
-    e.type === 'REP_DONE' ? [e.rep.countT] : []
-  );
-  const faults = events.flatMap((e) =>
-    e.type === 'FORM_FAULT' ? [{ t: e.t, ruleId: e.ruleId }] : []
-  );
+  return {
+    // The first rep of a set is only reported once the second confirms it
+    // (ADR-0004 §4): score when it would have been counted live.
+    repEnds: events.flatMap((e) =>
+      e.type === 'REP_DONE' ? [e.rep.countT] : []
+    ),
+    faults: events.flatMap((e) =>
+      e.type === 'FORM_FAULT' ? [{ t: e.t, ruleId: e.ruleId }] : []
+    ),
+    reps: summary.reps.total,
+    validReps: summary.reps.valid,
+    heldMs: summary.hold?.heldMs ?? 0,
+  };
+}
+
+/** Scores a prediction against the labels of one evaluation of a clip. */
+export function scoreClip(
+  clip: Pick<Clip, 'id' | 'synthetic' | 'labels'>,
+  ev: Evaluation,
+  def: ExerciseDef,
+  view: string | null,
+  p: Prediction
+): ClipResult {
   const labelReps = def.mode === 'rep' ? (ev.reps ?? 0) : null;
   let matched = 0;
   let timingErrorsMs: number[] = [];
   if (labelReps !== null) {
     if (ev.repEndsMs) {
-      const m = matchReps(ev.repEndsMs, repEnds);
+      const m = matchReps(ev.repEndsMs, p.repEnds);
       matched = m.matched;
       timingErrorsMs = m.errorsMs;
     } else {
-      matched = Math.min(labelReps, repEnds.length);
+      matched = Math.min(labelReps, p.repEnds.length);
     }
   }
   const silent = silentRules(def);
   const f = scoreFaults(
     (ev.faults ?? []).filter((l) => !UNSCORED_FAULTS.has(l.ruleId)),
-    faults.filter(
+    p.faults.filter(
       (e) => !silent.has(e.ruleId) && !UNSCORED_FAULTS.has(e.ruleId)
     ),
     ev.faultsComplete ?? false
@@ -273,16 +297,25 @@ export function evaluateClip(
     synthetic: clip.synthetic,
     mode: def.mode,
     labelReps,
-    predReps: summary.reps.total,
-    predValidReps: summary.reps.valid,
+    predReps: p.reps,
+    predValidReps: p.validReps,
     matchedReps: matched,
-    falseReps: labelReps === null ? 0 : repEnds.length - matched,
+    falseReps: labelReps === null ? 0 : p.repEnds.length - matched,
     missedReps: labelReps === null ? 0 : labelReps - matched,
     timingErrorsMs,
     labelHoldMs: def.mode === 'hold' ? (ev.holdMs ?? 0) : null,
-    predHoldMs: def.mode === 'hold' ? (summary.hold?.heldMs ?? 0) : null,
+    predHoldMs: def.mode === 'hold' ? p.heldMs : null,
     ...f,
   };
+}
+
+export function evaluateClip(
+  clip: Clip,
+  ev: Evaluation,
+  def: ExerciseDef,
+  view: string | null = null
+): ClipResult {
+  return scoreClip(clip, ev, def, view, predictWithEngine(clip, def));
 }
 
 export type ExerciseRow = {

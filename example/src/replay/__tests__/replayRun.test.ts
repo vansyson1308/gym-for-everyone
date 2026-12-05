@@ -77,6 +77,10 @@ describe('replay runner', () => {
     expect(source.closed()).toBe(true);
     expect(report.reps.total).toBe(3);
     expect(report.repTimesMs).toHaveLength(3);
+    // countT: the first rep was counted before the second confirmed it.
+    expect(report.repCountMs).toHaveLength(3);
+    expect(report.repCountMs[0]!).toBeLessThan(report.repTimesMs[0]!);
+    expect(report.heldMs).toBe(0);
     expect(report.frames).toBe(report.framesWithPose);
     expect(report.video.rotation).toBe(90);
     expect(report.posture[0]).toMatchObject({ tMs: 0 });
@@ -86,6 +90,26 @@ describe('replay runner', () => {
     expect(report.perf.detectFps).toBeGreaterThan(0);
     expect(samples.length).toBeGreaterThan(0);
     expect(samples[0]).toMatchObject({ src: 'replay' });
+  });
+
+  it('reports every form fault onset with its time, spoken or not', async () => {
+    const report = await runReplayClip(
+      { id: 'clip-f', exercise: 'squat', file: 'f.mp4' },
+      '/lab/f.mp4',
+      findExercise('squat')!,
+      CUES,
+      fakeSource(squatFrames({ reps: 2, bottomTorso: 78 })),
+      { now: clock() }
+    );
+    const lean = report.faultEvents.filter(
+      (e) => e.ruleId === 'squat.torsoLean'
+    );
+    expect(lean.length).toBeGreaterThan(0);
+    // squat.torsoLean is silent since R06 (docs/FAULT_TAXONOMY.md).
+    expect(lean.every((e) => !e.announce)).toBe(true);
+    expect(
+      report.faults.find((f) => f.ruleId === 'squat.torsoLean')?.count
+    ).toBe(lean.length);
   });
 
   it('keeps frames without a person and closes the source on errors', async () => {

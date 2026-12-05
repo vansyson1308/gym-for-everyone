@@ -155,13 +155,73 @@ jobs:
           path: .cache/device-smoke
           retention-days: 30
 
-  # MT-3: labelled clips decoded on the device → same ML Kit path as the
-  # camera → same DemoSession. Compares the app's count (ML Kit landmarks)
-  # with the label and with the engine on the fixture's MediaPipe landmarks.
-  device-replay:
-    needs: build-android-x86
+  # MT-3 (R06: the app's main accuracy measure): every dev clip with a
+  # downloadable video, decoded on the device → same ML Kit path as the
+  # camera → same DemoSession, three runs per clip, scored like
+  # `yarn eval:fixtures` and printed next to the MediaPipe eval.
+  #
+  # 1. replay-clips: downloads each source once (30 s apart), cuts the clips
+  #    with ffmpeg and caches the cut clips by sha256 (cache key from the
+  #    plan); a cache hit downloads nothing.
+  replay-clips:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      key: ${{ steps.plan.outputs.key }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Plan clips
+        id: plan
+        run: |
+          mkdir -p .cache/replay
+          key=$(yarn tsx tools/device/replay.ts plan .cache/replay/plan.json | tail -n 1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Restore clips
+        id: clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+          lookup-only: true
+
+      - name: Download sources and cut clips (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work
+
+      - name: Save clips
+        if: steps.clips.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+
+      - name: Upload plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: replay-plan
+          path: .cache/replay/plan.json
+          retention-days: 7
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-clips .cache/replay-work
+
+  # 2. One emulator per shard (replay-clips.json `shards`); each replays its
+  #    clips `runs` times.
+  device-replay-shard:
+    needs: [build-android-x86, replay-clips]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -175,35 +235,25 @@ jobs:
           name: gfe-android-x86_64-test-apk
           path: .cache/apk
 
-      - name: Plan clips
-        id: plan
-        run: |
-          mkdir -p .cache/replay
-          key=$(yarn tsx tools/device/replay.ts plan .cache/replay/plan.json | tail -n 1)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Download plan
+        uses: actions/download-artifact@v4
+        with:
+          name: replay-plan
+          path: .cache/replay
 
-      # Clips are cached by their sha256 (cache key), so a run downloads them
-      # only when the clip list changes or the cache was evicted (7 days).
       - name: Restore clips
-        id: clips
         uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
-          path: .cache/replay-videos
-          key: ${{ steps.plan.outputs.key }}
+          path: .cache/replay-clips
+          key: ${{ needs.replay-clips.outputs.key }}
+          fail-on-cache-miss: true
 
-      - name: Download clips (cache miss only, 30 s apart)
-        if: steps.clips.outputs.cache-hit != 'true'
-        run: bash tools/device/fetch-clips.sh .cache/replay/plan.json .cache/replay-videos
-
-      - name: Save clips
-        if: steps.clips.outputs.cache-hit != 'true'
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: .cache/replay-videos
-          key: ${{ steps.plan.outputs.key }}
-
-      - name: Verify clips
-        run: bash tools/device/fetch-clips.sh .cache/replay/plan.json .cache/replay-videos
+      - name: Shard plan and verify clips
+        run: |
+          yarn tsx tools/device/replay.ts shard .cache/replay/plan.json ${{ matrix.shard }} .cache/replay/shard.json
+          echo "runs in shard: $(jq length .cache/replay/shard.json)"
+          bash tools/device/prepare-clips.sh --verify .cache/replay/shard.json .cache/replay-clips
+          echo "RUNS=$(jq .runs tools/device/replay-clips.json)" >> "$GITHUB_ENV"
 
       - name: Enable KVM
         run: |
@@ -243,13 +293,49 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           disable-animations: true
-          script: bash tools/device/replay.sh .cache/apk/app-release.apk .cache/replay/plan.json .cache/replay-videos .cache/device-replay 2400
+          script: bash tools/device/replay.sh .cache/apk/app-release.apk .cache/replay/shard.json .cache/replay-clips .cache/device-replay/shard-${{ matrix.shard }} ${{ env.RUNS }} 1500
+
+      - name: Upload shard reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-replay-shard-${{ matrix.shard }}-${{ github.sha }}
+          path: .cache/device-replay
+          retention-days: 7
+
+      # Videos never leave the runner as artifacts; delete them after the job.
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-clips
+
+  # 3. The gate (CLAUDE.md rule 13): every planned run reported with a person
+  #    seen; writes the M1-6/M1-7 tables (MediaPipe vs ML Kit median, min–max).
+  device-replay:
+    needs: [replay-clips, device-replay-shard]
+    if: always() && needs.replay-clips.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download plan
+        uses: actions/download-artifact@v4
+        with:
+          name: replay-plan
+          path: .cache/device-replay
+
+      - name: Download shard reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: device-replay-shard-*-${{ github.sha }}
+          path: .cache/device-replay
 
       - name: Write replay table
-        if: always()
         run: |
-          mkdir -p .cache/device-replay
-          cp .cache/replay/plan.json .cache/device-replay/plan.json
           code=0
           yarn tsx tools/device/replay.ts table .cache/device-replay "${{ github.sha }}" > .cache/device-replay/device-report.md || code=$?
           cat .cache/device-replay/device-report.md >> "$GITHUB_STEP_SUMMARY"
@@ -262,8 +348,3 @@ jobs:
           name: device-replay-${{ github.sha }}
           path: .cache/device-replay
           retention-days: 30
-
-      # Videos never leave the runner as artifacts; delete them after the job.
-      - name: Delete clips
-        if: always()
-        run: rm -rf .cache/replay-videos
