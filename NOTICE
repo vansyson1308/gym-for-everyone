@@ -23,5 +23,11 @@ Pose fixtures derived from the MM-Fit dataset (D. Strömbäck, S. Huang, V. Radu
 IMWUT 2020; doi:10.5281/zenodo.7672767) are used under CC BY 4.0: sets were
 trimmed and only joint coordinates were kept.
 
+Pose fixtures derived from the Multi-View Fitness Exercise Video Dataset
+(Good/Bad Form), Mendeley Data, doi:10.17632/kgbb3yn47p.2, by Duddela Sai
+Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P
+and Abhishek Mashetty, are used under CC BY 4.0: only joint coordinates were
+kept (detailed face points dropped); rep counts and form-fault labels are ours.
+
 Third-party dependencies, models and data sources, with their licenses, are
 listed in docs/ASSET_LICENSES.md.

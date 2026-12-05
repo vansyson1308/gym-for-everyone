@@ -1,0 +1,16 @@
+{
+  "id": "pushup-mendeley-s001-good-side",
+  "split": "dev",
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 12,
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "method": "By eye on the original video frames (temporary, deleted): a slit-scan contact sheet (one 5-px pixel column per frame through the hips for squats or the shoulders for push-ups, 60-120 px per second, 1 s ticks; the fixture was used only to place the column) to count the cycles, checked against frame strips of the person's region (every 0.25-0.5 s) at the clip start, the clip end and any unclear stretch. Counting rule: a rep is one full cycle of the definition's repSequence (up-down-up) that starts inside the clip; partial cycles cut by the clip start or end are not counted. Form judged on enlarged frames at the bottom of several reps, compared with the same person's clip of the other label. The dataset's clip-level good/bad label was the starting point; the fault id and interval are the builder's. Clip notes: Feet on a weight plate; straight shoulder-hip-ankle line, chest close to the floor at the bottom.",
+  "labeledBy": "builder (R03)",
+  "reviewed": false
+}

@@ -1,7 +1,9 @@
 """Download the pinned model and source videos into .cache/ and verify sha256.
 
-Usage: python tools/fixtures/download.py [video-id ...]   (no ids = all)
+Usage: python tools/fixtures/download.py [--spacing S] [video-id ...]   (no ids = all)
 A video without a sha256 in the manifest prints its hash so it can be recorded.
+Consecutive network downloads are spaced by --spacing seconds (default 30,
+CLAUDE.md rule 3: no bulk downloading).
 """
 from __future__ import annotations
 
@@ -27,24 +29,44 @@ def fetch(url: str, dest, attempts: int = 5) -> None:
     raise SystemExit(f"BLOCKED: could not download {url}")
 
 
-def ensure(url: str, dest, expected: str | None) -> None:
+_last_download = 0.0
+
+
+def ensure(url: str, dest, expected: str | None, spacing: float = 0.0) -> None:
+    global _last_download
     if not dest.exists():
-        print(f"download {url}")
+        wait = spacing - (time.monotonic() - _last_download)
+        if _last_download and wait > 0:
+            time.sleep(wait)
+        print(f"download {url}", flush=True)
         fetch(url, dest)
+        _last_download = time.monotonic()
     got = sha256_of(dest)
     if expected and got != expected:
         raise SystemExit(f"sha256 mismatch for {dest}: {got} != {expected}")
     print(f"ok {dest.relative_to(ROOT)} sha256={got}")
 
 
-def main(ids: list[str]) -> None:
+def main(argv: list[str]) -> None:
+    spacing = 30.0
+    if "--spacing" in argv:
+        i = argv.index("--spacing")
+        spacing = float(argv[i + 1])
+        argv = argv[:i] + argv[i + 2 :]
+    ids = argv
     manifest = load_manifest()
     model = manifest["model"]
     ensure(model["url"], ROOT / model["file"], model["sha256"])
-    entries = [find_video(manifest, i) for i in ids] if ids else manifest["videos"]
+    # Without ids, skip entries marked `excluded` (kept in the manifest only as a
+    # record of what was looked at and why it is not used).
+    entries = (
+        [find_video(manifest, i) for i in ids]
+        if ids
+        else [v for v in manifest["videos"] if not v.get("excluded")]
+    )
     VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
     for entry in entries:
-        ensure(entry["url"], video_path(entry), entry.get("sha256"))
+        ensure(entry["url"], video_path(entry), entry.get("sha256"), spacing)
 
 
 if __name__ == "__main__":
