@@ -94,37 +94,40 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
    * The one detection path for every frame source (docs/adr/0005-device-lab.md):
    * a YUV_420_888 [Image] goes to the same ML Kit PoseDetector. Camera frames
    * and decoded replay frames both arrive here. Camera frames use
-   * InputImage.fromMediaImage. A decoded frame whose rows are padded (row
-   * stride ≠ width, e.g. 810 px wide video) makes ML Kit fail with "Internal
-   * error", so replay passes `packNv21 = true` for those and the pixels are
-   * copied into a packed NV21 buffer (InputImage.fromByteArray).
+   * InputImage.fromMediaImage. Decoded frames of some videos (seen on the
+   * 810x1440 portrait squat clips) make ML Kit fail with "Internal error", so
+   * replay can hand the pixels over as packed NV21
+   * (InputImage.fromByteArray) or, as a last resort, as a bitmap; see
+   * [ReplayInput].
    */
   private fun detectImage(
     mediaImage: Image,
     rotation: Int,
     mirrored: Boolean,
     timeoutMs: Long,
-    packNv21: Boolean = false,
+    input: ReplayInput = ReplayInput.MEDIA_IMAGE,
   ): NativePose? {
     val poseDetector = synchronized(lock) { detector } ?: return null
+    lastError = null
     return try {
       val crop = mediaImage.cropRect
       // Packed size: the crop rounded down to even (4:2:0), as in toNv21.
       val packedW = crop.width() and 1.inv()
       val packedH = crop.height() and 1.inv()
-      val inputImage = if (packNv21) {
-        InputImage.fromByteArray(
+      val inputImage = when (input) {
+        ReplayInput.MEDIA_IMAGE -> InputImage.fromMediaImage(mediaImage, rotation)
+        ReplayInput.NV21 -> InputImage.fromByteArray(
           YuvPacking.toNv21(mediaImage),
           packedW,
           packedH,
           rotation,
           InputImage.IMAGE_FORMAT_NV21,
         )
-      } else {
-        InputImage.fromMediaImage(mediaImage, rotation)
+        ReplayInput.BITMAP -> InputImage.fromBitmap(YuvPacking.toBitmap(mediaImage), rotation)
       }
-      val srcW = if (packNv21) packedW else mediaImage.width
-      val srcH = if (packNv21) packedH else mediaImage.height
+      val packed = input != ReplayInput.MEDIA_IMAGE
+      val srcW = if (packed) packedW else mediaImage.width
+      val srcH = if (packed) packedH else mediaImage.height
       val rotated = rotation == 90 || rotation == 270
       val width = (if (rotated) srcH else srcW).toDouble()
       val height = (if (rotated) srcW else srcH).toDouble()
@@ -170,8 +173,14 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     } catch (e: Exception) {
       // Timeout or detector failure: skip this frame. Rate-limited so a slow
       // phone does not flood logcat.
+      lastError = e
       val now = SystemClock.elapsedRealtime()
       if (now - lastWarnMs > 5_000) {
+        if (!loggedCause) {
+          // The full chain once: ML Kit's "Internal error" hides the cause.
+          loggedCause = true
+          Log.w(TAG, "detectImage failed (input=$input)", e)
+        }
         lastWarnMs = now
         Log.w(TAG, "detectImage: ${e.javaClass.simpleName}: ${e.message} (busy skips: $skippedBusy)")
       }
@@ -180,6 +189,11 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   }
 
   private var skippedBusy = 0L
+  /** Error of the last detectImage call on this thread's frame, if any. */
+  @Volatile private var lastError: Exception? = null
+  @Volatile private var loggedCause = false
+  /** Replay: the input kind that works for the current clip. */
+  private var replayInput = ReplayInput.MEDIA_IMAGE
   @Volatile private var lastWarnMs = 0L
 
   // ---- Replay (test build only; docs/adr/0005-device-lab.md, MT-3) ----
@@ -196,6 +210,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         replay?.close()
         val decoder = ReplayDecoder(path)
         replay = decoder
+        replayInput = ReplayInput.MEDIA_IMAGE
+        loggedCause = false
         synchronized(lock) { source = FrameSourceKind.REPLAY }
         decoder.info
       }
@@ -208,13 +224,31 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         val decoder = replay ?: return@async null
         val decoded = decoder.next() ?: return@async null
         try {
-          val pose = detectImage(
-            decoded.image,
-            decoder.rotation,
-            false,
-            REPLAY_TIMEOUT_MS,
-            packNv21 = YuvPacking.isPadded(decoded.image),
-          )
+          val image = decoded.image
+          if (decoded.index == 0) {
+            val p = image.planes
+            Log.i(
+              TAG,
+              "replay frame layout: format=${image.format} ${image.width}x${image.height} " +
+                "crop=${image.cropRect} y=${p[0].rowStride}/${p[0].pixelStride} " +
+                "u=${p[1].rowStride}/${p[1].pixelStride} v=${p[2].rowStride}/${p[2].pixelStride} " +
+                "rotation=${decoder.rotation}",
+            )
+          }
+          if (decoded.index == 0 && YuvPacking.isPadded(image)) {
+            replayInput = ReplayInput.NV21
+          }
+          var pose = detectImage(image, decoder.rotation, false, REPLAY_TIMEOUT_MS, replayInput)
+          // ML Kit failed (not "no person"): step down to the next input kind
+          // for this frame and keep it for the rest of the clip. The kind in
+          // use is logged so the report can say which path ran.
+          while (lastError != null && replayInput != ReplayInput.BITMAP) {
+            val next = ReplayInput.values()[replayInput.ordinal + 1]
+            Log.w(TAG, "replay: input $replayInput failed, switching to $next", lastError)
+            replayInput = next
+            pose = detectImage(image, decoder.rotation, false, REPLAY_TIMEOUT_MS, replayInput)
+          }
+          if (decoded.index == 0) Log.i(TAG, "replay input: $replayInput")
           ReplayFrame(
             index = decoded.index.toDouble(),
             tMs = decoded.ptsUs / 1000.0,
@@ -287,3 +321,9 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     )
   }
 }
+
+/**
+ * How a decoded replay frame is handed to ML Kit, from closest to the camera
+ * path to most robust. Camera frames always use MEDIA_IMAGE.
+ */
+internal enum class ReplayInput { MEDIA_IMAGE, NV21, BITMAP }

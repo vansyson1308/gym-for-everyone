@@ -1,5 +1,6 @@
 package com.margelo.nitro.nitroposeexercises
 
+import android.graphics.Bitmap
 import android.graphics.ImageFormat
 import android.media.Image
 
@@ -45,5 +46,33 @@ internal object YuvPacking {
       }
     }
     return out
+  }
+
+  /**
+   * Last-resort replay input: packed NV21 converted to an ARGB bitmap
+   * (BT.601 limited range). Slow, but ML Kit's bitmap path accepts any size.
+   */
+  fun toBitmap(image: Image): Bitmap {
+    val crop = image.cropRect
+    val w = crop.width() and 1.inv()
+    val h = crop.height() and 1.inv()
+    val nv21 = toNv21(image)
+    val argb = IntArray(w * h)
+    val uvStart = w * h
+    for (row in 0 until h) {
+      val uvRow = uvStart + (row / 2) * w
+      for (col in 0 until w) {
+        val yy = (nv21[row * w + col].toInt() and 0xff) - 16
+        val uvi = uvRow + (col and 1.inv())
+        val vv = (nv21[uvi].toInt() and 0xff) - 128
+        val uu = (nv21[uvi + 1].toInt() and 0xff) - 128
+        val c = 1192 * maxOf(yy, 0)
+        val r = ((c + 1634 * vv) shr 10).coerceIn(0, 255)
+        val g = ((c - 833 * vv - 400 * uu) shr 10).coerceIn(0, 255)
+        val b = ((c + 2066 * uu) shr 10).coerceIn(0, 255)
+        argb[row * w + col] = (0xff shl 24) or (r shl 16) or (g shl 8) or b
+      }
+    }
+    return Bitmap.createBitmap(argb, w, h, Bitmap.Config.ARGB_8888)
   }
 }
