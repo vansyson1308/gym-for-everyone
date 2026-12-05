@@ -1,0 +1,144 @@
+# Device lab tier 4: Firebase Test Lab on real phones (docs/adr/0005-device-lab.md,
+# MT-5, docs/TESTING.md#test-lab). Runs by hand and nightly, never on every PR,
+# to stay inside the free Spark quota (5 physical-device runs a day).
+#
+# Needs two repository secrets: GCP_SA_KEY (service account JSON) and
+# GCP_PROJECT_ID. Without them every job is skipped and the round log says
+# BLOCKED.
+name: Test Lab
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: 'Space-separated gcloud --device specs, e.g. "model=a12,version=31 model=RMX3511,version=31". Empty = repo variable GFE_TESTLAB_DEVICES or auto-pick.'
+        required: false
+        default: ''
+  schedule:
+    # 19:23 UTC = 02:23 in Vietnam; off the top of the hour.
+    - cron: '23 19 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-lab
+  cancel-in-progress: false
+
+jobs:
+  secrets-check:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          if [ -n "$SA_KEY" ] && [ -n "$PROJECT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "BLOCKED: GCP_SA_KEY / GCP_PROJECT_ID secrets are not set (see docs/TESTING.md#test-lab)." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  test-lab:
+    needs: secrets-check
+    if: needs.secrets-check.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Install JDK
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Finalize Android SDK
+        run: |
+          /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
+
+      - name: Cache Gradle
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-arm64-test-${{ hashFiles('example/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      # Real phones are arm64; the test-build flag enables the game loop
+      # scenarios and replay mode.
+      - name: Build Android APK (release, arm64-v8a, test build)
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: |
+          cd example/android
+          ./gradlew assembleRelease --no-daemon --console=plain \
+            -PreactNativeArchitectures=arm64-v8a -PgfeTestBuild=true
+
+      - name: Plan clips
+        id: plan
+        run: |
+          mkdir -p .cache/replay
+          key=$(yarn tsx tools/device/replay.ts plan .cache/replay/plan.json | tail -n 1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          yarn tsx tools/device/replay.ts manifest .cache/replay/plan.json .cache/replay/manifest.json
+
+      - name: Restore clips
+        id: clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-videos
+          key: ${{ steps.plan.outputs.key }}
+
+      - name: Download clips (cache miss only, 30 s apart)
+        run: bash tools/device/fetch-clips.sh .cache/replay/plan.json .cache/replay-videos
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run smoke + replay on real phones
+        env:
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+          DEVICES: ${{ inputs.devices || vars.GFE_TESTLAB_DEVICES || '' }}
+        run: |
+          bash tools/device/test-lab.sh \
+            example/android/app/build/outputs/apk/release/app-release.apk \
+            .cache/replay/manifest.json .cache/replay-videos .cache/test-lab
+
+      - name: Replay table (per device)
+        if: always()
+        run: |
+          for d in .cache/test-lab/*/; do
+            [ -d "$d/device-lab" ] || continue
+            cp .cache/replay/plan.json "$d/device-lab/plan.json"
+            echo "### $(basename "$d")" >> "$GITHUB_STEP_SUMMARY"
+            yarn tsx tools/device/replay.ts table "$d/device-lab" "${{ github.sha }}" \
+              > "$d/device-report.md" || true
+            cat "$d/device-report.md" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload Test Lab results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-lab-${{ github.sha }}
+          path: .cache/test-lab
+          retention-days: 30
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-videos
