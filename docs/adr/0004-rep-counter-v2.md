@@ -127,10 +127,38 @@ không đủ. Đặc điểm phân biệt một hiệp tập là **tính nhịp*
 
 ### 6. Plank: nằm sấp không phải là giữ
 
-Tư thế giữ plank đòi thêm **hông nhấc khỏi sàn**: `clearance` của hông so với đường sàn (khuỷu/cổ tay → mũi chân) ≥
-một ngưỡng bằng bề dày khung chậu khi nằm. Khi nằm sấp chống khuỷu, thân dưới chạm sàn nên đường vai–hông–mắt cá vẫn
-có thể "đủ thẳng" theo luật cũ, nhưng hông nằm trên sàn. Trên fixture dev `plank-dvids-840093-a`: nằm sấp 0,07 lần
-đoạn chống, plank 0,16–0,21 lần.
+Tư thế giữ plank đòi thêm **thân dưới nhấc khỏi sàn**: `clearance` của **gối** so với đường sàn (khuỷu/cổ tay → mũi
+chân), chia cho độ dài đoạn đó, phải ≥ 0,055. Khi nằm sấp chống khuỷu, gối chạm sàn nên đường vai–hông–mắt cá vẫn có
+thể "đủ thẳng" theo luật cũ, nhưng gối nằm trên sàn (điểm khớp gối chỉ cao hơn sàn khoảng bề dày gối).
+
+*Sửa khi cài đặt (R04):* bản nháp dùng độ hở của **hông**. Cách đó làm mất cảnh báo nguy hiểm `plank.hipSagSevere`,
+vì võng hông sâu cũng làm hông hạ sát sàn, và khi đó luật bị tắt đúng lúc cần báo. Gối gần như không hạ khi võng hông,
+nên giữ được cảnh báo. Trên fixture dev `plank-dvids-840093-a`: độ hở của gối khi nằm sấp là −0,001…0,048, khi plank
+là 0,079…0,133. Ngưỡng 0,055 nằm giữa hai khoảng, cao hơn nhiễu của tư thế nằm. Các luật form của plank chạy ở pha
+`hold` và không dùng `inZone`: chưa vào plank thì không cảnh báo; đã vào plank rồi võng hông thì vẫn cảnh báo, vì bộ
+lọc pha giữ `hold` qua các khung võng ngắn.
+
+### 6b. Push-up: tín hiệu là độ cao vai, không phải góc khuỷu (sửa khi cài đặt, R04)
+
+Trên dev, góc khuỷu 2D bị co ngắn khi máy không vuông góc hoàn toàn với tay: clip push-up s016-good xuống sát sàn
+nhưng góc khuỷu đo được chỉ ~130°, và mọi rep bị chấm "thiếu biên độ". Lúc đứng dậy cuối hiệp, khuỷu gập ~20–30° nên
+sinh rep ảo (MM-Fit w16 s3, s4). Tín hiệu mới `shoulderLift` (kiểu `height`: vai cao hơn cổ tay bao nhiêu), tính theo
+thang `rest`, nghĩa là chia cho độ cao lúc tay duỗi của chính người đó:
+- `minAmplitude` 0,2: vai hạ ≥ 20% độ cao tay duỗi (khoảng 10–12 cm với cánh tay ~55 cm), lớn hơn nhiều so với nhiễu
+  landmark (1–2%).
+- ROM mục tiêu 0,5: ở đáy push-up đủ sâu (cánh tay trên nằm ngang, cẳng tay thẳng đứng), độ cao vai ≈ chiều dài cẳng
+  tay ≈ 45–50% chiều dài cả tay. Đạt ≥ 75% quãng đường đó (vai hạ còn ≤ 0,625) là `valid`.
+Không giữ góc khuỷu làm tín hiệu dự phòng, vì góc khuỷu cần cả cổ tay nên không đo được khi `shoulderLift` không đo
+được.
+
+### 6c. Ngưỡng luật squat (R04, chỉnh trên dev)
+
+- `squat.torsoLean`: thân đổ trước hơn cẳng chân **> 35°** ở vùng đáy. Lý do: người đùi dài phải đổ thân thêm
+  khoảng 15–20° để giữ trọng tâm trên bàn chân (khác biệt nhân trắc, không phải lỗi). Thêm vào đó, góc 2D lệch
+  khoảng 10–15° khi máy hơi chéo. 25° báo lỗi trên cả clip tốt.
+- `squat.heelsLifting`: gót cao hơn mốc lúc đứng **> 0,10 chiều dài thân** (≈ 5 cm). Trên clip squat tốt của dev,
+  nhiễu điểm gót/mũi chân của MediaPipe đã xuống tới −0,065…−0,085 (phân vị 5%), nên ngưỡng −0,05 của bản nháp nằm
+  trong nhiễu.
 
 ### 7. Tương thích
 

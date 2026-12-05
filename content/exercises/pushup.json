@@ -46,6 +46,14 @@
         "elbow",
         "wrist"
       ]
+    },
+    {
+      "id": "shoulderLift",
+      "kind": "height",
+      "points": [
+        "wrist",
+        "shoulder"
+      ]
     }
   ],
   "phases": [
@@ -78,12 +86,13 @@
     "signals": {
       "side": [
         {
-          "measure": "elbow",
+          "measure": "shoulderLift",
           "direction": "decrease",
-          "minAmplitude": 15,
+          "scale": "rest",
+          "minAmplitude": 0.2,
           "rom": {
-            "start": 170,
-            "target": 80,
+            "start": 1,
+            "target": 0.5,
             "minPct": 75
           }
         }

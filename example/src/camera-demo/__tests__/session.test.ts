@@ -35,7 +35,7 @@ describe('DemoSession', () => {
   it('shows the Vietnamese cue of a form fault, then clears it', () => {
     const s = new DemoSession(findExercise('squat')!, CUES, 'vi');
     // Counter v2 confirms a set with its second rep (ADR-0004): two reps.
-    const states = drive(s, squatFrames({ reps: 2, bottomTorso: 65 }));
+    const states = drive(s, squatFrames({ reps: 2, bottomTorso: 78 }));
     const shown = states.find((st) => st.message?.kind === 'cue');
     expect(shown?.message).toMatchObject({
       kind: 'cue',

@@ -94,7 +94,7 @@ describe('content exercises on synthetic motion', () => {
       partial: 3,
     });
 
-    const lean = run(def('squat'), squatFrames({ reps: 2, bottomTorso: 65 }));
+    const lean = run(def('squat'), squatFrames({ reps: 2, bottomTorso: 78 }));
     const faults = ofType(lean.events, 'FORM_FAULT');
     expect(faults.map((f) => f.ruleId)).toContain('squat.torsoLean');
     expect(faults[0]!.cueConcept).toBe('chest-up');
@@ -118,6 +118,24 @@ describe('content exercises on synthetic motion', () => {
     expect(ofType(events, 'POSTURE_OK')).toHaveLength(1);
     expect(engine.summary().reps).toMatchObject({ total: 4, valid: 4 });
     expect(ofType(events, 'FORM_FAULT')).toHaveLength(0);
+  });
+
+  it('pushup: counts by shoulder height, half-depth reps are partial', () => {
+    // Counter v2 (ADR-0004): the side signal is the shoulder height above
+    // the wrist relative to the arms-extended start.
+    const pushup = def('pushup');
+    expect(pushup.counter?.signals.side?.[0]?.measure).toBe('shoulderLift');
+    const shallow = renderSequence(
+      (t) => pushupBody(0.45 * repProfile(t, 4, 2000, 600, 1000)),
+      1000 + 4 * 2600 + 1500,
+      { mirrorFarSide: 0.5 },
+      { fps: 30, noise: 0.002, seed: 3 }
+    );
+    expect(run(pushup, shallow).engine.summary().reps).toMatchObject({
+      total: 4,
+      valid: 0,
+      partial: 4,
+    });
   });
 
   it('pushup: sagging hips raise hips-up', () => {
