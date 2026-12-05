@@ -281,6 +281,23 @@ describe('checkExerciseDef', () => {
     expect(errors).toMatch(/squat.off has no bound/);
   });
 
+  it('needs phases for an inZone rule', () => {
+    const def = squatDef({
+      formRules: [
+        {
+          id: 'squat.z',
+          type: 'angleRange',
+          angle: 'knee',
+          min: 10,
+          inZone: true,
+          severity: 'info',
+          cueConcept: 'x',
+        },
+      ],
+    });
+    expect(checkExerciseDef(def).join('\n')).toMatch(/inZone needs phases/);
+  });
+
   it('checks hold-specific fields', () => {
     const def = squatDef({ mode: 'hold', defaults: { sets: 1, restSec: 10 } });
     const errors = checkExerciseDef(def).join('\n');

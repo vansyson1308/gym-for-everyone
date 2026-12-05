@@ -21,7 +21,10 @@ export type RuleContext = {
   aspect: number;
   angles: AngleValues;
   angleDefs: ReadonlyMap<string, AngleDef>;
+  /** Last accepted (debounced) phase. */
   phase: string | null;
+  /** Phase whose conditions this frame's angles meet (null between zones). */
+  observedPhase?: string | null;
   view: CameraView | null;
   minVisibility: number;
 };
@@ -123,7 +126,8 @@ export class RuleEvaluator {
         rule.type === 'velocity'
           ? this.readVelocity(rule.id, rule.angle, rule.maxDegPerSec, ctx)
           : null;
-      if (rule.phases && (!ctx.phase || !rule.phases.includes(ctx.phase))) {
+      const phase = rule.inZone ? (ctx.observedPhase ?? null) : ctx.phase;
+      if (rule.phases && (!phase || !rule.phases.includes(phase))) {
         continue;
       }
       if (rule.view && ctx.view !== rule.view) continue;

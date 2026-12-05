@@ -234,6 +234,32 @@ describe('form rule types', () => {
       ev.evaluate(ctx(squatBody(90, 20), angles, { phase: 'down' })).size
     ).toBe(1);
   });
+
+  it('with inZone, needs the frame inside the phase zone', () => {
+    const angles: AngleDef[] = [
+      { id: 'knee', points: ['hip', 'knee', 'ankle'] },
+    ];
+    const rule: FormRule = {
+      ...base,
+      id: 'a.z',
+      type: 'angleRange',
+      angle: 'knee',
+      min: 100,
+      phases: ['down'],
+      inZone: true,
+    };
+    const ev = new RuleEvaluator([rule]);
+    const body = squatBody(90, 20);
+    // Last accepted phase is still "down" but the frame is between zones.
+    expect(
+      ev.evaluate(ctx(body, angles, { phase: 'down', observedPhase: null }))
+        .size
+    ).toBe(0);
+    expect(
+      ev.evaluate(ctx(body, angles, { phase: 'up', observedPhase: 'down' }))
+        .size
+    ).toBe(1);
+  });
 });
 
 describe('FaultTracker', () => {

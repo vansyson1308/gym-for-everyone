@@ -57,6 +57,12 @@ type RuleBase = {
   cueConcept: string;
   /** Only evaluated in these phases (default: always while in posture). */
   phases?: string[];
+  /**
+   * With `phases`: require the frame's angles to be inside the phase zone,
+   * not only the last accepted phase (which persists while moving between
+   * zones). For checks that only make sense at a held position.
+   */
+  inZone?: boolean;
   /** Only evaluated when the detected camera view matches. */
   view?: CameraView;
   /** Violation must last this long before it counts (default 200 ms). */

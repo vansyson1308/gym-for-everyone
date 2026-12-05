@@ -86,7 +86,11 @@
       "angle": "elbowSides",
       "maxDiffDeg": 25,
       "severity": "warn",
-      "cueConcept": "even-arms"
+      "cueConcept": "even-arms",
+      "phases": [
+        "up"
+      ],
+      "inZone": true
     }
   ],
   "tempo": {

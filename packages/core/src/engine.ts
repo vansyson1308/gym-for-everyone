@@ -567,6 +567,7 @@ export class ExerciseEngine {
       angles: this.angles,
       angleDefs: this.angleDefs,
       phase: this.debouncer.current,
+      observedPhase: observed,
       view: this.view,
       minVisibility: minVis,
     });

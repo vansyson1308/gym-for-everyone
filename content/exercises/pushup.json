@@ -54,7 +54,7 @@
       "when": [
         {
           "angle": "elbow",
-          "min": 150
+          "min": 140
         }
       ]
     },

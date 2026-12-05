@@ -72,6 +72,9 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
     r.phases?.forEach((p) => {
       if (!phaseIds.has(p)) err(`rule ${r.id} uses unknown phase "${p}"`);
     });
+    if (r.inZone && !r.phases?.length) {
+      err(`rule ${r.id}: inZone needs phases`);
+    }
     const where = `rule ${r.id}`;
     switch (r.type) {
       case 'angleRange':
