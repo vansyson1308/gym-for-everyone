@@ -35,7 +35,7 @@ Mục tiêu: logic bài tập chuyển sang TS core có test bằng dữ liệu 
 | M1-3 | 41 cấu hình upstream được chuyển sang JSON `ExerciseDef`; `yarn validate:content` kiểm tra JSON Schema |
 | M1-4 | `tools/fixtures`: script tải video theo manifest, trích landmark bằng MediaPipe Pose Landmarker, xuất JSON đã bỏ điểm mặt chi tiết; manifest có URL, license, sha256 |
 | M1-5 | (Sửa ở QC-R03) Fixture thật có nhãn cho **squat, push-up, lunge, sit-up, plank**, mỗi bài ≥ 2 clip từ ≥ 2 người; ≥ 4 clip âm tính thật; có holdout niêm phong khác người với dev. Các bài còn lại của catalog chuyển sang M2-9 |
-| M1-6 | Độ chính xác đếm rep (tổng rep, gồm cả rep thiếu biên độ) trên **holdout niêm phong** (nhánh `data/holdout-v2`, đo một lần): ≥ 90% clip đếm đúng tuyệt đối; tổng sai số tuyệt đối ≤ 5% tổng rep; 0 rep ảo trên clip âm tính. Hold: sai số thời gian giữ ≤ 1,5 s |
+| M1-6 | Độ chính xác đếm rep (tổng rep, gồm cả rep thiếu biên độ) trên **holdout niêm phong** (nhánh `data/holdout-v2`, đo một lần): ≥ 90% clip đếm đúng tuyệt đối; tổng sai số tuyệt đối ≤ 5% tổng rep; 0 rep ảo trên clip âm tính. Hold: sai số thời gian giữ ≤ 1,5 s. Ngưỡng chỉ tính trên clip quay đúng góc `camera.view` của bài, cộng squat chính diện (ADR-0004); clip lệch góc hướng dẫn được báo cáo riêng, không tính vào ngưỡng (PM, chốt trước khi đo) |
 | M1-7 | Lỗi form có nhãn trên các bài có nguồn clip lỗi thật (hiện: squat, push-up; plank và lunge chuyển M2-9 khi có dữ liệu): precision ≥ 0,8; recall ≥ 0,7 trên holdout niêm phong |
 | M1-8 | Test coverage `packages/core` ≥ 80%; benchmark xử lý 1 frame < 2 ms trên Node |
 | M1-9 📱 | Trên máy thật: squat và push-up đếm đúng ≥ 9/10 rep khi đặt máy theo hướng dẫn |
