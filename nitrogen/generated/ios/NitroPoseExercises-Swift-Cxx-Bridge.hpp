@@ -8,32 +8,14 @@
 #pragma once
 
 // Forward declarations of C++ defined types
-// Forward declaration of `AngleDefinition` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct AngleDefinition; }
-// Forward declaration of `AngleSnapshot` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct AngleSnapshot; }
-// Forward declaration of `ExercisePhase` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class ExercisePhase; }
-// Forward declaration of `FormFeedback` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct FormFeedback; }
-// Forward declaration of `FormRule` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct FormRule; }
-// Forward declaration of `FormSeverity` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class FormSeverity; }
-// Forward declaration of `HoldProgress` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct HoldProgress; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
 // Forward declaration of `HybridNitroPoseExercisesSpec` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { class HybridNitroPoseExercisesSpec; }
-// Forward declaration of `Landmark` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct Landmark; }
-// Forward declaration of `PhaseThreshold` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct PhaseThreshold; }
-// Forward declaration of `RepData` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct RepData; }
-// Forward declaration of `SessionResult` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct SessionResult; }
+// Forward declaration of `NativeLandmark` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
+// Forward declaration of `NativePose` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct NativePose; }
 
 // Forward declarations of Swift defined types
 // Forward declaration of `HybridFrameSpec_cxx` to properly resolve imports.
@@ -42,18 +24,9 @@ namespace VisionCamera { class HybridFrameSpec_cxx; }
 namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 
 // Include C++ defined types
-#include "AngleDefinition.hpp"
-#include "AngleSnapshot.hpp"
-#include "ExercisePhase.hpp"
-#include "FormFeedback.hpp"
-#include "FormRule.hpp"
-#include "FormSeverity.hpp"
-#include "HoldProgress.hpp"
 #include "HybridNitroPoseExercisesSpec.hpp"
-#include "Landmark.hpp"
-#include "PhaseThreshold.hpp"
-#include "RepData.hpp"
-#include "SessionResult.hpp"
+#include "NativeLandmark.hpp"
+#include "NativePose.hpp"
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/PromiseHolder.hpp>
 #include <NitroModules/Result.hpp>
@@ -62,7 +35,6 @@ namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 #include <functional>
 #include <memory>
 #include <optional>
-#include <string>
 #include <vector>
 
 /**
@@ -127,48 +99,30 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
     return Func_void_std__exception_ptr_Wrapper(std::move(value));
   }
   
-  // pragma MARK: std::vector<AngleDefinition>
+  // pragma MARK: std::vector<NativeLandmark>
   /**
-   * Specialized version of `std::vector<AngleDefinition>`.
+   * Specialized version of `std::vector<NativeLandmark>`.
    */
-  using std__vector_AngleDefinition_ = std::vector<AngleDefinition>;
-  inline std::vector<AngleDefinition> create_std__vector_AngleDefinition_(size_t size) noexcept {
-    std::vector<AngleDefinition> vector;
+  using std__vector_NativeLandmark_ = std::vector<NativeLandmark>;
+  inline std::vector<NativeLandmark> create_std__vector_NativeLandmark_(size_t size) noexcept {
+    std::vector<NativeLandmark> vector;
     vector.reserve(size);
     return vector;
   }
   
-  // pragma MARK: std::vector<PhaseThreshold>
+  // pragma MARK: std::optional<NativePose>
   /**
-   * Specialized version of `std::vector<PhaseThreshold>`.
+   * Specialized version of `std::optional<NativePose>`.
    */
-  using std__vector_PhaseThreshold_ = std::vector<PhaseThreshold>;
-  inline std::vector<PhaseThreshold> create_std__vector_PhaseThreshold_(size_t size) noexcept {
-    std::vector<PhaseThreshold> vector;
-    vector.reserve(size);
-    return vector;
+  using std__optional_NativePose_ = std::optional<NativePose>;
+  inline std::optional<NativePose> create_std__optional_NativePose_(const NativePose& value) noexcept {
+    return std::optional<NativePose>(value);
   }
-  
-  // pragma MARK: std::vector<ExercisePhase>
-  /**
-   * Specialized version of `std::vector<ExercisePhase>`.
-   */
-  using std__vector_ExercisePhase_ = std::vector<ExercisePhase>;
-  inline std::vector<ExercisePhase> create_std__vector_ExercisePhase_(size_t size) noexcept {
-    std::vector<ExercisePhase> vector;
-    vector.reserve(size);
-    return vector;
+  inline bool has_value_std__optional_NativePose_(const std::optional<NativePose>& optional) noexcept {
+    return optional.has_value();
   }
-  
-  // pragma MARK: std::vector<FormRule>
-  /**
-   * Specialized version of `std::vector<FormRule>`.
-   */
-  using std__vector_FormRule_ = std::vector<FormRule>;
-  inline std::vector<FormRule> create_std__vector_FormRule_(size_t size) noexcept {
-    std::vector<FormRule> vector;
-    vector.reserve(size);
-    return vector;
+  inline NativePose get_std__optional_NativePose_(const std::optional<NativePose>& optional) noexcept {
+    return optional.value();
   }
   
   // pragma MARK: std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>
@@ -182,239 +136,6 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
   // pragma MARK: std::weak_ptr<margelo::nitro::camera::HybridFrameSpec>
   using std__weak_ptr_margelo__nitro__camera__HybridFrameSpec_ = std::weak_ptr<margelo::nitro::camera::HybridFrameSpec>;
   inline std__weak_ptr_margelo__nitro__camera__HybridFrameSpec_ weakify_std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& strong) noexcept { return strong; }
-  
-  // pragma MARK: std::vector<AngleSnapshot>
-  /**
-   * Specialized version of `std::vector<AngleSnapshot>`.
-   */
-  using std__vector_AngleSnapshot_ = std::vector<AngleSnapshot>;
-  inline std::vector<AngleSnapshot> create_std__vector_AngleSnapshot_(size_t size) noexcept {
-    std::vector<AngleSnapshot> vector;
-    vector.reserve(size);
-    return vector;
-  }
-  
-  // pragma MARK: std::function<void(const RepData& /* data */)>
-  /**
-   * Specialized version of `std::function<void(const RepData&)>`.
-   */
-  using Func_void_RepData = std::function<void(const RepData& /* data */)>;
-  /**
-   * Wrapper class for a `std::function<void(const RepData& / * data * /)>`, this can be used from Swift.
-   */
-  class Func_void_RepData_Wrapper final {
-  public:
-    explicit Func_void_RepData_Wrapper(std::function<void(const RepData& /* data */)>&& func): _function(std::make_unique<std::function<void(const RepData& /* data */)>>(std::move(func))) {}
-    inline void call(RepData data) const noexcept {
-      _function->operator()(data);
-    }
-  private:
-    std::unique_ptr<std::function<void(const RepData& /* data */)>> _function;
-  } SWIFT_NONCOPYABLE;
-  Func_void_RepData create_Func_void_RepData(void* NON_NULL swiftClosureWrapper) noexcept;
-  inline Func_void_RepData_Wrapper wrap_Func_void_RepData(Func_void_RepData value) noexcept {
-    return Func_void_RepData_Wrapper(std::move(value));
-  }
-  
-  // pragma MARK: std::optional<std::function<void(const RepData& /* data */)>>
-  /**
-   * Specialized version of `std::optional<std::function<void(const RepData& / * data * /)>>`.
-   */
-  using std__optional_std__function_void_const_RepData_____data______ = std::optional<std::function<void(const RepData& /* data */)>>;
-  inline std::optional<std::function<void(const RepData& /* data */)>> create_std__optional_std__function_void_const_RepData_____data______(const std::function<void(const RepData& /* data */)>& value) noexcept {
-    return std::optional<std::function<void(const RepData& /* data */)>>(value);
-  }
-  inline bool has_value_std__optional_std__function_void_const_RepData_____data______(const std::optional<std::function<void(const RepData& /* data */)>>& optional) noexcept {
-    return optional.has_value();
-  }
-  inline std::function<void(const RepData& /* data */)> get_std__optional_std__function_void_const_RepData_____data______(const std::optional<std::function<void(const RepData& /* data */)>>& optional) noexcept {
-    return optional.value();
-  }
-  
-  // pragma MARK: std::function<void(ExercisePhase /* phase */)>
-  /**
-   * Specialized version of `std::function<void(ExercisePhase)>`.
-   */
-  using Func_void_ExercisePhase = std::function<void(ExercisePhase /* phase */)>;
-  /**
-   * Wrapper class for a `std::function<void(ExercisePhase / * phase * /)>`, this can be used from Swift.
-   */
-  class Func_void_ExercisePhase_Wrapper final {
-  public:
-    explicit Func_void_ExercisePhase_Wrapper(std::function<void(ExercisePhase /* phase */)>&& func): _function(std::make_unique<std::function<void(ExercisePhase /* phase */)>>(std::move(func))) {}
-    inline void call(int phase) const noexcept {
-      _function->operator()(static_cast<ExercisePhase>(phase));
-    }
-  private:
-    std::unique_ptr<std::function<void(ExercisePhase /* phase */)>> _function;
-  } SWIFT_NONCOPYABLE;
-  Func_void_ExercisePhase create_Func_void_ExercisePhase(void* NON_NULL swiftClosureWrapper) noexcept;
-  inline Func_void_ExercisePhase_Wrapper wrap_Func_void_ExercisePhase(Func_void_ExercisePhase value) noexcept {
-    return Func_void_ExercisePhase_Wrapper(std::move(value));
-  }
-  
-  // pragma MARK: std::optional<std::function<void(ExercisePhase /* phase */)>>
-  /**
-   * Specialized version of `std::optional<std::function<void(ExercisePhase / * phase * /)>>`.
-   */
-  using std__optional_std__function_void_ExercisePhase____phase______ = std::optional<std::function<void(ExercisePhase /* phase */)>>;
-  inline std::optional<std::function<void(ExercisePhase /* phase */)>> create_std__optional_std__function_void_ExercisePhase____phase______(const std::function<void(ExercisePhase /* phase */)>& value) noexcept {
-    return std::optional<std::function<void(ExercisePhase /* phase */)>>(value);
-  }
-  inline bool has_value_std__optional_std__function_void_ExercisePhase____phase______(const std::optional<std::function<void(ExercisePhase /* phase */)>>& optional) noexcept {
-    return optional.has_value();
-  }
-  inline std::function<void(ExercisePhase /* phase */)> get_std__optional_std__function_void_ExercisePhase____phase______(const std::optional<std::function<void(ExercisePhase /* phase */)>>& optional) noexcept {
-    return optional.value();
-  }
-  
-  // pragma MARK: std::function<void(const FormFeedback& /* feedback */)>
-  /**
-   * Specialized version of `std::function<void(const FormFeedback&)>`.
-   */
-  using Func_void_FormFeedback = std::function<void(const FormFeedback& /* feedback */)>;
-  /**
-   * Wrapper class for a `std::function<void(const FormFeedback& / * feedback * /)>`, this can be used from Swift.
-   */
-  class Func_void_FormFeedback_Wrapper final {
-  public:
-    explicit Func_void_FormFeedback_Wrapper(std::function<void(const FormFeedback& /* feedback */)>&& func): _function(std::make_unique<std::function<void(const FormFeedback& /* feedback */)>>(std::move(func))) {}
-    inline void call(FormFeedback feedback) const noexcept {
-      _function->operator()(feedback);
-    }
-  private:
-    std::unique_ptr<std::function<void(const FormFeedback& /* feedback */)>> _function;
-  } SWIFT_NONCOPYABLE;
-  Func_void_FormFeedback create_Func_void_FormFeedback(void* NON_NULL swiftClosureWrapper) noexcept;
-  inline Func_void_FormFeedback_Wrapper wrap_Func_void_FormFeedback(Func_void_FormFeedback value) noexcept {
-    return Func_void_FormFeedback_Wrapper(std::move(value));
-  }
-  
-  // pragma MARK: std::optional<std::function<void(const FormFeedback& /* feedback */)>>
-  /**
-   * Specialized version of `std::optional<std::function<void(const FormFeedback& / * feedback * /)>>`.
-   */
-  using std__optional_std__function_void_const_FormFeedback_____feedback______ = std::optional<std::function<void(const FormFeedback& /* feedback */)>>;
-  inline std::optional<std::function<void(const FormFeedback& /* feedback */)>> create_std__optional_std__function_void_const_FormFeedback_____feedback______(const std::function<void(const FormFeedback& /* feedback */)>& value) noexcept {
-    return std::optional<std::function<void(const FormFeedback& /* feedback */)>>(value);
-  }
-  inline bool has_value_std__optional_std__function_void_const_FormFeedback_____feedback______(const std::optional<std::function<void(const FormFeedback& /* feedback */)>>& optional) noexcept {
-    return optional.has_value();
-  }
-  inline std::function<void(const FormFeedback& /* feedback */)> get_std__optional_std__function_void_const_FormFeedback_____feedback______(const std::optional<std::function<void(const FormFeedback& /* feedback */)>>& optional) noexcept {
-    return optional.value();
-  }
-  
-  // pragma MARK: std::function<void(const HoldProgress& /* progress */)>
-  /**
-   * Specialized version of `std::function<void(const HoldProgress&)>`.
-   */
-  using Func_void_HoldProgress = std::function<void(const HoldProgress& /* progress */)>;
-  /**
-   * Wrapper class for a `std::function<void(const HoldProgress& / * progress * /)>`, this can be used from Swift.
-   */
-  class Func_void_HoldProgress_Wrapper final {
-  public:
-    explicit Func_void_HoldProgress_Wrapper(std::function<void(const HoldProgress& /* progress */)>&& func): _function(std::make_unique<std::function<void(const HoldProgress& /* progress */)>>(std::move(func))) {}
-    inline void call(HoldProgress progress) const noexcept {
-      _function->operator()(progress);
-    }
-  private:
-    std::unique_ptr<std::function<void(const HoldProgress& /* progress */)>> _function;
-  } SWIFT_NONCOPYABLE;
-  Func_void_HoldProgress create_Func_void_HoldProgress(void* NON_NULL swiftClosureWrapper) noexcept;
-  inline Func_void_HoldProgress_Wrapper wrap_Func_void_HoldProgress(Func_void_HoldProgress value) noexcept {
-    return Func_void_HoldProgress_Wrapper(std::move(value));
-  }
-  
-  // pragma MARK: std::optional<std::function<void(const HoldProgress& /* progress */)>>
-  /**
-   * Specialized version of `std::optional<std::function<void(const HoldProgress& / * progress * /)>>`.
-   */
-  using std__optional_std__function_void_const_HoldProgress_____progress______ = std::optional<std::function<void(const HoldProgress& /* progress */)>>;
-  inline std::optional<std::function<void(const HoldProgress& /* progress */)>> create_std__optional_std__function_void_const_HoldProgress_____progress______(const std::function<void(const HoldProgress& /* progress */)>& value) noexcept {
-    return std::optional<std::function<void(const HoldProgress& /* progress */)>>(value);
-  }
-  inline bool has_value_std__optional_std__function_void_const_HoldProgress_____progress______(const std::optional<std::function<void(const HoldProgress& /* progress */)>>& optional) noexcept {
-    return optional.has_value();
-  }
-  inline std::function<void(const HoldProgress& /* progress */)> get_std__optional_std__function_void_const_HoldProgress_____progress______(const std::optional<std::function<void(const HoldProgress& /* progress */)>>& optional) noexcept {
-    return optional.value();
-  }
-  
-  // pragma MARK: std::optional<std::function<void()>>
-  /**
-   * Specialized version of `std::optional<std::function<void()>>`.
-   */
-  using std__optional_std__function_void____ = std::optional<std::function<void()>>;
-  inline std::optional<std::function<void()>> create_std__optional_std__function_void____(const std::function<void()>& value) noexcept {
-    return std::optional<std::function<void()>>(value);
-  }
-  inline bool has_value_std__optional_std__function_void____(const std::optional<std::function<void()>>& optional) noexcept {
-    return optional.has_value();
-  }
-  inline std::function<void()> get_std__optional_std__function_void____(const std::optional<std::function<void()>>& optional) noexcept {
-    return optional.value();
-  }
-  
-  // pragma MARK: std::vector<FormFeedback>
-  /**
-   * Specialized version of `std::vector<FormFeedback>`.
-   */
-  using std__vector_FormFeedback_ = std::vector<FormFeedback>;
-  inline std::vector<FormFeedback> create_std__vector_FormFeedback_(size_t size) noexcept {
-    std::vector<FormFeedback> vector;
-    vector.reserve(size);
-    return vector;
-  }
-  
-  // pragma MARK: std::function<void(const SessionResult& /* result */)>
-  /**
-   * Specialized version of `std::function<void(const SessionResult&)>`.
-   */
-  using Func_void_SessionResult = std::function<void(const SessionResult& /* result */)>;
-  /**
-   * Wrapper class for a `std::function<void(const SessionResult& / * result * /)>`, this can be used from Swift.
-   */
-  class Func_void_SessionResult_Wrapper final {
-  public:
-    explicit Func_void_SessionResult_Wrapper(std::function<void(const SessionResult& /* result */)>&& func): _function(std::make_unique<std::function<void(const SessionResult& /* result */)>>(std::move(func))) {}
-    inline void call(SessionResult result) const noexcept {
-      _function->operator()(result);
-    }
-  private:
-    std::unique_ptr<std::function<void(const SessionResult& /* result */)>> _function;
-  } SWIFT_NONCOPYABLE;
-  Func_void_SessionResult create_Func_void_SessionResult(void* NON_NULL swiftClosureWrapper) noexcept;
-  inline Func_void_SessionResult_Wrapper wrap_Func_void_SessionResult(Func_void_SessionResult value) noexcept {
-    return Func_void_SessionResult_Wrapper(std::move(value));
-  }
-  
-  // pragma MARK: std::optional<std::function<void(const SessionResult& /* result */)>>
-  /**
-   * Specialized version of `std::optional<std::function<void(const SessionResult& / * result * /)>>`.
-   */
-  using std__optional_std__function_void_const_SessionResult_____result______ = std::optional<std::function<void(const SessionResult& /* result */)>>;
-  inline std::optional<std::function<void(const SessionResult& /* result */)>> create_std__optional_std__function_void_const_SessionResult_____result______(const std::function<void(const SessionResult& /* result */)>& value) noexcept {
-    return std::optional<std::function<void(const SessionResult& /* result */)>>(value);
-  }
-  inline bool has_value_std__optional_std__function_void_const_SessionResult_____result______(const std::optional<std::function<void(const SessionResult& /* result */)>>& optional) noexcept {
-    return optional.has_value();
-  }
-  inline std::function<void(const SessionResult& /* result */)> get_std__optional_std__function_void_const_SessionResult_____result______(const std::optional<std::function<void(const SessionResult& /* result */)>>& optional) noexcept {
-    return optional.value();
-  }
-  
-  // pragma MARK: std::vector<Landmark>
-  /**
-   * Specialized version of `std::vector<Landmark>`.
-   */
-  using std__vector_Landmark_ = std::vector<Landmark>;
-  inline std::vector<Landmark> create_std__vector_Landmark_(size_t size) noexcept {
-    std::vector<Landmark> vector;
-    vector.reserve(size);
-    return vector;
-  }
   
   // pragma MARK: std::shared_ptr<HybridNitroPoseExercisesSpec>
   /**
@@ -453,6 +174,15 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
   }
   inline Result_bool_ create_Result_bool_(const std::exception_ptr& error) noexcept {
     return Result<bool>::withError(error);
+  }
+  
+  // pragma MARK: Result<std::optional<NativePose>>
+  using Result_std__optional_NativePose__ = Result<std::optional<NativePose>>;
+  inline Result_std__optional_NativePose__ create_Result_std__optional_NativePose__(const std::optional<NativePose>& value) noexcept {
+    return Result<std::optional<NativePose>>::withValue(value);
+  }
+  inline Result_std__optional_NativePose__ create_Result_std__optional_NativePose__(const std::exception_ptr& error) noexcept {
+    return Result<std::optional<NativePose>>::withError(error);
   }
 
 } // namespace margelo::nitro::nitroposeexercises::bridge::swift

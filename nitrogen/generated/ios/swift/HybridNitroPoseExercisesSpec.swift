@@ -11,31 +11,14 @@ import VisionCamera
 /// See ``HybridNitroPoseExercisesSpec``
 public protocol HybridNitroPoseExercisesSpec_protocol: HybridObject {
   // Properties
-  var status: SessionStatus { get }
-  var onRepComplete: ((_ data: RepData) -> Void)? { get set }
-  var onPhaseChange: ((_ phase: ExercisePhase) -> Void)? { get set }
-  var onFormFeedback: ((_ feedback: FormFeedback) -> Void)? { get set }
-  var onHoldProgress: ((_ progress: HoldProgress) -> Void)? { get set }
-  var onPoseLost: (() -> Void)? { get set }
-  var onPoseRegained: (() -> Void)? { get set }
-  var onSessionComplete: ((_ result: SessionResult) -> Void)? { get set }
-  var onPostureLost: (() -> Void)? { get set }
-  var onPostureRegained: (() -> Void)? { get set }
-  var currentPhase: ExercisePhase { get }
-  var repCount: Double { get }
-  var landmarks: [Landmark] { get }
+  var model: PoseModel { get }
 
   // Methods
-  func initialize(modelPath: String) throws -> Promise<Void>
+  func initialize(model: PoseModel) throws -> Promise<Void>
   func release() throws -> Void
-  func loadExercise(config: ExerciseConfig) throws -> Void
-  func processFrameIOS(frame: (any HybridFrameSpec)) throws -> Void
-  func processFrameAndroid(frame: (any HybridFrameSpec)) throws -> Void
-  func startSession(targetReps: Double, countdownSeconds: Double) throws -> Void
-  func pauseSession() throws -> Void
-  func resumeSession() throws -> Void
-  func stopSession() throws -> Void
   func isReady() throws -> Bool
+  func detectPoseAndroid(frame: (any HybridFrameSpec)) throws -> NativePose?
+  func detectPoseIOS(frame: (any HybridFrameSpec)) throws -> NativePose?
 }
 
 public extension HybridNitroPoseExercisesSpec_protocol {

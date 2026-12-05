@@ -6,6 +6,9 @@ export {
   type LandmarkName,
   type PoseFrame,
   type PoseSource,
+  type DetectorLandmark,
+  type DetectorPose,
+  poseFrameFromDetector,
 } from './pose';
 export { validatePoseFrame, isPoseFrame } from './validate';
 export {

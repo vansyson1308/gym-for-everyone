@@ -2241,7 +2241,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@gfe/core@workspace:packages/core":
+"@gfe/core@workspace:*, @gfe/core@workspace:packages/core":
   version: 0.0.0-use.local
   resolution: "@gfe/core@workspace:packages/core"
   languageName: unknown
@@ -6946,6 +6946,7 @@ __metadata:
     "@babel/core": "npm:^7.25.2"
     "@babel/preset-env": "npm:^7.25.3"
     "@babel/runtime": "npm:^7.25.0"
+    "@gfe/core": "workspace:*"
     "@react-native-community/cli": "npm:20.1.0"
     "@react-native-community/cli-platform-android": "npm:20.1.0"
     "@react-native-community/cli-platform-ios": "npm:20.1.0"

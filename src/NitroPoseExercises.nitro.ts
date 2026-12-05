@@ -1,185 +1,63 @@
-import { type HybridObject, NitroModules } from 'react-native-nitro-modules';
+import { type HybridObject } from 'react-native-nitro-modules';
 
 import { type Frame } from 'react-native-vision-camera';
 
-// ─── Enums & Types ───────────────────────────────────────────
+/**
+ * Native side of Gym for Everyone: pose detection only (docs/SPEC.md §5,
+ * docs/adr/0003-ts-core-on-js-thread.md). Rep counting and form rules live in
+ * the TypeScript core (packages/core); native returns landmarks in MediaPipe
+ * order and nothing else. Camera frames never leave the device.
+ */
 
-type ExerciseType = 'rep' | 'hold' | 'flow';
-
-type ExercisePhase = 'up' | 'down' | 'hold' | 'transition' | 'unknown';
-
-type FormSeverity = 'info' | 'warning' | 'error';
-
-type SessionStatus = 'idle' | 'countdown' | 'active' | 'paused' | 'completed';
-
-type CameraAngleType = 'side' | 'front';
-
-type PostureFamily =
-  | 'horizontalProne'
-  | 'standingUpright'
-  | 'seated'
-  | 'inverted'
-  | 'sidePlank'
-  | 'supine'
-  | 'none';
-
-// ─── Landmark ────────────────────────────────────────────────
-
-interface Landmark {
+/** One landmark in MediaPipe order, normalized to the upright image. */
+interface NativeLandmark {
+  /** 0..1 across the upright image; may be slightly outside when off-frame. */
   x: number;
   y: number;
+  /** Relative depth (ML Kit); 0 when the detector has none. */
   z: number;
-  visibility: number;
+  /** Visibility / confidence 0..1; 0 = joint not detected. */
+  v: number;
 }
 
-// ─── Exercise Config (passed from JS) ────────────────────────
-
-interface AngleDefinition {
-  name: string;
-  landmarkA: number; // landmark index (0-32)
-  landmarkB: number; // vertex of the angle
-  landmarkC: number;
+/** Result of one detection; the JS caller adds `t` and `src` (PoseFrame). */
+interface NativePose {
+  /** Always 33 entries (MediaPipe Pose order). */
+  landmarks: NativeLandmark[];
+  /** Upright image size in pixels (after rotation). */
+  width: number;
+  height: number;
+  /** True when the preview shown to the user is mirrored (front camera). */
+  mirrored: boolean;
+  /** Time spent inside the detector, in milliseconds. */
+  inferenceMs: number;
 }
 
-interface PhaseThreshold {
-  phase: ExercisePhase;
-  angleName: string;
-  minAngle: number;
-  maxAngle: number;
-}
-
-interface FormRule {
-  name: string;
-  message: string;
-  severity: FormSeverity;
-  angleName: string;
-  minAngle: number;
-  maxAngle: number;
-}
-
-interface ExerciseConfig {
-  name: string;
-  type: ExerciseType;
-  angles: AngleDefinition[];
-  phases: PhaseThreshold[];
-  repSequence: ExercisePhase[]; // e.g. ['up', 'down', 'up'] for a push-up rep
-  formRules: FormRule[];
-  holdDurationMs: number; // for hold-based exercises
-  postureFamily: PostureFamily; // ← new
-  visibilityThreshold: number; // ← new, 0.0–1.0; suggested 0.3
-  cameraAngle: CameraAngleType; // 'side' | 'front';
-}
-
-// ─── Callback Payloads ───────────────────────────────────────
-
-interface RepData {
-  repNumber: number;
-  durationMs: number;
-  formScore: number; // 0-100
-  angles: AngleSnapshot[];
-}
-
-interface AngleSnapshot {
-  name: string;
-  value: number;
-}
-
-interface FormFeedback {
-  ruleName: string;
-  message: string;
-  severity: FormSeverity;
-}
-
-interface HoldProgress {
-  elapsedMs: number;
-  targetMs: number;
-  stability: number; // 0-100, how steady they are
-}
-
-interface SessionResult {
-  totalReps: number;
-  totalDurationMs: number;
-  averageRepDurationMs: number;
-  averageFormScore: number;
-  formViolations: FormFeedback[];
-  angleHistory: AngleSnapshot[]; // min/max per angle
-}
-
-// ─── The HybridObject ────────────────────────────────────────
+/**
+ * Detector model. Android: `fast` = ML Kit base pose model (bundled),
+ * `accurate` = ML Kit accurate pose model. iOS: Apple Vision has one model,
+ * both values behave the same.
+ */
+type PoseModel = 'fast' | 'accurate';
 
 interface NitroPoseExercises extends HybridObject<{
   ios: 'swift';
   android: 'kotlin';
 }> {
-  // Lifecycle
-  initialize(modelPath: string): Promise<void>;
+  /** Creates (or re-creates) the detector. Safe to call again to switch model. */
+  initialize(model: PoseModel): Promise<void>;
   release(): void;
-
-  // Exercise setup
-  loadExercise(config: ExerciseConfig): void;
-
-  // Session control
-  readonly status: SessionStatus;
-
-  // iOS: zero-copy Vision path
-  processFrameIOS(frame: Frame): void;
-
-  // Android
-  processFrameAndroid(frame: Frame): void;
-
-  // // Android: pre-resized RGBA buffer from VisionCamera Resizer (Vulkan-accelerated)
-  // processFrameAndroid(
-  //   buffer: ArrayBuffer,
-  //   width: number,
-  //   height: number,
-  //   rotation: number
-  // ): void;
-
-  // Callbacks (set from JS side)
-  onRepComplete: ((data: RepData) => void) | undefined;
-  onPhaseChange: ((phase: ExercisePhase) => void) | undefined;
-  onFormFeedback: ((feedback: FormFeedback) => void) | undefined;
-  onHoldProgress: ((progress: HoldProgress) => void) | undefined;
-  onPoseLost: (() => void) | undefined;
-  onPoseRegained: (() => void) | undefined;
-  onSessionComplete: ((result: SessionResult) => void) | undefined;
-  onPostureLost: (() => void) | undefined;
-  onPostureRegained: (() => void) | undefined;
-
-  // State (readable from JS for UI)
-  readonly currentPhase: ExercisePhase;
-  readonly repCount: number;
-  readonly landmarks: Landmark[];
-
-  // Session control
-  startSession(targetReps: number, countdownSeconds: number): void;
-  pauseSession(): void;
-  resumeSession(): void;
-  stopSession(): void;
-
   isReady(): boolean;
+  readonly model: PoseModel;
+
+  /**
+   * Runs the detector synchronously on a camera frame (call from a frame
+   * processor worklet). Returns undefined when no person is found or the
+   * detector is not ready. Android implements `detectPoseAndroid`, iOS
+   * `detectPoseIOS`; the other one returns undefined.
+   */
+  detectPoseAndroid(frame: Frame): NativePose | undefined;
+  detectPoseIOS(frame: Frame): NativePose | undefined;
 }
 
-const nitroPoseExercises =
-  NitroModules.createHybridObject<NitroPoseExercises>('PoseExercise');
-
-export { nitroPoseExercises };
-
-export type {
-  NitroPoseExercises,
-  ExerciseConfig,
-  ExerciseType,
-  ExercisePhase,
-  FormSeverity,
-  SessionStatus,
-  Landmark,
-  AngleDefinition,
-  PhaseThreshold,
-  FormRule,
-  RepData,
-  AngleSnapshot,
-  FormFeedback,
-  HoldProgress,
-  SessionResult,
-  PostureFamily,
-};
+export type { NitroPoseExercises, NativeLandmark, NativePose, PoseModel };

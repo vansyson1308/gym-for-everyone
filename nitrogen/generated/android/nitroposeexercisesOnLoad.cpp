@@ -16,12 +16,6 @@
 #include <NitroModules/HybridObjectRegistry.hpp>
 
 #include "JHybridNitroPoseExercisesSpec.hpp"
-#include "JFunc_void_RepData.hpp"
-#include "JFunc_void_ExercisePhase.hpp"
-#include "JFunc_void_FormFeedback.hpp"
-#include "JFunc_void_HoldProgress.hpp"
-#include "JFunc_void.hpp"
-#include "JFunc_void_SessionResult.hpp"
 #include <NitroModules/DefaultConstructableObject.hpp>
 
 namespace margelo::nitro::nitroposeexercises {
@@ -47,12 +41,6 @@ void registerAllNatives() {
 
   // Register native JNI methods
   margelo::nitro::nitroposeexercises::JHybridNitroPoseExercisesSpec::CxxPart::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_RepData_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_ExercisePhase_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_FormFeedback_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_HoldProgress_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_SessionResult_cxx::registerNatives();
 
   // Register Nitro Hybrid Objects
   HybridObjectRegistry::registerHybridObjectConstructor(

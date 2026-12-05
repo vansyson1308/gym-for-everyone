@@ -263,4 +263,31 @@ export const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
   },
+  pickerScroll: {
+    maxHeight: 220,
+    alignSelf: 'stretch',
+  },
+  feedbackDanger: {
+    backgroundColor: 'rgba(211, 47, 47, 0.92)',
+  },
+  statsPanel: {
+    position: 'absolute',
+    top: 120,
+    left: 12,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderRadius: 8,
+    padding: 8,
+    maxWidth: 300,
+  },
+  statsTitle: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  statsText: {
+    color: '#e0e0e0',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
 });

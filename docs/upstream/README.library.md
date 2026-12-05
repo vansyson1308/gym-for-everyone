@@ -1,4 +1,4 @@
-<!-- README gốc của thư viện react-native-nitro-pose-exercises (MIT, © Gautham Vijayan), giữ nguyên để tham khảo API native. Dự án Gym for Everyone: xem README.md ở thư mục gốc. -->
+<!-- README gốc của thư viện react-native-nitro-pose-exercises (MIT, © Gautham Vijayan), giữ để tham khảo lịch sử. Từ R02 API native đã đổi: chỉ còn `initialize(model)`, `detectPoseAndroid/IOS(frame)` trả landmark; cấu hình `*_CONFIG` đã chuyển sang `content/exercises/*.json` (xem docs/adr/0003-ts-core-on-js-thread.md). Dự án Gym for Everyone: xem README.md ở thư mục gốc. -->
 
 <a href="https://gauthamvijay.com">
   <picture>
