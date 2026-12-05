@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import * as path from 'node:path';
 import {
   accuracyGate,
+  applyWindow,
   aggregate,
   evaluateAll,
   faultGate,
@@ -292,5 +293,34 @@ describe('setup groups (MILESTONES M1-6)', () => {
     expect(views.size).toBeGreaterThan(30);
     expect(views.get('squat-wmc-fitnessscape-a')).toBe('oblique');
     for (const v of views.values()) expect(v).toMatch(/^[a-z]+$/);
+  });
+});
+
+describe('scoring window and excluded clips (R06)', () => {
+  const frames = [0, 100, 200, 300, 400].map((t) => ({ t }));
+
+  it('keeps only frames inside the window, all frames without one', () => {
+    expect(applyWindow(frames, undefined)).toHaveLength(5);
+    expect(
+      applyWindow(frames, { fromMs: 100, toMs: 300, reason: 'x' }).map(
+        (f) => f.t
+      )
+    ).toEqual([100, 200, 300]);
+    expect(() =>
+      applyWindow(frames, { fromMs: 300, toMs: 300, reason: 'x' })
+    ).toThrow(/empty/);
+  });
+
+  it('skips excluded clips and windows the frames of the others', () => {
+    const clips = loadClips(path.join(ROOT, 'fixtures'));
+    expect(clips.some((c) => c.id === 'pushup-mendeley-s013-good-side')).toBe(
+      false
+    );
+    for (const c of clips.filter((x) => x.labels.window)) {
+      const w = c.labels.window!;
+      expect(w.reason.length).toBeGreaterThan(10);
+      expect(c.frames[0]!.t).toBeGreaterThanOrEqual(w.fromMs);
+      expect(c.frames[c.frames.length - 1]!.t).toBeLessThanOrEqual(w.toMs);
+    }
   });
 });

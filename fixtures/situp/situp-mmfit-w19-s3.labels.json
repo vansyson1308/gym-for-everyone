@@ -1,6 +1,11 @@
 {
   "id": "situp-mmfit-w19-s3",
   "split": "dev",
+  "window": {
+    "fromMs": 0,
+    "toMs": 30250,
+    "reason": "Starts lying. Lying still 29.9-30.25 s after the last rep; the legs come up to get up from 30.6 s."
+  },
   "evaluate": [
     {
       "exercise": "situp",
@@ -11,6 +16,6 @@
     }
   ],
   "method": "Rep count taken from the MM-Fit dataset's own labels (w19_labels.csv: start/end frame at 30 fps, reps), independent of the pose detector; clip = labelled set from 3.0 s before to 1.5 s after (R03; was +/- 0.5 s, which cut the first rep's start and the last rep's end). No per-rep timestamps (repEndsMs omitted), form faults not labelled. Video frames spot-checked by PM: squat-mmfit-w19-s1 counted 10 reps by eye, matches.",
-  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM; window R06",
   "reviewed": false
 }

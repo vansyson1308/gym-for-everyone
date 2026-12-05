@@ -1,6 +1,11 @@
 {
   "id": "lunge-mmfit-w16-s1",
   "split": "dev",
+  "window": {
+    "fromMs": 0,
+    "toMs": 32400,
+    "reason": "Starts standing. Standing 31.8-32.4 s after the last lunge; bends over to put the dumbbells down from 32.8 s."
+  },
   "evaluate": [
     {
       "exercise": "lunge",
@@ -11,6 +16,6 @@
     }
   ],
   "method": "Rep count taken from the MM-Fit dataset's own labels (w16_labels.csv: start/end frame at 30 fps, reps), independent of the pose detector; clip = labelled set from 3.0 s before to 1.5 s after (R03; was +/- 0.5 s, which cut the first rep's start and the last rep's end). No per-rep timestamps (repEndsMs omitted), form faults not labelled. Video frames spot-checked by PM: squat-mmfit-w19-s1 counted 10 reps by eye, matches.",
-  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM; window R06",
   "reviewed": false
 }

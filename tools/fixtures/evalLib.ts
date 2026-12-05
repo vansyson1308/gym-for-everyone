@@ -40,11 +40,38 @@ export type ClipLabels = {
    * tuning, acceptance thresholds are measured on it. Split by person/source.
    */
   split?: Split;
+  /**
+   * Set when the clip is kept only as a record and not scored (e.g. a
+   * duplicate file in the dataset); the reason, in English.
+   */
+  excluded?: string;
+  /**
+   * Scoring window inside the clip (ms, clip time): the clip is scored as if
+   * it started at `fromMs` and ended at `toMs`, so that it begins and ends at
+   * rest like a real set after the 3-2-1 countdown (QC-R05). Chosen by eye
+   * on the video frames, never from engine output. Device replay cuts the
+   * video to the same window.
+   */
+  window?: EvalWindow;
   evaluate: Evaluation[];
   method: string;
   labeledBy: string;
   reviewed: boolean;
 };
+
+export type EvalWindow = { fromMs: number; toMs: number; reason: string };
+
+/** Frames inside the window (all frames when there is none). */
+export function applyWindow<T extends { t: number }>(
+  frames: readonly T[],
+  window: EvalWindow | undefined
+): T[] {
+  if (!window) return [...frames];
+  if (!(window.fromMs < window.toMs)) {
+    throw new Error(`window ${window.fromMs}..${window.toMs} is empty`);
+  }
+  return frames.filter((f) => f.t >= window.fromMs && f.t <= window.toMs);
+}
 
 export type Clip = {
   id: string;
@@ -505,6 +532,7 @@ export function loadClips(dir: string): Clip[] {
         if (entry.name !== '__tests__') walk(full);
       } else if (entry.name.endsWith('.labels.json')) {
         const labels = JSON.parse(readFileSync(full, 'utf8')) as ClipLabels;
+        if (labels.excluded) continue;
         const lmFile = full.replace(/\.labels\.json$/, '.landmarks.json');
         if (!existsSync(lmFile)) {
           throw new Error(`${full}: missing ${path.basename(lmFile)}`);
@@ -513,7 +541,7 @@ export function loadClips(dir: string): Clip[] {
         clips.push({
           id: labels.id,
           synthetic: Boolean(doc.meta?.synthetic),
-          frames: doc.frames,
+          frames: applyWindow(doc.frames as PoseFrame[], labels.window),
           labels,
         });
       }

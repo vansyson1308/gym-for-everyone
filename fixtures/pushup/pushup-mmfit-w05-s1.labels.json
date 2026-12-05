@@ -1,6 +1,11 @@
 {
   "id": "pushup-mmfit-w05-s1",
   "split": "dev",
+  "window": {
+    "fromMs": 2990,
+    "toMs": 17190,
+    "reason": "Kneeling, walking the knees back and stepping the feet out until ~2.7 s; plank top reached at 2.99 s and the first rep follows at once. At the top at 17.19 s after the last rep; knees drop from 17.5 s."
+  },
   "evaluate": [
     {
       "exercise": "pushup",
@@ -11,6 +16,6 @@
     }
   ],
   "method": "Rep count taken from the MM-Fit dataset's own labels (w05_labels.csv: start/end frame at 30 fps, reps), independent of the pose detector; clip = labelled set from 3.0 s before to 1.5 s after (same convention as the dev clips). Side view. No per-rep timestamps (repEndsMs omitted), form faults not labelled. PM cross-check: a simple hysteresis counter on the extracted landmarks found the same number of cycles as the dataset label for every squat, lunge, push-up and sit-up set of this session (sit-up: after discounting the lie-down at clip start).",
-  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM (QC-R03, sealed holdout v2)",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM (QC-R03, sealed holdout v2); window R06",
   "reviewed": false
 }

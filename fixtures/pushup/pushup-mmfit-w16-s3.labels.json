@@ -1,6 +1,11 @@
 {
   "id": "pushup-mmfit-w16-s3",
   "split": "dev",
+  "window": {
+    "fromMs": 1000,
+    "toMs": 23000,
+    "reason": "Kneeling and moving into the plank until ~0.7 s; at the top from 1.0 s. At the top 22.6-23.0 s after the last rep; hips rise to get up from 23.3 s."
+  },
   "evaluate": [
     {
       "exercise": "pushup",
@@ -11,6 +16,6 @@
     }
   ],
   "method": "Rep count taken from the MM-Fit dataset's own labels (w16_labels.csv: start/end frame at 30 fps, reps), independent of the pose detector; clip = labelled set from 3.0 s before to 1.5 s after (R03; was +/- 0.5 s, which cut the first rep's start and the last rep's end). No per-rep timestamps (repEndsMs omitted), form faults not labelled. Video frames spot-checked by PM: squat-mmfit-w19-s1 counted 10 reps by eye, matches.",
-  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM; window R06",
   "reviewed": false
 }

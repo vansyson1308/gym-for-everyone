@@ -56,7 +56,9 @@ videos:
     author: Nesnad
     person: nesnad
     exercise: situp
-    view: side
+    # R06: rechecked by eye: the camera is behind and to the side of the
+    # person (about 45°), not side-on, so the clip is off-setup for sit-up.
+    view: oblique
     trim: null
     sha256: fbdda4c8afea5a61b6858e42d70b7112e685f79bbaa6a9bac8cab5a0a558ca20
     split: dev
@@ -997,7 +999,7 @@ videos:
     trim: null
     sha256: c27c0902c088272c38abdfd2fbcfe129f6a725239e95aec2365947adb63e4700
     split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
-
+    excluded: duplicate file in the dataset (byte-identical to pushup-mendeley-s010-good-side, same sha256); QC-R05 keeps s010 and drops this one (R06)
   - id: pushup-mendeley-s013-bad-side
     url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/00ef935c-5818-49ad-894d-439a3481f18d/file_downloaded
     license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
@@ -1199,7 +1201,9 @@ videos:
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w20
     exercise: pushup
-    view: side
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
     trim: [333.43, 355.53]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
     split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
@@ -1212,7 +1216,9 @@ videos:
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w20
     exercise: pushup
-    view: side
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
     trim: [416.73, 442.33]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
     split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
@@ -1225,7 +1231,9 @@ videos:
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w20
     exercise: pushup
-    view: side
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
     trim: [517.1, 545.87]
     sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
     split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
@@ -1382,7 +1390,9 @@ videos:
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w05
     exercise: pushup
-    view: side
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
     trim: [208.77, 227.5]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
     split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
@@ -1395,7 +1405,9 @@ videos:
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w05
     exercise: pushup
-    view: side
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
     trim: [260.23, 280.17]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
     split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
@@ -1408,7 +1420,9 @@ videos:
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w05
     exercise: pushup
-    view: side
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
     trim: [309.17, 326.87]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
     split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
