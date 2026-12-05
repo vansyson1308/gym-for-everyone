@@ -10,9 +10,14 @@ This project is a fork of and includes code from:
   Licensed under the MIT License.
 
   Included parts: the native pose library at the repository root (src/, ios/,
-  android/, nitrogen/, NitroPoseExercises.podspec), the exercise configs in
-  src/config/, and the example app in example/ (camera demo, skeleton overlay,
-  framing helper), which this project modifies and extends.
+  android/, nitrogen/, NitroPoseExercises.podspec), the example app in
+  example/ (camera demo, skeleton overlay, framing helper), which this project
+  modifies and extends, and the 41 exercise configs formerly in src/config/,
+  converted to content/exercises/*.json (round R02).
+
+Fixture landmark data in fixtures/ is derived from videos licensed CC BY 3.0
+on Wikimedia Commons (authors and links in each file's meta.source and in
+docs/ASSET_LICENSES.md).
 
 Third-party dependencies, models and data sources, with their licenses, are
 listed in docs/ASSET_LICENSES.md.

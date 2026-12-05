@@ -95,3 +95,7 @@ tools/**/.venv/
 
 # Test coverage
 coverage/
+
+# Python bytecode (tools/fixtures)
+__pycache__/
+*.pyc

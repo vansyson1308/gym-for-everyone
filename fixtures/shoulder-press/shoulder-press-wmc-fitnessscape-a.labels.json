@@ -1,0 +1,15 @@
+{
+  "id": "shoulder-press-wmc-fitnessscape-a",
+  "evaluate": [
+    {
+      "exercise": "shoulder-press",
+      "kind": "positive",
+      "reps": 2,
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "method": "Contact sheet of source frames every 0.25 s (temporary, .cache/preview, deleted). Rear view, barbell overhead press, legs cut off at mid-thigh. The clip starts and ends at lockout (arms overhead): two presses, lockouts at ~3.4 s and ~6.3 s. Rep times not labelled because the clip starts at the top while the definition counts from the bottom (down-up-down). Demonstration of correct form: arms move symmetrically, no fault labelled.",
+  "labeledBy": "builder (R02)",
+  "reviewed": false
+}

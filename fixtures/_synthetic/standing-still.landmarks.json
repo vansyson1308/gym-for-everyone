@@ -2,7 +2,6 @@
  "meta": {
   "id": "synthetic-standing-still",
   "exercise": null,
-  "kind": "negative",
   "synthetic": true,
   "description": "Hand-built standing pose, 3 frames at ~30 fps. Not derived from any video; used only to exercise the fixture loader in M0.",
   "source": {
@@ -10,12 +9,7 @@
    "license": "MIT (generated in-repo)",
    "sha256": null
   },
-  "fps": 30,
-  "labels": {
-   "reps": 0,
-   "holds": [],
-   "faults": []
-  }
+  "fps": 30
  },
  "frames": [
   {

@@ -1,0 +1,346 @@
+/**
+ * Accuracy evaluation of the TS core on labelled fixtures (M1 AC M1-5..M1-8).
+ * Pure functions: load clips, run ExerciseEngine, compare with labels, and
+ * aggregate per exercise. The CLI is tools/fixtures/eval.ts.
+ */
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import * as path from 'node:path';
+import {
+  ExerciseEngine,
+  type EngineEvent,
+  type ExerciseDef,
+  type PoseFrame,
+} from '@gfe/core';
+
+export type FaultLabel = { ruleId: string; fromMs: number; toMs: number };
+
+/** One way to score a clip: run it as `exercise` and compare to the labels. */
+export type Evaluation = {
+  exercise: string;
+  /** positive: correct reps/hold; fault: has labelled faults; negative: must not count. */
+  kind: 'positive' | 'fault' | 'negative';
+  /** Rep mode: number of reps a human counts (negative clips: 0). */
+  reps?: number;
+  /** Rep mode: time each rep ends (back at the start position), ms. */
+  repEndsMs?: number[];
+  /** Hold mode: total time the hold is correctly held, ms. */
+  holdMs?: number;
+  faults?: FaultLabel[];
+  /** True when every fault in the clip is labelled (detections elsewhere are false positives). */
+  faultsComplete?: boolean;
+};
+
+export type ClipLabels = {
+  id: string;
+  evaluate: Evaluation[];
+  method: string;
+  labeledBy: string;
+  reviewed: boolean;
+};
+
+export type Clip = {
+  id: string;
+  synthetic: boolean;
+  frames: PoseFrame[];
+  labels: ClipLabels;
+};
+
+export type ClipResult = {
+  clipId: string;
+  exercise: string;
+  kind: Evaluation['kind'];
+  synthetic: boolean;
+  mode: 'rep' | 'hold';
+  labelReps: number | null;
+  predReps: number;
+  predValidReps: number;
+  matchedReps: number;
+  falseReps: number;
+  missedReps: number;
+  timingErrorsMs: number[];
+  labelHoldMs: number | null;
+  predHoldMs: number | null;
+  /** Labelled fault intervals detected / missed. */
+  faultHits: number;
+  faultMisses: number;
+  /** Detected fault episodes inside / outside a labelled interval. */
+  faultTruePos: number;
+  faultFalsePos: number;
+};
+
+/** A detected rep counts as matching a labelled rep within this window. */
+export const REP_TOLERANCE_MS = 700;
+/** Fault detections this close to a labelled interval still count. */
+export const FAULT_TOLERANCE_MS = 500;
+/** Detections of one rule closer than this are one episode. */
+export const FAULT_EPISODE_GAP_MS = 1500;
+
+/** Greedy nearest matching of detected rep ends to labelled rep ends. */
+export function matchReps(
+  labelled: readonly number[],
+  detected: readonly number[],
+  toleranceMs = REP_TOLERANCE_MS
+): { matched: number; errorsMs: number[] } {
+  const used = new Set<number>();
+  const errorsMs: number[] = [];
+  for (const l of labelled) {
+    let best = -1;
+    let bestErr = Infinity;
+    detected.forEach((d, i) => {
+      const err = Math.abs(d - l);
+      if (!used.has(i) && err <= toleranceMs && err < bestErr) {
+        best = i;
+        bestErr = err;
+      }
+    });
+    if (best >= 0) {
+      used.add(best);
+      errorsMs.push(detected[best]! - l);
+    }
+  }
+  return { matched: used.size, errorsMs };
+}
+
+type FaultEvent = { t: number; ruleId: string };
+
+/** Groups detections of the same rule into episodes [from, to]. */
+export function faultEpisodes(
+  events: readonly FaultEvent[],
+  gapMs = FAULT_EPISODE_GAP_MS
+): Array<{ ruleId: string; fromMs: number; toMs: number }> {
+  const byRule = new Map<string, number[]>();
+  for (const e of events) {
+    byRule.set(e.ruleId, [...(byRule.get(e.ruleId) ?? []), e.t]);
+  }
+  const out: Array<{ ruleId: string; fromMs: number; toMs: number }> = [];
+  for (const [ruleId, ts] of byRule) {
+    ts.sort((a, b) => a - b);
+    let from = ts[0]!;
+    let to = ts[0]!;
+    for (const t of ts.slice(1)) {
+      if (t - to > gapMs) {
+        out.push({ ruleId, fromMs: from, toMs: to });
+        from = t;
+      }
+      to = t;
+    }
+    out.push({ ruleId, fromMs: from, toMs: to });
+  }
+  return out.sort((a, b) => a.fromMs - b.fromMs);
+}
+
+const overlaps = (
+  a: { fromMs: number; toMs: number },
+  b: { fromMs: number; toMs: number },
+  tol: number
+) => a.fromMs <= b.toMs + tol && b.fromMs <= a.toMs + tol;
+
+export function scoreFaults(
+  labels: readonly FaultLabel[],
+  events: readonly FaultEvent[],
+  complete: boolean,
+  toleranceMs = FAULT_TOLERANCE_MS
+) {
+  const episodes = faultEpisodes(events);
+  const hit = (l: FaultLabel) =>
+    episodes.some((e) => e.ruleId === l.ruleId && overlaps(e, l, toleranceMs));
+  const inLabel = (e: (typeof episodes)[number]) =>
+    labels.some((l) => l.ruleId === e.ruleId && overlaps(e, l, toleranceMs));
+  const faultHits = labels.filter(hit).length;
+  const truePos = episodes.filter(inLabel).length;
+  return {
+    faultHits,
+    faultMisses: labels.length - faultHits,
+    faultTruePos: truePos,
+    faultFalsePos: complete ? episodes.length - truePos : 0,
+  };
+}
+
+/** Runs one clip through the engine as `ev.exercise` and scores it. */
+export function evaluateClip(
+  clip: Clip,
+  ev: Evaluation,
+  def: ExerciseDef
+): ClipResult {
+  const engine = new ExerciseEngine(def);
+  const events: EngineEvent[] = [];
+  for (const f of clip.frames) events.push(...engine.process(f));
+  const summary = engine.summary();
+  const repEnds = events.flatMap((e) => (e.type === 'REP_DONE' ? [e.t] : []));
+  const faults = events.flatMap((e) =>
+    e.type === 'FORM_FAULT' ? [{ t: e.t, ruleId: e.ruleId }] : []
+  );
+  const labelReps = def.mode === 'rep' ? (ev.reps ?? 0) : null;
+  let matched = 0;
+  let timingErrorsMs: number[] = [];
+  if (labelReps !== null) {
+    if (ev.repEndsMs) {
+      const m = matchReps(ev.repEndsMs, repEnds);
+      matched = m.matched;
+      timingErrorsMs = m.errorsMs;
+    } else {
+      matched = Math.min(labelReps, repEnds.length);
+    }
+  }
+  const f = scoreFaults(ev.faults ?? [], faults, ev.faultsComplete ?? false);
+  return {
+    clipId: clip.id,
+    exercise: ev.exercise,
+    kind: ev.kind,
+    synthetic: clip.synthetic,
+    mode: def.mode,
+    labelReps,
+    predReps: summary.reps.total,
+    predValidReps: summary.reps.valid,
+    matchedReps: matched,
+    falseReps: labelReps === null ? 0 : repEnds.length - matched,
+    missedReps: labelReps === null ? 0 : labelReps - matched,
+    timingErrorsMs,
+    labelHoldMs: def.mode === 'hold' ? (ev.holdMs ?? 0) : null,
+    predHoldMs: def.mode === 'hold' ? (summary.hold?.heldMs ?? 0) : null,
+    ...f,
+  };
+}
+
+export type ExerciseRow = {
+  exercise: string;
+  clips: number;
+  negativeClips: number;
+  syntheticClips: number;
+  labelReps: number;
+  predReps: number;
+  matchedReps: number;
+  falseReps: number;
+  missedReps: number;
+  /** Clips (rep mode) whose detected count equals the label. */
+  exactCountClips: number;
+  repClips: number;
+  /** Mean |detected - labelled| reps per clip. */
+  meanAbsCountError: number | null;
+  meanAbsTimingMs: number | null;
+  /** Detected reps on negative clips. */
+  negativeFalseReps: number;
+  meanAbsHoldErrorMs: number | null;
+  faultPrecision: number | null;
+  faultRecall: number | null;
+  faultLabels: number;
+};
+
+const meanOf = (xs: number[]) =>
+  xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null;
+
+export function aggregate(results: readonly ClipResult[]): ExerciseRow[] {
+  const groups = new Map<string, ClipResult[]>();
+  for (const r of results) {
+    groups.set(r.exercise, [...(groups.get(r.exercise) ?? []), r]);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([exercise, rs]) => {
+      const reps = rs.filter((r) => r.mode === 'rep');
+      const holds = rs.filter((r) => r.mode === 'hold');
+      const tp = rs.reduce((s, r) => s + r.faultTruePos, 0);
+      const fp = rs.reduce((s, r) => s + r.faultFalsePos, 0);
+      const hits = rs.reduce((s, r) => s + r.faultHits, 0);
+      const labels = hits + rs.reduce((s, r) => s + r.faultMisses, 0);
+      const sum = (k: keyof ClipResult) =>
+        reps.reduce((s, r) => s + (r[k] as number), 0);
+      return {
+        exercise,
+        clips: rs.length,
+        negativeClips: rs.filter((r) => r.kind === 'negative').length,
+        syntheticClips: rs.filter((r) => r.synthetic).length,
+        labelReps: sum('labelReps'),
+        predReps: sum('predReps'),
+        matchedReps: sum('matchedReps'),
+        falseReps: sum('falseReps'),
+        missedReps: sum('missedReps'),
+        exactCountClips: reps.filter((r) => r.predReps === r.labelReps).length,
+        repClips: reps.length,
+        meanAbsCountError: meanOf(
+          reps.map((r) => Math.abs(r.predReps - (r.labelReps ?? 0)))
+        ),
+        meanAbsTimingMs: meanOf(
+          reps.flatMap((r) => r.timingErrorsMs.map(Math.abs))
+        ),
+        negativeFalseReps: reps
+          .filter((r) => r.kind === 'negative')
+          .reduce((s, r) => s + r.predReps, 0),
+        meanAbsHoldErrorMs: meanOf(
+          holds.map((r) => Math.abs((r.predHoldMs ?? 0) - (r.labelHoldMs ?? 0)))
+        ),
+        faultPrecision: tp + fp > 0 ? tp / (tp + fp) : null,
+        faultRecall: labels > 0 ? hits / labels : null,
+        faultLabels: labels,
+      };
+    });
+}
+
+const fmt = (x: number | null, digits = 0, suffix = '') =>
+  x === null ? '—' : `${x.toFixed(digits)}${suffix}`;
+const pct = (x: number | null) =>
+  x === null ? '—' : `${Math.round(x * 100)}%`;
+
+/** Markdown table (Vietnamese headers, for the round log). */
+export function toMarkdown(rows: readonly ExerciseRow[]): string {
+  const head =
+    '| Bài | Clip (âm/tổng hợp) | Rep nhãn | Rep đếm | Khớp | Rep ảo | Sót | Clip đếm đúng | Sai số đếm TB | Lệch thời điểm TB | Rep ảo trên clip âm | Sai số giữ TB | Lỗi form P / R (số nhãn) |';
+  const sep = `|${'---|'.repeat(13)}`;
+  const lines = rows.map(
+    (r) =>
+      `| ${r.exercise} | ${r.clips} (${r.negativeClips}/${r.syntheticClips}) | ${r.labelReps} | ${r.predReps} | ${r.matchedReps} | ${r.falseReps} | ${r.missedReps} | ${r.repClips ? `${r.exactCountClips}/${r.repClips}` : '—'} | ${fmt(r.meanAbsCountError, 2)} | ${fmt(r.meanAbsTimingMs, 0, ' ms')} | ${r.negativeFalseReps} | ${fmt(r.meanAbsHoldErrorMs === null ? null : r.meanAbsHoldErrorMs / 1000, 1, ' s')} | ${pct(r.faultPrecision)} / ${pct(r.faultRecall)} (${r.faultLabels}) |`
+  );
+  return [head, sep, ...lines].join('\n');
+}
+
+/** Loads every `<id>.labels.json` with its `<id>.landmarks.json` under `dir`. */
+export function loadClips(dir: string): Clip[] {
+  const clips: Clip[] = [];
+  const walk = (d: string) => {
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== '__tests__') walk(full);
+      } else if (entry.name.endsWith('.labels.json')) {
+        const labels = JSON.parse(readFileSync(full, 'utf8')) as ClipLabels;
+        const lmFile = full.replace(/\.labels\.json$/, '.landmarks.json');
+        if (!existsSync(lmFile)) {
+          throw new Error(`${full}: missing ${path.basename(lmFile)}`);
+        }
+        const doc = JSON.parse(readFileSync(lmFile, 'utf8'));
+        clips.push({
+          id: labels.id,
+          synthetic: Boolean(doc.meta?.synthetic),
+          frames: doc.frames,
+          labels,
+        });
+      }
+    }
+  };
+  walk(dir);
+  return clips.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export function loadDefs(dir: string): Map<string, ExerciseDef> {
+  return new Map(
+    readdirSync(dir)
+      .filter((f) => f.endsWith('.json') && !f.startsWith('_'))
+      .map((f) => {
+        const def = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
+        return [def.id as string, def as ExerciseDef];
+      })
+  );
+}
+
+export function evaluateAll(
+  clips: readonly Clip[],
+  defs: ReadonlyMap<string, ExerciseDef>
+): ClipResult[] {
+  return clips.flatMap((clip) =>
+    clip.labels.evaluate.map((ev) => {
+      const def = defs.get(ev.exercise);
+      if (!def) throw new Error(`${clip.id}: unknown exercise ${ev.exercise}`);
+      return evaluateClip(clip, ev, def);
+    })
+  );
+}

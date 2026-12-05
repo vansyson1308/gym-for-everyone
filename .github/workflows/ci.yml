@@ -58,6 +58,9 @@ jobs:
       - name: Validate content (schema, cross references, cues)
         run: yarn validate:content
 
+      - name: Evaluate fixtures (accuracy table)
+        run: yarn eval:fixtures
+
   build-library:
     runs-on: ubuntu-latest
     steps:

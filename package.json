@@ -48,7 +48,8 @@
     "build:web": "vite build",
     "app": "yarn workspace gym-for-everyone-app",
     "test:coverage": "jest --coverage",
-    "validate:content": "tsx tools/content/validate.ts"
+    "validate:content": "tsx tools/content/validate.ts",
+    "eval:fixtures": "tsx tools/fixtures/eval.ts"
   },
   "keywords": [
     "react-native",

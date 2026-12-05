@@ -1,0 +1,6 @@
+# Offline fixture pipeline (docs/adr/0002, skill gfe-fixture-pipeline).
+# Install: python3 -m venv tools/fixtures/.venv && tools/fixtures/.venv/bin/pip install -r tools/fixtures/requirements.txt
+mediapipe==1.3.0
+numpy==2.5.5
+opencv-contrib-python==5.1.0.95
+PyYAML==6.0.4

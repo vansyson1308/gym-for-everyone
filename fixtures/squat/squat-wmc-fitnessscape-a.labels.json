@@ -1,0 +1,16 @@
+{
+  "id": "squat-wmc-fitnessscape-a",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 2,
+      "repEndsMs": [3500, 6500],
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "method": "Contact sheet of source frames every 0.25 s (temporary, .cache/preview, deleted). Rear-oblique barbell back squat demo, 2 full-depth reps; rep end = first frame standing tall again. Demonstration of correct form: no fault labelled.",
+  "labeledBy": "builder (R02)",
+  "reviewed": false
+}
