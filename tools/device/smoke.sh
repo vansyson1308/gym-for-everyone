@@ -6,7 +6,9 @@
 #
 # Installs the APK, drives Home → Thử nghiệm → Camera demo → permission →
 # Squat → Bắt đầu with Maestro, lets the camera run, then checks that the UI
-# still responds (Dừng → results → back). Collects logcat, a screenshot per
+# still responds (Dừng → results → back) and that Cài đặt → "Chia sẻ nhật
+# ký" opens the system share sheet (MT-6). The screen is set to 1080x2400 at
+# 420 dpi (a common phone; QC-R05) so screenshots look like a phone's. Collects logcat, a screenshot per
 # main screen and per minute, a screen recording, gfxinfo and meminfo at the
 # start and end (device-report.md is written by report.ts). Fails on FATAL EXCEPTION, an
 # ANR, the app process dying, or a Maestro step failing.
@@ -26,7 +28,10 @@ fail() { echo "FAIL: $*" | tee -a "$OUT/failures.txt"; status=1; }
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
 adb shell getprop ro.product.model > "$OUT/device-model.txt"
-adb shell wm size > "$OUT/screen-size.txt"
+# A phone-sized screen for the screenshots (the default AVD is 320x640).
+adb shell wm size 1080x2400
+adb shell wm density 420
+{ adb shell wm size; adb shell wm density; } | tr -d '\r' > "$OUT/screen-size.txt"
 
 adb install -r -g "$APK" > "$OUT/install.txt" 2>&1 || fail "adb install"
 # -g grants runtime permissions at install time; revoke the camera so the
@@ -101,6 +106,19 @@ PID_END=$(app_pid)
 if ! maestro_flow stop-and-back.yaml stop; then
   fail "Maestro: UI did not respond after the run (see maestro-stop.log)"
 fi
+
+# MT-6: share the diagnostics log; the focused window must be the system
+# chooser (com.android.intentresolver on Android 14, android before).
+if ! maestro_flow share-log.yaml share; then
+  fail "Maestro: share log flow (see maestro-share.log)"
+fi
+adb shell dumpsys window | tr -d '\r' | grep -E 'mCurrentFocus|mFocusedApp' > "$OUT/share-sheet.txt"
+if grep -q 'mCurrentFocus=.*Chooser' "$OUT/share-sheet.txt"; then
+  echo "share sheet open" >> "$OUT/share-sheet.txt"
+else
+  fail "share sheet did not open after 'Chia sẻ nhật ký' (see share-sheet.txt)"
+fi
+adb shell input keyevent KEYCODE_BACK
 
 sleep 2
 kill "$LOGCAT_PID" 2>/dev/null || true

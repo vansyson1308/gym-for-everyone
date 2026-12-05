@@ -149,8 +149,9 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
       val inferenceMs = (SystemClock.elapsedRealtimeNanos() - start) / 1_000_000.0
 
       val detected = pose.allPoseLandmarks
-      if (detected.isEmpty()) return null
-
+      // No person: still a pose (every landmark v = 0) so the caller gets
+      // inferenceMs for frames without a person too (MT-4). JS treats a pose
+      // with no visible landmark as "no person".
       val landmarks = Array(LANDMARK_COUNT) { EMPTY }
       for (lm in detected) {
         val index = MLKIT_TO_MEDIAPIPE[lm.landmarkType] ?: continue

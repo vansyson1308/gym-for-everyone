@@ -167,6 +167,19 @@ describe('smoke report', () => {
     const good = smokeReport(dir);
     expect(good).toContain('# device-smoke — ĐẠT');
     expect(good).toContain('chưa ghi số đo');
+    expect(good).toContain('Chia sẻ nhật ký (MT-6): –');
+
+    writeFileSync(
+      path.join(dir, 'screen-size.txt'),
+      'Physical size: 320x640\nOverride size: 1080x2400\nPhysical density: 160\nOverride density: 420\n'
+    );
+    writeFileSync(
+      path.join(dir, 'share-sheet.txt'),
+      'mCurrentFocus=Window{1 u0 com.android.intentresolver/.ChooserActivity}\nshare sheet open\n'
+    );
+    const shared = smokeReport(dir);
+    expect(shared).toContain('Override size: 1080x2400; Physical density: 160');
+    expect(shared).toContain('bảng chia sẻ của hệ thống đã mở');
   });
 });
 

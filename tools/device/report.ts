@@ -80,8 +80,18 @@ export function smokeReport(dir: string, commit = ''): string {
   lines.push(
     `- Thiết bị: ${(read(dir, 'device-model.txt') ?? '–').trim()}, Android ${(read(dir, 'android-version.txt') ?? '–').trim()}`
   );
+  const screen = (read(dir, 'screen-size.txt') ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join('; ');
+  lines.push(`- Màn hình: ${screen || '–'}`);
   lines.push(
     `- Từ lúc mở app tới khi bấm "Bắt đầu": ${(read(dir, 'time-to-active-s.txt') ?? '–').trim()} s`
+  );
+  const share = read(dir, 'share-sheet.txt');
+  lines.push(
+    `- Chia sẻ nhật ký (MT-6): ${share === null ? '–' : /share sheet open/.test(share) ? 'bảng chia sẻ của hệ thống đã mở' : 'KHÔNG mở được bảng chia sẻ'}`
   );
   lines.push(
     `- Crash (FATAL EXCEPTION của app): ${scan.fatal.length}; ANR: ${scan.anr.length}`

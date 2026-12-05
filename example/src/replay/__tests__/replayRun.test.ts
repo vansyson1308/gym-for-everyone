@@ -9,7 +9,11 @@ import {
 } from '../replayRun';
 
 /** A fake native source that replays synthetic landmark frames. */
-function fakeSource(frames: ReturnType<typeof squatFrames>, gapEvery = 0) {
+function fakeSource(
+  frames: ReturnType<typeof squatFrames>,
+  gapEvery = 0,
+  noPersonPose = false
+) {
   let i = 0;
   let closed = false;
   const source: ReplayFrameSource & { closed: () => boolean } = {
@@ -32,20 +36,21 @@ function fakeSource(frames: ReturnType<typeof squatFrames>, gapEvery = 0) {
         index,
         tMs: f.t,
         decodeMs: 4,
-        pose: noPerson
-          ? undefined
-          : {
-              landmarks: f.lm.map((p) => ({
-                x: p.x,
-                y: p.y,
-                z: 0,
-                v: p.v ?? 1,
-              })),
-              width: 720,
-              height: 1280,
-              mirrored: false,
-              inferenceMs: 20 + (index % 3),
-            },
+        pose:
+          noPerson && !noPersonPose
+            ? undefined
+            : {
+                landmarks: f.lm.map((p) => ({
+                  x: p.x,
+                  y: p.y,
+                  z: 0,
+                  v: noPerson ? 0 : (p.v ?? 1),
+                })),
+                width: 720,
+                height: 1280,
+                mirrored: false,
+                inferenceMs: 20 + (index % 3),
+              },
       };
     },
     close() {
@@ -123,6 +128,20 @@ describe('replay runner', () => {
       { now: clock() }
     );
     expect(r.framesWithPose).toBeLessThan(r.frames);
+
+    // MT-4: the native detector returns an all-invisible pose when it ran but
+    // found no person; such frames count as no person but keep their time.
+    const empty = await runReplayClip(
+      { id: 'e', exercise: 'squat', file: 'e.mp4' },
+      '/lab/e.mp4',
+      findExercise('squat')!,
+      CUES,
+      fakeSource(squatFrames({ reps: 1 }), 4, true),
+      { now: clock() }
+    );
+    expect(empty.framesWithPose).toBe(r.framesWithPose);
+    expect(empty.reps.total).toBe(r.reps.total);
+    expect(empty.perf.inferP50).not.toBeNull();
 
     const broken = fakeSource(squatFrames({ reps: 1 }));
     broken.next = async () => {

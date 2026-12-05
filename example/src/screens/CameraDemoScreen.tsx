@@ -188,11 +188,7 @@ export function CameraDemoScreen({
     lastLmRef.current = frame?.lm ?? null;
 
     // MT-4: one GFE_PERF sample per second (numbers only).
-    perfRef.current.result(
-      tEvent,
-      r.pose?.inferenceMs ?? null,
-      tEvent - r.tDetected
-    );
+    perfRef.current.result(tEvent, r.inferenceMs, tEvent - r.tDetected);
 
     const snap = state.snapshot;
     const framingHint =

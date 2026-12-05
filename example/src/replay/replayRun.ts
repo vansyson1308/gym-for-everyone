@@ -11,6 +11,7 @@ import {
   type ExerciseDef,
   type PoseSource,
 } from '@gfe/core';
+import { hasPerson } from '../camera-demo/mailbox';
 import { DemoSession } from '../camera-demo/session';
 import type { CueText } from '../content/exercises';
 import { PerfSampler, type PerfSample } from '../diagnostics/perf';
@@ -160,16 +161,20 @@ export async function runReplayClip(
       if (!f) break;
       frames++;
       decode.push(f.decodeMs);
+      // The detector ran when a pose came back (MT-4: also without a person,
+      // then every landmark has v = 0).
       const inferMs = f.pose?.inferenceMs ?? null;
       if (f.pose) {
-        withPose++;
         detections++;
         infer.push(f.pose.inferenceMs);
       }
+      const person = hasPerson(f.pose);
+      if (person) withPose++;
       hop.push(Math.max(0, tGot - tReq - f.decodeMs - (inferMs ?? 0)));
-      const frame = f.pose
-        ? poseFrameFromDetector(f.pose, f.tMs, detector)
-        : null;
+      const frame =
+        person && f.pose
+          ? poseFrameFromDetector(f.pose, f.tMs, detector)
+          : null;
       const state = session.handle(frame, f.tMs);
       const tDone = now();
       js.push(tDone - tGot);

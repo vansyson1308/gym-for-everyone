@@ -13,7 +13,13 @@ import type {
 export type DetectionResult = {
   /** Increases with every detection; JS skips a result it has seen. */
   seq: number;
+  /** Null when the detector found no person. */
   pose: NativePose | null;
+  /**
+   * Detector time for this frame, also when no person was found (MT-4);
+   * null when the detector failed or timed out.
+   */
+  inferenceMs: number | null;
   /** Date.now() when the frame reached the frame processor. */
   tFrame: number;
   /** Date.now() when the detector returned. */
@@ -58,12 +64,22 @@ function parsePose(v: unknown): NativePose | null {
   };
 }
 
+/**
+ * The native detector returns a pose whose landmarks all have v = 0 when it
+ * ran but found no person (so inferenceMs is still reported, MT-4).
+ */
+export function hasPerson(pose: NativePose | null | undefined): boolean {
+  return !!pose && pose.landmarks.some((l) => l.v > 0);
+}
+
 /** Parses what the worklet wrote; throws on anything malformed. */
 export function parseMailbox(raw: string): DetectionResult {
   const o = JSON.parse(raw) as Record<string, unknown>;
+  const pose = parsePose(o.pose);
   return {
     seq: num(o.seq, 'seq'),
-    pose: parsePose(o.pose),
+    pose: hasPerson(pose) ? pose : null,
+    inferenceMs: pose ? pose.inferenceMs : null,
     tFrame: num(o.tFrame, 'tFrame'),
     tDetected: num(o.tDetected, 'tDetected'),
     detections: num(o.detections, 'detections'),

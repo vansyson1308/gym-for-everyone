@@ -68,7 +68,10 @@ interface ReplayFrame {
   tMs: number;
   /** Time spent decoding this frame, milliseconds. */
   decodeMs: number;
-  /** Undefined when no person was found. */
+  /**
+   * Undefined when detection failed; every landmark v = 0 when no person was
+   * found (MT-4).
+   */
   pose?: NativePose;
 }
 
@@ -84,8 +87,9 @@ interface NitroPoseExercises extends HybridObject<{
 
   /**
    * Runs the detector synchronously on a camera frame (call from a frame
-   * processor worklet). Returns undefined when no person is found or the
-   * detector is not ready. Android implements `detectPoseAndroid`, iOS
+   * processor worklet). Returns undefined when the detector failed, timed out
+   * or is not ready. Android: when it ran but found no person, a pose whose
+   * landmarks all have v = 0, so `inferenceMs` is still reported (MT-4). Android implements `detectPoseAndroid`, iOS
    * `detectPoseIOS`; the other one returns undefined.
    */
   detectPoseAndroid(frame: Frame): NativePose | undefined;

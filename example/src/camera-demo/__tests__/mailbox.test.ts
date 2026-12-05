@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { parseMailbox, smoothForDrawing } from '../mailbox';
+import { hasPerson, parseMailbox, smoothForDrawing } from '../mailbox';
 
 const lm = (x: number, y: number, v = 0.9) => ({ x, y, z: 0, v });
 const pose = (x: number, v = 0.9) => ({
@@ -24,13 +24,23 @@ describe('parseMailbox', () => {
   it('round-trips what the worklet writes', () => {
     const raw = JSON.stringify({ ...base, pose: pose(0.2) });
     const r = parseMailbox(raw);
-    expect(r).toEqual({ ...base, pose: pose(0.2) });
+    expect(r).toEqual({ ...base, pose: pose(0.2), inferenceMs: 21.5 });
+  });
+
+  it('keeps inferenceMs when the detector ran but found no person (MT-4)', () => {
+    const r = parseMailbox(JSON.stringify({ ...base, pose: pose(0, 0) }));
+    expect(r.pose).toBe(null);
+    expect(r.inferenceMs).toBe(21.5);
+    expect(hasPerson(pose(0, 0))).toBe(false);
+    expect(hasPerson(pose(0.2))).toBe(true);
+    expect(hasPerson(null)).toBe(false);
   });
 
   it('keeps "no person" as a null pose', () => {
-    expect(parseMailbox(JSON.stringify({ ...base, pose: null })).pose).toBe(
-      null
-    );
+    const none = parseMailbox(JSON.stringify({ ...base, pose: null }));
+    expect(none.pose).toBe(null);
+    // Detector failed or timed out: no time to report.
+    expect(none.inferenceMs).toBe(null);
     // JSON.stringify drops undefined fields.
     expect(parseMailbox(JSON.stringify(base)).pose).toBe(null);
   });
