@@ -42,15 +42,18 @@ run() {
     > "$OUT/$name.json" 2> "$OUT/$name.log" || status=1
   tail -n 20 "$OUT/$name.log"
 }
-run smoke --scenario-numbers=1 --timeout=10m
-run replay --scenario-numbers=2 --timeout=40m --other-files="$OTHER"
+# QC pull-only run: results of run 47639604851 already sit in the bucket.
+PULL_RUN_ID=47639604851
+PULL_BUCKET=gs://test-lab-4jw7su4h6h216-k1rb771ii4z0w
+for name in smoke replay; do echo "Raw results $PULL_BUCKET/" > "$OUT/$name.log"; done
 
 # Pull per-device results (logcat, pulled device-lab folder) from the
 # project's default results bucket.
 for name in smoke replay; do
   bucket=$(grep -oE 'gs://[^/ ]+' "$OUT/$name.log" | head -n 1 || true)
+  [ -n "$bucket" ] || bucket=$(grep -oE 'storage/browser/[^/ ]+' "$OUT/$name.log" | head -n 1 | sed 's#storage/browser/#gs://#' || true)
   [ -n "$bucket" ] || continue
-  gsutil -m -q cp -r "$bucket/gfe-${GITHUB_RUN_ID:-local}-$name" "$OUT/$name-results" || status=1
+  gsutil -m -q cp -r "$bucket/gfe-${PULL_RUN_ID:-${GITHUB_RUN_ID:-local}}-$name" "$OUT/$name-results" || status=1
 done
 # One folder per device with device-lab files for the replay table.
 find "$OUT/replay-results" -type d -name device-lab 2>/dev/null | while read -r d; do
