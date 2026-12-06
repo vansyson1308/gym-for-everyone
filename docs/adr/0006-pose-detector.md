@@ -1,9 +1,11 @@
 # ADR-0006: Chọn bộ nhận dạng tư thế của app — ML Kit hay MediaPipe Pose Landmarker
 
 - Trạng thái: **Vòng 1 (R07)**: tiêu chí commit trước khi đo; chọn **tạm** `mp-full`. QC-R07 mở lại ADR vì số máy
-  thật: `mp-full` trượt MT-7 (6,9–8 khung/s, p95 187–263 ms). **Vòng 2 (R08)**: tiêu chí ở mục "Vòng 2" cuối file,
-  viết và commit ở R08 bước d, **trước khi đo**; "Kết quả" và "Quyết định" của vòng 2 điền sau khi đo, phần tiêu chí
-  không sửa sau khi thấy số. **Vòng 2 chốt `mlkit`** (mục "Quyết định vòng 2"), bỏ chữ "tạm". Chờ QC duyệt.
+  thật: `mp-full` trượt MT-7 (6,9–8 khung/s, p95 187–263 ms). **Vòng 2 (R08)**: tiêu chí ở mục "Vòng 2", viết và commit
+  trước khi đo; vòng 2 chốt `mlkit`. **Vòng 3 (R09, mục "Vòng 3" cuối file) thay quyết định vòng 2**: QC-R08 cho thấy
+  `mlkit` sinh rep ảo và lệch giữ 13,8 s ở đúng tốc độ khung máy thật đưa ra, và ngưỡng C3 cũ không gắn với độ chính
+  xác. Vòng 3 chọn **`mp-full`** cho cả hai nền tảng, kèm chuỗi dự phòng; **chốt có điều kiện, xác nhận ở lần chạy máy
+  thật cuối** (trước M6-6). Tiêu chí vòng 3 viết và commit ở R09 bước a, **trước mọi số đo của R09**.
 - Liên quan: MILESTONES M1-6, M1-7, M1-9 (sửa ở QC-R06), mục "Đóng M1", MT-7; QC-R06 ("Phân tích của QC" 1–3,
   "Quyết định PM" 1–2); ADR-0003 (TS core trên JS thread), ADR-0005 (phòng thử, phát lại); CLAUDE.md luật 5 (riêng tư),
   luật 7 (một nguồn sự thật).
@@ -327,6 +329,134 @@ Không cần cho quyết định vì không ứng viên MediaPipe nào còn lạ
 4. `DEFAULT_DETECTOR = 'mlkit'` trong `example/src/detectors.ts`. Các ứng viên khác ra khỏi APK theo ADR-0007
    (`docs/adr/0007-slim-apk.md`); mã nguồn giữ lại sau cờ `-PgfeDetectors=all` để có thể đo lại.
 
+## Vòng 3 (R09) — một họ model cho cả hai nền tảng, chuỗi dự phòng, vùng hỗ trợ đo được
+
+Viết và commit ở R09 bước a, **trước mọi số đo của R09**. Phần "Kết quả vòng 3" điền sau khi đo; tiêu chí, lưới mô
+phỏng, giá trị L, seed và cách tính f_min không sửa sau khi thấy số.
+
+### Bối cảnh vòng 3
+
+- QC-R08 lấy mẫu thưa landmark xuống tốc độ máy thật đưa ra (A38 ~10,9 khung/s). Ở mức đó `mlkit` chỉ đạt 38–40/48
+  clip lõi và sinh 3 rep ảo trên `neg-mmfit-w16-rest1`. Bản export đã commit còn lệch giữ plank 13,8 s. Lựa chọn của
+  vòng 2 dựa trên tốc độ phát lại mà điện thoại không đạt được.
+- Ngưỡng C3 vòng 1–2 (≥ 15 khung/s, suy luận p95 ≤ 80 ms) do PM đặt tay, không gắn với độ chính xác (QC-R08 "Quyết định
+  PM" mục 2). C3 vòng 3 lấy từ MT-7 mới.
+- QC-R08 "Bổ sung sau phản biện": anh Sơn yêu cầu tính cho mọi máy Android và iOS, không chỉ hai máy OPPO. Nguyên tắc
+  mới là "vùng hỗ trợ đo được": định nghĩa vùng bằng thông số đo được (khung/s thật f_op, nhiễu landmark, bộ khớp của
+  nguồn), chứng minh độ chính xác trong cả vùng bằng mô phỏng có kiểm soát (G1–G5), để app tự đo trên máy người dùng và
+  chọn chế độ. Ra ngoài vùng thì chuyển chế độ an toàn, không đếm sai.
+
+### Quyết định vòng 3
+
+1. **`mp-full` (MediaPipe Pose Landmarker full, cùng file `.task` với fixture, sha256 `5134a3aa…11b1`) là bộ nhận dạng
+   chung cho Android và iOS.** iOS chuyển từ Apple Vision sang MediaPipe theo ADR-0008 (đề xuất, spike ở R10).
+2. **Chuỗi dự phòng Android:** GPU (`mp-full-gpu`) → CPU full (`mp-full`) → CPU lite (`mp-lite`) → **chế độ hẹn giờ**
+   (HLV đếm theo nhịp và thời gian, không chấm rep, nói rõ cho người tập). iOS: MediaPipe full (GPU Metal hoặc CPU,
+   ADR-0008) → Apple Vision (bảng khớp riêng, R09 bước c) → chế độ hẹn giờ.
+3. **ML Kit ra khỏi chuỗi** (QC-R08 "Bổ sung" mục 2): rep ảo ở 10 khung/s, nhiễu cao hơn `mp-full` ~1,5 lần, plank lệch
+   13,8 s. Không đo lại ở R09. Code và landmark export giữ lại để tham chiếu; gỡ khỏi bản phát hành ở R10.
+4. **Luật cho mọi mắt xích** (cả mắt xích đầu):
+   - Mắt xích chỉ được dùng khi **tự đạt G2 và G5** với **hồ sơ nhiễu riêng** của nó (landmark export của chính nó, mục
+     "Hồ sơ của từng mắt xích"), và chỉ khi **f_op của nó trên máy đang chạy ≥ f_min**.
+   - Mắt xích trượt **G3** (precision lỗi push-up < 80%) vẫn dùng được để đếm, nhưng **tắt mọi luật lỗi form có giọng**
+     (chỉ đếm rep). Ví dụ: `mp-lite` có precision push-up 69% ở R07.
+   - Không mắt xích nào đạt điều kiện → chế độ hẹn giờ.
+   - Chỉ đổi mắt xích **giữa hai hiệp**, có độ trễ chống dao động (bộ điều khiển runtime, R10).
+5. **Chốt có điều kiện, xác nhận ở lần chạy máy thật cuối** (trước M6-6, ma trận MT-11). Căn cứ đến lúc đó: số máy thật
+   R08 (A38 `mp-full-gpu` suy luận p50 59 ms, p95 88 ms), cổng dev G1–G5 trên mô phỏng, chuỗi dự phòng ở mục 2. Nếu lần
+   chạy cuối cho thấy một máy từ tầng A38 trở lên không chạy được chế độ đếm, ADR này mở lại.
+
+### Hồ sơ của từng mắt xích
+
+| Mắt xích | Landmark dùng cho G1–G5 | Ghi chú |
+|---|---|---|
+| `mp-full-gpu` (Android) | export `mp-full` (CPU, emulator) | Emulator không chạy được GPU delegate. R08 đo trên A38: landmark GPU lệch so với CPU trung vị 0,0037, p95 0,0172, cùng số rep. Nhiễu G5 σ = 0,004 phủ phần lệch trung vị; phần lệch p95 ghi là rủi ro, kiểm ở lần chạy cuối |
+| `mp-full` CPU (Android) | export `mp-full` | |
+| `mp-lite` CPU (Android) | export `mp-lite` | Báo qua cùng G2, G3, G5 |
+| MediaPipe full iOS | export `mp-full` (cùng file model) | Số iOS thật chỉ có khi có phát lại iOS (MT-9, R10) |
+| Apple Vision (iOS) | `mp-full` với hồ sơ `apple-vision` (bỏ khớp Vision không có, bỏ z) | Chỉ mô phỏng **bộ khớp**, không mô phỏng nhiễu riêng của Vision; số thật chờ phát lại iOS (R10) |
+| Fixture Python `mediapipe` | `<id>.landmarks.json` | Chuẩn tham chiếu, báo cáo cùng bảng |
+
+### Mô phỏng nhịp thật (lưới chốt trước)
+
+`yarn eval:fixtures` mô phỏng đường ống camera của app:
+
+- **Camera** đưa khung đều ở C khung/s, C ∈ **{30; 15}** (15 là khi camera tự hạ trong phòng tối). Khung thứ k đến lúc
+  τ_k = t_0 + k·(1000/C) + j_k, với j_k phân bố đều trong **±20 % khoảng cách khung** (`--jitter 0.2`), độc lập từng
+  khung.
+- **Bộ nhận dạng** nhận một khung thì **bận L ms**. Khung đến lúc bận bị bỏ. Hết bận thì nhận **khung đến tiếp theo**
+  (khung mới nhất thắng, không có hàng đợi). Đây là đường ống hiện tại của app (khung camera được giữ tới khi phát hiện
+  xong) và cũng là hành vi của chế độ LIVE_STREAM ("drops incoming frames when busy"). Vì vậy khung/s phát hiện rơi vào
+  các mức C/n: 30, 15, 10, 7,5, 6, 5.
+- Mỗi khung camera mang landmark của **khung nguồn gần nhất theo thời gian** trong clip. Không nội suy, không bịa tư thế.
+  Nếu khung nguồn trùng khung vừa xử lý thì bỏ qua (máy thật không bao giờ đưa hai lần cùng một ảnh). `t` đưa vào core
+  là thời điểm của khung nguồn, đúng như timestamp cảm biến (R09 bước e).
+- **Seed cố định 1–10** (`--seeds 1-10`), bộ sinh số ngẫu nhiên `mulberry32`. Seed quyết định dao động và nhiễu.
+
+**Giá trị L, lấy từ số máy thật đã có (không đặt tay):**
+
+| Mức khung/s phát hiện | Camera C | L (ms) | Nguồn của L |
+|---|---|---|---|
+| 15 | 30 | 59 | A38, R08, `mp-full-gpu` camera, bước `infer` p50 59,1 ms: đường ống bất đồng bộ (R10) chỉ còn suy luận trong chu kỳ |
+| 15 | 15 | 59 | như trên, camera tự hạ 15 khung/s |
+| 10 | 30 | 78 | A38, R08, `mp-full-gpu` camera, tổng p50 `copy` 0,4 + `yuv` 17,2 + `bitmap` 1,2 + `mpimage` 0,1 + `infer` 59,1 + `post` 0,1 ≈ 78 ms: đường ống hiện tại (quan sát 10,9 khung/s) |
+| 7,5 | 30 | 113 | A38, R08, `mp-full` CPU camera, tổng p50 0,2 + 9,1 + 0,8 + 0,0 + 103,3 + 0,0 ≈ 113 ms (quan sát 7,9 khung/s) |
+| 7,5 | 15 | 78 | GPU, đường ống hiện tại, camera tự hạ 15 khung/s |
+| 5 | 30 | 187 | A79 5G, R07 (QC-R07, run 47639604851), `mp-full` CPU camera suy luận p95 187 ms |
+| 5 | 15 | 142 | A38, R07, `mp-full` CPU camera suy luận p50 142 ms (bộ chuyển `perPixel`), camera 15 khung/s |
+
+`--fps <mức>` chạy mọi cặp (C, L) của mức đó; một mức **đạt** khi mọi cặp của nó đạt. `--camera-fps` và `--busy-ms`
+cho phép chạy một cặp bất kỳ (chỉ để chẩn đoán, không thay lưới).
+
+**Nhiễu** (G5): Gauss có seed, độ lệch chuẩn σ, cộng độc lập vào `x` và `y` đã chuẩn hoá của mỗi khớp ở mỗi khung đưa
+vào core (`--noise σ`). Ô chỉ báo cáo: AR(1) (`--noise-ar1`, hệ số tương quan giữa hai khung liên tiếp ρ = 0,8, cùng σ
+biên) và σ = 0,006. **Không chỉnh tham số theo ô chỉ báo cáo.**
+
+### Cổng dev (QC-R08 "Bổ sung" mục 6, chấm trên `mp-full`)
+
+Nhóm lõi như "Đóng M1": squat + push-up đúng setup (48 lượt chấm rep) và plank (giữ). "Lõi đúng" = số lượt rep lõi đếm
+đúng tuyệt đối. **p10 qua 10 seed** = giá trị **thứ 2 từ dưới lên** (9/10 seed đạt ít nhất mức đó). "Seed xấu nhất" =
+giá trị tệ nhất trong 10 seed.
+
+| Cổng | Điều kiện đạt |
+|---|---|
+| **G1** tốc độ gốc (mọi khung, không nhiễu) | lõi ≥ 44/48; **từng bài** (mọi bài có clip đúng setup) 0 rep ảo trên clip âm và tổng sai số ≤ 5%; plank lệch giữ ≤ 1,5 s. Kèm bảng leave-one-subject-out |
+| **G2** mô phỏng nhịp, 10 seed, ở mức 15 và 10 khung/s, mỗi mức tính riêng | lõi đúng p10 ≥ 43/48; rep ảo (mọi bài) và lệch giữ plank tính theo **seed xấu nhất**: 0 rep ảo, giữ ≤ 1,5 s; tổng sai số lõi ≤ 5% ở seed thứ 2 xấu nhất |
+| **G3** | precision lỗi push-up (luật có giọng, như M1-7) ≥ 80% ở tốc độ gốc **và** ở 10 khung/s (gộp 10 seed) |
+| **G4** | 3 lần phát lại trên emulator (`device-replay`, `runs: 3`) cho cùng số rep ở mọi lượt |
+| **G5** nhiễu σ ∈ {0,002; 0,004} × mức {15; 10} khung/s × 10 seed | ở **mọi ô**: 0 rep ảo (seed xấu nhất), lõi p10 ≥ 42/48. Ô chỉ báo cáo: AR(1) và σ = 0,006. Hồ sơ `apple-vision` chạy cùng bảng; plank phải đo được (lệch ≤ 1,5 s) hoặc bị chặn có lý do |
+
+**f_min** = mức thấp nhất trong {15; 10; 7,5; 5} khung/s sao cho **mức đó và mọi mức cao hơn** đều đạt các tiêu chí G2.
+Tính riêng cho từng mắt xích. Mức 7,5 và 5 chạy và báo cáo cùng bảng G2 để xác định f_min.
+
+Tham số mới của bộ đếm (hệ số k của sàn nhiễu trong phiên, R09 bước d) được chọn trên dữ liệu có chuyển động và
+commit **kèm bảng leave-one-subject-out trước khi chạy G2/G5**.
+
+### C3 vòng 3 (theo MT-7, máy thật, chỉ ở lần chạy cuối)
+
+Trên mọi máy của ma trận MT-11: camera 5 phút không đơ, phát lại đếm khớp CI ±1 rep; **f_op** (khung/s camera đưa vào
+core) ≥ f_min của mắt xích đang chạy, hoặc app tự chuyển chế độ hẹn giờ đúng luật; độ trễ timestamp cảm biến → sự kiện
+p95 ≤ 250 ms; độ trễ JS p95 ≤ 100 ms; 0 khung đứng > 700 ms; bộ nhớ tăng ≤ 30 MB sau 5 phút; lần chạy xấu nhất 0 rep
+ảo; mọi máy từ tầng A38 trở lên chạy **chế độ đếm**. Bỏ ngưỡng "suy luận p95 ≤ 80 ms": suy luận chậm chỉ có hại qua f_op
+và độ trễ, mà hai thứ đó đã đo trực tiếp.
+
+### Việc kế tiếp (R10, ngoài phạm vi R09)
+
+- Android: nhả khung camera ngay sau khi chép, chuyển đổi khung N+1 trong lúc suy luận khung N (worker bất đồng bộ),
+  chứng minh nguyên nhân mức trần 10,9 khung/s bằng số đo trước khi sửa (QC-R08 "Quyết định PM" mục 4).
+- Dòng `<uses-native-library android:name="libOpenCL.so" android:required="false"/>` trong manifest; ghi delegate GPU
+  thực tế, `Build.SOC_MODEL` (API ≥ 31; máy cũ hơn ghi `Build.HARDWARE`).
+- MediaPipe iOS (ADR-0008: spike SPM, runner macOS arm64); phát lại iOS trong CI (MT-9).
+- Bộ điều khiển runtime (MT-10): thăm dò máy lần đầu (tạo GPU trên A38 mất ~8 s nên không dùng luật "sau 3 s khởi
+  động"), kiểm GPU bằng ảnh avatar có sẵn so với CPU, theo dõi f_op và nhiệt, hạ mắt xích giữa hai hiệp.
+- Gỡ ML Kit khỏi bản phát hành, đổi `DEFAULT_DETECTOR` sang chuỗi MediaPipe và đóng gói lại APK (ADR-0007 sửa theo),
+  kiểm trang bộ nhớ 16 KB. Cho tới lúc đó bản phát hành vẫn như ADR-0007; `device-replay` của R09 đo `mp-full` bằng bản
+  `-PgfeDetectors=all` (G4).
+
+### Kết quả vòng 3
+
+(Điền sau khi đo, ở R09 bước f; mọi số kèm run id CI.)
+
 ## Nguồn (tài liệu chính thức)
 
 - MediaPipe Pose Landmarker — tổng quan, Android, iOS:
@@ -344,3 +474,5 @@ Không cần cho quyết định vì không ứng viên MediaPipe nào còn lạ
 - Firebase Test Lab — hạn mức gói Spark (5 lượt máy thật/ngày): https://firebase.google.com/docs/test-lab/usage-quotas-pricing ;
   game loop, `--scenario-numbers`: https://firebase.google.com/docs/test-lab/android/game-loop ;
   `gcloud firebase test android run`: https://cloud.google.com/sdk/gcloud/reference/firebase/test/android/run
+- QC-R08 (`docs/qc/QC-R08.md`), nhất là mục "Bổ sung sau phản biện"; MILESTONES MT-7, MT-10, MT-11 (sửa ở QC-R08).
+- MediaPipe Pose Landmarker — chế độ LIVE_STREAM bỏ khung khi bận: trang Android và iOS ở trên.
