@@ -15,12 +15,16 @@
         {
           "ruleId": "squat.torsoLean",
           "fromMs": 1500,
-          "toMs": 29400
+          "toMs": 29400,
+          "grade": "clear",
+          "gradeReason": "Contact sheet (24 frames, 0-28.2 s): at the bottoms (6.1, 8.6, 9.8, 12.3, 15.9, 19.6, 20.8, 24.5, 27.0 s) the torso is near horizontal over the thighs, hands to the floor."
         },
         {
           "ruleId": "squat.headDown",
           "fromMs": 1500,
-          "toMs": 29400
+          "toMs": 29400,
+          "grade": "clear",
+          "gradeReason": "Same bottoms: the head hangs down towards the floor, below the shoulder line, in every rep shown."
         }
       ],
       "faultsComplete": true

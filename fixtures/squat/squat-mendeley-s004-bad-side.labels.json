@@ -15,12 +15,16 @@
         {
           "ruleId": "squat.torsoLean",
           "fromMs": 1800,
-          "toMs": 31200
+          "toMs": 31200,
+          "grade": "mild",
+          "gradeReason": "Contact sheet (24 frames, 1.0-30.7 s): the squats are shallow and the torso leans forward at the bottom, but in several reps (4.9, 10.0, 15.2, 20.4, 25.5 s) the lean is close to the shin angle; clearly excessive only in some (7.5 s). Unsure between the two levels, so mild."
         },
         {
           "ruleId": "squat.headDown",
           "fromMs": 1800,
-          "toMs": 31200
+          "toMs": 31200,
+          "grade": "clear",
+          "gradeReason": "Same sheet: at the bottoms (2.3, 7.5, 12.6, 17.8, 23.0, 28.1, 30.7 s) the head is bowed with the chin to the chest, visible at a glance in most reps."
         }
       ],
       "faultsComplete": true

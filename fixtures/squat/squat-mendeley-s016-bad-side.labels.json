@@ -15,7 +15,9 @@
         {
           "ruleId": "squat.heelsLifting",
           "fromMs": 0,
-          "toMs": 29200
+          "toMs": 29200,
+          "grade": "clear",
+          "gradeReason": "Contact sheet (24 frames, 0-28 s): at the bottoms (2.4, 4.9, 7.3, 13.4, 15.8, 18.3, 20.7, 23.1 s) the person is on the balls of the feet with the heels off the floor, visible in most reps."
         }
       ],
       "faultsComplete": true

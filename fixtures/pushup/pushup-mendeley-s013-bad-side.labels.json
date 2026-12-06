@@ -15,7 +15,9 @@
         {
           "ruleId": "pushup.hipSag",
           "fromMs": 700,
-          "toMs": 29500
+          "toMs": 29500,
+          "grade": "mild",
+          "gradeReason": "Contact sheet (24 frames, 0.7-28.7 s): at the bottom of most reps (10.4, 15.3, 20.2, 25.0 s) the hips and thighs are on the floor while the chest is up, a visible curve; at the top the hips are less than half a torso thickness below the line. The clear criterion asks for the top and the bottom, so only-at-the-bottom is mild."
         }
       ],
       "faultsComplete": true

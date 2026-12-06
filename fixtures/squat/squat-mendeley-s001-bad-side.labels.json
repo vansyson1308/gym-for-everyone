@@ -15,12 +15,16 @@
         {
           "ruleId": "squat.torsoLean",
           "fromMs": 1300,
-          "toMs": 31800
+          "toMs": 31800,
+          "grade": "clear",
+          "gradeReason": "Contact sheet (24 frames, 0.7-31 s): at every bottom shown (2.0, 6.0, 9.9, 16.5, 20.4, 27.0, 31.0 s) the chest folds onto the thighs and the shoulders are far ahead of the toes."
         },
         {
           "ruleId": "squat.headDown",
           "fromMs": 1300,
-          "toMs": 31800
+          "toMs": 31800,
+          "grade": "clear",
+          "gradeReason": "Same bottoms: the head is tucked down towards the knees, below the shoulder-hip line, in every rep shown."
         }
       ],
       "faultsComplete": true

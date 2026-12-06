@@ -10,7 +10,9 @@
         {
           "ruleId": "pushup.hipSag",
           "fromMs": 0,
-          "toMs": 31700
+          "toMs": 31700,
+          "grade": "clear",
+          "gradeReason": "Contact sheet (24 frames, 0-30 s): at the top of most reps (2.6, 4.0, 7.9, 9.2, 10.6, 14.5, 18.5, 21.1, 23.8, 25.1, 27.7 s) the torso drops steeply to hips below the shoulder-ankle line by about half a torso thickness or more, with the lower back curved; at the bottom the whole body lies flat. Visible without the good clip."
         }
       ],
       "faultsComplete": true

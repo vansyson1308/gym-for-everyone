@@ -15,7 +15,9 @@
         {
           "ruleId": "pushup.hipSag",
           "fromMs": 4000,
-          "toMs": 25100
+          "toMs": 25100,
+          "grade": "mild",
+          "gradeReason": "Contact sheet (25 frames, 3-25 s): at the top and the bottom the hips sit at or just below the shoulder-ankle line, well under half a torso thickness; the sag is seen only next to the same person's good clip, and that clip has the feet raised on a plate, so it is not a clean comparison."
         }
       ],
       "faultsComplete": true

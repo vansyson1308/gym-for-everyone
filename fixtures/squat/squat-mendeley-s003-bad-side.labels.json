@@ -15,7 +15,9 @@
         {
           "ruleId": "squat.torsoLean",
           "fromMs": 667,
-          "toMs": 30000
+          "toMs": 30000,
+          "grade": "clear",
+          "gradeReason": "Contact sheet (24 frames, 0.7-28.8 s): the torso is bent far forward at every bottom shown (4.3, 5.6, 12.9, 14.1, 15.3, 22.7, 23.9, 25.1 s), shoulders well ahead of the toes, and stays bent between reps."
         }
       ],
       "faultsComplete": true

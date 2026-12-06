@@ -15,7 +15,9 @@
         {
           "ruleId": "pushup.hipPike",
           "fromMs": 0,
-          "toMs": 26000
+          "toMs": 26000,
+          "grade": "mild",
+          "gradeReason": "Contact sheet (24 frames, 0-24.9 s): the body forms one slope from shoulders to feet, with the hips a little above the shoulder-ankle line at the top and the bottom (less than half a torso thickness); no inverted V at a glance."
         }
       ],
       "faultsComplete": true

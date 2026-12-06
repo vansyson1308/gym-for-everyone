@@ -15,7 +15,9 @@
         {
           "ruleId": "pushup.hipSag",
           "fromMs": 1100,
-          "toMs": 19500
+          "toMs": 19500,
+          "grade": "mild",
+          "gradeReason": "Contact sheet (20 frames, 1.1-20.1 s): at the top and the bottom the hips sit slightly below the shoulder-ankle line, less than half a torso thickness; seen only by drawing the line."
         }
       ],
       "faultsComplete": true

@@ -15,7 +15,9 @@
         {
           "ruleId": "pushup.hipPike",
           "fromMs": 1500,
-          "toMs": 26500
+          "toMs": 26500,
+          "grade": "mild",
+          "gradeReason": "Contact sheet (24 frames, 1.3-25.5 s): at the top the hips are on the shoulder-ankle line; at the bottom of the shallow reps the hips stay up while the chest goes down, but they rise above the line by less than half a torso thickness and no inverted V is visible at a glance."
         }
       ],
       "faultsComplete": true
