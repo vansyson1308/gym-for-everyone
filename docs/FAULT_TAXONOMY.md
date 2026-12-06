@@ -31,12 +31,49 @@ trước khi chỉnh luật. Nhãn lỗi trong `fixtures/**/*.labels.json` và l
 
 ## Phạm vi chấm M1-7
 
-- Nhãn lỗi ghi **mọi lỗi nhìn thấy bằng mắt** có trong bảng, kể cả lỗi `không đo được` (để có hồ sơ).
-- M1-7 chấm các lỗi có mức `đo được` hoặc `không chắc`: lỗi `không chắc` mà luật bỏ sót vẫn tính vào recall.
-- Lỗi `không đo được` không tính vào M1-7. Phát hiện của luật `speak: false` không tính vào precision (người tập không
-  nghe thấy).
+Sửa ở R07 theo QC-R06 ("Quyết định PM" mục 3) và MILESTONES M1-7:
+
+- Nhãn lỗi ghi **mọi lỗi nhìn thấy bằng mắt** có trong bảng, kể cả lỗi `không chắc` và `không đo được` (để có hồ sơ).
+- **Recall** M1-7 chỉ tính nhãn của lỗi có mức `đo được` **và** luật có giọng (`speak` bật) **và** nhãn mức **rõ**.
+  Nhãn mức **nhẹ** của các lỗi đó báo cáo riêng (recall nhẹ), không vào ngưỡng.
+- **Precision** tính **mọi lần** một luật có giọng phát ra. Một lần phát trúng nhãn cùng lỗi (rõ hoặc nhẹ) là đúng;
+  không trúng nhãn nào là báo ảo. Phát hiện của luật `speak: false` không tính (người tập không nghe thấy).
+- Lỗi `không chắc` và `không đo được` không vào M1-7 (QC-R06 mục 4–5: squat v1 không có lỗi tư thế nào đo tin cậy bằng
+  2D; phản hồi squat v1 là độ sâu và nhịp).
 - Thiếu ROM (xuống không đủ sâu, lên không đủ cao) **không phải lỗi form**: bộ đếm chấm rep `partial` theo ROM mục tiêu
   (ADR-0004 §3), coach nhắc "xuống sâu hơn". Không gắn nhãn lỗi cho thiếu biên độ.
+
+## Mức độ nhìn bằng mắt: "rõ" / "nhẹ" (R07, QC-R06)
+
+Viết ở R07 **trước** khi xem lại clip và trước khi chạy engine. Mỗi nhãn lỗi trong `fixtures/**/*.labels.json` có
+`grade`: `clear` (rõ) hoặc `mild` (nhẹ), kèm `gradeReason`. Gắn bằng mắt trên khung hình (contact sheet của
+`tools/fixtures/contact_sheet.py` và khung lẻ khi cần), **không** nhìn landmark, góc đo hay kết quả engine.
+
+**Thước đo bằng mắt:** "độ dày thân" = bề dày bụng–lưng ở ngang hông, nhìn từ bên. Không dùng pixel hay độ: người
+gắn nhãn so một khoảng cách với một bộ phận cơ thể của chính người tập trong cùng khung.
+
+**Nguyên tắc chung (mọi lỗi):**
+
+- **rõ**: nhìn một khung bất kỳ ở vị trí đặc trưng của lỗi (đỉnh/đáy rep, hoặc giữa lúc giữ) là thấy ngay, ở **ít nhất
+  một nửa số rep** (hoặc ít nhất một nửa thời gian giữ), không cần so với clip tốt cùng người.
+- **nhẹ**: lỗi có thật nhưng phải so với clip tốt cùng người hoặc kẻ thước mới thấy, hoặc chỉ có ở dưới một nửa số rep.
+- Đang lưỡng lự giữa hai mức thì gắn **nhẹ** (recall M1-7 chỉ tính nhãn rõ, nên không được thổi phồng).
+
+**Tiêu chí riêng cho lỗi `đo được` có giọng:**
+
+| Lỗi | rõ | nhẹ |
+|---|---|---|
+| `pushup.hipSag` | Hông thấp hơn đường thẳng vai–mắt cá **≥ nửa độ dày thân**, hoặc lưng dưới võng thành đường cong thấy ngay, ở đỉnh và đáy của ≥ nửa số rep | Hông thấp hơn đường vai–mắt cá **< nửa độ dày thân**, hoặc chỉ ở đáy / chỉ ở vài rep |
+| `pushup.hipPike` | Hông cao hơn đường vai–mắt cá **≥ nửa độ dày thân**, thân gập ở hông thành chữ V ngược thấy ngay, ở ≥ nửa số rep | Hông cao hơn đường vai–mắt cá **< nửa độ dày thân**, hoặc chỉ ở vài rep |
+| `plank.hipSag` | Như `pushup.hipSag`, trong ≥ nửa thời gian giữ | Như `pushup.hipSag` mức nhẹ |
+| `plank.hipSagSevere` | Hông cách sàn **< một độ dày thân** trong ≥ 1 s | (không có mức nhẹ: không thấy rõ thì không gắn lỗi này) |
+| `plank.hipPike` | Như `pushup.hipPike`, trong ≥ nửa thời gian giữ | Như `pushup.hipPike` mức nhẹ |
+| `lateral-raise.tooHigh` | Ở đỉnh, cổ tay cao hơn vai **≥ một chiều cao đầu**, ở ≥ nửa số rep | Cổ tay cao hơn vai ít hơn một chiều cao đầu |
+| `lateral-raise.elbowBending` | Ở đỉnh, cẳng tay gập khỏi đường cánh tay thấy ngay (khoảng nửa góc vuông trở lên), ở ≥ nửa số rep | Gập ít hơn, hoặc chỉ ở vài rep |
+| `lateral-raise.uneven` | Ở đỉnh, hai cổ tay chênh nhau **≥ một chiều cao đầu**, ở ≥ nửa số rep | Chênh ít hơn một chiều cao đầu |
+
+Lỗi `không chắc` / `không đo được` (squat, `pushup.headDrop`…) vẫn được gắn mức độ theo nguyên tắc chung để có hồ sơ,
+nhưng không vào M1-7 (xem phạm vi dưới).
 
 ## Bảng lỗi
 
@@ -103,3 +140,5 @@ Không phải lỗi: gối vượt mũi chân (phụ thuộc tỉ lệ cơ thể
   giữ 15°: lệch hông "bình thường" khác nhau theo người (s004-good 12,2°), hạ ngưỡng sẽ báo ảo; `pushup.hipPike`
   không tách được (s016-bad −2,6° so với s016-good −1,9°; s004-bad lại võng 9,4°) nhưng không báo ảo trên dev, giữ ở
   `info`. `plank.hipPike` `warn` → `info` như push-up.
+- R07: thêm mục "Mức độ nhìn bằng mắt" (rõ/nhẹ) và sửa "Phạm vi chấm M1-7" theo QC-R06: chỉ lỗi `đo được` có giọng,
+  nhãn rõ; nhãn nhẹ báo cáo riêng. Viết trước khi xem lại clip và trước khi chạy engine.
