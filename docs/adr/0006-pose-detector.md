@@ -562,7 +562,7 @@ Giới hạn còn lại:
 
 ### Kết quả vòng 3
 
-Đo ở R09 bước f, sau commit sửa cuối của core. Số cổng từ job `dev-gates` của CI run ⟦CI⟧ trên commit `⟦SHA⟧`
+Đo ở R09 bước f, sau commit sửa cuối của core. Số cổng từ job `dev-gates` của CI run 47717716917 trên commit `1f04bd9`
 (`yarn eval:fixtures --gates --detector <id> [--profile apple-vision]`; bộ đo tất định theo seed, khớp lần chạy cục bộ).
 G4 từ `device-replay` run Device ⟦DEV⟧. Bảng đầy đủ: `docs/rounds/R09.md` mục 4.
 
