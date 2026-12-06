@@ -138,7 +138,11 @@ describe('check-slim-apk.sh', () => {
   };
 
   it('passes ML Kit fast and prints the size', () => {
-    const r = run(base);
+    // ML Kit fast ships this version file itself (R08 CI APK).
+    const r = run({
+      ...base,
+      'mediapipe-internal.properties': 'client=mediapipe-internal',
+    });
     expect(r.status).toBe(0);
     expect(r.stdout).toMatch(/\d+ bytes/);
     expect(r.stdout).toContain('slim APK');
@@ -152,6 +156,14 @@ describe('check-slim-apk.sh', () => {
     const r = run({ ...base, [extra]: 'x' });
     expect(r.status).toBe(1);
     expect(r.stdout).toContain(extra);
+  });
+
+  it('makes CI fail when the check fails behind tee', () => {
+    const ci = read('.github/workflows/ci.yml');
+    const at = ci.indexOf('bash tools/device/check-slim-apk.sh');
+    expect(ci.lastIndexOf('set -o pipefail', at)).toBeGreaterThan(
+      ci.lastIndexOf('- name:', at)
+    );
   });
 
   it('fails on MediaPipe classes in a dex file', () => {

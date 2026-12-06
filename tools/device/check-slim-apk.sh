@@ -8,12 +8,13 @@ set -euo pipefail
 APK=$1
 bytes=$(stat -c %s "$APK")
 echo "APK: $APK, $bytes bytes ($(awk -v b="$bytes" 'BEGIN { printf "%.1f", b / 1048576 }') MiB)"
-# MediaPipe JNI library (libmediapipe_tasks_vision_jni.so), MediaPipe .task
-# models (gfe_models/pose_landmarker_*.task), ML Kit accurate pose model
-# (mlkit_pose/pose_landmark_detector_full_f16_inf.tflite; the fast one is
-# pose_landmark_detector_lite_f16_inf.tflite).
+# MediaPipe Tasks JNI library (libmediapipe_tasks_vision_jni.so), MediaPipe
+# .task models (gfe_models/pose_landmarker_*.task), ML Kit accurate pose
+# model (mlkit_pose/pose_landmark_detector_full_f16_inf.tflite; the fast one
+# is pose_landmark_detector_lite_f16_inf.tflite). ML Kit fast itself ships
+# mediapipe-internal.properties (a version file, no code): allowed.
 found=$(unzip -l "$APK" | awk '{ print $4 }' \
-  | grep -Ei 'mediapipe|\.task$|gfe_models/|pose_landmarker_|pose_landmark_detector_full' || true)
+  | grep -Ei 'mediapipe_tasks|com/google/mediapipe/tasks|\.task$|gfe_models/|pose_landmarker_|pose_landmark_detector_full' || true)
 if [ -n "$found" ]; then
   echo "not a slim APK (ADR-0007), found:"
   echo "$found" | head -n 20

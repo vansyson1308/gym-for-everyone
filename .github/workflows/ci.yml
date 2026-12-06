@@ -149,6 +149,8 @@ jobs:
           sha256sum "$APK_PATH"
           bash tools/device/check-no-telemetry.sh "$APK_PATH"
           # ML Kit fast only (docs/adr/0007-slim-apk.md); prints the size.
+          # pipefail: tee must not hide a failed check (R08).
+          set -o pipefail
           bash tools/device/check-slim-apk.sh "$APK_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
