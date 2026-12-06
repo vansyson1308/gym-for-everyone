@@ -18,7 +18,8 @@
  * signals are divided by the clip's median value first (their unit is a
  * fraction  of the rest value).
  *
- * Usage: yarn noise:fixtures   (prints a Markdown table)
+ * Usage: yarn noise:fixtures [--detector <mediapipe|mlkit|mp-lite|mp-full>]
+ * (prints a Markdown table; R07: the noise of one detector's replay export)
  */
 import * as path from 'node:path';
 import {
@@ -26,6 +27,7 @@ import {
   type CounterSignal,
   type ExerciseDef,
 } from '@gfe/core';
+import { parseDetector } from './eval';
 import { isOnSetup, loadClips, loadDefs, readManifestViews } from './evalLib';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -143,12 +145,12 @@ function runs(s: Series, gapMs = 200): Series[] {
   return out;
 }
 
-export function measureNoise(factor: number): NoiseRow[] {
+export function measureNoise(factor: number, detector?: string): NoiseRow[] {
   const defs = loadDefs(path.join(ROOT, 'content/exercises'));
   const views = readManifestViews(
     path.join(ROOT, 'tools/fixtures/manifest.yaml')
   );
-  const clips = loadClips(path.join(ROOT, 'fixtures')).filter(
+  const clips = loadClips(path.join(ROOT, 'fixtures'), detector).filter(
     (c) => c.labels.split === 'dev'
   );
   const acc = new Map<
@@ -254,8 +256,10 @@ export function recommendedMinAmplitude(row: NoiseRow): number {
 }
 
 if (require.main === module) {
-  const rows = measureNoise(NOISE_FACTOR);
+  const detector = parseDetector(process.argv.slice(2));
+  const rows = measureNoise(NOISE_FACTOR, detector);
   const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+  console.log(`Bộ nhận dạng: ${detector ?? 'mediapipe (fixture)'}\n`);
   console.log(
     '| Bài | Góc máy | Tín hiệu | Thang | Clip | Frame | Nhiễu (p99 đỉnh–đỉnh 1 s) | 3 × nhiễu | Đề xuất | minAmplitude hiện tại |'
   );

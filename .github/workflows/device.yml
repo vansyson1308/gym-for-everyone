@@ -223,11 +223,11 @@ jobs:
   device-replay-shard:
     needs: [build-android-x86, replay-clips]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -299,7 +299,15 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           disable-animations: true
-          script: bash tools/device/replay.sh .cache/apk/app-release.apk .cache/replay/shard.json .cache/replay-clips .cache/device-replay/shard-${{ matrix.shard }} ${{ env.RUNS }} 1500
+          script: bash tools/device/replay.sh .cache/apk/app-release.apk .cache/replay/shard.json .cache/replay-clips .cache/device-replay/shard-${{ matrix.shard }} ${{ env.RUNS }} 2400
+
+      # R07: one landmark export per run id (the median run), not one per run.
+      - name: Keep the median run's landmarks
+        if: always()
+        run: |
+          if [ -f .cache/device-replay/shard-${{ matrix.shard }}/plan.json ]; then
+            yarn tsx tools/device/replay.ts keep-median .cache/device-replay/shard-${{ matrix.shard }}
+          fi
 
       - name: Upload shard reports
         if: always()
@@ -347,10 +355,28 @@ jobs:
           cat .cache/device-replay/device-report.md >> "$GITHUB_STEP_SUMMARY"
           exit $code
 
+      # R07 (ADR-0006): fixture files per detector from the median runs, to
+      # commit as fixtures/<exercise>/<clip>.<detector>.landmarks.json.
+      - name: Build detector fixtures
+        if: always()
+        run: |
+          yarn tsx tools/device/replay.ts fixtures .cache/device-replay .cache/replay-fixtures "${{ github.sha }}"
+          find .cache/replay-fixtures -type f | wc -l
+
+      - name: Upload detector fixtures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: replay-fixtures-${{ github.sha }}
+          path: .cache/replay-fixtures
+          retention-days: 30
+
       - name: Upload replay artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: device-replay-${{ github.sha }}
-          path: .cache/device-replay
+          path: |
+            .cache/device-replay
+            !.cache/device-replay/**/landmarks/**
           retention-days: 30

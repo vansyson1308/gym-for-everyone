@@ -6,6 +6,10 @@
  *   yarn eval:fixtures                # markdown tables, both splits
  *   yarn eval:fixtures --split dev    # tuning: dev only, holdout not shown
  *   yarn eval:fixtures --json         # per-clip results as JSON
+ *   yarn eval:fixtures --detector mp-full --split dev
+ *       # frames from the app's replay export of that detector (R07,
+ *       # <id>.<detector>.landmarks.json); default `mediapipe` = the
+ *       # fixtures extracted offline with MediaPipe full (Python)
  */
 import * as path from 'node:path';
 import {
@@ -42,12 +46,39 @@ function parseSplit(argv: string[]): Split | null {
   return v;
 }
 
+/** Replay exports that `--detector` accepts (example/src/detectors.ts). */
+export const EXPORT_DETECTORS = [
+  'mlkit',
+  'mlkit-accurate',
+  'mp-lite',
+  'mp-full',
+] as const;
+
+export function parseDetector(argv: string[]): string | undefined {
+  const i = argv.indexOf('--detector');
+  if (i < 0) return undefined;
+  const v = argv[i + 1];
+  if (v === 'mediapipe') return undefined;
+  if (!(EXPORT_DETECTORS as readonly string[]).includes(v ?? '')) {
+    throw new Error(
+      `--detector takes mediapipe or ${EXPORT_DETECTORS.join(', ')}`
+    );
+  }
+  return v;
+}
+
 function main(argv: string[]): void {
   const only = parseSplit(argv);
+  const detector = parseDetector(argv);
   const defs = loadDefs(path.join(ROOT, 'content/exercises'));
-  const fileClips = loadClips(path.join(ROOT, 'fixtures')).filter(
+  const fileClips = loadClips(path.join(ROOT, 'fixtures'), detector).filter(
     (c) => only === null || c.labels.split === only
   );
+  if (!argv.includes('--json')) {
+    console.log(
+      `Bộ nhận dạng: ${detector ?? 'mediapipe (fixture, MediaPipe full Python)'} · ${fileClips.length} clip có landmark\n`
+    );
+  }
   const views = readManifestViews(
     path.join(ROOT, 'tools/fixtures/manifest.yaml')
   );

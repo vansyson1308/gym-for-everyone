@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -15,10 +16,20 @@ import {
   loadDefs,
   type Clip,
 } from '../../fixtures/evalLib';
-import { clipInfos, readRuns } from '../replay';
 import {
+  clipInfos,
+  keepMedianLandmarks,
+  readRuns,
+  writeDetectorFixtures,
+} from '../replay';
+import {
+  adrScores,
   assignShards,
+  chooseDetector,
   clipsCacheKey,
+  compareC1,
+  isTie,
+  type AdrScores,
   compareReplay,
   licenceAllowed,
   pipelineProblems,
@@ -102,6 +113,7 @@ describe('replay clip plan', () => {
       {
         id: 'a-side',
         clipId: 'a-side',
+        detector: 'mlkit',
         exercise: 'squat',
         view: 'side',
         url: 'https://example.org/a',
@@ -116,6 +128,33 @@ describe('replay clip plan', () => {
     expect(() => planClips(YAML, [info('b-side')])).toThrow(/not allowed/);
     expect(() => planClips(YAML, [info('c-side')])).toThrow(/sha256/);
     expect(() => planClips(YAML, [info('zzz')])).toThrow(/not in the fixture/);
+  });
+
+  it('plans one run per detector without changing the clips cache key', () => {
+    const one = planClips(YAML, [info('a-side')]);
+    const three = planClips(YAML, [info('a-side')], 2, [
+      'mlkit',
+      'mp-lite',
+      'mp-full',
+    ]);
+    expect(three.map((p) => [p.id, p.detector, p.file])).toEqual([
+      ['a-side--mlkit', 'mlkit', 'a-side.mp4'],
+      ['a-side--mp-lite', 'mp-lite', 'a-side.mp4'],
+      ['a-side--mp-full', 'mp-full', 'a-side.mp4'],
+    ]);
+    expect(clipsCacheKey(three)).toBe(clipsCacheKey(one));
+    const multi = planClips(
+      YAML,
+      [info('a-side', { exercises: ['squat', 'lunge'] })],
+      1,
+      ['mlkit', 'mp-full']
+    );
+    expect(multi.map((p) => p.id)).toEqual([
+      'a-side__squat--mlkit',
+      'a-side__lunge--mlkit',
+      'a-side__squat--mp-full',
+      'a-side__lunge--mp-full',
+    ]);
   });
 
   it('cuts to the trim plus the label window and maps app time back', () => {
@@ -237,8 +276,10 @@ describe('replay scoring', () => {
     expect(g.perRun.map((x) => x.accuracy.exactClips)).toEqual([0, 0, 1]);
     const md = replayMarkdown(rows, 3, 'abc');
     expect(md).toContain('# device-replay — đường ống ĐẠT');
-    expect(md).toContain('| a-side | squat | side | 5 | 0 | 4 / 5 / 6 | 0 |');
-    expect(md).toContain('ML Kit (app, trung vị 3 lần; min–max)');
+    expect(md).toContain(
+      '| a-side | mlkit | squat | side | 5 | 0 | 4 / 5 / 6 | 0 |'
+    );
+    expect(md).toContain('mlkit (app, trung vị; min–max)');
     expect(md).toContain('1/1 = 100% (0%–100%)');
   });
 
@@ -308,5 +349,194 @@ describe('replay scoring', () => {
     expect(g.accuracy.repClips).toBeGreaterThanOrEqual(60);
     expect(g.accuracy.negativeRuns).toBeGreaterThanOrEqual(20);
     expect(g.accuracy.negativeFalseReps).toBe(0);
+  });
+});
+
+describe('ADR-0006 selection rule', () => {
+  const score = (detector: string, o: Partial<AdrScores> = {}): AdrScores =>
+    ({
+      detector,
+      c1a: 3,
+      c1aDetail: [],
+      c1b: 20,
+      coreRepClips: 30,
+      c1c: 0.8,
+      c1d: 10,
+      coreLabelReps: 300,
+      c1bPerRun: [20, 20, 20],
+      c2a: 0,
+      c2b: 0,
+      inferP50: 30,
+      inferP95: 50,
+      detectFps: 20,
+      c3Pass: true,
+      ...o,
+    }) as AdrScores;
+
+  it('orders by c1a, c1b, c1c, then lower c1d', () => {
+    const a = score('a', { c1a: 4, c1b: 10 });
+    const b = score('b', { c1a: 3, c1b: 25 });
+    expect([b, a].sort(compareC1).map((s) => s.detector)).toEqual(['a', 'b']);
+    const c = score('c', { c1d: 5 });
+    expect(compareC1(c, score('d'))).toBeLessThan(0);
+    expect(compareC1(score('e', { c1c: null }), score('f'))).toBeGreaterThan(0);
+  });
+
+  it('defines a tie with the run spread and 10 points of precision', () => {
+    expect(isTie(score('a'), score('b', { c1b: 21 }))).toBe(true);
+    expect(isTie(score('a'), score('b', { c1b: 22 }))).toBe(false);
+    expect(isTie(score('a', { c2a: 2 }), score('b', { c1b: 22 }))).toBe(true);
+    expect(isTie(score('a'), score('b', { c1c: 0.95 }))).toBe(false);
+    expect(isTie(score('a'), score('b', { c1a: 4 }))).toBe(false);
+  });
+
+  it('drops C3 failures, takes the C1 leader, breaks ties for MediaPipe then p95', () => {
+    expect(
+      chooseDetector([
+        score('mlkit', { c1b: 25 }),
+        score('mp-full', { c3Pass: false, c1b: 29 }),
+      ]).choice
+    ).toBe('mlkit');
+    expect(
+      chooseDetector([score('mlkit', { c1b: 21 }), score('mp-lite')]).choice
+    ).toBe('mp-lite');
+    expect(
+      chooseDetector([
+        score('mlkit'),
+        score('mp-lite', { inferP95: 40 }),
+        score('mp-full', { inferP95: 70 }),
+      ]).choice
+    ).toBe('mp-lite');
+    expect(
+      chooseDetector([score('mlkit', { c1b: 25 }), score('mp-lite')]).choice
+    ).toBe('mlkit');
+    expect(chooseDetector([score('x', { c3Pass: false })]).choice).toBeNull();
+  });
+
+  it('scores the median run of each row for one detector', () => {
+    const plan = planClips(YAML, [info('a-side')], 1, ['mp-full']);
+    const rows = plan.map((p) => ({
+      plan: p,
+      onSetup: true,
+      label: 5,
+      mediapipe: null,
+      runs: [6, 5, 5].map((n) => ({
+        report: report(p.id, n),
+        result: {
+          clipId: 'a-side',
+          split: 'dev' as const,
+          view: 'side',
+          onSetup: true,
+          exercise: 'squat',
+          kind: 'positive' as const,
+          synthetic: false,
+          mode: 'rep' as const,
+          labelReps: 5,
+          predReps: n,
+          predValidReps: n,
+          matchedReps: 5,
+          falseReps: n - 5,
+          missedReps: 0,
+          timingErrorsMs: [],
+          labelHoldMs: null,
+          predHoldMs: null,
+          faultHits: 0,
+          faultMisses: 0,
+          faultTruePos: 0,
+          faultFalsePos: 0,
+        },
+      })),
+      median: 1,
+    }));
+    const s = adrScores(rows, 3);
+    expect(s).toMatchObject({
+      detector: 'mp-full',
+      c1b: 1,
+      coreRepClips: 1,
+      c1d: 0,
+      c1bPerRun: [0, 1, 1],
+      c2a: 1,
+      c2b: 1,
+      inferP95: 60,
+      c3Pass: false,
+    });
+    // Squat exact; no push-up or plank clip, so their conditions fail.
+    expect(s.c1aDetail).toEqual([true, true, false, false, false]);
+  });
+});
+
+describe('detector landmark fixtures (R07)', () => {
+  it('keeps the median run of each id and builds fixture files', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'replay-lm-'));
+    const out = mkdtempSync(path.join(tmpdir(), 'replay-fx-'));
+    try {
+      const clipId = 'pushup-mendeley-s001-bad-side';
+      const plan = [
+        {
+          ...planClips(YAML, [info('a-side')], 1, ['mp-full'])[0]!,
+          id: `${clipId}--mp-full`,
+          clipId,
+          exercise: 'pushup',
+          offsetMs: 4000,
+        },
+      ];
+      writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+      for (const [n, reps] of [
+        [1, 9],
+        [2, 7],
+        [3, 8],
+      ] as const) {
+        const d = path.join(dir, `run-${n}`);
+        mkdirSync(d);
+        writeFileSync(
+          path.join(d, `replay-${plan[0]!.id}.json`),
+          JSON.stringify(report(plan[0]!.id, reps))
+        );
+        writeFileSync(
+          path.join(d, `landmarks-${plan[0]!.id}.json`),
+          JSON.stringify({
+            meta: {
+              id: plan[0]!.id,
+              exercise: 'pushup',
+              detector: 'mp-full',
+              extractor: { tool: 'mediapipe-tasks-vision', model: 'full' },
+              video: { width: 640, height: 360, rotation: 0, fps: 30 },
+            },
+            frames: [
+              { t: 0, run: n },
+              { t: 33, run: n },
+            ],
+          })
+        );
+      }
+      keepMedianLandmarks(dir);
+      const kept = JSON.parse(
+        readFileSync(path.join(dir, 'landmarks', `${plan[0]!.id}.json`), 'utf8')
+      );
+      // Reps 9, 7, 8: the median is run 3.
+      expect(kept.meta.replayRun).toBe(3);
+      expect(kept.frames[0].run).toBe(3);
+      expect(
+        readdirSync(path.join(dir, 'run-1')).some((f) =>
+          f.startsWith('landmarks-')
+        )
+      ).toBe(false);
+      const written = writeDetectorFixtures(dir, out, 'abc');
+      expect(written).toEqual([
+        path.join(out, 'pushup', `${clipId}.mp-full.landmarks.json`),
+      ]);
+      const fx = JSON.parse(readFileSync(written[0]!, 'utf8'));
+      expect(fx.frames.map((f: { t: number }) => f.t)).toEqual([4000, 4033]);
+      expect(fx.meta.source.license).toBe('CC BY 4.0');
+      expect(fx.meta.extractor).toMatchObject({
+        detector: 'mp-full',
+        replayRun: 3,
+        commit: 'abc',
+        offsetMs: 4000,
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(out, { recursive: true, force: true });
+    }
   });
 });

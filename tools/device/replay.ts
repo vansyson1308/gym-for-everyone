@@ -5,12 +5,26 @@
  *   tsx tools/device/replay.ts shard <plan> <k> <out>   the runs of shard k
  *   tsx tools/device/replay.ts manifest <plan> <out>    app manifest (no URLs)
  *   tsx tools/device/replay.ts table <dir> [commit]     <dir>/plan.json + run-<n>/replay-<id>.json folders below
+ *   tsx tools/device/replay.ts keep-median <shard-dir>  keep the median run's landmarks-<id>.json (R07)
+ *   tsx tools/device/replay.ts fixtures <dir> <out> [commit]
+ *       <out>/<exercise>/<clipId>.<detector>.landmarks.json from the kept landmarks
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import * as path from 'node:path';
 import { evaluateClip, loadClips, loadDefs } from '../fixtures/evalLib';
 import {
+  buildDetectorFixture,
   clipsCacheKey,
+  median,
+  medianKey,
   compareReplay,
   pipelineProblems,
   planClips,
@@ -22,7 +36,13 @@ import {
 
 const ROOT = path.resolve(__dirname, '../..');
 
-type Config = { split: 'dev'; shards: number; runs: number };
+type Config = {
+  split: 'dev';
+  shards: number;
+  runs: number;
+  /** ADR-0006 candidates replayed (R07); default ML Kit only. */
+  detectors?: string[];
+};
 
 export function readConfig(): Config {
   return JSON.parse(
@@ -73,6 +93,127 @@ export function readRuns(dir: string): Map<string, AppReplayReport[]> {
   return out;
 }
 
+/**
+ * In a shard's output folder (plan.json + run-<n>/), keeps for each run id
+ * the landmarks of its median run (by reps, like the table) as
+ * `landmarks/<id>.json` with `meta.replayRun`, and deletes the others, so
+ * the artifact holds one landmark file per run id.
+ */
+export function keepMedianLandmarks(dir: string): void {
+  const plan = JSON.parse(
+    readFileSync(path.join(dir, 'plan.json'), 'utf8')
+  ) as PlannedClip[];
+  const runDirs = readdirSync(dir)
+    .map((n) => n.match(/^run-(\d+)$/))
+    .filter((m): m is RegExpMatchArray => m !== null)
+    .map((m) => ({ n: Number(m[1]), dir: path.join(dir, m[0]) }))
+    .sort((x, y) => x.n - y.n);
+  const outDir = path.join(dir, 'landmarks');
+  mkdirSync(outDir, { recursive: true });
+  for (const p of plan) {
+    const runs = runDirs
+      .map((r) => ({
+        ...r,
+        report: path.join(r.dir, `replay-${p.id}.json`),
+        lm: path.join(r.dir, `landmarks-${p.id}.json`),
+      }))
+      .filter((r) => existsSync(r.report) && existsSync(r.lm))
+      .map((r) => ({
+        ...r,
+        key: medianKey(JSON.parse(readFileSync(r.report, 'utf8'))),
+      }));
+    const m = median(runs, (r) => r.key);
+    if (m === null) continue;
+    const doc = JSON.parse(readFileSync(runs[m]!.lm, 'utf8'));
+    doc.meta = {
+      ...doc.meta,
+      replayRun: runs[m]!.n,
+      runsWithExport: runs.length,
+    };
+    writeFileSync(path.join(outDir, `${p.id}.json`), JSON.stringify(doc));
+  }
+  for (const r of runDirs) {
+    for (const f of readdirSync(r.dir)) {
+      if (/^landmarks-.+\.json$/.test(f)) rmSync(path.join(r.dir, f));
+    }
+  }
+}
+
+/** Fixture files larger than this are gzipped (CLAUDE.md: no file > 5 MB). */
+export const MAX_FIXTURE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * One fixture per (clip, detector) from the kept landmarks under `dir`
+ * (any depth: the aggregate job downloads every shard): the run id of the
+ * clip's first planned exercise, in fixture time, next to the MediaPipe
+ * fixture whose meta.source it copies.
+ */
+export function writeDetectorFixtures(
+  dir: string,
+  outRoot: string,
+  commit?: string
+): string[] {
+  const plan = JSON.parse(
+    readFileSync(path.join(dir, 'plan.json'), 'utf8')
+  ) as PlannedClip[];
+  const kept = new Map<string, string>();
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (path.basename(d) === 'landmarks' && e.name.endsWith('.json'))
+        kept.set(e.name.replace(/\.json$/, ''), full);
+    }
+  };
+  walk(dir);
+  const fixtureDir = new Map<string, string>();
+  const findFixtures = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) findFixtures(full);
+      else if (e.name.endsWith('.labels.json'))
+        fixtureDir.set(e.name.replace(/\.labels\.json$/, ''), d);
+    }
+  };
+  findFixtures(path.join(ROOT, 'fixtures'));
+  const written: string[] = [];
+  const done = new Set<string>();
+  for (const p of plan) {
+    const detector = p.detector ?? 'mlkit';
+    const key = `${p.clipId}\u0000${detector}`;
+    if (done.has(key)) continue;
+    const file = kept.get(p.id);
+    const fdir = fixtureDir.get(p.clipId);
+    if (!file || !fdir) continue;
+    done.add(key);
+    const mp = JSON.parse(
+      readFileSync(path.join(fdir, `${p.clipId}.landmarks.json`), 'utf8')
+    );
+    const doc = buildDetectorFixture(
+      JSON.parse(readFileSync(file, 'utf8')),
+      mp.meta,
+      p,
+      commit
+    );
+    const rel = path.relative(path.join(ROOT, 'fixtures'), fdir);
+    const out = path.join(
+      outRoot,
+      rel,
+      `${p.clipId}.${detector}.landmarks.json`
+    );
+    mkdirSync(path.dirname(out), { recursive: true });
+    const text = JSON.stringify(doc) + '\n';
+    if (Buffer.byteLength(text) > MAX_FIXTURE_BYTES) {
+      writeFileSync(`${out}.gz`, gzipSync(text, { level: 9 }));
+      written.push(`${out}.gz`);
+    } else {
+      writeFileSync(out, text);
+      written.push(out);
+    }
+  }
+  return written;
+}
+
 function main() {
   const [cmd, a, b, c] = process.argv.slice(2);
   if (cmd === 'plan' && a) {
@@ -80,7 +221,8 @@ function main() {
     const plan = planClips(
       readFileSync(path.join(ROOT, 'tools/fixtures/manifest.yaml'), 'utf8'),
       clipInfos(cfg.split),
-      cfg.shards
+      cfg.shards,
+      cfg.detectors
     );
     writeFileSync(a, JSON.stringify(plan, null, 2));
     process.stdout.write(clipsCacheKey(plan) + '\n');
@@ -100,12 +242,25 @@ function main() {
   }
   if (cmd === 'manifest' && a && b) {
     const plan = JSON.parse(readFileSync(a, 'utf8')) as PlannedClip[];
-    const clips = plan.map(({ id, exercise, file }) => ({
-      id,
-      exercise,
-      file,
-    }));
+    // Grouped by detector, so the app creates each detector once.
+    const order = [...new Set(plan.map((p) => p.detector ?? 'mlkit'))];
+    const clips = plan
+      .map(({ id, exercise, file, detector }) => ({
+        id,
+        exercise,
+        file,
+        detector: detector ?? 'mlkit',
+      }))
+      .sort((x, y) => order.indexOf(x.detector) - order.indexOf(y.detector));
     writeFileSync(b, JSON.stringify({ clips }));
+    return;
+  }
+  if (cmd === 'keep-median' && a) {
+    keepMedianLandmarks(a);
+    return;
+  }
+  if (cmd === 'fixtures' && a && b) {
+    writeDetectorFixtures(a, b, c);
     return;
   }
   if (cmd === 'table' && a) {

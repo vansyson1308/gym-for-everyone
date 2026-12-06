@@ -2,7 +2,8 @@
 # device-replay (MT-3, docs/adr/0005-device-lab.md): runs labelled clips
 # through the app on a running emulator/device. The test build decodes each
 # MP4 on the device, sends the frames through the same ML Kit path as the
-# camera and the same DemoSession, and writes replay-<id>.json.
+# camera and the same DemoSession, and writes replay-<id>.json and
+# landmarks-<id>.json (joint coordinates, face detail zeroed; R07).
 # The plan (one shard of tools/device/replay.ts plan) is replayed <runs>
 # times; run n's reports go to <out-dir>/run-<n>/ (R06: ML Kit is not
 # deterministic run to run, so the table reports min / median / max).
@@ -56,7 +57,7 @@ status=0
 launch "none.json"
 wait_done 120 || status=1
 adb shell am force-stop "$PKG"
-adb shell "rm -f $LAB/replay-*.json $LAB/*.mp4 $LAB/manifest.json"
+adb shell "rm -f $LAB/replay-*.json $LAB/landmarks-*.json $LAB/*.mp4 $LAB/manifest.json"
 
 # 2. Inputs: manifest (no URLs) + this plan's clips only.
 yarn tsx tools/device/replay.ts manifest "$PLAN" "$OUT/manifest.json"
@@ -69,13 +70,13 @@ done
 for n in $(seq 1 "$RUNS"); do
   R="$OUT/run-$n"
   mkdir -p "$R"
-  adb shell "rm -f $LAB/replay-*.json"
+  adb shell "rm -f $LAB/replay-*.json $LAB/landmarks-*.json"
   START=$(date +%s)
   launch "manifest.json"
   wait_done "$TIMEOUT" || status=1
   echo $(( $(date +%s) - START )) > "$R/replay-wall-s.txt"
   adb exec-out screencap -p > "$R/replay-screen.png" || true
-  for f in $(adb shell "ls $LAB" | tr -d '\r' | grep -E '^replay-.*\.json$'); do
+  for f in $(adb shell "ls $LAB" | tr -d '\r' | grep -E '^(replay|landmarks)-.*\.json$'); do
     adb pull "$LAB/$f" "$R/$f" > /dev/null
   done
   if [ -f "$R/replay-done.json" ] && grep -q '"errors":\[\]' "$R/replay-done.json"; then :; else

@@ -4,6 +4,7 @@
  * aggregate per exercise. The CLI is tools/fixtures/eval.ts.
  */
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import * as path from 'node:path';
 import {
   ExerciseEngine,
@@ -624,7 +625,38 @@ export function readManifestViews(file: string): Map<string, string> {
 }
 
 /** Loads every `<id>.labels.json` with its `<id>.landmarks.json` under `dir`. */
-export function loadClips(dir: string): Clip[] {
+/**
+ * Landmark file of a clip: `<id>.landmarks.json` (MediaPipe full, extracted
+ * offline from the source video) or, with a detector (R07, ADR-0006),
+ * `<id>.<detector>.landmarks.json` exported by the app's replay on the
+ * emulator. Large files may be gzipped (`.json.gz`).
+ */
+export function landmarkFile(
+  labelsFile: string,
+  detector?: string
+): string | null {
+  const base = labelsFile.replace(/\.labels\.json$/, '');
+  const name = detector
+    ? `${base}.${detector}.landmarks.json`
+    : `${base}.landmarks.json`;
+  if (existsSync(name)) return name;
+  if (existsSync(`${name}.gz`)) return `${name}.gz`;
+  return null;
+}
+
+export function readJsonMaybeGz(file: string): unknown {
+  const buf = readFileSync(file);
+  return JSON.parse(
+    (file.endsWith('.gz') ? gunzipSync(buf) : buf).toString('utf8')
+  );
+}
+
+/**
+ * Loads every labelled clip under `dir`. With `detector`, the frames come
+ * from that detector's replay export and clips without one are skipped
+ * (holdout, synthetic); without it, from the MediaPipe fixture (required).
+ */
+export function loadClips(dir: string, detector?: string): Clip[] {
   const clips: Clip[] = [];
   const walk = (d: string) => {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
@@ -634,15 +666,21 @@ export function loadClips(dir: string): Clip[] {
       } else if (entry.name.endsWith('.labels.json')) {
         const labels = JSON.parse(readFileSync(full, 'utf8')) as ClipLabels;
         if (labels.excluded) continue;
-        const lmFile = full.replace(/\.labels\.json$/, '.landmarks.json');
-        if (!existsSync(lmFile)) {
-          throw new Error(`${full}: missing ${path.basename(lmFile)}`);
+        const lmFile = landmarkFile(full, detector);
+        if (!lmFile) {
+          if (detector) continue;
+          throw new Error(
+            `${full}: missing ${path.basename(full).replace(/\.labels\.json$/, '.landmarks.json')}`
+          );
         }
-        const doc = JSON.parse(readFileSync(lmFile, 'utf8'));
+        const doc = readJsonMaybeGz(lmFile) as {
+          meta?: { synthetic?: boolean };
+          frames: PoseFrame[];
+        };
         clips.push({
           id: labels.id,
           synthetic: Boolean(doc.meta?.synthetic),
-          frames: applyWindow(doc.frames as PoseFrame[], labels.window),
+          frames: applyWindow(doc.frames, labels.window),
           labels,
         });
       }
