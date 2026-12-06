@@ -65,6 +65,15 @@ mv "$CUTS.tmp" "$CUTS"
 # adopted when its length matches the planned cut within 0.15 s (a whole
 # file has no cut to compare and is cut again). A changed window changes the
 # length, so it is cut again.
+need_ffmpeg() {
+  command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+}
+unrecorded=0
+for f in "$DIR"/*.mp4; do
+  [ -e "$f" ] || continue
+  grep -q "^$(basename "$f") " "$CUTS" || unrecorded=1
+done
+[ "$unrecorded" = 1 ] && need_ffmpeg
 if command -v ffprobe > /dev/null; then
   jq -r --arg s "$SPEC" 'unique_by(.file)[] | select(.cut != null)
     | "\(.file) \(.sha256) \(.cut.startS) \(.cut.endS) \($s)"' "$PLAN" |
@@ -100,7 +109,7 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
     grep -v "^$file " "$CUTS" > "$CUTS.tmp" || true
     mv "$CUTS.tmp" "$CUTS"
   done < <(want "$url")
-  command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+  need_ffmpeg
   if [ "$downloaded" -gt 0 ]; then sleep 30; fi
   echo "download $url"
   # A host can be down for minutes (Zenodo 504, R07): 6 retries 60 s apart.
