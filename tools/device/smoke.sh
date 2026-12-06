@@ -2,14 +2,23 @@
 # device-smoke (MT-2, docs/adr/0005-device-lab.md). Runs inside
 # reactivecircus/android-emulator-runner with one emulator attached.
 #
-#   tools/device/smoke.sh <apk> <out-dir> [run-seconds]
+#   tools/device/smoke.sh <apk> <out-dir> [run-seconds] [screens|measure]
+#
+# R07 (QC-R06 §6) splits the smoke in two parts, each on its own emulator:
+#   screens  1080x2400 phone screen: screenshots of every main screen, a
+#            screen recording, a short camera run. Its numbers are not used
+#            (the big software-rendered screen and the recorder load the CPU).
+#   measure  the 5-minute camera run whose GFE_PERF numbers are reported, on
+#            the default AVD with the emulator's simple software camera
+#            ("emulated", not the 3D "virtualscene"), no screen recording.
 #
 # Installs the APK, drives Home → Thử nghiệm → Camera demo → permission →
 # Squat → Bắt đầu with Maestro, lets the camera run, then checks that the UI
 # still responds (Dừng → results → back) and that Cài đặt → "Chia sẻ nhật
-# ký" opens the system share sheet (MT-6). The screen is set to 1080x2400 at
-# 420 dpi (a common phone; QC-R05) so screenshots look like a phone's. Collects logcat, a screenshot per
-# main screen and per minute, a screen recording, gfxinfo and meminfo at the
+# ký" opens the system share sheet (MT-6). In the screens part the screen is
+# 1080x2400 at 420 dpi (a common phone; QC-R05) so screenshots look like a
+# phone's. Collects logcat, a screenshot per main screen and per minute, a
+# screen recording (screens part), gfxinfo and meminfo at the
 # start and end (device-report.md is written by report.ts). Fails on FATAL EXCEPTION, an
 # ANR, the app process dying, or a Maestro step failing.
 set -uo pipefail
@@ -17,6 +26,7 @@ set -uo pipefail
 APK=$1
 OUT=$2
 RUN_SECONDS=${3:-300}
+PART=${4:-screens}
 PKG=com.gymforeveryone.app
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT/screens" "$OUT/video"
@@ -28,11 +38,16 @@ fail() { echo "FAIL: $*" | tee -a "$OUT/failures.txt"; status=1; }
 adb wait-for-device
 adb shell getprop ro.build.version.release > "$OUT/android-version.txt"
 adb shell getprop ro.product.model > "$OUT/device-model.txt"
-# A phone-sized screen for the screenshots: the CI AVD runs with
-# -skin 1080x2400 (device.yml); the density is set here.
-adb shell wm density 420
+echo "$PART" > "$OUT/part.txt"
+if [ "$PART" = "screens" ]; then
+  # A phone-sized screen for the screenshots: the screens AVD runs with
+  # -skin 1080x2400 (device.yml); the density is set here.
+  adb shell wm density 420
+fi
 { adb shell wm size; adb shell wm density; } | tr -d '\r' > "$OUT/screen-size.txt"
-grep -q '1080x2400' "$OUT/screen-size.txt" || fail "screen is not 1080x2400 (see screen-size.txt)"
+if [ "$PART" = "screens" ]; then
+  grep -q '1080x2400' "$OUT/screen-size.txt" || fail "screen is not 1080x2400 (see screen-size.txt)"
+fi
 
 adb install -r -g "$APK" > "$OUT/install.txt" 2>&1 || fail "adb install"
 # -g grants runtime permissions at install time; revoke the camera so the
@@ -75,8 +90,11 @@ record_segment() {
   adb shell screenrecord --time-limit "$secs" --bit-rate 2000000 \
     "/sdcard/gfe-smoke-$n.mp4" > /dev/null 2>&1
 }
-( record_segment 1 170; record_segment 2 $((RUN_SECONDS > 170 ? RUN_SECONDS - 170 : 1)) ) &
-REC_PID=$!
+REC_PID=""
+if [ "$PART" = "screens" ]; then
+  ( record_segment 1 170; record_segment 2 $((RUN_SECONDS > 170 ? RUN_SECONDS - 170 : 1)) ) &
+  REC_PID=$!
+fi
 
 elapsed=0
 minute=0
@@ -94,9 +112,11 @@ while [ "$elapsed" -lt "$RUN_SECONDS" ]; do
   fi
 done
 
-wait "$REC_PID" 2>/dev/null || true
-adb pull /sdcard/gfe-smoke-1.mp4 "$OUT/video/" > /dev/null 2>&1 || true
-adb pull /sdcard/gfe-smoke-2.mp4 "$OUT/video/" > /dev/null 2>&1 || true
+if [ -n "$REC_PID" ]; then
+  wait "$REC_PID" 2>/dev/null || true
+  adb pull /sdcard/gfe-smoke-1.mp4 "$OUT/video/" > /dev/null 2>&1 || true
+  adb pull /sdcard/gfe-smoke-2.mp4 "$OUT/video/" > /dev/null 2>&1 || true
+fi
 
 adb shell dumpsys gfxinfo "$PKG" > "$OUT/gfxinfo.txt" 2>&1
 adb shell dumpsys meminfo "$PKG" > "$OUT/meminfo-end.txt" 2>&1

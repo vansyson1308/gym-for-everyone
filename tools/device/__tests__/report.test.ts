@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { summarizePerf } from '../perf';
-import { pipelineProblem, smokeReport } from '../report';
+import { pipelineProblem, smokePart, smokeReport } from '../report';
 import {
   parseGfxinfo,
   parseMeminfoPssKb,
@@ -180,6 +180,20 @@ describe('smoke report', () => {
     const shared = smokeReport(dir);
     expect(shared).toContain('Override size: 1080x2400; Physical density: 160');
     expect(shared).toContain('bảng chia sẻ của hệ thống đã mở');
+
+    writeFileSync(path.join(dir, 'part.txt'), 'measure\n');
+    const measured = smokeReport(dir);
+    expect(measured).toContain('# device-smoke (phần đo 5 phút) — ĐẠT');
+    expect(measured).toContain('không dựng cảnh 3D');
+    writeFileSync(path.join(dir, 'part.txt'), 'screens\n');
+    expect(smokeReport(dir)).toContain('(phần ảnh chụp 1080×2400)');
+  });
+
+  it('reads the smoke part', () => {
+    expect(smokePart('measure\n')).toBe('measure');
+    expect(smokePart('screens')).toBe('screens');
+    expect(smokePart('other')).toBeNull();
+    expect(smokePart(null)).toBeNull();
   });
 });
 

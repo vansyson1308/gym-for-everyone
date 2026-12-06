@@ -9,7 +9,7 @@ Quyết định và lý do: `docs/adr/0005-device-lab.md`. Luật cổng (CLAUDE
 |---|---|---|---|---|
 | 1. Node | `ci.yml` → `test` | mỗi PR | logic TS core, luật form, nội dung, i18n, công cụ CI | log job `test` |
 | 2. Eval fixture | `ci.yml` → `yarn eval:fixtures` | mỗi PR | độ chính xác đếm/chấm trên **landmark MediaPipe** của clip có nhãn | Summary của job `test` |
-| 3. `device-smoke` | `device.yml`, emulator API 34 x86_64 | mỗi PR | crash, ANR, đơ UI, luồng màn hình, quyền camera, bộ nhớ tăng bất thường | artifact `device-smoke-<sha>` (`device-report.md`, `screens/`, `video/`, `logcat.txt`) và Summary |
+| 3. `device-smoke` | `device.yml`, emulator API 34 x86_64 | mỗi PR | crash, ANR, đơ UI, luồng màn hình, quyền camera, bộ nhớ tăng bất thường | artifact `device-smoke-<sha>` (phần đo: `device-report.md`, `logcat.txt`, gfxinfo, meminfo), `device-smoke-screens-<sha>` (phần ảnh chụp 1080×2400: `screens/`, `video/`) và Summary |
 | 4. `device-replay` | `device.yml`, cùng emulator | mỗi PR | độ chính xác của **app thật** (ML Kit trên máy) so với nhãn và so với MediaPipe | artifact `device-replay-<sha>` (`device-report.md`, `replay-rows.json`, `run-<n>/replay-*.json`) và Summary |
 | 5. Test Lab | `test-lab.yml`, máy thật | chạy tay + hằng đêm | lỗi riêng hãng/chip (MediaTek, Mali), hiệu năng thật | artifact `test-lab-<sha>` |
 | 6. Máy anh Sơn | APK arm64 `gym-for-everyone-android-apk` từ `ci.yml` | sau khi tầng 3–4 xanh | trải nghiệm thật, người tập thật | phản hồi của anh Sơn, "Chia sẻ nhật ký" |
@@ -32,7 +32,7 @@ Emulator cần Android SDK và KVM. Có máy Linux có KVM:
 
 ```bash
 cd example/android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 -PgfeTestBuild=true
-bash tools/device/smoke.sh example/android/app/build/outputs/apk/release/app-release.apk .cache/device-smoke 300
+bash tools/device/smoke.sh example/android/app/build/outputs/apk/release/app-release.apk .cache/device-smoke 300 measure
 yarn tsx tools/device/report.ts smoke .cache/device-smoke
 ```
 
@@ -41,7 +41,12 @@ yarn tsx tools/device/report.ts smoke .cache/device-smoke
 Maestro (`tools/device/maestro/`): Home → Thử nghiệm → Camera nhận diện tư thế → hộp thoại quyền camera (quyền bị thu
 hồi trước khi chạy để thấy hộp thoại thật) → Squat → Bắt đầu → 5 phút → Dừng → Tổng kết → Quay lại.
 
-Đạt khi: không có `FATAL EXCEPTION` của app, không `ANR in com.gymforeveryone.app`, tiến trình còn sống mỗi phút và
+Từ R07 (QC-R06 mục 6, ADR-0005 "Smoke tách hai phần") job chạy hai phần trên hai emulator:
+`screens` (1080×2400, có quay màn hình, 2 phút, số hiệu năng không dùng) và `measure` (AVD mặc định, camera giả lập
+đơn giản `emulated`, không cảnh 3D, không quay màn hình, 5 phút; số hiệu năng báo cáo lấy từ phần này). Tham số thứ
+tư của `smoke.sh` chọn phần.
+
+Đạt khi (cả hai phần): không có `FATAL EXCEPTION` của app, không `ANR in com.gymforeveryone.app`, tiến trình còn sống mỗi phút và
 không bị khởi động lại, bước Maestro cuối chạy được (UI còn phản hồi).
 
 Ảnh chụp tên ổn định để so giữa các round: `01-home`, `02-experiments`, `03-permission`, `04-camera-setup`,

@@ -75,10 +75,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # R07 (QC-R06 §6, ADR-0005): two parts on two emulators.
+  #  - screens: 1080x2400 phone screen, screenshots + screen recording; its
+  #    numbers are not used (big software-rendered screen + recorder).
+  #  - measure: the 5-minute run whose GFE_PERF numbers are reported, on the
+  #    default AVD (same cache as device-replay) with the simple software
+  #    camera (`emulated`, front camera off), no screen recording.
   device-smoke:
     needs: build-android-x86
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: screens
+            seconds: 120
+            avd-key: 1080x2400-v1
+            skin: -skin 1080x2400
+            cameras: -camera-back emulated -camera-front emulated
+            artifact: device-smoke-screens
+          - part: measure
+            seconds: 300
+            avd-key: v1
+            skin: ''
+            cameras: -camera-back emulated -camera-front none
+            artifact: device-smoke
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -107,7 +129,8 @@ jobs:
 
       # Phone-size screen (QC-R05): 1080x2400 at 420 dpi. `wm size` alone
       # cannot exceed the default AVD's 1:2 panel (it gave 1080x1920), so
-      # the smoke AVD has its own skin and cache key.
+      # the screens AVD has its own skin and cache key; the measure part
+      # shares the default AVD of device-replay.
       - name: AVD cache
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         id: avd-cache
@@ -115,7 +138,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ env.API_LEVEL }}-x86_64-google_apis-1080x2400-v1
+          key: avd-${{ env.API_LEVEL }}-x86_64-google_apis-${{ matrix.avd-key }}
 
       - name: Create AVD and snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
@@ -126,13 +149,13 @@ jobs:
           target: google_apis
           ram-size: 4096M
           force-avd-creation: false
-          emulator-options: -skin 1080x2400 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          emulator-options: ${{ matrix.skin }} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim ${{ matrix.cameras }}
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
 
-      # Emulated cameras show a synthetic moving scene; no person is in it, so
-      # this checks stability and the pipeline, not rep counting.
-      - name: Smoke test on emulator (5 min camera run)
+      # The emulated camera shows a synthetic moving pattern; no person is in
+      # it, so this checks stability and the pipeline, not rep counting.
+      - name: Smoke test on emulator (${{ matrix.part }})
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ env.API_LEVEL }}
@@ -140,9 +163,9 @@ jobs:
           target: google_apis
           ram-size: 4096M
           force-avd-creation: false
-          emulator-options: -skin 1080x2400 -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          emulator-options: ${{ matrix.skin }} -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim ${{ matrix.cameras }}
           disable-animations: true
-          script: bash tools/device/smoke.sh .cache/apk/app-release.apk .cache/device-smoke 300
+          script: bash tools/device/smoke.sh .cache/apk/app-release.apk .cache/device-smoke ${{ matrix.seconds }} ${{ matrix.part }}
 
       - name: Write device-report.md
         if: always()
@@ -157,7 +180,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: device-smoke-${{ github.sha }}
+          name: ${{ matrix.artifact }}-${{ github.sha }}
           path: .cache/device-smoke
           retention-days: 30
 

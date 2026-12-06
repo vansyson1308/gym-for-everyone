@@ -88,6 +88,26 @@ App tự đo, mỗi giây một mẫu: khung camera tới frame processor, số 
 trị thô (phân vị thật, không trung bình của phân vị). Emulator chỉ báo cáo để so giữa các commit; ngưỡng tuyệt đối áp
 trên máy thật (Test Lab, máy anh Sơn).
 
+### Smoke tách hai phần (R07, QC-R06 mục 6)
+
+Bằng chứng: ở R06, phần chạy 5 phút trên AVD 1080×2400 cho **1,9 khung phát hiện/s, suy luận p95 923 ms**, trong khi
+phát lại trên cùng loại emulator cho 12–15 ms mỗi khung. Hai con số đo cùng mô hình trên cùng loại máy ảo, nên chênh
+lệch đến từ môi trường chạy, không từ mô hình: màn hình 1080×2400 vẽ bằng phần mềm (`swiftshader_indirect`), trình
+`screenrecord` mã hoá H.264 song song, và camera giả lập. Số đo ấy không nói gì về app, nên tách:
+
+| Phần | AVD | Camera | Quay màn hình | Thời gian | Dùng cho |
+|---|---|---|---|---|---|
+| `screens` | skin 1080×2400, 420 dpi | `-camera-back emulated -camera-front emulated` | có | 2 phút | ảnh chụp từng màn hình chính, video, luồng Maestro, chia sẻ nhật ký (MT-6). **Không** dùng số hiệu năng. |
+| `measure` | AVD mặc định (cùng cache với `device-replay`) | `-camera-back emulated -camera-front none` | không | 5 phút | số GFE_PERF, gfxinfo, bộ nhớ, crash/ANR/đơ UI — đây là số báo cáo |
+
+- Camera `emulated` là camera giả lập bằng phần mềm (khung hoạ tiết chuyển động), **không** phải `virtualscene` (cảnh
+  phòng 3D dựng bằng OpenGL). Camera trước tắt vì app chỉ mở camera sau trong bài kiểm tra.
+- Cả hai phần là hai biến thể của job `device-smoke` (ma trận `part`); cả hai phải xanh (luật 13). Artifact
+  `device-smoke-<sha>` là phần đo (giữ tên cũ vì luật 13 và QC trỏ tới tên này), `device-smoke-screens-<sha>` là
+  phần ảnh chụp. `device-report.md` ghi rõ phần nào ở dòng tiêu đề.
+- Emulator vẫn không đo được hiệu năng máy thật: số phần đo chỉ để so giữa các commit và giữa các bộ nhận dạng.
+  Ngưỡng MT-7 (p95 ≤ 80 ms, fps ≥ 15) chỉ chấm trên Test Lab.
+
 ### Phát lại toàn bộ dev (R06)
 
 - **Lập kế hoạch** (`tools/device/replay.ts plan`, `replayLib.planClips`): mỗi cặp (clip dev, bài được chấm) là một

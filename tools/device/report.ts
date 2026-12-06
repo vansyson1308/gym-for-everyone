@@ -53,6 +53,24 @@ export function pipelineProblem(
   return null;
 }
 
+/** R07 (QC-R06 §6): the smoke runs in two parts on two emulators. */
+export type SmokePart = 'screens' | 'measure';
+const SMOKE_PART_LABEL: Record<SmokePart, string> = {
+  screens: 'phần ảnh chụp 1080×2400',
+  measure: 'phần đo 5 phút',
+};
+const SMOKE_PART_NOTE: Record<SmokePart, string> = {
+  screens:
+    'Phần ảnh chụp: màn hình 1080×2400, có quay màn hình. Số hiệu năng của phần này KHÔNG dùng (màn hình lớn vẽ bằng phần mềm và trình quay màn hình chiếm CPU).',
+  measure:
+    'Phần đo: AVD mặc định, camera giả lập đơn giản ("emulated", không dựng cảnh 3D), không quay màn hình. Đây là số hiệu năng được báo cáo.',
+};
+
+export function smokePart(text: string | null): SmokePart | null {
+  const t = (text ?? '').trim();
+  return t === 'screens' || t === 'measure' ? t : null;
+}
+
 export function smokeReport(dir: string, commit = ''): string {
   const failures = (read(dir, 'failures.txt') ?? '').trim();
   const logcat = read(dir, 'logcat.txt') ?? '';
@@ -73,10 +91,14 @@ export function smokeReport(dir: string, commit = ''): string {
     scan.fatal.length === 0 &&
     scan.anr.length === 0 &&
     pipeline === null;
+  const part = smokePart(read(dir, 'part.txt'));
   const lines: string[] = [];
-  lines.push(`# device-smoke — ${ok ? 'ĐẠT' : 'KHÔNG ĐẠT'}`);
+  lines.push(
+    `# device-smoke${part ? ` (${SMOKE_PART_LABEL[part]})` : ''} — ${ok ? 'ĐẠT' : 'KHÔNG ĐẠT'}`
+  );
   lines.push('');
   if (commit) lines.push(`- Commit: \`${commit}\``);
+  if (part) lines.push(`- ${SMOKE_PART_NOTE[part]}`);
   lines.push(
     `- Thiết bị: ${(read(dir, 'device-model.txt') ?? '–').trim()}, Android ${(read(dir, 'android-version.txt') ?? '–').trim()}`
   );
