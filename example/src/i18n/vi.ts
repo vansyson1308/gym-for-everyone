@@ -112,10 +112,10 @@ export const vi = {
     'Nhận diện {{inference}} ms · chuyển luồng {{hop}} ms · core {{core}} ms',
   'stats.fps': 'Core {{core}} khung/giây · nhận diện {{detect}} khung/giây',
   'stats.rep': 'Sự kiện rep: p95 {{value}} ms ({{count}} rep)',
-  'detector.mlkit': 'ML Kit nhanh (mặc định)',
+  'detector.mlkit': 'ML Kit nhanh',
   'detector.mlkit-accurate': 'ML Kit chính xác cao',
   'detector.mp-lite': 'MediaPipe lite',
-  'detector.mp-full': 'MediaPipe full',
+  'detector.mp-full': 'MediaPipe full (mặc định)',
   'experiments.detector': 'Bộ nhận dạng tư thế',
   'experiments.detectorBody':
     'Android: chạm để đổi giữa các bộ đang được so sánh (ML Kit nhanh, ML Kit chính xác cao, MediaPipe lite, MediaPipe full). iOS: Apple Vision chỉ có một model.',

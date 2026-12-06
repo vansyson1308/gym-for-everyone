@@ -114,10 +114,10 @@ export const en: Messages = {
     'Detector {{inference}} ms · thread hop {{hop}} ms · core {{core}} ms',
   'stats.fps': 'Core {{core}} fps · detector {{detect}} fps',
   'stats.rep': 'Rep events: p95 {{value}} ms ({{count}} reps)',
-  'detector.mlkit': 'ML Kit fast (default)',
+  'detector.mlkit': 'ML Kit fast',
   'detector.mlkit-accurate': 'ML Kit high accuracy',
   'detector.mp-lite': 'MediaPipe lite',
-  'detector.mp-full': 'MediaPipe full',
+  'detector.mp-full': 'MediaPipe full (default)',
   'experiments.detector': 'Pose detector',
   'experiments.detectorBody':
     'Android: tap to switch between the detectors under comparison (ML Kit fast, ML Kit high accuracy, MediaPipe lite, MediaPipe full). iOS: Apple Vision has a single model.',

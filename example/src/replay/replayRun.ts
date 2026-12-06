@@ -12,7 +12,7 @@ import {
   type PoseSource,
 } from '@gfe/core';
 import { hasPerson } from '../camera-demo/mailbox';
-import { DEFAULT_DETECTOR, isDetectorId, type DetectorId } from '../detectors';
+import { isDetectorId, type DetectorId } from '../detectors';
 import { DemoSession } from '../camera-demo/session';
 import type { CueText } from '../content/exercises';
 import { PerfSampler, type PerfSample } from '../diagnostics/perf';
@@ -59,6 +59,9 @@ export type ReplayClip = {
 };
 export type ReplayManifest = { clips: ReplayClip[] };
 
+/** Detector of a manifest clip without a `detector` field (R05/R06). */
+export const LEGACY_MANIFEST_DETECTOR: DetectorId = 'mlkit';
+
 export function parseManifest(text: string): ReplayManifest {
   const raw: unknown = JSON.parse(text);
   const clips = (raw as { clips?: unknown }).clips;
@@ -85,7 +88,8 @@ export function parseManifest(text: string): ReplayManifest {
         id,
         exercise,
         file,
-        detector: detector ?? DEFAULT_DETECTOR,
+        // Manifests before R07 had no detector field and meant ML Kit.
+        detector: detector ?? LEGACY_MANIFEST_DETECTOR,
       };
     }),
   };

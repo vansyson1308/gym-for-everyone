@@ -8,9 +8,9 @@ import {
 describe('experiment settings', () => {
   afterEach(() => resetExperimentSettings());
 
-  it('defaults to the ML Kit base model with the stats panel on', () => {
+  it('defaults to the ADR-0006 detector (MediaPipe full) with the stats panel on', () => {
     expect(getExperimentSettings()).toEqual({
-      detector: 'mlkit',
+      detector: 'mp-full',
       showStats: true,
     });
   });

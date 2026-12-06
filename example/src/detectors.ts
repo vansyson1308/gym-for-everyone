@@ -17,8 +17,12 @@ export type DetectorId = (typeof DETECTOR_IDS)[number];
 /** Mirrors PoseModel of the native module. */
 export type NativePoseModel = 'fast' | 'accurate' | 'mpLite' | 'mpFull';
 
-/** Detector of the app until ADR-0006 is decided. */
-export const DEFAULT_DETECTOR: DetectorId = 'mlkit';
+/**
+ * Detector of the app: MediaPipe Pose Landmarker full, chosen provisionally
+ * by ADR-0006 (R07) until Test Lab confirms it on real phones. The other
+ * candidates stay selectable in Experiments.
+ */
+export const DEFAULT_DETECTOR: DetectorId = 'mp-full';
 
 const MODEL: Record<DetectorId, NativePoseModel> = {
   'mlkit': 'fast',

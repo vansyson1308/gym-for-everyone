@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import {
+  DEFAULT_DETECTOR,
   DETECTOR_IDS,
   isDetectorId,
   nextDetector,
@@ -30,5 +31,11 @@ describe('detector candidates (ADR-0006)', () => {
     expect(isDetectorId(3)).toBe(false);
     expect(nextDetector('mlkit')).toBe('mlkit-accurate');
     expect(nextDetector('mp-full')).toBe('mlkit');
+  });
+
+  it('defaults to the ADR-0006 choice (MediaPipe full)', () => {
+    expect(DEFAULT_DETECTOR).toBe('mp-full');
+    expect(poseModelOf(DEFAULT_DETECTOR)).toBe('mpFull');
+    expect(poseSourceOf(DEFAULT_DETECTOR)).toBe('mediapipe');
   });
 });
