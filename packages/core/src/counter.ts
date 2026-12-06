@@ -38,6 +38,10 @@ type Cycle = {
   amplitude: number;
   startT: number;
   endT: number;
+  /** Rest-side value the cycle left from (in the signal's units). */
+  restV: number;
+  /** Signal key the cycle was measured on. */
+  key: string | null;
 };
 
 export type CounterOptions = {
@@ -74,6 +78,11 @@ export class RepCounter {
 
   private activeSet = false;
   private pending: Cycle | null = null;
+  /**
+   * The cycle the pending one replaced (not alike it). When the set is then
+   * confirmed it may still count as the set's first rep (QC-R07 rule a).
+   */
+  private held: Cycle | null = null;
   /** Hip x and torso length now and when the cycle left rest. */
   private pos: { x: number; torso: number } | null = null;
   private posAtLeave: { x: number; torso: number } | null = null;
@@ -108,6 +117,8 @@ export class RepCounter {
     this.restartCycle();
     this.r = null;
     this.amplitudes = [];
+    // A held cycle's rest value is in the old signal's units.
+    this.held = null;
   }
 
   /** Reference amplitude: median of the last 3 cycles, else the minimum. */
@@ -312,6 +323,7 @@ export class RepCounter {
     if (startT - this.lastEnd > idle) {
       this.activeSet = false;
       this.pending = null;
+      this.held = null;
     }
   }
 
@@ -348,6 +360,7 @@ export class RepCounter {
     } else if (this.drifted()) {
       // A step, not a rep: it also breaks a pending pair (ADR-0004 §8).
       this.pending = null;
+      this.held = null;
     } else if (dur >= this.opts.minRepMs) {
       const countT = this.opts.countAt === 'peak' ? (this.crossT ?? t) : t;
       const cycle: Cycle = {
@@ -355,6 +368,8 @@ export class RepCounter {
         amplitude,
         startT: start,
         endT: t,
+        restV: anchor ?? this.rStart,
+        key: this.key,
       };
       out.push(...this.gate(cycle));
       this.noteCycle(t, dur, amplitude);
@@ -396,10 +411,38 @@ export class RepCounter {
     ) {
       this.activeSet = true;
       this.pending = null;
-      return [this.emit(p), this.emit(c)];
+      const first = this.held && this.countsAsFirst(this.held, p);
+      this.held = null;
+      return first
+        ? [this.emit(first), this.emit(p), this.emit(c)]
+        : [this.emit(p), this.emit(c)];
     }
+    this.held = p;
     this.pending = c;
     return [];
+  }
+
+  /**
+   * QC-R07 rule (a): once two alike cycles confirm the set, the cycle held
+   * just before them still counts, even if it is not alike them (the first
+   * rep after the countdown is often shallower), when it
+   * - left from the rest level of the set: its rest value is no further
+   *   towards the peak than REST_ZONE_FRACTION of the set's amplitude from
+   *   where the confirming cycle left (a clip or a set that starts halfway
+   *   down does not count);
+   * - reached `minAmplitude` and
+   * - ended no longer before the set than a pair may be apart, on the same
+   *   signal (view) as the set.
+   * Its ROM decides `valid` or `partial` as for any rep. Likeness only
+   * confirms the set; it never drops this first rep.
+   */
+  private countsAsFirst(h: Cycle, p: Cycle): Cycle | null {
+    const min = this.signal!.minAmplitude;
+    const fromRest =
+      this.excursion(h.restV, p.restV) <= REST_ZONE_FRACTION * p.amplitude;
+    const near = p.startT - h.endT <= Math.max(PAIR_GAP_MS, h.endT - h.startT);
+    const sameSignal = h.key === p.key && h.key === this.key;
+    return sameSignal && fromRest && h.amplitude >= min && near ? h : null;
   }
 
   private emit(c: Cycle): RepRecord {
@@ -485,6 +528,7 @@ export class RepCounter {
     this.lastValue = null;
     this.activeSet = false;
     this.pending = null;
+    this.held = null;
   }
 
   reset(): void {

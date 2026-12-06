@@ -316,3 +316,59 @@ describe('RepCounter: signal and state', () => {
     expect(counter.zone()).toBeNull();
   });
 });
+
+describe('RepCounter: first rep of a set (QC-R07 rule a)', () => {
+  it('counts a shallower first rep once the set is confirmed, as partial', () => {
+    // After the countdown: a shallow first squat (amplitude 50), then deep
+    // ones (amplitude 105, more than twice as deep: not alike the first).
+    const segs = [hold(175, 1000), ...rep(125), hold(175, 300)];
+    for (let i = 0; i < 3; i++) segs.push(...rep(70), hold(175, 300));
+    const { reps } = run(signal(175, segs));
+    expect(reps.map((r) => r.rep.index)).toEqual([1, 2, 3, 4]);
+    expect(reps[0]!.rep.outcome).toBe('partial');
+    expect(reps.slice(1).every((r) => r.rep.outcome === 'valid')).toBe(true);
+    // The three first reps arrive together, each with its own countT.
+    expect(reps[0]!.t).toBe(reps[2]!.t);
+    expect(reps[0]!.rep.countT).toBeLessThan(reps[1]!.rep.countT);
+  });
+
+  it('does not count a first cycle that starts halfway down', () => {
+    // The clip (or the camera) starts at 120°, already going down.
+    const segs = [{ to: 70, ms: 500 }, hold(175, 700), hold(175, 300)];
+    for (let i = 0; i < 3; i++) segs.push(...rep(70), hold(175, 300));
+    const { reps } = run(signal(120, segs));
+    expect(reps).toHaveLength(3);
+  });
+
+  it('does not count a stray movement long before the set', () => {
+    const segs = [hold(175, 500), ...rep(125), hold(175, 5000)];
+    for (let i = 0; i < 3; i++) segs.push(...rep(70), hold(175, 300));
+    expect(run(signal(175, segs)).reps).toHaveLength(3);
+  });
+
+  it('still needs two alike cycles: a lone first rep never counts', () => {
+    const segs = [
+      hold(175, 1000),
+      ...rep(125),
+      hold(175, 300),
+      ...rep(70),
+      hold(175, 6000),
+    ];
+    expect(run(signal(175, segs)).reps).toHaveLength(0);
+  });
+
+  it('forgets the held cycle when the signal changes', () => {
+    const counter = new RepCounter({ minRepMs: 400 });
+    counter.setSignal(KNEE, 'side:0');
+    const first = signal(175, [hold(175, 1000), ...rep(125), hold(175, 300)]);
+    let t = 0;
+    for (const v of first) counter.update((t += DT), v);
+    counter.setSignal(KNEE, 'side:1');
+    const out: RepRecord[] = [];
+    const rest: Seg[] = [hold(175, 300)];
+    for (let i = 0; i < 3; i++) rest.push(...rep(70), hold(175, 300));
+    for (const v of signal(175, rest))
+      out.push(...counter.update((t += DT), v));
+    expect(out).toHaveLength(3);
+  });
+});
