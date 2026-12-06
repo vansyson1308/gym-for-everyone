@@ -251,6 +251,16 @@ jobs:
           path: .cache/replay-clips
           key: ${{ steps.plan.outputs.key }}
 
+      # A failed download keeps the clips already cut (R09): the next attempt
+      # restores them through the `replay-clips-` prefix and downloads only
+      # the sources still missing (cuts.txt says which).
+      - name: Save clips cut so far (failure only)
+        if: failure() && steps.clips.outputs.cache-hit != 'true' && hashFiles('.cache/replay-clips/cuts.txt') != ''
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Upload plan
         uses: actions/upload-artifact@v4
         with:

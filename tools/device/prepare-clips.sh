@@ -112,13 +112,29 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
   done < <(want "$url")
   need_ffmpeg
   if [ "$downloaded" -gt 0 ]; then sleep 30; fi
-  echo "download $url"
   # A host can be down for minutes (Zenodo 504, R07): 6 retries 60 s apart.
-  if ! curl -fsSL --retry "${CLIP_RETRIES:-6}" --retry-delay 60 --retry-all-errors \
-    -A "gym-for-everyone-device-lab (open source test runner)" \
-    -o "$src" "$url"; then
-    downloaded=$((downloaded + 1))
+  # A host can also answer 200 with something else than the file (R09: a
+  # Mendeley body that failed the checksum after ~30 downloads): logged,
+  # then tried again after a longer pause, at most SHA_RETRIES times.
+  got=0
+  for attempt in $(seq 1 "${SHA_RETRIES:-3}"); do
+    if [ "$attempt" -gt 1 ]; then sleep "${SHA_RETRY_DELAY:-180}"; fi
+    echo "download $url (attempt $attempt)"
+    if ! curl -fsSL --retry "${CLIP_RETRIES:-6}" --retry-delay 60 --retry-all-errors \
+      -A "gym-for-everyone-device-lab (open source test runner)" \
+      -o "$src" "$url"; then
+      rm -f "$src"
+      break
+    fi
+    if echo "$sha  $src" | sha256sum -c --quiet; then
+      got=1
+      break
+    fi
+    echo "checksum mismatch: $(stat -c %s "$src") bytes, $(file -b "$src" | cut -c1-80)"
     rm -f "$src"
+  done
+  downloaded=$((downloaded + 1))
+  if [ "$got" != 1 ]; then
     if [ "${ALLOW_MISSING_SOURCES:-}" = "1" ]; then
       echo "skip source (download failed): $url" | tee -a "$DIR/missing-sources.txt"
       continue
@@ -126,8 +142,6 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
     echo "download failed: $url"
     exit 1
   fi
-  downloaded=$((downloaded + 1))
-  echo "$sha  $src" | sha256sum -c --quiet
   # One line per clip file of this source: file start end ("null" = whole).
   jq -r --arg u "$url" \
     '[.[] | select(.url == $u)] | unique_by(.file)[]
