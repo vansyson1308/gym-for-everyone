@@ -5,6 +5,7 @@ import { LandmarkRecorder } from '../landmarkExport';
 import {
   parseManifest,
   runReplayClip,
+  singleFlight,
   type ReplayFrameSource,
   type ReplayVideoFrame,
 } from '../replayRun';
@@ -212,5 +213,28 @@ describe('replay runner', () => {
     expect(doc.frames[0]!.lm.every((l) => l.v === 0)).toBe(true);
     expect(doc.frames[0]!.width).toBe(720);
     expect(doc.frames[1]!.lm[11]!.v).toBeGreaterThan(0);
+  });
+});
+
+describe('one replay run per manifest (R07)', () => {
+  it('joins the run in progress instead of starting a second one', async () => {
+    let starts = 0;
+    let finish: (n: number) => void = () => {};
+    const start = () => {
+      starts++;
+      return new Promise<number>((r) => (finish = r));
+    };
+    const a = singleFlight('replay:test.json', start);
+    // A remount after the activity is recreated asks again.
+    const b = singleFlight('replay:test.json', start);
+    expect(b).toBe(a);
+    expect(starts).toBe(1);
+    finish(7);
+    await expect(b).resolves.toBe(7);
+    // Still one run for the life of the runtime, even after it ended.
+    expect(singleFlight('replay:test.json', start)).toBe(a);
+    expect(starts).toBe(1);
+    singleFlight('replay:other.json', start);
+    expect(starts).toBe(2);
   });
 });

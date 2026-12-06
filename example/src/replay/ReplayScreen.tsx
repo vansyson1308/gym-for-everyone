@@ -21,6 +21,7 @@ import { EXTRACTOR, LandmarkRecorder } from './landmarkExport';
 import {
   parseManifest,
   runReplayClip,
+  singleFlight,
   type ReplayFrameSource,
 } from './replayRun';
 
@@ -121,6 +122,10 @@ async function runManifest(
   }
 }
 
+/** Progress of the run in progress, shared by every mount of the screen. */
+const progressLines: string[] = [];
+const listeners = new Set<(lines: string[]) => void>();
+
 export function ReplayScreen({
   manifest,
   onDone,
@@ -131,11 +136,27 @@ export function ReplayScreen({
   const [lines, setLines] = useState<string[]>([`Phát lại: ${manifest}`]);
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
-  // Runs once per manifest; a re-render never starts a second run.
+  // Runs once per manifest for the life of the JS runtime: a re-render or a
+  // remount after the activity is recreated joins the run in progress.
   useEffect(() => {
-    runManifest(manifest, (l) => setLines((prev) => [...prev, l])).then(() =>
-      onDoneRef.current?.()
-    );
+    let mounted = true;
+    const show = (all: string[]) => {
+      if (mounted) setLines([`Phát lại: ${manifest}`, ...all]);
+    };
+    listeners.add(show);
+    show(progressLines);
+    singleFlight(`replay:${manifest}`, () =>
+      runManifest(manifest, (l) => {
+        progressLines.push(l);
+        for (const f of listeners) f(progressLines);
+      })
+    ).then(() => {
+      if (mounted) onDoneRef.current?.();
+    });
+    return () => {
+      mounted = false;
+      listeners.delete(show);
+    };
   }, [manifest]);
   return (
     <ScrollView contentContainerStyle={styles.body}>

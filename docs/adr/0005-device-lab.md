@@ -111,6 +111,21 @@ lệch đến từ môi trường chạy, không từ mô hình: màn hình 1080
 - Emulator vẫn không đo được hiệu năng máy thật: số phần đo chỉ để so giữa các commit và giữa các bộ nhận dạng.
   Ngưỡng MT-7 (p95 ≤ 80 ms, fps ≥ 15) chỉ chấm trên Test Lab.
 
+### Một lượt phát lại cho mỗi manifest (R07)
+
+Run Device của commit `20c7e3b` (shard 10, lần chạy 1): Android huỷ và tạo lại activity 5 s sau khi mở (cấu hình hệ
+thống đổi lúc emulator vừa khởi động), còn JS runtime vẫn sống. Màn phát lại mount lần hai và một bộ chạy thứ hai bắt
+đầu song song với bộ đầu. Hai bộ cùng kéo khung từ **một** bộ giải mã native: logcat có hai dòng `replay` cho mỗi clip,
+và khi hai bộ lệch nhau, mỗi bộ chỉ thấy một phần clip (`pushup-mmfit-w19-s1` mp-lite: 290/803 khung, 0 rep;
+`squat-mendeley-s002-bad-front` mp-lite: 235/470 khung). Bảng vẫn báo "đường ống ĐẠT" vì kiểm tra chỉ đòi có khung.
+
+- Sửa: `singleFlight` (`example/src/replay/replayRun.ts`) — mỗi manifest chỉ chạy một lần trong đời JS runtime; màn
+  mount lại thì nối vào lượt đang chạy (`ReplayScreen.tsx`).
+- Chặn: `pipelineProblems` báo lỗi đường ống khi một lần chạy giải mã < 90% số khung của video (`missingFrames`), nên
+  `device-replay` đỏ thay vì cho số sai.
+- Run đo ADR-0006 (`1827c6b`, 48 lần chạy shard) đã kiểm lại logcat: mỗi lần chạy đúng một dòng `replay` cho mỗi clip,
+  không có lượt chạy đôi; số ADR-0006 không bị ảnh hưởng.
+
 ### Phát lại toàn bộ dev (R06)
 
 - **Lập kế hoạch** (`tools/device/replay.ts plan`, `replayLib.planClips`): mỗi cặp (clip dev, bài được chấm) là một

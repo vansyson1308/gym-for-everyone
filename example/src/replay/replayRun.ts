@@ -95,6 +95,26 @@ export function parseManifest(text: string): ReplayManifest {
   };
 }
 
+const inFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs `start` once per key for the life of the JS runtime (R07). Android
+ * can destroy and recreate the activity while the JS runtime lives on; the
+ * replay screen then mounts again. Without this guard a second runner
+ * starts next to the first and both pull frames from the one native
+ * decoder, so each sees part of the clip.
+ */
+export function singleFlight<T>(
+  key: string,
+  start: () => Promise<T>
+): Promise<T> {
+  const running = inFlight.get(key);
+  if (running) return running as Promise<T>;
+  const p = start();
+  inFlight.set(key, p);
+  return p;
+}
+
 export type ReplayReport = {
   id: string;
   exercise: string;

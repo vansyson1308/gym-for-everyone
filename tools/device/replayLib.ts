@@ -204,6 +204,8 @@ export type AppReplayReport = {
   detectorId?: string;
   frames: number;
   framesWithPose: number;
+  /** Decoded video (R07 check: frames must match its length). */
+  video?: { durationMs: number; fps: number };
   reps: { total: number; valid: number; partial: number };
   repTimesMs?: number[];
   repCountMs?: number[];
@@ -361,6 +363,23 @@ export function testLabPlan(
   return out;
 }
 
+/** Frames a replay should decode: video length × frame rate. */
+export function expectedFrames(r: AppReplayReport): number | null {
+  const v = r.video;
+  if (!v || !(v.durationMs > 0) || !(v.fps > 0)) return null;
+  return Math.round((v.durationMs * v.fps) / 1000);
+}
+
+/**
+ * R07: a replay that decoded fewer than 90 % of the video's frames (two
+ * runners sharing one decoder after the activity was recreated, a decoder
+ * stopping early) is a pipeline failure, not a measurement.
+ */
+export function missingFrames(r: AppReplayReport): boolean {
+  const n = expectedFrames(r);
+  return n !== null && r.frames < 0.9 * n;
+}
+
 export function pipelineProblems(rows: ReplayRow[], runs: number): string[] {
   const out: string[] = [];
   for (const r of rows) {
@@ -370,6 +389,15 @@ export function pipelineProblems(rows: ReplayRow[], runs: number): string[] {
       r.runs.some((x) => x.report.frames === 0 || x.report.framesWithPose === 0)
     ) {
       out.push(`${r.plan.id}: có lần chạy không thấy người ở khung nào`);
+    } else {
+      const short = r.runs.filter((x) => missingFrames(x.report));
+      if (short.length > 0) {
+        out.push(
+          `${r.plan.id}: ${short.length} lần chạy thiếu khung (` +
+            short.map((x) => x.report.frames).join(', ') +
+            ` / ${expectedFrames(r.runs[0]!.report)})`
+        );
+      }
     }
   }
   return out;

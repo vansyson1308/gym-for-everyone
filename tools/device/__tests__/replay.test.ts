@@ -34,6 +34,8 @@ import {
   compareReplay,
   licenceAllowed,
   pipelineProblems,
+  expectedFrames,
+  missingFrames,
   planClips,
   predictionOf,
   replayGates,
@@ -337,6 +339,27 @@ describe('replay scoring', () => {
       'a-side: 2/3 lần chạy có báo cáo',
     ]);
     expect(replayMarkdown(rows, 3)).toContain('KHÔNG ĐẠT');
+  });
+
+  it('fails the pipeline gate when a run decoded part of the video (R07)', () => {
+    const video = { durationMs: 10_000, fps: 10 };
+    const full = report('a', 5, { video });
+    const half = report('a', 4, { video, frames: 50 });
+    expect(expectedFrames(full)).toBe(100);
+    expect(missingFrames(full)).toBe(false);
+    expect(missingFrames(half)).toBe(true);
+    // Reports without video info (before R07) are not judged.
+    expect(missingFrames(report('a', 5, { frames: 1 }))).toBe(false);
+    const rows = compareReplay(
+      plan,
+      new Map([['a-side', [full, half, full]]]),
+      new Map([['a-side', clip]]),
+      new Map([['squat', squat]]),
+      mp
+    );
+    expect(pipelineProblems(rows, 3)).toEqual([
+      'a-side: 1 lần chạy thiếu khung (50 / 100)',
+    ]);
   });
 
   it('reads the reports of every run folder, in run order', () => {
