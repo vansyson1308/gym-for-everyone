@@ -46,10 +46,19 @@ Ràng buộc (kiểm tra bởi `fixtures/__tests__/fixtures.test.ts`):
 - Điểm mặt chi tiết (mắt, tai, miệng — `DETAILED_FACE_LANDMARKS`) là `{ "x": 0, "y": 0, "v": 0 }`. Mũi được giữ làm
   mốc đầu thô.
 - Fixture thật có sha256 của video nguồn và của model. Nguồn video đăng ký trong `docs/ASSET_LICENSES.md`.
-- Chỉ có file `.landmarks.json` / `.labels.json`, mỗi file < 5 MB.
+- Chỉ có file `.landmarks.json` / `.labels.json` và `.<bộ nhận dạng>.landmarks.json.gz`, mỗi file < 5 MB.
 
 `_synthetic/standing-still` là fixture tự dựng bằng tay (3 frame, không từ video). Các clip tổng hợp khác được sinh lúc
 chạy bởi `tools/fixtures/synthetic.ts` (không commit) và được báo cáo riêng: chúng kiểm tra khung đo, **không** đo độ
 chính xác thật.
 
-Chạy đánh giá: `yarn eval:fixtures` (bảng markdown theo bài) hoặc `yarn eval:fixtures --json` (kết quả từng clip).
+**Landmark của bộ nhận dạng trong app (R07, ADR-0006):** `<id>.<mlkit|mp-lite|mp-full>.landmarks.json.gz` là toạ độ
+khớp mà bộ nhận dạng của app thấy khi phát lại clip trên emulator (job `device-replay`, artifact
+`replay-fixtures-<sha>`, lệnh `tools/device/replay.ts fixtures`). Cùng dạng fixture, cùng thời gian nhãn
+(`meta.extractor.offsetMs`), điểm mặt chi tiết bằng 0, chỉ toạ độ khớp (không ảnh). Mỗi lượt lấy **lần chạy trung vị**
+theo số rep trong 3 lần (`meta.extractor.replayRun`). Nén gzip mọi file (không chỉ file > 5 MB) để repo không phình
+thêm ~250 MB JSON. `meta.extractor.commit` là sha merge ref của PR mà workflow chạy.
+
+Chạy đánh giá: `yarn eval:fixtures` (bảng markdown theo bài) hoặc `yarn eval:fixtures --json` (kết quả từng clip). Thêm
+`--detector <mediapipe|mlkit|mp-lite|mp-full>` để chạy trên landmark của một bộ nhận dạng (mặc định `mediapipe` = fixture
+Python); `yarn noise:fixtures --detector <id>` đo nhiễu tương ứng.

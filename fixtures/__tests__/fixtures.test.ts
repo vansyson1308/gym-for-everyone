@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { DETAILED_FACE_LANDMARKS, validatePoseFrame } from '@gfe/core';
 
 const FIXTURES_DIR = path.resolve(__dirname, '..');
@@ -61,8 +62,47 @@ describe('fixtures', () => {
     for (const f of all) {
       if (f.includes(`${path.sep}__tests__${path.sep}`)) continue;
       if (rel(f) === 'README.md') continue;
-      expect(rel(f)).toMatch(/\.(landmarks|labels)\.json$/);
+      expect(rel(f)).toMatch(
+        /\.(landmarks|labels)\.json$|\.(mlkit|mp-lite|mp-full)\.landmarks\.json\.gz$/
+      );
       expect(fs.statSync(f).size).toBeLessThan(5 * 1024 * 1024);
+    }
+  });
+
+  // R07 (ADR-0006): the landmarks each app detector saw in device-replay,
+  // gzipped, next to the MediaPipe (Python) fixture of the same clip.
+  const DETECTOR_FIXTURE =
+    /^(.+)\.(mlkit|mp-lite|mp-full)\.landmarks\.json\.gz$/;
+  const detectorFiles = listFiles(FIXTURES_DIR, '.landmarks.json.gz');
+
+  it('has detector fixtures only for clips with a MediaPipe fixture', () => {
+    const base = new Set(landmarkFiles.map((f) => rel(f)));
+    for (const f of detectorFiles) {
+      const m = rel(f).match(DETECTOR_FIXTURE);
+      expect(m).not.toBeNull();
+      expect(base.has(`${m![1]}.landmarks.json`)).toBe(true);
+    }
+  });
+
+  it('keeps detector fixtures to joint coordinates (face detail zeroed, valid frames)', () => {
+    for (const f of detectorFiles) {
+      const [, stem, detector] = rel(f).match(DETECTOR_FIXTURE)!;
+      const doc = JSON.parse(gunzipSync(fs.readFileSync(f)).toString('utf8'));
+      expect(doc.meta.extractor.detector).toBe(detector);
+      expect(doc.meta.id).toBe(path.basename(stem!));
+      expect(doc.frames.length).toBeGreaterThan(0);
+      let lastT = -Infinity;
+      for (const frame of doc.frames) {
+        expect(frame.t).toBeGreaterThan(lastT);
+        lastT = frame.t;
+        for (const i of DETAILED_FACE_LANDMARKS) {
+          const p = frame.lm[i];
+          if (p.x !== 0 || p.y !== 0 || p.v !== 0) {
+            throw new Error(`${rel(f)} t=${frame.t}: face point ${i} kept`);
+          }
+        }
+      }
+      expect(validatePoseFrame(doc.frames[0])).toEqual([]);
     }
   });
 
