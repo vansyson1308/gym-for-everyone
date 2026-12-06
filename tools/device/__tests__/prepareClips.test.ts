@@ -183,3 +183,27 @@ describe('prepare-clips.sh bootstrap from a cache without cuts.txt', () => {
     }
   );
 });
+
+describe('replay-clips job keeps a cold download alive (R09)', () => {
+  const wf = readFileSync(
+    path.join(ROOT, '.github/workflows/device.yml'),
+    'utf8'
+  );
+  const job = wf.slice(
+    wf.indexOf('  replay-clips:'),
+    wf.indexOf('  device-replay-shard:')
+  );
+  const minutes = (text: string) =>
+    [...text.matchAll(/timeout-minutes: (\d+)/g)].map((m) => Number(m[1]));
+
+  it('times the download step out before the job, with room for ~70 minutes', () => {
+    const [jobLimit, stepLimit] = minutes(job);
+    expect(stepLimit).toBeGreaterThanOrEqual(90);
+    expect(jobLimit).toBeGreaterThan(stepLimit! + 10);
+  });
+
+  it('saves the clips cut so far on failure and on cancel', () => {
+    const save = job.slice(job.indexOf('Save clips cut so far'));
+    expect(save).toMatch(/if: \(failure\(\) \|\| cancelled\(\)\)/);
+  });
+});

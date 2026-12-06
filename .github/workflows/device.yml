@@ -200,7 +200,10 @@ jobs:
   #    plan); a cache hit downloads nothing.
   replay-clips:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # A cold cache downloads 38 sources 30 s apart; the four MM-Fit videos
+    # (Zenodo) take ~9 minutes each, so a full download needs ~70 minutes
+    # (R09: the 60-minute limit cancelled the job three sources short).
+    timeout-minutes: 120
     outputs:
       key: ${{ steps.plan.outputs.key }}
     steps:
@@ -238,8 +241,12 @@ jobs:
 
       # Mendeley answered 502 for 6+ minutes several times on 06/12 (R08):
       # wait up to 15 minutes, still one request a minute.
+      # The step limit sits below the job limit: on a slow source the step
+      # fails instead of the whole job being cancelled, so the clips cut so
+      # far are still saved below.
       - name: Download sources and cut clips (cache miss only)
         if: steps.clips.outputs.cache-hit != 'true'
+        timeout-minutes: 105
         env:
           CLIP_RETRIES: '15'
         run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work
@@ -254,8 +261,8 @@ jobs:
       # A failed download keeps the clips already cut (R09): the next attempt
       # restores them through the `replay-clips-` prefix and downloads only
       # the sources still missing (cuts.txt says which).
-      - name: Save clips cut so far (failure only)
-        if: failure() && steps.clips.outputs.cache-hit != 'true' && hashFiles('.cache/replay-clips/cuts.txt') != ''
+      - name: Save clips cut so far (failure or cancel)
+        if: (failure() || cancelled()) && steps.clips.outputs.cache-hit != 'true' && hashFiles('.cache/replay-clips/cuts.txt') != ''
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: .cache/replay-clips
