@@ -21,6 +21,12 @@ namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
 namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `MediaPipeOptions` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct MediaPipeOptions; }
+// Forward declaration of `MediaPipeDelegate` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class MediaPipeDelegate; }
+// Forward declaration of `ImageConverter` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class ImageConverter; }
 
 #include "PoseModel.hpp"
 #include "JPoseModel.hpp"
@@ -43,6 +49,12 @@ namespace margelo::nitro::camera { class HybridFrameSpec; }
 #include <memory>
 #include <VisionCamera/HybridFrameSpec.hpp>
 #include <VisionCamera/JHybridFrameSpec.hpp>
+#include "MediaPipeOptions.hpp"
+#include "JMediaPipeOptions.hpp"
+#include "MediaPipeDelegate.hpp"
+#include "JMediaPipeDelegate.hpp"
+#include "ImageConverter.hpp"
+#include "JImageConverter.hpp"
 
 namespace margelo::nitro::nitroposeexercises {
 
@@ -155,6 +167,15 @@ namespace margelo::nitro::nitroposeexercises {
   void JHybridNitroPoseExercisesSpec::closeReplay() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("closeReplay");
     method(_javaPart);
+  }
+  void JHybridNitroPoseExercisesSpec::setMediaPipeOptions(const MediaPipeOptions& options) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JMediaPipeOptions> /* options */)>("setMediaPipeOptions");
+    method(_javaPart, JMediaPipeOptions::fromCpp(options));
+  }
+  std::string JHybridNitroPoseExercisesSpec::drainTimings() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JString>()>("drainTimings");
+    auto __result = method(_javaPart);
+    return __result->toStdString();
   }
 
 } // namespace margelo::nitro::nitroposeexercises

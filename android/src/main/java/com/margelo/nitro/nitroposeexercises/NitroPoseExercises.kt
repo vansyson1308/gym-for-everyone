@@ -41,6 +41,11 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   private var currentModel: PoseModel = PoseModel.FAST
   /** True while a MediaPipe camera detection runs (same role as [inFlight]). */
   private var mediaPipeBusy = false
+  /** MediaPipe options for the next initialize() / openReplay() (R08). */
+  @Volatile private var mpOptions = MediaPipeOptions(MediaPipeDelegate.CPU, ImageConverter.BULK)
+  /** Step times per frame source, drained by JS (R08, ADR-0006 round 2). */
+  private val cameraTimings = StepTimings()
+  private val replayTimings = StepTimings()
 
   /**
    * The detection ML Kit is still running, if any. A new frame is never sent
@@ -75,6 +80,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
             appContext(),
             variantOf(model)!!,
             RunningMode.LIVE_STREAM,
+            mpOptions,
+            cameraTimings,
           )
         }
         currentModel = model
@@ -202,6 +209,9 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
       val start = SystemClock.elapsedRealtimeNanos()
       val pose = Tasks.await(task, timeoutMs, TimeUnit.MILLISECONDS)
       val inferenceMs = (SystemClock.elapsedRealtimeNanos() - start) / 1_000_000.0
+      val timings = if (synchronized(lock) { source } == FrameSourceKind.REPLAY) replayTimings else cameraTimings
+      timings.delegate = null
+      timings.record("infer", inferenceMs)
 
       val detected = pose.allPoseLandmarks
       // No person: still a pose (every landmark v = 0) so the caller gets
@@ -272,7 +282,7 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         val variant = variantOf(synchronized(lock) { currentModel })
         if (variant != null) {
           // VIDEO mode: every frame in order, never dropped (ADR-0006).
-          replayMediaPipe = MediaPipePose(appContext(), variant, RunningMode.VIDEO)
+          replayMediaPipe = MediaPipePose(appContext(), variant, RunningMode.VIDEO, mpOptions, replayTimings)
         }
         lastReplayTs = -1L
         val decoder = ReplayDecoder(path)
@@ -351,6 +361,13 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
       replayMediaPipe = null
     }
   }
+
+  override fun setMediaPipeOptions(options: MediaPipeOptions) {
+    mpOptions = options
+  }
+
+  override fun drainTimings(): String =
+    "{\"camera\":" + cameraTimings.drainJson() + ",\"replay\":" + replayTimings.drainJson() + "}"
 
   private fun appContext() =
     NitroModules.applicationContext ?: throw IllegalStateException("no application context")

@@ -116,6 +116,10 @@ export const vi = {
   'detector.mlkit-accurate': 'ML Kit chính xác cao',
   'detector.mp-lite': 'MediaPipe lite',
   'detector.mp-full': 'MediaPipe full (mặc định)',
+  'detector.mp-lite-gpu': 'MediaPipe lite GPU',
+  'detector.mp-full-gpu': 'MediaPipe full GPU',
+  'detector.mp-lite-r07': 'MediaPipe lite (bộ chuyển ảnh R07)',
+  'detector.mp-full-r07': 'MediaPipe full (bộ chuyển ảnh R07)',
   'experiments.detector': 'Bộ nhận dạng tư thế',
   'experiments.detectorBody':
     'Android: chạm để đổi giữa các bộ đang được so sánh (ML Kit nhanh, ML Kit chính xác cao, MediaPipe lite, MediaPipe full). iOS: Apple Vision chỉ có một model.',

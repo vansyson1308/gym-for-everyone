@@ -25,6 +25,8 @@ namespace margelo::nitro::camera { class HybridFrameSpec; }
 namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
 // Forward declaration of `ReplayFrame` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
+// Forward declaration of `MediaPipeOptions` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct MediaPipeOptions; }
 
 #include "PoseModel.hpp"
 #include "FrameSourceKind.hpp"
@@ -36,6 +38,7 @@ namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 #include "ReplayInfo.hpp"
 #include <string>
 #include "ReplayFrame.hpp"
+#include "MediaPipeOptions.hpp"
 
 namespace margelo::nitro::nitroposeexercises {
 
@@ -77,6 +80,8 @@ namespace margelo::nitro::nitroposeexercises {
       virtual std::shared_ptr<Promise<ReplayInfo>> openReplay(const std::string& path) = 0;
       virtual std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() = 0;
       virtual void closeReplay() = 0;
+      virtual void setMediaPipeOptions(const MediaPipeOptions& options) = 0;
+      virtual std::string drainTimings() = 0;
 
     protected:
       // Hybrid Setup

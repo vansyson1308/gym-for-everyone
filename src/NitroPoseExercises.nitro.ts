@@ -43,6 +43,27 @@ interface NativePose {
 type PoseModel = 'fast' | 'accurate' | 'mpLite' | 'mpFull';
 
 /**
+ * MediaPipe delegate (docs/adr/0006-pose-detector.md, R08). `gpu` falls back
+ * to `cpu` when the GPU cannot be used on the phone; the delegate that runs
+ * is reported by drainTimings().
+ */
+type MediaPipeDelegate = 'cpu' | 'gpu';
+
+/**
+ * How a YUV frame becomes MediaPipe's ARGB bitmap. `bulk` (R08): the planes
+ * are copied to arrays first, then converted and rotated; `perPixel`: the R07
+ * loop that reads the plane buffers pixel by pixel (kept to measure the
+ * difference on real phones). Both give the same pixels.
+ */
+type ImageConverter = 'bulk' | 'perPixel';
+
+/** Options for the MediaPipe models (mpLite, mpFull). */
+interface MediaPipeOptions {
+  delegate: MediaPipeDelegate;
+  converter: ImageConverter;
+}
+
+/**
  * Where frames come from (docs/adr/0005-device-lab.md). `camera` = live
  * camera frames passed to detectPose*; `replay` = an MP4 decoded on the device
  * and passed through the same detector, used by the test build only.
@@ -112,6 +133,20 @@ interface NitroPoseExercises extends HybridObject<{
    */
   nextReplayFrame(): Promise<ReplayFrame | undefined>;
   closeReplay(): void;
+
+  /**
+   * MediaPipe options used by the next initialize() (camera) and openReplay()
+   * (replay). Default: cpu, bulk. Ignored by ML Kit and on iOS.
+   */
+  setMediaPipeOptions(options: MediaPipeOptions): void;
+  /**
+   * Time of each step of the detection path since the last call, as JSON
+   * (R08, ADR-0006): {"camera"|"replay": {"delegate": "cpu"|"gpu"|null,
+   * "fallback": string|null, "steps": {name: ms[]}}}. Steps of the MediaPipe
+   * path: copy, yuv, rotate, bitmap, mpimage, infer, post; ML Kit: infer.
+   * Numbers only. iOS returns "{}".
+   */
+  drainTimings(): string;
 }
 
 export type {
@@ -119,6 +154,9 @@ export type {
   NativeLandmark,
   NativePose,
   PoseModel,
+  MediaPipeDelegate,
+  ImageConverter,
+  MediaPipeOptions,
   FrameSourceKind,
   ReplayInfo,
   ReplayFrame,

@@ -67,6 +67,14 @@ abstract class HybridNitroPoseExercisesSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun closeReplay(): Unit
+  
+  @DoNotStrip
+  @Keep
+  abstract fun setMediaPipeOptions(options: MediaPipeOptions): Unit
+  
+  @DoNotStrip
+  @Keep
+  abstract fun drainTimings(): String
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

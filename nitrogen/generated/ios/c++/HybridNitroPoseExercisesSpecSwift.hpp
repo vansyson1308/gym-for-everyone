@@ -26,6 +26,12 @@ namespace margelo::nitro::camera { class HybridFrameSpec; }
 namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
 // Forward declaration of `ReplayFrame` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
+// Forward declaration of `MediaPipeOptions` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct MediaPipeOptions; }
+// Forward declaration of `MediaPipeDelegate` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class MediaPipeDelegate; }
+// Forward declaration of `ImageConverter` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class ImageConverter; }
 
 #include "PoseModel.hpp"
 #include "FrameSourceKind.hpp"
@@ -39,6 +45,9 @@ namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 #include "ReplayInfo.hpp"
 #include <string>
 #include "ReplayFrame.hpp"
+#include "MediaPipeOptions.hpp"
+#include "MediaPipeDelegate.hpp"
+#include "ImageConverter.hpp"
 
 #include "NitroPoseExercises-Swift-Cxx-Umbrella.hpp"
 
@@ -156,6 +165,20 @@ namespace margelo::nitro::nitroposeexercises {
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }
+    }
+    inline void setMediaPipeOptions(const MediaPipeOptions& options) override {
+      auto __result = _swiftPart.setMediaPipeOptions(std::forward<decltype(options)>(options));
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
+    inline std::string drainTimings() override {
+      auto __result = _swiftPart.drainTimings();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
     }
 
   private:

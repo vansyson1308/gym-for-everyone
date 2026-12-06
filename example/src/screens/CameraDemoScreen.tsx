@@ -40,9 +40,13 @@ import {
   type FaultCount,
 } from '../camera-demo/session';
 import { CUES, V1_EXERCISES } from '../content/exercises';
-import { poseModelOf, poseSourceOf } from '../detectors';
+import { applyDetector, type DetectorId, poseSourceOf } from '../detectors';
 import { diag, logPerf } from '../diagnostics';
-import { PerfSampler } from '../diagnostics/perf';
+import {
+  parseTimings,
+  PerfSampler,
+  type PerfSample,
+} from '../diagnostics/perf';
 import { useI18n, type MessageKey } from '../i18n';
 import { useExperimentSettings } from '../settings/experimentSettings';
 
@@ -86,6 +90,10 @@ export type AutoRun = {
   exerciseId: string;
   seconds: number;
   onDone: (summary: SetSummary | null) => void;
+  /** ADR-0006 candidate for this run (R08 camera loop); default: setting. */
+  detector?: DetectorId;
+  /** Every GFE_PERF sample of the run (R08: written to the device-lab folder). */
+  onSample?: (sample: PerfSample) => void;
 };
 
 export function CameraDemoScreen({
@@ -121,12 +129,13 @@ export function CameraDemoScreen({
   const viewKeyRef = useRef('');
   const detectRef = useRef<{ t: number; n: number } | null>(null);
   const perfRef = useRef(new PerfSampler('camera'));
+  const fallbackLoggedRef = useRef(false);
   const formatLoggedRef = useRef(false);
   const countersRef = useRef<(() => PipelineCounters) | null>(null);
   const errorsLoggedRef = useRef(0);
 
-  const detector = settings.detector;
-  const model = poseModelOf(detector);
+  // Test Lab camera loop (R08): each segment runs one ADR-0006 candidate.
+  const detector: DetectorId = auto?.detector ?? settings.detector;
   const src = poseSourceOf(detector, Platform.OS === 'ios' ? 'ios' : 'android');
 
   useEffect(() => {
@@ -138,14 +147,14 @@ export function CameraDemoScreen({
     let cancelled = false;
     setReady(false);
     const t0 = Date.now();
-    nitroPoseExercises
-      .initialize(model)
+    fallbackLoggedRef.current = false;
+    applyDetector(nitroPoseExercises, detector)
       .then(() => {
-        diag.log('detector-init', { model, ms: Date.now() - t0 });
+        diag.log('detector-init', { model: detector, ms: Date.now() - t0 });
         if (!cancelled) setReady(true);
       })
       .catch((e: unknown) => {
-        diag.log('detector-error', { model, message: String(e) });
+        diag.log('detector-error', { model: detector, message: String(e) });
         if (!cancelled) setReady(false);
       });
     return () => {
@@ -154,7 +163,7 @@ export function CameraDemoScreen({
         nitroPoseExercises.release();
       } catch {}
     };
-  }, [model]);
+  }, [detector]);
 
   useEffect(() => {
     sessionRef.current?.setLocale(locale);
@@ -250,11 +259,22 @@ export function CameraDemoScreen({
         });
         errorsLoggedRef.current = c.errors;
       }
+      const timings = parseTimings(nitroPoseExercises.drainTimings()).camera;
+      perf.addTimings(timings);
+      if (timings?.fallback && !fallbackLoggedRef.current) {
+        // GFE_DIAG: a GPU candidate runs on CPU on this phone (R08).
+        fallbackLoggedRef.current = true;
+        diag.log('gpu-fallback', { detector, reason: timings.fallback });
+      }
       const sample = perf.flush(Date.now(), c);
-      if (sample) logPerf({ ...sample, errors: c.errors });
+      if (sample) {
+        const full = { ...sample, errors: c.errors };
+        logPerf(full);
+        auto?.onSample?.(full);
+      }
     }, 1000);
     return () => clearInterval(id);
-  }, [appPhase]);
+  }, [appPhase, detector, auto]);
 
   // Stats panel refresh.
   useEffect(() => {
@@ -270,15 +290,15 @@ export function CameraDemoScreen({
     trackerRef.current.reset();
     detectRef.current = null;
     viewKeyRef.current = '';
-    perfRef.current = new PerfSampler('camera');
+    perfRef.current = new PerfSampler('camera', undefined, detector);
     formatLoggedRef.current = false;
-    diag.log('session-start', { exercise: exercise.id, model });
+    diag.log('session-start', { exercise: exercise.id, model: detector });
     setView(EMPTY_VIEW);
     setSummary(null);
     setFaults([]);
     setStats(null);
     setAppPhase('active');
-  }, [exercise, locale, model]);
+  }, [exercise, locale, detector]);
 
   const stop = useCallback(() => {
     const session = sessionRef.current;

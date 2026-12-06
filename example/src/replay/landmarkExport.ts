@@ -102,4 +102,20 @@ export const EXTRACTOR: Record<DetectorId, { tool: string; model: string }> = {
   },
   'mp-lite': { tool: 'mediapipe-tasks-vision', model: 'pose_landmarker_lite' },
   'mp-full': { tool: 'mediapipe-tasks-vision', model: 'pose_landmarker_full' },
+  'mp-lite-gpu': {
+    tool: 'mediapipe-tasks-vision',
+    model: 'pose_landmarker_lite (GPU delegate)',
+  },
+  'mp-full-gpu': {
+    tool: 'mediapipe-tasks-vision',
+    model: 'pose_landmarker_full (GPU delegate)',
+  },
+  'mp-lite-r07': {
+    tool: 'mediapipe-tasks-vision',
+    model: 'pose_landmarker_lite (R07 converter)',
+  },
+  'mp-full-r07': {
+    tool: 'mediapipe-tasks-vision',
+    model: 'pose_landmarker_full (R07 converter)',
+  },
 };

@@ -84,6 +84,12 @@ class NitroPoseExercises: HybridNitroPoseExercisesSpec {
 
   func closeReplay() throws {}
 
+  /// MediaPipe options are Android only (ADR-0006); Apple Vision ignores them.
+  func setMediaPipeOptions(options: MediaPipeOptions) throws {}
+
+  /// Step timings are measured on Android only (R08).
+  func drainTimings() throws -> String { "{}" }
+
   private static func cgOrientation(_ orientation: CameraOrientation, mirrored: Bool) -> CGImagePropertyOrientation {
     switch orientation {
     case .up: return mirrored ? .upMirrored : .up

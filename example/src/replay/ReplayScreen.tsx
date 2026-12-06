@@ -15,7 +15,7 @@ import {
   nitroPoseExercises,
 } from 'react-native-nitro-pose-exercises';
 import { CUES, findExercise } from '../content/exercises';
-import { poseModelOf, poseSourceOf, type DetectorId } from '../detectors';
+import { applyDetector, poseSourceOf, type DetectorId } from '../detectors';
 import { diag, logPerf } from '../diagnostics';
 import { EXTRACTOR, LandmarkRecorder } from './landmarkExport';
 import {
@@ -29,6 +29,7 @@ const nativeSource: ReplayFrameSource = {
   open: (path) => nitroPoseExercises.openReplay(path),
   next: () => nitroPoseExercises.nextReplayFrame(),
   close: () => nitroPoseExercises.closeReplay(),
+  timings: () => nitroPoseExercises.drainTimings(),
 };
 
 async function runManifest(
@@ -52,7 +53,7 @@ async function runManifest(
         if (!def) throw new Error(`unknown exercise ${clip.exercise}`);
         if (clip.detector !== current) {
           const t0 = Date.now();
-          await nitroPoseExercises.initialize(poseModelOf(clip.detector));
+          await applyDetector(nitroPoseExercises, clip.detector);
           current = clip.detector;
           diag.log('detector-init', {
             model: clip.detector,
@@ -90,8 +91,17 @@ async function runManifest(
             })
           )
         );
+        if (report.perf.fallback) {
+          // GFE_DIAG: the GPU candidate ran on CPU for this clip (R08).
+          diag.log('gpu-fallback', {
+            detector: clip.detector,
+            clip: clip.id,
+            reason: report.perf.fallback,
+          });
+        }
         diag.log('replay', {
           clip: clip.id,
+          delegate: report.perf.delegate,
           frames: report.frames,
           reps: report.reps.total,
           wallMs: report.perf.wallMs,

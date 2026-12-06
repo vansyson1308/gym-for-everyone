@@ -18,6 +18,12 @@ namespace margelo::nitro::camera { class HybridFrameSpec; }
 namespace margelo::nitro::nitroposeexercises { class HybridGfeDeviceSpec; }
 // Forward declaration of `HybridNitroPoseExercisesSpec` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { class HybridNitroPoseExercisesSpec; }
+// Forward declaration of `ImageConverter` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class ImageConverter; }
+// Forward declaration of `MediaPipeDelegate` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class MediaPipeDelegate; }
+// Forward declaration of `MediaPipeOptions` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct MediaPipeOptions; }
 // Forward declaration of `NativeLandmark` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
 // Forward declaration of `NativePose` to properly resolve imports.
@@ -34,6 +40,9 @@ namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
 #include "FrameSourceKind.hpp"
 #include "HybridGfeDeviceSpec.hpp"
 #include "HybridNitroPoseExercisesSpec.hpp"
+#include "ImageConverter.hpp"
+#include "MediaPipeDelegate.hpp"
+#include "MediaPipeOptions.hpp"
 #include "NativeLandmark.hpp"
 #include "NativePose.hpp"
 #include "PoseModel.hpp"

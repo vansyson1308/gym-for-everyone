@@ -15,7 +15,13 @@ import { hasPerson } from '../camera-demo/mailbox';
 import { isDetectorId, type DetectorId } from '../detectors';
 import { DemoSession } from '../camera-demo/session';
 import type { CueText } from '../content/exercises';
-import { PerfSampler, type PerfSample } from '../diagnostics/perf';
+import {
+  mergeSteps,
+  parseTimings,
+  PerfSampler,
+  STALL_MS,
+  type PerfSample,
+} from '../diagnostics/perf';
 import type { LandmarkRecorder } from './landmarkExport';
 
 /** Mirrors NativePose / ReplayInfo / ReplayFrame of the native module. */
@@ -45,6 +51,8 @@ export interface ReplayFrameSource {
   open(path: string): Promise<ReplayVideoInfo>;
   next(): Promise<ReplayVideoFrame | undefined>;
   close(): void;
+  /** NitroPoseExercises.drainTimings() (R08); optional in tests. */
+  timings?(): string;
 }
 
 /**
@@ -153,8 +161,30 @@ export type ReplayReport = {
     jsP95: number | null;
     /** Native call round trip minus decode and inference (bridge + queue). */
     hopP95: number | null;
+    /** Frames whose whole round (decode, detect, JS) took > 700 ms (R08, C3). */
+    stalls700: number;
+    /** Longest round of one frame (ms). */
+    maxFrameMs: number;
+    /** MediaPipe delegate that ran; null for ML Kit (R08). */
+    delegate: string | null;
+    /** Why a requested GPU delegate was not used, if it was not. */
+    fallback: string | null;
+    /** Native step times over the clip: p50/p95 (ms) and count (R08). */
+    steps: Record<string, StepStats>;
   };
 };
+
+export type StepStats = { p50: number | null; p95: number | null; n: number };
+
+export function stepStats(
+  steps: Record<string, number[]>
+): Record<string, StepStats> {
+  const out: Record<string, StepStats> = {};
+  for (const [k, v] of Object.entries(steps)) {
+    out[k] = { p50: pct(v, 50), p95: pct(v, 95), n: v.length };
+  }
+  return out;
+}
 
 function pct(values: number[], p: number): number | null {
   const v = values.filter(Number.isFinite).sort((a, b) => a - b);
@@ -188,7 +218,21 @@ export async function runReplayClip(
   const session = new DemoSession(def, cues, opts.locale ?? 'vi', {
     targetHoldMs: (def.defaults.holdSec ?? 30) * 1000,
   });
-  const sampler = new PerfSampler('replay');
+  const sampler = new PerfSampler('replay', undefined, clip.detector);
+  const steps: Record<string, number[]> = {};
+  let delegate: string | null = null;
+  let fallback: string | null = null;
+  let stalls700 = 0;
+  let maxFrameMs = 0;
+  const drain = () => {
+    if (!source.timings) return;
+    const t = parseTimings(source.timings()).replay;
+    if (!t) return;
+    mergeSteps(steps, t.steps);
+    if (t.delegate !== null) delegate = t.delegate;
+    if (t.fallback !== null) fallback = t.fallback;
+    sampler.addTimings(t);
+  };
   const infer: number[] = [];
   const decode: number[] = [];
   const js: number[] = [];
@@ -200,9 +244,11 @@ export async function runReplayClip(
   let frames = 0;
   let withPose = 0;
   let detections = 0;
+  let lastDrain = 0;
 
   const t0 = now();
   const video = await source.open(path);
+  source.timings?.(); // drop values left from before this clip
   try {
     for (;;) {
       const tReq = now();
@@ -229,6 +275,9 @@ export async function runReplayClip(
       const state = session.handle(frame, f.tMs);
       const tDone = now();
       js.push(tDone - tGot);
+      const round = tDone - tReq;
+      if (round > STALL_MS) stalls700++;
+      if (round > maxFrameMs) maxFrameMs = round;
       for (const e of state.events as EngineEvent[]) {
         if (e.type === 'REP_DONE') {
           repTimesMs.push(Math.round(e.t));
@@ -247,6 +296,10 @@ export async function runReplayClip(
         posture.push({ tMs: Math.round(f.tMs), posture: p });
       }
       sampler.result(tDone, inferMs, tDone - tGot);
+      if (tDone - lastDrain >= 1000) {
+        drain();
+        lastDrain = tDone;
+      }
       const s = sampler.flush(tDone, { frames, detections, dropped: 0 });
       if (s) opts.onSample?.(s);
     }
@@ -254,6 +307,7 @@ export async function runReplayClip(
     source.close();
   }
   const wallMs = Math.max(1, now() - t0);
+  drain();
   const last = sampler.flush(now(), { frames, detections, dropped: 0 }, true);
   if (last) opts.onSample?.(last);
 
@@ -288,6 +342,11 @@ export async function runReplayClip(
       decodeP50: pct(decode, 50),
       jsP95: pct(js, 95),
       hopP95: pct(hop, 95),
+      stalls700,
+      maxFrameMs: Math.round(maxFrameMs),
+      delegate,
+      fallback,
+      steps: stepStats(steps),
     },
   };
 }

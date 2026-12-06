@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 import {
+  applyDetector,
   DEFAULT_DETECTOR,
+  detectorConfig,
   DETECTOR_IDS,
   isDetectorId,
   nextDetector,
@@ -15,10 +17,18 @@ describe('detector candidates (ADR-0006)', () => {
       'accurate',
       'mpLite',
       'mpFull',
+      'mpLite',
+      'mpFull',
+      'mpLite',
+      'mpFull',
     ]);
     expect(DETECTOR_IDS.map((d) => poseSourceOf(d))).toEqual([
       'mlkit',
       'mlkit',
+      'mediapipe',
+      'mediapipe',
+      'mediapipe',
+      'mediapipe',
       'mediapipe',
       'mediapipe',
     ]);
@@ -30,7 +40,39 @@ describe('detector candidates (ADR-0006)', () => {
     expect(isDetectorId('mediapipe')).toBe(false);
     expect(isDetectorId(3)).toBe(false);
     expect(nextDetector('mlkit')).toBe('mlkit-accurate');
-    expect(nextDetector('mp-full')).toBe('mlkit');
+    expect(nextDetector('mp-full')).toBe('mp-lite-gpu');
+    expect(nextDetector('mp-full-r07')).toBe('mlkit');
+  });
+
+  it('gives MediaPipe candidates a delegate and a converter (R08)', () => {
+    expect(detectorConfig('mlkit').mediaPipe).toBeUndefined();
+    expect(detectorConfig('mp-full').mediaPipe).toEqual({
+      delegate: 'cpu',
+      converter: 'bulk',
+    });
+    expect(detectorConfig('mp-lite-gpu').mediaPipe).toEqual({
+      delegate: 'gpu',
+      converter: 'bulk',
+    });
+    expect(detectorConfig('mp-full-r07').mediaPipe).toEqual({
+      delegate: 'cpu',
+      converter: 'perPixel',
+    });
+  });
+
+  it('sets MediaPipe options before initialize, not for ML Kit', async () => {
+    const calls: string[] = [];
+    const native = {
+      setMediaPipeOptions: (o: { delegate: string; converter: string }) => {
+        calls.push(`opts ${o.delegate} ${o.converter}`);
+      },
+      initialize: async (m: string) => {
+        calls.push(`init ${m}`);
+      },
+    };
+    await applyDetector(native, 'mp-full-gpu');
+    await applyDetector(native, 'mlkit');
+    expect(calls).toEqual(['opts gpu bulk', 'init mpFull', 'init fast']);
   });
 
   it('defaults to the ADR-0006 choice (MediaPipe full)', () => {

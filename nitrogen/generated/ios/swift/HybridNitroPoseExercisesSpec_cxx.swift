@@ -277,4 +277,27 @@ open class HybridNitroPoseExercisesSpec_cxx {
       return bridge.create_Result_void_(__exceptionPtr)
     }
   }
+  
+  @inline(__always)
+  public final func setMediaPipeOptions(options: MediaPipeOptions) -> bridge.Result_void_ {
+    do {
+      try self.__implementation.setMediaPipeOptions(options: options)
+      return bridge.create_Result_void_()
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_void_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func drainTimings() -> bridge.Result_std__string_ {
+    do {
+      let __result = try self.__implementation.drainTimings()
+      let __resultCpp = std.string(__result)
+      return bridge.create_Result_std__string_(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__string_(__exceptionPtr)
+    }
+  }
 }

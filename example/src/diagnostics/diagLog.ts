@@ -11,6 +11,7 @@ export type DiagKind =
   | 'analysis-format'
   | 'detector-init'
   | 'detector-error'
+  | 'gpu-fallback'
   | 'js-stall'
   | 'session-start'
   | 'session-stop'

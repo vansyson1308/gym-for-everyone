@@ -24,6 +24,8 @@ namespace margelo::nitro::nitroposeexercises {
       prototype.registerHybridMethod("openReplay", &HybridNitroPoseExercisesSpec::openReplay);
       prototype.registerHybridMethod("nextReplayFrame", &HybridNitroPoseExercisesSpec::nextReplayFrame);
       prototype.registerHybridMethod("closeReplay", &HybridNitroPoseExercisesSpec::closeReplay);
+      prototype.registerHybridMethod("setMediaPipeOptions", &HybridNitroPoseExercisesSpec::setMediaPipeOptions);
+      prototype.registerHybridMethod("drainTimings", &HybridNitroPoseExercisesSpec::drainTimings);
     });
   }
 

@@ -63,6 +63,8 @@ namespace margelo::nitro::nitroposeexercises {
     std::shared_ptr<Promise<ReplayInfo>> openReplay(const std::string& path) override;
     std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() override;
     void closeReplay() override;
+    void setMediaPipeOptions(const MediaPipeOptions& options) override;
+    std::string drainTimings() override;
 
   private:
     jni::global_ref<JHybridNitroPoseExercisesSpec::JavaPart> _javaPart;

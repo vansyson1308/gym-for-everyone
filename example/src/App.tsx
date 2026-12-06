@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { gfeDevice } from 'react-native-nitro-pose-exercises';
 import type { SetSummary } from '@gfe/core';
 import { safeDeviceInfo } from './diagnostics';
+import type { PerfSample } from './diagnostics/perf';
+import { parseLoopPlan, segmentFileName } from './deviceLab/loopPlan';
+import { DEFAULT_DETECTOR } from './detectors';
 import { useAppDiagnostics } from './diagnostics/useAppDiagnostics';
 import { I18nProvider } from './i18n';
 import type { Route } from './navigation';
@@ -81,20 +84,69 @@ export default function App(props: { gfeReplay?: string; gfeLoop?: string }) {
   );
 }
 
-/** Game loop scenario 1: 5 minutes of squat on the real camera, then exit. */
+/**
+ * Game loop scenario 1: squat on the real camera, one segment per detector
+ * of `loop.json` (R08; default one 5-minute segment), then exit. Each
+ * segment's GFE_PERF samples go to a device-lab file for the Test Lab report.
+ */
 function LoopSmoke() {
-  const onDone = useCallback((summary: SetSummary | null) => {
+  const plan = useMemo(() => {
+    let text: string | undefined;
     try {
-      gfeDevice.writeLabFile(
-        'smoke-done.json',
-        JSON.stringify({ reps: summary?.reps.total ?? null })
-      );
+      text = gfeDevice.readLabFile('loop.json');
     } catch {}
-    setTimeout(() => BackHandler.exitApp(), 2000);
+    return parseLoopPlan(text, DEFAULT_DETECTOR);
   }, []);
-  const auto = useMemo(
-    () => ({ exerciseId: 'squat', seconds: 300, onDone }),
-    [onDone]
+  const [index, setIndex] = useState(0);
+  const samples = useRef<PerfSample[]>([]);
+  const results = useRef<{ detector: string; reps: number | null }[]>([]);
+  const segment = plan[index];
+
+  const onDone = useCallback(
+    (summary: SetSummary | null) => {
+      if (!segment) return;
+      const reps = summary?.reps.total ?? null;
+      try {
+        gfeDevice.writeLabFile(
+          segmentFileName(index, segment.detector),
+          JSON.stringify({
+            detector: segment.detector,
+            seconds: segment.seconds,
+            reps,
+            samples: samples.current,
+          })
+        );
+      } catch {}
+      samples.current = [];
+      results.current.push({ detector: segment.detector, reps });
+      if (index + 1 < plan.length) {
+        // Let the camera close before the next segment opens it.
+        setTimeout(() => setIndex(index + 1), 2000);
+        return;
+      }
+      try {
+        gfeDevice.writeLabFile(
+          'smoke-done.json',
+          JSON.stringify({ reps, segments: results.current })
+        );
+      } catch {}
+      setTimeout(() => BackHandler.exitApp(), 2000);
+    },
+    [index, plan.length, segment]
   );
-  return <CameraDemoScreen onBack={() => {}} auto={auto} />;
+  const auto = useMemo(
+    () =>
+      segment
+        ? {
+            exerciseId: 'squat',
+            seconds: segment.seconds,
+            detector: segment.detector,
+            onSample: (s: PerfSample) => samples.current.push(s),
+            onDone,
+          }
+        : undefined,
+    [segment, onDone]
+  );
+  if (!auto) return null;
+  return <CameraDemoScreen key={index} onBack={() => {}} auto={auto} />;
 }

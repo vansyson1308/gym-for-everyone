@@ -118,6 +118,10 @@ export const en: Messages = {
   'detector.mlkit-accurate': 'ML Kit high accuracy',
   'detector.mp-lite': 'MediaPipe lite',
   'detector.mp-full': 'MediaPipe full (default)',
+  'detector.mp-lite-gpu': 'MediaPipe lite GPU',
+  'detector.mp-full-gpu': 'MediaPipe full GPU',
+  'detector.mp-lite-r07': 'MediaPipe lite (R07 converter)',
+  'detector.mp-full-r07': 'MediaPipe full (R07 converter)',
   'experiments.detector': 'Pose detector',
   'experiments.detectorBody':
     'Android: tap to switch between the detectors under comparison (ML Kit fast, ML Kit high accuracy, MediaPipe lite, MediaPipe full). iOS: Apple Vision has a single model.',

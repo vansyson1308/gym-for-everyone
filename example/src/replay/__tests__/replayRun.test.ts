@@ -99,6 +99,53 @@ describe('replay runner', () => {
     expect(samples[0]).toMatchObject({ src: 'replay' });
   });
 
+  it('collects native step timings, delegate and stalls per clip (R08)', async () => {
+    const base = fakeSource(squatFrames({ reps: 1 }));
+    let drains = 0;
+    const source: ReplayFrameSource = {
+      ...base,
+      timings: () => {
+        drains++;
+        // The first drain (right after open) is dropped by the runner.
+        const v = drains === 1 ? 999 : 5;
+        return JSON.stringify({
+          replay: {
+            delegate: 'cpu',
+            fallback: 'create: RuntimeException: no GPU',
+            steps: { yuv: [v, v], infer: [20] },
+          },
+        });
+      },
+    };
+    let t = 1000;
+    let n = 0;
+    // One slow frame (> 700 ms round trip) among fast ones.
+    const now = () => {
+      n++;
+      t += n === 40 ? 800 : 10;
+      return t;
+    };
+    const report = await runReplayClip(
+      {
+        id: 'clip-t',
+        exercise: 'squat',
+        file: 't.mp4',
+        detector: 'mp-lite-gpu',
+      },
+      '/lab/t.mp4',
+      findExercise('squat')!,
+      CUES,
+      source,
+      { now }
+    );
+    expect(report.perf.delegate).toBe('cpu');
+    expect(report.perf.fallback).toMatch(/no GPU/);
+    expect(report.perf.steps.yuv?.p50).toBe(5);
+    expect(report.perf.steps.yuv?.n).toBeGreaterThan(0);
+    expect(report.perf.stalls700).toBe(1);
+    expect(report.perf.maxFrameMs).toBeGreaterThanOrEqual(800);
+  });
+
   it('reports every form fault onset with its time, spoken or not', async () => {
     const report = await runReplayClip(
       { id: 'clip-f', exercise: 'squat', file: 'f.mp4', detector: 'mlkit' },

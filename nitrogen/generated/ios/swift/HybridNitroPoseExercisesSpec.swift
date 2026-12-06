@@ -23,6 +23,8 @@ public protocol HybridNitroPoseExercisesSpec_protocol: HybridObject {
   func openReplay(path: String) throws -> Promise<ReplayInfo>
   func nextReplayFrame() throws -> Promise<ReplayFrame?>
   func closeReplay() throws -> Void
+  func setMediaPipeOptions(options: MediaPipeOptions) throws -> Void
+  func drainTimings() throws -> String
 }
 
 public extension HybridNitroPoseExercisesSpec_protocol {
