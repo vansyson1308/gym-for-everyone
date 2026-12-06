@@ -562,7 +562,25 @@ Giới hạn còn lại:
 
 ### Kết quả vòng 3
 
-(Điền sau khi đo, ở R09 bước f; mọi số kèm run id CI.)
+Đo ở R09 bước f, sau commit sửa cuối của core. Số cổng từ job `dev-gates` của CI run ⟦CI⟧ trên commit `⟦SHA⟧`
+(`yarn eval:fixtures --gates --detector <id> [--profile apple-vision]`; bộ đo tất định theo seed, khớp lần chạy cục bộ).
+G4 từ `device-replay` run Device ⟦DEV⟧. Bảng đầy đủ: `docs/rounds/R09.md` mục 4.
+
+| Mắt xích (hồ sơ) | G1 lõi · sai số · rep ảo · giữ | G2 p10 ở 15 (cam 30 / cam 15) · 10 | f_min | G3 gốc / 10 khung/s | G5 σ 0,002 | G5 σ 0,004 | Luật vòng 3 |
+|---|---|---|---|---|---|---|---|
+| `mp-full` | 45/48 · 3/582 · 0 · 0,3 s ✓ | 45 / 44 · 44 ✓ | **7,5** | 100% / 100% ✓ | ✓ | **✗** rep ảo 2–4 (`neg-mmfit-w16-rest1`, push-up) | chưa đủ điều kiện (G5) |
+| `mp-full` + hồ sơ `apple-vision` | trùng `mp-full`; plank đo qua `foot_index → ankle`, giữ ≤ 0,5 s | trùng | **7,5** | ✓ | ✓ | **✗** như trên | chưa đủ điều kiện (G5) |
+| `mp-lite` | 45/48 · 16/582 · 0 · 0,3 s ✓ | 45 / 44 · 44 ✓ | **7,5** | 73% / 70% **✗** | **✗** (w19-rest1 squat 2, w16-rest1 push-up 3) | **✗** | không dùng (G5); nếu đạt G5 sau này thì vẫn tắt luật lỗi có giọng (G3) |
+| `mediapipe` (fixture Python, tham chiếu) | 46/48 · 2/582 · 0 · 0,3 s | 45 / 44 · 43 | 7,5 | 94% / 94% | ✓ | ✗ | — |
+
+- **f_min = 7,5 khung/s** cho `mp-full` (và `mp-lite`): mức 5 trượt ở cặp camera 15 / L 142 ms (`mp-full` p10 42 < 43).
+- **G5 chưa đạt** ở mọi mắt xích MediaPipe, cùng một nguyên nhân: trên `neg-mmfit-w16-rest1` (người nằm sấp đung đưa rồi hạ
+  thấp thật), nhiễu σ = 0,004 làm hai lần đung đưa nông thành cặp chu kỳ xác nhận hiệp. Lõi p10 đạt ở mọi ô (44 ≥ 42).
+  Theo luật vòng 3 mục 4, **chưa mắt xích nào đủ điều kiện**; app giữ nguyên như ADR-0007 tới khi sửa (R10, đề xuất trong
+  round log R09 mục 10) và đo lại G5.
+- Sàn nhiễu trong phiên (k = 1) không đổi G5: ô σ = 0,004 với k = 0 cho cùng kết quả (chẩn đoán, không commit).
+- G5 lần 2 không mù (xem "Chọn k").
+- Quyết định 1–3 và 5 của vòng 3 giữ nguyên; xác nhận ở lần chạy máy thật cuối.
 
 ## Nguồn (tài liệu chính thức)
 
