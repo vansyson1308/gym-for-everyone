@@ -53,7 +53,8 @@ for name in smoke replay; do
   bucket=$(grep -oE 'gs://[^/ ]+' "$OUT/$name.log" | head -n 1 || true)
   [ -n "$bucket" ] || bucket=$(grep -oE 'storage/browser/[^/ ]+' "$OUT/$name.log" | head -n 1 | sed 's#storage/browser/#gs://#' || true)
   [ -n "$bucket" ] || continue
-  gsutil -m -q cp -r "$bucket/gfe-${PULL_RUN_ID:-${GITHUB_RUN_ID:-local}}-$name" "$OUT/$name-results" || status=1
+  mkdir -p "$OUT/$name-results"
+  gsutil -m -q cp -r "$bucket/gfe-${PULL_RUN_ID:-${GITHUB_RUN_ID:-local}}-$name/*" "$OUT/$name-results/" || status=1
 done
 # One folder per device with device-lab files for the replay table.
 find "$OUT/replay-results" -type d -name device-lab 2>/dev/null | while read -r d; do
