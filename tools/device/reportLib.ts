@@ -53,6 +53,11 @@ export type LogcatScan = {
   fatal: string[];
   /** "ANR in <pkg>" lines. */
   anr: string[];
+  /**
+   * "ANR in <other>" lines of other processes (e.g. the emulator's launcher
+   * freezing on a cold boot). Reported, but not a failure of the app.
+   */
+  systemAnr: string[];
   /** JSON payloads of `GFE_PERF {...}` lines, in order. */
   perf: Record<string, unknown>[];
   /** JSON payloads of `GFE_DIAG {...}` lines, in order. */
@@ -63,6 +68,7 @@ export function scanLogcat(text: string, pkg: string): LogcatScan {
   const lines = text.split(/\r?\n/);
   const fatal: string[] = [];
   const anr: string[] = [];
+  const systemAnr: string[] = [];
   const perf: Record<string, unknown>[] = [];
   const diag: Record<string, unknown>[] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -73,7 +79,11 @@ export function scanLogcat(text: string, pkg: string): LogcatScan {
         fatal.push(lines.slice(i, i + 4).join('\n'));
       }
     }
-    if (l.includes(`ANR in ${pkg}`)) anr.push(l.trim());
+    const anrAt = l.indexOf('ANR in ');
+    if (anrAt >= 0) {
+      const proc = l.slice(anrAt + 7).split(/\s/)[0];
+      (proc === pkg ? anr : systemAnr).push(l.trim());
+    }
     for (const [tag, out] of [
       ['GFE_PERF ', perf],
       ['GFE_DIAG ', diag],
@@ -88,7 +98,7 @@ export function scanLogcat(text: string, pkg: string): LogcatScan {
       }
     }
   }
-  return { fatal, anr, perf, diag };
+  return { fatal, anr, systemAnr, perf, diag };
 }
 
 /** Linear-interpolated percentile of a sample (p in 0..100). */

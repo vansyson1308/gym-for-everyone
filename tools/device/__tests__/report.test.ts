@@ -54,6 +54,8 @@ const LOGCAT = [
   '12-05 10:00:01.000  4242  4300 E AndroidRuntime: Process: com.gymforeveryone.app, PID: 4242',
   '12-05 10:00:01.000  4242  4300 E AndroidRuntime: java.lang.IllegalStateException: boom',
   '12-05 10:00:02.000   500   600 E ActivityManager: ANR in com.gymforeveryone.app (com.gymforeveryone.app/.MainActivity)',
+  '12-05 10:00:02.500   500   600 E ActivityManager: ANR in com.google.android.apps.nexuslauncher (com.google.android.apps.nexuslauncher/.NexusLauncherActivity)',
+  '12-05 10:00:02.600   500   600 E ActivityManager: ANR in com.gymforeveryone.app.helper',
   '12-05 10:00:03.000  4242  4250 I ReactNativeJS: GFE_PERF {"src":"camera","frames":30,"detections":10,"infer":[40,50],"jsLag":[5]}',
   '12-05 10:00:04.000  4242  4250 I ReactNativeJS: GFE_PERF {"src":"camera","frames":',
   '12-05 10:00:05.000  4242  4250 I ReactNativeJS: GFE_DIAG {"kind":"js-stall","ms":2500}',
@@ -86,6 +88,10 @@ describe('device report parsers', () => {
     expect(s.fatal).toHaveLength(1);
     expect(s.fatal[0]).toContain('CameraThread');
     expect(s.anr).toHaveLength(1);
+    // Another process freezing (the launcher on a cold boot) is kept apart;
+    // a package name that only starts with ours is not ours.
+    expect(s.systemAnr).toHaveLength(2);
+    expect(s.systemAnr[0]).toContain('nexuslauncher');
     expect(s.perf).toEqual([
       {
         src: 'camera',

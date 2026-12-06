@@ -5,9 +5,15 @@ appId: com.gymforeveryone.app
 ---
 - launchApp:
     clearState: true
+# The title sits above any system dialog; wait for it, clear such a dialog,
+# then wait for the card below it.
+- extendedWaitUntil:
+    visible: 'Gym for Everyone'
+    timeout: 90000
+- runFlow: dismiss-system-anr.yaml
 - extendedWaitUntil:
     visible: 'Thử nghiệm'
-    timeout: 90000
+    timeout: 30000
 - takeScreenshot: 01-home
 - tapOn: 'Thử nghiệm'
 - extendedWaitUntil:
@@ -28,6 +34,7 @@ appId: com.gymforeveryone.app
 - extendedWaitUntil:
     visible: 'Squat'
     timeout: 30000
+- runFlow: dismiss-system-anr.yaml
 - tapOn: 'Squat'
 # "Đang tải..." until the pose detector is initialised.
 - extendedWaitUntil:

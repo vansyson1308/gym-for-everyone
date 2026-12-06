@@ -105,6 +105,14 @@ lệch đến từ môi trường chạy, không từ mô hình: màn hình 1080
   đầu của R07 tắt nhầm camera trước (`-camera-front none`), nên lần chạy đầu của phần đo (commit `20c7e3b`) dừng ở
   "Không tìm thấy camera trên thiết bị" và Maestro không thấy nút "Squat"; đã đổi thành `-camera-back none
   -camera-front emulated`, AVD có cache riêng (`front-v1`).
+- Lần chạy thứ hai (commit `990698a`, run 47625465708) đỏ vì hai lý do không thuộc app, đã sửa ở luồng Maestro:
+  (1) phần ảnh chụp khởi động nguội, **launcher của emulator** (Pixel Launcher) bị ANR và hộp thoại hệ thống "isn't
+  responding" che màn Home, Maestro chờ 90 s không thấy "Thử nghiệm"; app không crash, không ANR. Sửa: `smoke.sh` đặt
+  `settings put global hide_error_dialogs 1`, và luồng con `dismiss-system-anr.yaml` bấm "Wait" nếu hộp thoại vẫn hiện.
+  ANR của chính app vẫn làm job đỏ (kiểm tra `ANR in com.gymforeveryone.app` trong logcat); ANR của tiến trình khác
+  được liệt kê riêng trong `device-report.md`, không tính là lỗi app. (2) Phần đo có màn hình 320×640, thẻ "Cài đặt"
+  nằm dưới mép màn hình nên bước chia sẻ nhật ký không thấy nó; luồng `share-log.yaml` nay cuộn tới "Cài đặt". Phần
+  đo 5 phút của lần đó vẫn chạy trọn (29,5 khung/s, suy luận p95 39 ms, không crash/ANR).
 - Cả hai phần là hai biến thể của job `device-smoke` (ma trận `part`); cả hai phải xanh (luật 13). Artifact
   `device-smoke-<sha>` là phần đo (giữ tên cũ vì luật 13 và QC trỏ tới tên này), `device-smoke-screens-<sha>` là
   phần ảnh chụp. `device-report.md` ghi rõ phần nào ở dòng tiêu đề.

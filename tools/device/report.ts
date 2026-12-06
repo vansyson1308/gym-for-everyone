@@ -125,6 +125,13 @@ export function smokeReport(dir: string, commit = ''): string {
   if (pipeline) lines.push(`- Đường camera → JS: ${pipeline}`);
   for (const f of scan.fatal) lines.push('```\n' + f + '\n```');
   for (const a of scan.anr) lines.push(`- ${a}`);
+  if (scan.systemAnr.length > 0) {
+    lines.push('');
+    lines.push(
+      `ANR của tiến trình khác trên emulator (không tính là lỗi của app; hộp thoại hệ thống đã được ẩn): ${scan.systemAnr.length}`
+    );
+    for (const a of scan.systemAnr) lines.push(`- ${a}`);
+  }
   lines.push('');
   lines.push('## Hiệu năng do app tự đo (GFE_PERF)');
   lines.push('');

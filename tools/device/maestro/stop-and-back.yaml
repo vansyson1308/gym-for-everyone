@@ -3,6 +3,7 @@
 # appears, so this flow fails.
 appId: com.gymforeveryone.app
 ---
+- runFlow: dismiss-system-anr.yaml
 - takeScreenshot: 10-camera-after-run
 - tapOn: 'Dừng'
 - extendedWaitUntil:

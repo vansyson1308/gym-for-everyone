@@ -54,6 +54,13 @@ adb install -r -g "$APK" > "$OUT/install.txt" 2>&1 || fail "adb install"
 # flow sees the real permission dialog like a first-time user.
 adb shell pm revoke "$PKG" android.permission.CAMERA || true
 
+# A cold-booted emulator's own apps (the launcher) can freeze for a while
+# and Android then puts an "isn't responding" dialog over our app, which
+# hides the text Maestro waits for (R07, run 47625465708). Hide such system
+# dialogs: an ANR is still written to logcat, and an ANR of our own process
+# still fails this job (check at the end); others are listed in the report.
+adb shell settings put global hide_error_dialogs 1 || true
+
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
@@ -149,7 +156,7 @@ adb pull /data/anr "$OUT/anr" > /dev/null 2>&1 || true
 # Only crashes of our process count (other emulator apps may crash too).
 grep -n -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" > "$OUT/fatal.txt"
 grep -q "Process: $PKG," "$OUT/fatal.txt" && fail "FATAL EXCEPTION in $PKG"
-grep -n "ANR in $PKG" "$OUT/logcat.txt" > "$OUT/anr.txt" && fail "ANR in logcat"
+grep -nE "ANR in $PKG( |\$)" "$OUT/logcat.txt" > "$OUT/anr.txt" && fail "ANR in logcat"
 
 # device-report.md is written by tools/device/report.ts in the next CI step.
 exit $status
