@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { squatFrames } from '../../../../packages/core/src/__tests__/helpers';
 import { CUES, findExercise } from '../../content/exercises';
+import { LandmarkRecorder } from '../landmarkExport';
 import {
   parseManifest,
   runReplayClip,
@@ -72,7 +73,7 @@ describe('replay runner', () => {
     const source = fakeSource(squatFrames({ reps: 3 }));
     const samples: unknown[] = [];
     const report = await runReplayClip(
-      { id: 'clip-a', exercise: 'squat', file: 'a.mp4' },
+      { id: 'clip-a', exercise: 'squat', file: 'a.mp4', detector: 'mlkit' },
       '/lab/a.mp4',
       findExercise('squat')!,
       CUES,
@@ -99,7 +100,7 @@ describe('replay runner', () => {
 
   it('reports every form fault onset with its time, spoken or not', async () => {
     const report = await runReplayClip(
-      { id: 'clip-f', exercise: 'squat', file: 'f.mp4' },
+      { id: 'clip-f', exercise: 'squat', file: 'f.mp4', detector: 'mlkit' },
       '/lab/f.mp4',
       findExercise('squat')!,
       CUES,
@@ -120,7 +121,7 @@ describe('replay runner', () => {
   it('keeps frames without a person and closes the source on errors', async () => {
     const gaps = fakeSource(squatFrames({ reps: 1 }), 4);
     const r = await runReplayClip(
-      { id: 'b', exercise: 'squat', file: 'b.mp4' },
+      { id: 'b', exercise: 'squat', file: 'b.mp4', detector: 'mlkit' },
       '/lab/b.mp4',
       findExercise('squat')!,
       CUES,
@@ -132,7 +133,7 @@ describe('replay runner', () => {
     // MT-4: the native detector returns an all-invisible pose when it ran but
     // found no person; such frames count as no person but keep their time.
     const empty = await runReplayClip(
-      { id: 'e', exercise: 'squat', file: 'e.mp4' },
+      { id: 'e', exercise: 'squat', file: 'e.mp4', detector: 'mlkit' },
       '/lab/e.mp4',
       findExercise('squat')!,
       CUES,
@@ -149,7 +150,7 @@ describe('replay runner', () => {
     };
     await expect(
       runReplayClip(
-        { id: 'c', exercise: 'squat', file: 'c.mp4' },
+        { id: 'c', exercise: 'squat', file: 'c.mp4', detector: 'mlkit' },
         '/lab/c.mp4',
         findExercise('squat')!,
         CUES,
@@ -163,12 +164,53 @@ describe('replay runner', () => {
     expect(
       parseManifest('{"clips":[{"id":"x","exercise":"squat","file":"x.mp4"}]}')
         .clips
-    ).toEqual([{ id: 'x', exercise: 'squat', file: 'x.mp4' }]);
+    ).toEqual([
+      { id: 'x', exercise: 'squat', file: 'x.mp4', detector: 'mlkit' },
+    ]);
+    expect(
+      parseManifest(
+        '{"clips":[{"id":"x@mp-lite","exercise":"squat","file":"x.mp4","detector":"mp-lite"}]}'
+      ).clips[0]!.detector
+    ).toBe('mp-lite');
+    expect(() =>
+      parseManifest(
+        '{"clips":[{"id":"x","exercise":"squat","file":"x.mp4","detector":"yolo"}]}'
+      )
+    ).toThrow('unknown detector');
     expect(() => parseManifest('{}')).toThrow('"clips"');
     expect(() =>
       parseManifest(
         '{"clips":[{"id":"x","exercise":"squat","file":"../x.mp4"}]}'
       )
     ).toThrow('clip 0');
+  });
+
+  it('records every decoded frame in the fixture format', async () => {
+    const def = findExercise('squat')!;
+    const frames = squatFrames({ reps: 3 });
+    const recorder = new LandmarkRecorder('mediapipe');
+    const report = await runReplayClip(
+      { id: 'r', exercise: 'squat', file: 'r.mp4', detector: 'mp-full' },
+      '/lab/r.mp4',
+      def,
+      CUES,
+      fakeSource(frames, 5),
+      { now: clock(), detector: 'mediapipe', recorder }
+    );
+    expect(report.detectorId).toBe('mp-full');
+    expect(recorder.length).toBe(frames.length);
+    const doc = recorder.build({
+      id: 'r',
+      exercise: 'squat',
+      detector: 'mp-full',
+      extractor: { tool: 'x', model: 'y' },
+      video: { width: 720, height: 1280, rotation: 90, fps: 30 },
+    });
+    expect(doc.frames[0]!.lm).toHaveLength(33);
+    expect(doc.frames[0]!.src).toBe('mediapipe');
+    // Frame 0 had no pose (gap every 5): all unseen, video size kept.
+    expect(doc.frames[0]!.lm.every((l) => l.v === 0)).toBe(true);
+    expect(doc.frames[0]!.width).toBe(720);
+    expect(doc.frames[1]!.lm[11]!.v).toBeGreaterThan(0);
   });
 });

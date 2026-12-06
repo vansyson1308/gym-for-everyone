@@ -114,11 +114,13 @@ export const en: Messages = {
     'Detector {{inference}} ms · thread hop {{hop}} ms · core {{core}} ms',
   'stats.fps': 'Core {{core}} fps · detector {{detect}} fps',
   'stats.rep': 'Rep events: p95 {{value}} ms ({{count}} reps)',
-  'model.fast': 'Fast (default)',
-  'model.accurate': 'High accuracy',
-  'experiments.accurateModel': 'High-accuracy model',
-  'experiments.accurateModelBody':
-    'Android: use the ML Kit "accurate" model, steadier tracking but slower. iOS: Apple Vision has a single model.',
+  'detector.mlkit': 'ML Kit fast (default)',
+  'detector.mlkit-accurate': 'ML Kit high accuracy',
+  'detector.mp-lite': 'MediaPipe lite',
+  'detector.mp-full': 'MediaPipe full',
+  'experiments.detector': 'Pose detector',
+  'experiments.detectorBody':
+    'Android: tap to switch between the detectors under comparison (ML Kit fast, ML Kit high accuracy, MediaPipe lite, MediaPipe full). iOS: Apple Vision has a single model.',
   'experiments.showStats': 'Latency panel in the camera screen',
   'experiments.on': 'On',
   'experiments.off': 'Off',

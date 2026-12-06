@@ -40,6 +40,7 @@ import {
   type FaultCount,
 } from '../camera-demo/session';
 import { CUES, V1_EXERCISES } from '../content/exercises';
+import { poseModelOf, poseSourceOf } from '../detectors';
 import { diag, logPerf } from '../diagnostics';
 import { PerfSampler } from '../diagnostics/perf';
 import { useI18n, type MessageKey } from '../i18n';
@@ -73,8 +74,6 @@ const PHASE_KEYS: Record<string, MessageKey> = {
   down: 'camera.phaseDown',
   hold: 'camera.phaseHold',
 };
-
-const src = Platform.OS === 'ios' ? 'apple-vision' : 'mlkit';
 
 const fmt = (x: number | null | undefined, digits = 0) =>
   x === null || x === undefined ? '–' : x.toFixed(digits);
@@ -126,7 +125,9 @@ export function CameraDemoScreen({
   const countersRef = useRef<(() => PipelineCounters) | null>(null);
   const errorsLoggedRef = useRef(0);
 
-  const model = settings.accurateModel ? 'accurate' : 'fast';
+  const detector = settings.detector;
+  const model = poseModelOf(detector);
+  const src = poseSourceOf(detector, Platform.OS === 'ios' ? 'ios' : 'android');
 
   useEffect(() => {
     if (!hasPermission) requestPermission();
@@ -159,60 +160,65 @@ export function CameraDemoScreen({
     sessionRef.current?.setLocale(locale);
   }, [locale]);
 
-  const onDetection = useCallback((r: DetectionResult) => {
-    const session = sessionRef.current;
-    if (!session) return;
-    const tJs = Date.now();
-    const frame = r.pose ? poseFrameFromDetector(r.pose, r.tFrame, src) : null;
-    const state = session.handle(frame, r.tFrame);
-    const tEvent = Date.now();
-    const hadRep = state.events.some((e) => e.type === 'REP_DONE');
-    if (r.pose) {
-      trackerRef.current.record(
-        {
-          tFrame: r.tFrame,
-          tDetected: r.tDetected,
-          tJs,
-          tEvent,
-          inferenceMs: r.pose.inferenceMs,
-        },
-        hadRep
-      );
-    }
-    const d = detectRef.current;
-    if (!d) detectRef.current = { t: tJs, n: r.detections };
-    else if (tJs - d.t >= 1000) {
-      setDetectFps(((r.detections - d.n) * 1000) / (tJs - d.t));
-      detectRef.current = { t: tJs, n: r.detections };
-    }
-    lastLmRef.current = frame?.lm ?? null;
+  const onDetection = useCallback(
+    (r: DetectionResult) => {
+      const session = sessionRef.current;
+      if (!session) return;
+      const tJs = Date.now();
+      const frame = r.pose
+        ? poseFrameFromDetector(r.pose, r.tFrame, src)
+        : null;
+      const state = session.handle(frame, r.tFrame);
+      const tEvent = Date.now();
+      const hadRep = state.events.some((e) => e.type === 'REP_DONE');
+      if (r.pose) {
+        trackerRef.current.record(
+          {
+            tFrame: r.tFrame,
+            tDetected: r.tDetected,
+            tJs,
+            tEvent,
+            inferenceMs: r.pose.inferenceMs,
+          },
+          hadRep
+        );
+      }
+      const d = detectRef.current;
+      if (!d) detectRef.current = { t: tJs, n: r.detections };
+      else if (tJs - d.t >= 1000) {
+        setDetectFps(((r.detections - d.n) * 1000) / (tJs - d.t));
+        detectRef.current = { t: tJs, n: r.detections };
+      }
+      lastLmRef.current = frame?.lm ?? null;
 
-    // MT-4: one GFE_PERF sample per second (numbers only).
-    perfRef.current.result(tEvent, r.inferenceMs, tEvent - r.tDetected);
+      // MT-4: one GFE_PERF sample per second (numbers only).
+      perfRef.current.result(tEvent, r.inferenceMs, tEvent - r.tDetected);
 
-    const snap = state.snapshot;
-    const framingHint =
-      snap.posture === 'ok'
-        ? null
-        : getFramingStatus(frame?.lm, session.def.camera.view, {
-            floorPose: session.def.camera.phoneHeight === 'floor',
-          }).hint;
-    const next: ActiveView = {
-      posture: snap.posture,
-      phase: snap.phase,
-      reps: snap.reps.total,
-      partial: snap.reps.partial,
-      heldSec: Math.floor(snap.hold.heldMs / 1000),
-      message: state.message,
-      framingHint,
-    };
-    // Re-render only when something visible changed (results arrive ~30 Hz).
-    const key = JSON.stringify(next);
-    if (key !== viewKeyRef.current) {
-      viewKeyRef.current = key;
-      setView(next);
-    }
-  }, []);
+      const snap = state.snapshot;
+      const framingHint =
+        snap.posture === 'ok'
+          ? null
+          : getFramingStatus(frame?.lm, session.def.camera.view, {
+              floorPose: session.def.camera.phoneHeight === 'floor',
+            }).hint;
+      const next: ActiveView = {
+        posture: snap.posture,
+        phase: snap.phase,
+        reps: snap.reps.total,
+        partial: snap.reps.partial,
+        heldSec: Math.floor(snap.hold.heldMs / 1000),
+        message: state.message,
+        framingHint,
+      };
+      // Re-render only when something visible changed (results arrive ~30 Hz).
+      const key = JSON.stringify(next);
+      if (key !== viewKeyRef.current) {
+        viewKeyRef.current = key;
+        setView(next);
+      }
+    },
+    [src]
+  );
 
   const onSessionConfig = useCallback((c: CameraSessionConfig) => {
     diag.log('camera-config', {
@@ -495,9 +501,7 @@ export function CameraDemoScreen({
               <StatsPanel
                 stats={stats}
                 detectFps={detectFps}
-                modelLabel={t(
-                  model === 'accurate' ? 'model.accurate' : 'model.fast'
-                )}
+                modelLabel={t(`detector.${detector}`)}
               />
             )}
 
@@ -602,9 +606,7 @@ export function CameraDemoScreen({
               <StatsPanel
                 stats={stats}
                 detectFps={detectFps}
-                modelLabel={t(
-                  model === 'accurate' ? 'model.accurate' : 'model.fast'
-                )}
+                modelLabel={t(`detector.${detector}`)}
               />
             )}
 

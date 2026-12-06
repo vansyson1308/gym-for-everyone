@@ -335,12 +335,15 @@ describe('M1-7 scope follows docs/FAULT_TAXONOMY.md (R06)', () => {
     path.resolve(__dirname, '../../../docs/FAULT_TAXONOMY.md'),
     'utf8'
   );
+  // Rows of the fault table only (the R07 severity-grade table above it
+  // has other columns).
+  const faultRows = taxonomy
+    .slice(taxonomy.indexOf('## Bảng lỗi'))
+    .split('\n')
+    .filter((l) => /^\| `[a-z-]+\.[A-Za-z]+` \|/.test(l));
 
   it('leaves out exactly the faults the table marks as not measurable', () => {
-    const rows = taxonomy
-      .split('\n')
-      .filter((l) => /^\| `[a-z-]+\.[A-Za-z]+` \|/.test(l));
-    const notMeasurable = rows
+    const notMeasurable = faultRows
       .filter((l) => l.split('|')[5]!.trim().startsWith('không đo được'))
       .map((l) => l.match(/`([^`]+)`/)![1]);
     expect([...UNSCORED_FAULTS].sort()).toEqual(notMeasurable.sort());
@@ -348,13 +351,10 @@ describe('M1-7 scope follows docs/FAULT_TAXONOMY.md (R06)', () => {
 
   it('content rules use the severity and voice decision of the table', () => {
     const defs = loadDefs(path.join(ROOT, 'content/exercises'));
-    const rows = taxonomy
-      .split('\n')
-      .filter((l) => /^\| `[a-z-]+\.[A-Za-z]+` \|/.test(l))
-      .map((l) => {
-        const c = l.split('|').map((x) => x.trim());
-        return { id: c[1]!.replace(/`/g, ''), severity: c[4]!, voice: c[6]! };
-      });
+    const rows = faultRows.map((l) => {
+      const c = l.split('|').map((x) => x.trim());
+      return { id: c[1]!.replace(/`/g, ''), severity: c[4]!, voice: c[6]! };
+    });
     const rules = new Map(
       [...defs.values()].flatMap((d) => d.formRules.map((r) => [r.id, r]))
     );

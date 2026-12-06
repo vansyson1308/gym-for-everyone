@@ -8,17 +8,17 @@ import {
 describe('experiment settings', () => {
   afterEach(() => resetExperimentSettings());
 
-  it('defaults to the fast model with the stats panel on', () => {
+  it('defaults to the ML Kit base model with the stats panel on', () => {
     expect(getExperimentSettings()).toEqual({
-      accurateModel: false,
+      detector: 'mlkit',
       showStats: true,
     });
   });
 
   it('patches values', () => {
-    setExperimentSettings({ accurateModel: true });
+    setExperimentSettings({ detector: 'mp-full' });
     expect(getExperimentSettings()).toEqual({
-      accurateModel: true,
+      detector: 'mp-full',
       showStats: true,
     });
   });

@@ -12,9 +12,11 @@ import {
   type PoseSource,
 } from '@gfe/core';
 import { hasPerson } from '../camera-demo/mailbox';
+import { DEFAULT_DETECTOR, isDetectorId, type DetectorId } from '../detectors';
 import { DemoSession } from '../camera-demo/session';
 import type { CueText } from '../content/exercises';
 import { PerfSampler, type PerfSample } from '../diagnostics/perf';
+import type { LandmarkRecorder } from './landmarkExport';
 
 /** Mirrors NativePose / ReplayInfo / ReplayFrame of the native module. */
 export type ReplayPose = {
@@ -45,8 +47,16 @@ export interface ReplayFrameSource {
   close(): void;
 }
 
-/** One clip of a replay manifest (file is relative to the device-lab folder). */
-export type ReplayClip = { id: string; exercise: string; file: string };
+/**
+ * One clip of a replay manifest (file is relative to the device-lab folder).
+ * `detector` picks the ADR-0006 candidate for this clip (default ML Kit).
+ */
+export type ReplayClip = {
+  id: string;
+  exercise: string;
+  file: string;
+  detector: DetectorId;
+};
 export type ReplayManifest = { clips: ReplayClip[] };
 
 export function parseManifest(text: string): ReplayManifest {
@@ -56,7 +66,13 @@ export function parseManifest(text: string): ReplayManifest {
     throw new Error('manifest: "clips" must be an array');
   return {
     clips: clips.map((c, i) => {
-      const { id, exercise, file } = (c ?? {}) as Record<string, unknown>;
+      const { id, exercise, file, detector } = (c ?? {}) as Record<
+        string,
+        unknown
+      >;
+      if (detector !== undefined && !isDetectorId(detector)) {
+        throw new Error(`manifest: clip ${i} has unknown detector`);
+      }
       if (
         typeof id !== 'string' ||
         typeof exercise !== 'string' ||
@@ -65,7 +81,12 @@ export function parseManifest(text: string): ReplayManifest {
       ) {
         throw new Error(`manifest: clip ${i} needs string id, exercise, file`);
       }
-      return { id, exercise, file };
+      return {
+        id,
+        exercise,
+        file,
+        detector: detector ?? DEFAULT_DETECTOR,
+      };
     }),
   };
 }
@@ -73,7 +94,10 @@ export function parseManifest(text: string): ReplayManifest {
 export type ReplayReport = {
   id: string;
   exercise: string;
+  /** Landmark family (PoseFrame.src). */
   detector: PoseSource;
+  /** ADR-0006 candidate that ran. */
+  detectorId: DetectorId;
   video: ReplayVideoInfo;
   frames: number;
   /** Frames where the detector found a person. */
@@ -120,6 +144,8 @@ function pct(values: number[], p: number): number | null {
 export type RunOptions = {
   now?: () => number;
   detector?: PoseSource;
+  /** Records every frame's landmarks in the fixture format (R07). */
+  recorder?: LandmarkRecorder;
   /** Called with a GFE_PERF sample about once a second (wall time). */
   onSample?: (s: PerfSample) => void;
   locale?: 'vi' | 'en';
@@ -161,6 +187,7 @@ export async function runReplayClip(
       if (!f) break;
       frames++;
       decode.push(f.decodeMs);
+      opts.recorder?.add(f.tMs, f.pose, video);
       // The detector ran when a pose came back (MT-4: also without a person,
       // then every landmark has v = 0).
       const inferMs = f.pose?.inferenceMs ?? null;
@@ -211,6 +238,7 @@ export async function runReplayClip(
     id: clip.id,
     exercise: clip.exercise,
     detector,
+    detectorId: clip.detector,
     video,
     frames,
     framesWithPose: withPose,

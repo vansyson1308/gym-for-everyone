@@ -112,11 +112,13 @@ export const vi = {
     'Nhận diện {{inference}} ms · chuyển luồng {{hop}} ms · core {{core}} ms',
   'stats.fps': 'Core {{core}} khung/giây · nhận diện {{detect}} khung/giây',
   'stats.rep': 'Sự kiện rep: p95 {{value}} ms ({{count}} rep)',
-  'model.fast': 'Nhanh (mặc định)',
-  'model.accurate': 'Chính xác cao',
-  'experiments.accurateModel': 'Model chính xác cao',
-  'experiments.accurateModelBody':
-    'Android: dùng model ML Kit "accurate", bám tốt hơn nhưng chậm hơn. iOS: Apple Vision chỉ có một model.',
+  'detector.mlkit': 'ML Kit nhanh (mặc định)',
+  'detector.mlkit-accurate': 'ML Kit chính xác cao',
+  'detector.mp-lite': 'MediaPipe lite',
+  'detector.mp-full': 'MediaPipe full',
+  'experiments.detector': 'Bộ nhận dạng tư thế',
+  'experiments.detectorBody':
+    'Android: chạm để đổi giữa các bộ đang được so sánh (ML Kit nhanh, ML Kit chính xác cao, MediaPipe lite, MediaPipe full). iOS: Apple Vision chỉ có một model.',
   'experiments.showStats': 'Bảng đo độ trễ trong màn camera',
   'experiments.on': 'Đang bật',
   'experiments.off': 'Đang tắt',

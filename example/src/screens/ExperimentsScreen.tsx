@@ -2,6 +2,7 @@ import { StyleSheet, Text } from 'react-native';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { useI18n } from '../i18n';
+import { nextDetector } from '../detectors';
 import type { Navigate } from '../navigation';
 import {
   setExperimentSettings,
@@ -30,14 +31,14 @@ export function ExperimentsScreen({
       />
       <Button
         variant="secondary"
-        label={t('experiments.accurateModel')}
-        badge={state(settings.accurateModel)}
-        hint={t('experiments.accurateModelBody')}
+        label={t('experiments.detector')}
+        badge={t(`detector.${settings.detector}`)}
+        hint={t('experiments.detectorBody')}
         onPress={() =>
-          setExperimentSettings({ accurateModel: !settings.accurateModel })
+          setExperimentSettings({ detector: nextDetector(settings.detector) })
         }
       />
-      <Text style={styles.body}>{t('experiments.accurateModelBody')}</Text>
+      <Text style={styles.body}>{t('experiments.detectorBody')}</Text>
       <Button
         variant="secondary"
         label={t('experiments.showStats')}

@@ -3,15 +3,19 @@
  * (persistent storage arrives with the workout history in M2, ADR-0002).
  */
 import { useSyncExternalStore } from 'react';
+import { DEFAULT_DETECTOR, type DetectorId } from '../detectors';
 
 export type ExperimentSettings = {
-  /** Android: ML Kit accurate pose model instead of the default base model. */
-  accurateModel: boolean;
+  /** Android: pose detector candidate (docs/adr/0006-pose-detector.md). */
+  detector: DetectorId;
   /** Show the latency / fps panel in the camera demo. */
   showStats: boolean;
 };
 
-const DEFAULTS: ExperimentSettings = { accurateModel: false, showStats: true };
+const DEFAULTS: ExperimentSettings = {
+  detector: DEFAULT_DETECTOR,
+  showStats: true,
+};
 
 let state: ExperimentSettings = DEFAULTS;
 const listeners = new Set<() => void>();

@@ -2,9 +2,11 @@
  * Replay screen (MT-3, test build only; docs/adr/0005-device-lab.md). Opened
  * by the device-lab jobs with the `gfeReplay` launch extra, never reachable
  * from the app's menus. For each clip of the manifest it decodes the video
- * on the phone, runs the same ML Kit path and DemoSession as the camera demo
- * and writes replay-<id>.json, then replay-done.json, in the device-lab
- * folder. Videos are pushed there by CI and deleted after the job.
+ * on the phone, runs the clip's detector (ADR-0006 candidate, the same
+ * native path as the camera) and the DemoSession of the camera demo, and
+ * writes replay-<id>.json and landmarks-<id>.json (joint coordinates in the
+ * fixture format, face detail zeroed), then replay-done.json, in the
+ * device-lab folder. Videos are pushed there by CI and deleted after the job.
  */
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
@@ -13,7 +15,9 @@ import {
   nitroPoseExercises,
 } from 'react-native-nitro-pose-exercises';
 import { CUES, findExercise } from '../content/exercises';
+import { poseModelOf, poseSourceOf, type DetectorId } from '../detectors';
 import { diag, logPerf } from '../diagnostics';
+import { EXTRACTOR, LandmarkRecorder } from './landmarkExport';
 import {
   parseManifest,
   runReplayClip,
@@ -38,24 +42,52 @@ async function runManifest(
     if (text === undefined) throw new Error(`missing ${manifestName}`);
     const manifest = parseManifest(text);
     clips = manifest.clips.length;
-    await nitroPoseExercises.initialize('fast');
     const dir = gfeDevice.labDir();
+    let current: DetectorId | null = null;
     for (const clip of manifest.clips) {
       progress(`▶ ${clip.id}`);
       try {
         const def = findExercise(clip.exercise);
         if (!def) throw new Error(`unknown exercise ${clip.exercise}`);
+        if (clip.detector !== current) {
+          const t0 = Date.now();
+          await nitroPoseExercises.initialize(poseModelOf(clip.detector));
+          current = clip.detector;
+          diag.log('detector-init', {
+            model: clip.detector,
+            ms: Date.now() - t0,
+          });
+        }
+        const src = poseSourceOf(clip.detector);
+        const recorder = new LandmarkRecorder(src);
         const report = await runReplayClip(
           clip,
           `${dir}/${clip.file}`,
           def,
           CUES,
           nativeSource,
-          { onSample: logPerf }
+          { onSample: logPerf, detector: src, recorder }
         );
         gfeDevice.writeLabFile(
           `replay-${clip.id}.json`,
           JSON.stringify(report, null, 1)
+        );
+        gfeDevice.writeLabFile(
+          `landmarks-${clip.id}.json`,
+          JSON.stringify(
+            recorder.build({
+              id: clip.id,
+              exercise: clip.exercise,
+              detector: clip.detector,
+              extractor: EXTRACTOR[clip.detector],
+              video: {
+                width: report.video.width,
+                height: report.video.height,
+                rotation: report.video.rotation,
+                fps: report.video.fps,
+              },
+            })
+          )
         );
         diag.log('replay', {
           clip: clip.id,
