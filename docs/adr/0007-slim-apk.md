@@ -50,7 +50,11 @@ Chọn **2**.
 
 ## Hệ quả
 
-- APK phát hành nhỏ hơn: số đo thật ở `build-android` của commit cuối, ghi trong round log R08.
+- APK phát hành nhỏ hơn: `build-android` (arm64, run CI 47660806094, commit `f3952dd`) cho **63 079 832 byte (63,1 MB,
+  60,2 MiB)**, so với 94,0 MB ở R07. Trong APK chỉ còn hai model ML Kit nhanh
+  (`assets/mlkit_pose/pose_landmark_detector_lite_f16_inf.tflite`, `pose_person_detector_f16.tflite`); không có thư viện
+  JNI, lớp hay model `.task` của MediaPipe Tasks. ML Kit nhanh tự mang file phiên bản `mediapipe-internal.properties`
+  (không có mã), nên `check-slim-apk.sh` chỉ chặn MediaPipe **Tasks**.
 - `device-smoke` bỏ luồng Maestro `gpu-fallback.yaml` (bản phát hành không còn ứng viên GPU). Việc rơi về CPU vẫn còn
   trong mã của bản `all`.
 - `device-replay` chỉ phát lại `mlkit` (1/3 thời gian của R07–R08). Bảng so sánh nhiều bộ nhận dạng chỉ có khi thêm ứng
