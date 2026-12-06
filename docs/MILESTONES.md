@@ -35,7 +35,7 @@ Mục tiêu: repo thành dự án của mình, build được, CI đầy đủ, 
 | M0-5 | i18n sẵn sàng (vi mặc định, en), không còn chuỗi UI hard-code trong màn hình mới |
 | M0-6 | `README.md` tiếng Việt (giới thiệu, cách build, đóng góp), `NOTICE` ghi công upstream (MIT), `LICENSE` giữ MIT, `docs/ASSET_LICENSES.md` cập nhật |
 | M0-7 | ADR-0002 chốt bố cục repo (đổi tên `example/` hay giữ), chiến lược storage, thư viện audio dự kiến |
-| M0-8 🤖 | (Sửa ở QC-R05) APK arm64 cài và mở được trên **máy thật của Firebase Test Lab** (≥ 2 máy tầm trung–thấp), camera demo chạy 5 phút không crash, không ANR, không khung đứng > 700 ms (MT-5) |
+| M0-8 🤖 | (Sửa ở QC-R05) APK arm64 cài và mở được trên **máy thật của Firebase Test Lab** (≥ 2 máy tầm trung–thấp), camera demo chạy 5 phút không crash, không ANR, không khung đứng > 700 ms (MT-5) — **PASS ở QC-R07** (OPPO A79 5G, OPPO A38, Test Lab run 47639604851) |
 
 ## M1 — TS core & fixture (branch `m1-core-engine`)
 
