@@ -20,10 +20,16 @@ gcloud config set project "$PROJECT" > /dev/null
 
 gcloud firebase test android models list --format=json > "$OUT/models.json"
 if [ -z "${DEVICES:-}" ]; then
-  # Physical phones only, newest supported API >= 30; first two by id.
-  DEVICES=$(jq -r '[.[] | select(.form == "PHYSICAL" and .formFactor == "PHONE")
-      | {id, v: ([.supportedVersionIds[] | tonumber] | map(select(. >= 30)) | max)}
-      | select(.v != null)] | sort_by(.id) | .[:2]
+  # Physical phones, newest supported API >= 30. Prefer budget phones like the
+  # product owner's Oppo A6 Pro (MediaTek, Mali-G57): OPPO A79 5G, OPPO A38,
+  # Galaxy A15, Galaxy A06 (QC-R06); else the first two by id.
+  DEVICES=$(jq -r '
+      def pref: ["A79 5G","A38","Galaxy A15","Galaxy A06"];
+      [.[] | select(.form == "PHYSICAL" and .formFactor == "PHONE")
+        | {id, name, v: ([.supportedVersionIds[] | tonumber] | map(select(. >= 30)) | max)}
+        | select(.v != null)
+        | .name as $n | . + {rank: ((pref | index($n)) // 99)}]
+      | sort_by(.rank, .id) | unique_by(.name) | sort_by(.rank, .id) | .[:2]
       | map("model=\(.id),version=\(.v)") | join(" ")' "$OUT/models.json")
 fi
 echo "devices: $DEVICES" | tee "$OUT/devices.txt"

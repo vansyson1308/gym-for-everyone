@@ -95,10 +95,18 @@ jobs:
 
       - name: Plan clips
         id: plan
+        env:
+          REPLAY_CLIPS: squat-mendeley-s016-good-side squat-mendeley-s004-good-side pushup-mendeley-s002-good-side pushup-mendeley-s010-bad-side
         run: |
           mkdir -p .cache/replay
-          key=$(yarn tsx tools/device/replay.ts plan .cache/replay/plan.json | tail -n 1)
-          echo "key=$key" >> "$GITHUB_OUTPUT"
+          yarn tsx tools/device/replay.ts plan .cache/replay/full-plan.json > /dev/null
+          # Real phones: a small Mendeley subset (short clips, every detector),
+          # not the whole dev set (Spark quota, --other-files size, 30 min cap).
+          jq --argjson keep "$(echo "$REPLAY_CLIPS" | jq -R 'split(" ")')" \
+            '[.[] | select(.clipId as $c | $keep | index($c))]' \
+            .cache/replay/full-plan.json > .cache/replay/plan.json
+          echo "planned runs: $(jq length .cache/replay/plan.json)"
+          echo "key=test-lab-clips-$(jq -c '[.[].sha256] | unique' .cache/replay/plan.json | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
           yarn tsx tools/device/replay.ts manifest .cache/replay/plan.json .cache/replay/manifest.json
 
       - name: Restore clips
@@ -108,8 +116,9 @@ jobs:
           path: .cache/replay-videos
           key: ${{ steps.plan.outputs.key }}
 
-      - name: Download clips (cache miss only, 30 s apart)
-        run: bash tools/device/fetch-clips.sh .cache/replay/plan.json .cache/replay-videos
+      - name: Download and cut clips (cache miss only, 30 s apart)
+        if: steps.clips.outputs.cache-hit != 'true'
+        run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-videos .cache/replay-work
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
@@ -150,4 +159,4 @@ jobs:
 
       - name: Delete clips
         if: always()
-        run: rm -rf .cache/replay-videos
+        run: rm -rf .cache/replay-videos .cache/replay-work
