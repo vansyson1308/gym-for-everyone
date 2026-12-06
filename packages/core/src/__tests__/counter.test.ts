@@ -372,3 +372,39 @@ describe('RepCounter: first rep of a set (QC-R07 rule a)', () => {
     expect(out).toHaveLength(3);
   });
 });
+
+describe('RepCounter: a set starts from the rest posture (R08)', () => {
+  // Sit-up, side view: head-hip angle from 115° (lying) to 30° (sitting up).
+  const HEAD_HIP: CounterSignal = {
+    measure: 'headHip',
+    direction: 'decrease',
+    minAmplitude: 18,
+    rom: { start: 115, target: 30, minPct: 70 },
+  };
+  /** Rocking while seated: 40° → 15° → 40°, far past the middle of the ROM. */
+  const rock = (): Seg[] => [hold(15, 300), hold(40, 300), hold(40, 300)];
+
+  it('does not count alike cycles that rest at the far end of the ROM', () => {
+    const segs = [hold(40, 1000)];
+    for (let i = 0; i < 4; i++) segs.push(...rock());
+    expect(run(signal(40, segs), HEAD_HIP).reps).toHaveLength(0);
+  });
+
+  it('counts the same cycles when they leave from the start side', () => {
+    const segs = [hold(100, 1000)];
+    for (let i = 0; i < 4; i++)
+      segs.push(hold(75, 300), hold(100, 300), hold(100, 300));
+    expect(run(signal(100, segs), HEAD_HIP).reps).toHaveLength(4);
+  });
+
+  it('still counts a real set after rocking at the far end', () => {
+    const segs = [hold(40, 1000)];
+    for (let i = 0; i < 3; i++) segs.push(...rock());
+    segs.push(hold(115, 1500));
+    for (let i = 0; i < 3; i++)
+      segs.push(hold(30, 900), hold(115, 900), hold(115, 300));
+    const { reps } = run(signal(40, segs), HEAD_HIP);
+    expect(reps).toHaveLength(3);
+    expect(reps.every((r) => r.rep.outcome === 'valid')).toBe(true);
+  });
+});

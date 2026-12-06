@@ -14,6 +14,15 @@ export const RETURN_FRACTION = 0.65;
 export const PEAK_FRACTION = 0.65;
 /** `inZone` rest zone: excursion at most this share of the reference. */
 export const REST_ZONE_FRACTION = 0.35;
+/**
+ * A set starts from the rest posture (R08): a cycle that rests more than this
+ * share of the declared ROM (`rom.start` → `rom.target`) towards the target
+ * can neither start nor confirm a set (e.g. rocking while seated for a
+ * sit-up: 88–94%). Dev on every detector: 65–85% change nothing else, 50%
+ * loses real set starts; 75 sits in the middle. Only for signals in absolute
+ * units with a ROM.
+ */
+export const REST_START_MAX_PCT = 75;
 /** Excursion below this share of `minAmplitude` still counts as "at rest". */
 const REST_BAND = 0.25;
 /** Two cycles are alike when amplitude and duration ratios are in [½, 2]. */
@@ -383,6 +392,15 @@ export class RepCounter {
     return out;
   }
 
+  /** True when `rest` is on the start side of the declared ROM. */
+  private startsAtRest(rest: number): boolean {
+    const sig = this.signal!;
+    if (!sig.rom || sig.scale === 'rest') return true;
+    return (
+      romPercent(sig.rom.start, sig.rom.target, rest) <= REST_START_MAX_PCT
+    );
+  }
+
   private drifted(): boolean {
     const max = this.opts.maxHipDrift;
     if (max === undefined || this.pos === null || this.posAtLeave === null) {
@@ -403,6 +421,14 @@ export class RepCounter {
   private gate(c: Cycle): RepRecord[] {
     this.refreshActive(c.startT);
     if (this.activeSet) return [this.emit(c)];
+    // A set starts from the rest posture: a cycle at the far end of the ROM
+    // can neither start nor confirm one (R08). Inside a set, re-anchored
+    // cycles may rest part-way (arms not fully down between raises).
+    if (!this.startsAtRest(c.restV)) {
+      this.pending = null;
+      this.held = null;
+      return [];
+    }
     const p = this.pending;
     if (
       p &&
