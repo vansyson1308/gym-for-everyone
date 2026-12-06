@@ -41,7 +41,7 @@ Bạn **không** tự tuyên bố milestone đã nghiệm thu. Chỉ QC đóng m
 10. **Quyết định kỹ thuật lớn → ADR** trong `docs/adr/` (bối cảnh, lựa chọn, lý do, hệ quả). Được phép đổi một quyết định trong SPEC nếu có ADR giải thích.
 11. **Dọn dẹp.** Cuối round: tắt tiến trình nền (Metro, Gradle daemon, server), xoá file tạm và video tải về. Thư mục tạm dùng `.cache/` (đã gitignore).
 12. **Không publish npm.** Workflows `publish.yml` / `release.yml` của upstream phải tắt ở M0. Không đổi tên package/Nitro module khi chưa có ADR.
-13. **Cổng thiết bị (thêm ở QC-R04, sửa ở QC-R05).** Không round nào được coi là xong khi `device-smoke` và `device-replay` (milestone MT) chưa xanh trên commit cuối. Khi Test Lab có secrets, kết quả máy thật là bằng chứng bắt buộc cho mọi AC 🤖 về thiết bị.
+13. **Cổng thiết bị (thêm ở QC-R04, sửa ở QC-R08).** Không round nào được coi là xong khi `device-smoke` và `device-replay` (milestone MT) chưa xanh trên commit cuối. Máy thật (Test Lab) chỉ chạy **một lần, ở bước cuối trước M6-6**, khi app đã hoàn chỉnh; đó là bằng chứng bắt buộc cho mọi AC 🤖 về thiết bị. Trước đó không chạy Test Lab, không đặt lịch; AC 🤖 ghi "chờ lần chạy cuối".
 
 ## Lệnh thường dùng
 
@@ -53,7 +53,7 @@ yarn example android         # build/run app Android (cần Android SDK); nếu 
 ```
 
 Phòng thử thiết bị (ADR-0005, `docs/TESTING.md`): job `device-smoke` và `device-replay` trong `.github/workflows/device.yml`
-chạy mỗi PR; Test Lab (`test-lab.yml`) chạy tay/hằng đêm. Artifact `device-smoke-<sha>`, `device-replay-<sha>` là bằng
+chạy mỗi PR; Test Lab (`test-lab.yml`) chỉ chạy tay, một lần cuối trước M6-6. Artifact `device-smoke-<sha>`, `device-replay-<sha>` là bằng
 chứng cho luật 13.
 
 Nếu môi trường cloud không có Android SDK/macOS, build qua GitHub Actions (job Android + job iOS simulator trên macOS runner, miễn phí cho repo public). Đọc kết quả CI bằng `gh` hoặc công cụ GitHub nếu có; nếu không đọc được, ghi rõ trong round log.
