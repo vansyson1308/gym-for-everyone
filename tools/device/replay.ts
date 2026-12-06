@@ -171,6 +171,19 @@ export function keepMedianLandmarks(dir: string): void {
         ...r,
         key: medianKey(JSON.parse(readFileSync(r.report, 'utf8'))),
       }));
+    // R08: ML Kit is not deterministic run to run; a run that counted reps
+    // on a negative clip keeps its landmarks too, to replay it in Node.
+    if (p.clipId.startsWith('neg-')) {
+      for (const r of runs) {
+        const rep = JSON.parse(readFileSync(r.report, 'utf8'));
+        if ((rep.reps?.total ?? 0) === 0) continue;
+        mkdirSync(path.join(dir, 'phantom'), { recursive: true });
+        writeFileSync(
+          path.join(dir, 'phantom', `${p.id}.run-${r.n}.json`),
+          readFileSync(r.lm, 'utf8')
+        );
+      }
+    }
     const m = median(runs, (r) => r.key);
     if (m === null) continue;
     const doc = JSON.parse(readFileSync(runs[m]!.lm, 'utf8'));

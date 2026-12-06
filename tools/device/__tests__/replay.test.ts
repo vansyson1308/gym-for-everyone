@@ -526,6 +526,54 @@ describe('ADR-0006 selection rule', () => {
 });
 
 describe('detector landmark fixtures (R07)', () => {
+  it('also keeps the landmarks of a run that counted reps on a negative clip (R08)', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'replay-neg-'));
+    try {
+      const clipId = 'neg-mmfit-w16-rest1';
+      const id = `${clipId}__pushup--mlkit`;
+      const plan = [
+        {
+          ...planClips(YAML, [info('a-side')], 1, ['mlkit'])[0]!,
+          id,
+          clipId,
+          exercise: 'pushup',
+        },
+      ];
+      writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+      for (const [n, reps] of [
+        [1, 3],
+        [2, 0],
+        [3, 0],
+      ] as const) {
+        const d = path.join(dir, `run-${n}`);
+        mkdirSync(d);
+        writeFileSync(
+          path.join(d, `replay-${id}.json`),
+          JSON.stringify(report(id, reps))
+        );
+        writeFileSync(
+          path.join(d, `landmarks-${id}.json`),
+          JSON.stringify({ meta: { id }, frames: [{ t: 0, run: n }] })
+        );
+      }
+      keepMedianLandmarks(dir);
+      expect(readdirSync(path.join(dir, 'phantom'))).toEqual([
+        `${id}.run-1.json`,
+      ]);
+      const kept = JSON.parse(
+        readFileSync(path.join(dir, 'phantom', `${id}.run-1.json`), 'utf8')
+      );
+      expect(kept.frames[0].run).toBe(1);
+      expect(
+        JSON.parse(
+          readFileSync(path.join(dir, 'landmarks', `${id}.json`), 'utf8')
+        ).meta.replayRun
+      ).not.toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('keeps the median run of each id and builds fixture files', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'replay-lm-'));
     const out = mkdtempSync(path.join(tmpdir(), 'replay-fx-'));
