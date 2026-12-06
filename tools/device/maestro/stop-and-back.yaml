@@ -3,6 +3,9 @@
 # appears, so this flow fails.
 appId: com.gymforeveryone.app
 ---
+- extendedWaitUntil:
+    visible: 'Dừng|.*isn.t responding'
+    timeout: 20000
 - runFlow: dismiss-system-anr.yaml
 - takeScreenshot: 10-camera-after-run
 - tapOn: 'Dừng'

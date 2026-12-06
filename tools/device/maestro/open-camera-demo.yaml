@@ -5,11 +5,17 @@ appId: com.gymforeveryone.app
 ---
 - launchApp:
     clearState: true
-# The title sits above any system dialog; wait for it, clear such a dialog,
-# then wait for the card below it.
+# While another app's "isn't responding" dialog has focus, Maestro sees only
+# the dialog, not the app under it (R08: the launcher's dialog hid the title
+# for the whole 90 s wait). So each wait also stops at the dialog, clears it
+# and waits again.
 - extendedWaitUntil:
-    visible: 'Gym for Everyone'
+    visible: 'Gym for Everyone|.*isn.t responding'
     timeout: 90000
+- runFlow: dismiss-system-anr.yaml
+- extendedWaitUntil:
+    visible: 'Thử nghiệm|.*isn.t responding'
+    timeout: 30000
 - runFlow: dismiss-system-anr.yaml
 - extendedWaitUntil:
     visible: 'Thử nghiệm'
@@ -32,9 +38,12 @@ appId: com.gymforeveryone.app
     text: 'While using the app|Allow'
     optional: true
 - extendedWaitUntil:
-    visible: 'Squat'
+    visible: 'Squat|.*isn.t responding'
     timeout: 30000
 - runFlow: dismiss-system-anr.yaml
+- extendedWaitUntil:
+    visible: 'Squat'
+    timeout: 30000
 - tapOn: 'Squat'
 # "Đang tải..." until the pose detector is initialised.
 - extendedWaitUntil:

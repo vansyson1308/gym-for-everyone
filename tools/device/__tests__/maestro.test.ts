@@ -30,6 +30,38 @@ describe('device-smoke Maestro flows', () => {
     expect(read('dismiss-system-anr.yaml')).toMatch(/when:\s+visible:/);
   });
 
+  it('let every wait before a dismiss also stop at the dialog (R08)', () => {
+    // With the dialog focused Maestro sees only the dialog, so a wait for an
+    // app text alone times out even though the app is drawn under it.
+    for (const f of [
+      'open-camera-demo.yaml',
+      'stop-and-back.yaml',
+      'share-log.yaml',
+    ]) {
+      const lines = read(f).split('\n');
+      lines.forEach((line, i) => {
+        if (!/^- runFlow: dismiss-system-anr\.yaml/.test(line)) return;
+        const wait = lines
+          .slice(0, i)
+          .reverse()
+          .find((l) => /^\s+visible: /.test(l));
+        if (wait === undefined) return;
+        expect(wait).toMatch(/\|\.\*isn\.t responding'$/);
+      });
+      // The first command waits for the app or the dialog, never for the
+      // app alone.
+      const first = lines.findIndex((l) => /^\s+visible: /.test(l));
+      const dismiss = lines.findIndex((l) =>
+        /^- runFlow: dismiss-system-anr\.yaml/.test(l)
+      );
+      expect(
+        first === -1 ||
+          dismiss < first ||
+          /isn\.t responding/.test(lines[first]!)
+      ).toBe(true);
+    }
+  });
+
   it('scroll to Cài đặt, which is below the fold on the 320x640 screen', () => {
     const s = read('share-log.yaml');
     expect(s).toMatch(/scrollUntilVisible:\s+element: 'Cài đặt'/);

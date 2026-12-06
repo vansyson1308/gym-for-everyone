@@ -10,6 +10,10 @@ appId: com.gymforeveryone.app
 # On the measure part's small 320x640 screen the Cài đặt card is below the
 # fold (R07), so scroll to it.
 - extendedWaitUntil:
+    visible: 'Gym for Everyone|.*isn.t responding'
+    timeout: 20000
+- runFlow: dismiss-system-anr.yaml
+- extendedWaitUntil:
     visible: 'Gym for Everyone'
     timeout: 20000
 - scrollUntilVisible:
