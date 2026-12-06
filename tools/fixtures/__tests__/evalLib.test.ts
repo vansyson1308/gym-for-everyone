@@ -18,7 +18,7 @@ import {
   scoreFaults,
   silentRules,
   toMarkdown,
-  UNSCORED_FAULTS,
+  MEASURABLE_FAULTS,
   type ClipResult,
 } from '../evalLib';
 import { syntheticClips } from '../synthetic';
@@ -71,9 +71,34 @@ describe('fault scoring', () => {
       faultMisses: 1,
       faultTruePos: 1,
       faultFalsePos: 2,
+      mildFaultHits: 0,
+      mildFaultMisses: 0,
     });
     // Incompletely labelled clips cannot produce false positives.
     expect(scoreFaults(labels, events, false).faultFalsePos).toBe(0);
+  });
+
+  it('counts recall on clear labels and reports mild ones apart (R07)', () => {
+    const labels = [
+      { ruleId: 'a', fromMs: 1000, toMs: 2000, grade: 'clear' as const },
+      { ruleId: 'a', fromMs: 5000, toMs: 6000, grade: 'mild' as const },
+      { ruleId: 'b', fromMs: 1000, toMs: 2000, grade: 'mild' as const },
+    ];
+    const events = [
+      { t: 1500, ruleId: 'a' },
+      { t: 5500, ruleId: 'a' },
+      { t: 9000, ruleId: 'a' },
+    ];
+    // The detection inside the mild label is a true positive; recall only
+    // sees the clear label.
+    expect(scoreFaults(labels, events, true)).toEqual({
+      faultHits: 1,
+      faultMisses: 0,
+      faultTruePos: 2,
+      faultFalsePos: 1,
+      mildFaultHits: 1,
+      mildFaultMisses: 1,
+    });
   });
 });
 
@@ -253,7 +278,7 @@ describe('faultGate (M1-7)', () => {
     expect(g).toMatchObject({ truePos: 4, falsePos: 1, hits: 4, labels: 4 });
     expect(g.precision).toBeCloseTo(0.8);
     expect(g.pass).toBe(true);
-    expect(faultGateLine(g)).toMatch(/4\/5 = 80%.*4\/4 = 100%.*ĐẠT/);
+    expect(faultGateLine(g)).toMatch(/4\/5 = 80%.*4\/4 nhãn rõ = 100%.*ĐẠT/);
   });
 
   it('fails on low recall or a missing exercise', () => {
@@ -342,11 +367,32 @@ describe('M1-7 scope follows docs/FAULT_TAXONOMY.md (R06)', () => {
     .split('\n')
     .filter((l) => /^\| `[a-z-]+\.[A-Za-z]+` \|/.test(l));
 
-  it('leaves out exactly the faults the table marks as not measurable', () => {
-    const notMeasurable = faultRows
-      .filter((l) => l.split('|')[5]!.trim().startsWith('không đo được'))
+  it('scores exactly the faults the table marks as measurable', () => {
+    const measurable = faultRows
+      .filter((l) => l.split('|')[5]!.trim().startsWith('đo được'))
       .map((l) => l.match(/`([^`]+)`/)![1]);
-    expect([...UNSCORED_FAULTS].sort()).toEqual(notMeasurable.sort());
+    expect([...MEASURABLE_FAULTS].sort()).toEqual(measurable.sort());
+  });
+
+  it('every dev fault label has a grade with a reason (R07)', () => {
+    const dev = loadClips(path.join(ROOT, 'fixtures')).filter(
+      (c) => c.labels.split === 'dev' && !c.labels.excluded
+    );
+    let graded = 0;
+    for (const c of dev) {
+      for (const ev of c.labels.evaluate) {
+        for (const f of ev.faults ?? []) {
+          expect({ id: c.id, rule: f.ruleId, grade: f.grade }).toEqual({
+            id: c.id,
+            rule: f.ruleId,
+            grade: expect.stringMatching(/^(clear|mild)$/),
+          });
+          expect((f.gradeReason ?? '').length).toBeGreaterThan(30);
+          graded += 1;
+        }
+      }
+    }
+    expect(graded).toBeGreaterThanOrEqual(18);
   });
 
   it('content rules use the severity and voice decision of the table', () => {

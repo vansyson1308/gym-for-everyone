@@ -12,7 +12,18 @@ import {
   type PoseFrame,
 } from '@gfe/core';
 
-export type FaultLabel = { ruleId: string; fromMs: number; toMs: number };
+export type FaultLabel = {
+  ruleId: string;
+  fromMs: number;
+  toMs: number;
+  /**
+   * Visual severity (R07, docs/FAULT_TAXONOMY.md): M1-7 recall counts only
+   * `clear` labels; `mild` ones are reported separately. Missing = clear
+   * (synthetic clips).
+   */
+  grade?: 'clear' | 'mild';
+  gradeReason?: string;
+};
 
 /** One way to score a clip: run it as `exercise` and compare to the labels. */
 export type Evaluation = {
@@ -105,9 +116,12 @@ export type ClipResult = {
   timingErrorsMs: number[];
   labelHoldMs: number | null;
   predHoldMs: number | null;
-  /** Labelled fault intervals detected / missed. */
+  /** Labelled fault intervals (clear grade) detected / missed. */
   faultHits: number;
   faultMisses: number;
+  /** Mild-grade labels detected / missed (reported, not in M1-7 recall). */
+  mildFaultHits?: number;
+  mildFaultMisses?: number;
   /** Detected fault episodes inside / outside a labelled interval. */
   faultTruePos: number;
   faultFalsePos: number;
@@ -147,16 +161,21 @@ export function matchReps(
 }
 
 /**
- * Faults that docs/FAULT_TAXONOMY.md marks "không đo được" (not measurable in
- * 2D from one camera): they are labelled for the record but not scored by
- * M1-7, neither as misses nor as hits.
+ * M1-7 scope (QC-R06, docs/FAULT_TAXONOMY.md "Phạm vi chấm M1-7"): only the
+ * faults the table marks "đo được" (measurable in 2D) are scored, and of
+ * those only rules the coach speaks. Faults marked "không chắc" or "không đo
+ * được" stay labelled for the record but are neither hits, misses nor
+ * detections. A test keeps this set equal to the table.
  */
-export const UNSCORED_FAULTS: ReadonlySet<string> = new Set([
-  'squat.roundedBack',
-  'squat.heelsLifting',
-  'pushup.elbowFlare',
-  'lunge.kneeCaving',
-  'situp.neckPull',
+export const MEASURABLE_FAULTS: ReadonlySet<string> = new Set([
+  'pushup.hipSag',
+  'pushup.hipPike',
+  'plank.hipSag',
+  'plank.hipSagSevere',
+  'plank.hipPike',
+  'lateral-raise.tooHigh',
+  'lateral-raise.elbowBending',
+  'lateral-raise.uneven',
 ]);
 
 /** Rules the coach never says aloud (`speak: false`): the user cannot hear
@@ -212,15 +231,21 @@ export function scoreFaults(
   const episodes = faultEpisodes(events);
   const hit = (l: FaultLabel) =>
     episodes.some((e) => e.ruleId === l.ruleId && overlaps(e, l, toleranceMs));
+  // A detection inside any label of its rule is right, clear or mild.
   const inLabel = (e: (typeof episodes)[number]) =>
     labels.some((l) => l.ruleId === e.ruleId && overlaps(e, l, toleranceMs));
-  const faultHits = labels.filter(hit).length;
+  const clear = labels.filter((l) => l.grade !== 'mild');
+  const mild = labels.filter((l) => l.grade === 'mild');
+  const faultHits = clear.filter(hit).length;
+  const mildHits = mild.filter(hit).length;
   const truePos = episodes.filter(inLabel).length;
   return {
     faultHits,
-    faultMisses: labels.length - faultHits,
+    faultMisses: clear.length - faultHits,
     faultTruePos: truePos,
     faultFalsePos: complete ? episodes.length - truePos : 0,
+    mildFaultHits: mildHits,
+    mildFaultMisses: mild.length - mildHits,
   };
 }
 
@@ -280,11 +305,11 @@ export function scoreClip(
     }
   }
   const silent = silentRules(def);
+  const scored = (ruleId: string) =>
+    MEASURABLE_FAULTS.has(ruleId) && !silent.has(ruleId);
   const f = scoreFaults(
-    (ev.faults ?? []).filter((l) => !UNSCORED_FAULTS.has(l.ruleId)),
-    p.faults.filter(
-      (e) => !silent.has(e.ruleId) && !UNSCORED_FAULTS.has(e.ruleId)
-    ),
+    (ev.faults ?? []).filter((l) => scored(l.ruleId)),
+    p.faults.filter((e) => scored(e.ruleId)),
     ev.faultsComplete ?? false
   );
   return {
@@ -485,6 +510,9 @@ export type FaultGate = {
   falsePos: number;
   hits: number;
   labels: number;
+  /** Mild-grade labels detected / all mild labels (reported separately). */
+  mildHits: number;
+  mildLabels: number;
   /** Exercises with at least one clip of kind "fault". */
   faultExercises: string[];
   pass: boolean;
@@ -511,6 +539,9 @@ export function faultGate(results: readonly ClipResult[]): FaultGate {
   const falsePos = sum('faultFalsePos');
   const hits = sum('faultHits');
   const labels = hits + results.reduce((s, r) => s + r.faultMisses, 0);
+  const mildHits = results.reduce((s, r) => s + (r.mildFaultHits ?? 0), 0);
+  const mildLabels =
+    mildHits + results.reduce((s, r) => s + (r.mildFaultMisses ?? 0), 0);
   const precision =
     truePos + falsePos > 0 ? truePos / (truePos + falsePos) : null;
   const recall = labels > 0 ? hits / labels : null;
@@ -532,6 +563,8 @@ export function faultGate(results: readonly ClipResult[]): FaultGate {
     falsePos,
     hits,
     labels,
+    mildHits,
+    mildLabels,
     faultExercises,
     pass,
   };
@@ -541,7 +574,8 @@ export function faultGateLine(g: FaultGate): string {
   const missing = M1_7.exercises.filter((e) => !g.faultExercises.includes(e));
   return [
     `**M1-7:** precision ${g.truePos}/${g.truePos + g.falsePos} = ${pct(g.precision)} (≥ 80%)`,
-    `recall ${g.hits}/${g.labels} = ${pct(g.recall)} (≥ 70%)`,
+    `recall ${g.hits}/${g.labels} nhãn rõ = ${pct(g.recall)} (≥ 70%)`,
+    `nhãn nhẹ (báo riêng) ${g.mildHits}/${g.mildLabels}`,
     `bài có clip lỗi: ${g.faultExercises.join(', ') || 'không có'}` +
       (missing.length ? ` (thiếu ${missing.join(', ')})` : ''),
     g.pass ? '**ĐẠT**' : '**CHƯA ĐẠT**',
