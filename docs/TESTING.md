@@ -11,7 +11,7 @@ Quyết định và lý do: `docs/adr/0005-device-lab.md`. Luật cổng (CLAUDE
 | 2. Eval fixture | `ci.yml` → `yarn eval:fixtures` | mỗi PR | độ chính xác đếm/chấm trên **landmark MediaPipe** của clip có nhãn | Summary của job `test` |
 | 3. `device-smoke` | `device.yml`, emulator API 34 x86_64 | mỗi PR | crash, ANR, đơ UI, luồng màn hình, quyền camera, bộ nhớ tăng bất thường | artifact `device-smoke-<sha>` (phần đo: `device-report.md`, `logcat.txt`, gfxinfo, meminfo), `device-smoke-screens-<sha>` (phần ảnh chụp 1080×2400: `screens/`, `video/`) và Summary |
 | 4. `device-replay` | `device.yml`, cùng emulator | mỗi PR | độ chính xác của **app thật** (ML Kit trên máy) so với nhãn và so với MediaPipe | artifact `device-replay-<sha>` (`device-report.md`, `replay-rows.json`, `run-<n>/replay-*.json`) và Summary |
-| 5. Test Lab | `test-lab.yml`, máy thật | chạy tay + hằng đêm | lỗi riêng hãng/chip (MediaTek, Mali), hiệu năng thật | artifact `test-lab-<sha>` |
+| 5. Test Lab | `test-lab.yml`, máy thật | chạy tay, **một lần cuối** trước M6-6 (ma trận MT-11) | lỗi riêng hãng/chip (MediaTek, Mali), hiệu năng thật | artifact `test-lab-<sha>` |
 | 6. Máy anh Sơn | APK arm64 `gym-for-everyone-android-apk` từ `ci.yml` | sau khi tầng 3–4 xanh | trải nghiệm thật, người tập thật | phản hồi của anh Sơn, "Chia sẻ nhật ký" |
 
 Giới hạn cần nhớ:
@@ -102,7 +102,19 @@ vấn đề trên máy anh Sơn, gửi tệp này kèm mô tả.
   lại nguồn. Nguồn nào vẫn lỗi sau 6 lần thử cách nhau 60 s thì **bỏ qua**: clip của nguồn đó không phát, danh sách
   nằm ở `missing-sources.txt`; bộ clip thiếu không được cache.
 
-Chạy tay (Actions → Test Lab → Run workflow) và hằng đêm lúc 02:23 giờ Việt Nam. Không chạy mỗi PR để giữ hạn mức
+**Từ QC-R08 (luật 13): máy thật chỉ chạy một lần, ở bước cuối trước M6-6**, khi app đã hoàn chỉnh. Không có lịch
+hằng đêm (`schedule:` đã gỡ ở R09), không chạy mỗi PR. Trước lần đó, các AC 🤖 ghi "chờ lần chạy cuối".
+Lần chạy cuối theo ma trận MT-11:
+
+- Android: mỗi họ GPU ít nhất một máy (Mali, Adreno, PowerVR/IMG, Xclipse), có máy RAM ≤ 3 GB và máy Android 8–10.
+- iOS: máy yếu nhất mà mức iOS tối thiểu cho cài (hiện iOS 16, gồm A11: iPhone 8/X), hoặc nâng mức tối thiểu bằng ADR;
+  thêm một máy A13 và một máy đời mới. iOS thật cần IPA ký (có thể phải có Apple Developer Program); anh Sơn quyết khi
+  tới bước đó.
+- Danh sách model id cụ thể kiểm bằng `gcloud firebase test android models list` / `gcloud firebase test ios models list`
+  ngay trước khi chạy, ghi ô `devices`. Chia nhiều ngày theo hạn mức Spark (mỗi máy × mỗi lần chạy = 1 lượt).
+- Mọi máy từ tầng A38 trở lên phải chạy **chế độ đếm**; không máy nào "đạt" nhờ rơi về chế độ hẹn giờ (MT-7).
+
+Chạy tay: Actions → Test Lab → Run workflow. Không chạy mỗi PR để giữ hạn mức
 miễn phí (gói Spark: 5 lượt máy thật mỗi ngày; xem https://firebase.google.com/docs/test-lab/usage-quotas-pricing).
 Không dùng gói trả phí; `--results-bucket` cần billing nên không dùng.
 

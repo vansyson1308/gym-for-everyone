@@ -127,6 +127,13 @@ describe('Test Lab workflow files (QC-R07 fixes)', () => {
     expect(yml).toContain('loop-test-lab');
   });
 
+  it('runs by hand only: no schedule, secrets check kept (QC-R08)', () => {
+    expect(yml).not.toMatch(/^\s*schedule:/m);
+    expect(yml).not.toMatch(/cron:/);
+    expect(yml).toMatch(/^\s*workflow_dispatch:/m);
+    expect(yml).toMatch(/^\s*secrets-check:/m);
+  });
+
   it('reads the replay reports before moving them to run-1/', () => {
     const report = yml.indexOf('replay.ts test-lab-report');
     const move = yml.indexOf('-exec mv {} "$d/device-lab/run-1/"');

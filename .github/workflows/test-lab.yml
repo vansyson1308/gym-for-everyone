@@ -1,6 +1,7 @@
 # Device lab tier 4: Firebase Test Lab on real phones (docs/adr/0005-device-lab.md,
-# MT-5, docs/TESTING.md#test-lab). Runs by hand and nightly, never on every PR,
-# to stay inside the free Spark quota (5 physical-device runs a day). One run
+# MT-5, docs/TESTING.md#test-lab). Runs by hand only, once, at the final step
+# before M6-6 (QC-R08, CLAUDE.md rule 13): no schedule, never on every PR, to
+# stay inside the free Spark quota (5 physical-device runs a day). One run
 # = one execution per phone (camera + replay scenarios together, R08), so a
 # run on the two default phones costs 2 of the 5.
 #
@@ -19,9 +20,6 @@ on:
         description: 'testLab stage of replay-clips.json: screen (every candidate, short) or final (5 camera minutes + whole replay subset).'
         required: false
         default: 'final'
-  schedule:
-    # 19:23 UTC = 02:23 in Vietnam; off the top of the hour.
-    - cron: '23 19 * * *'
   # On PRs that touch the Test Lab files, only the secrets check runs: it
   # registers the workflow before it reaches main and shows BLOCKED/ready.
   # Real phones never run per PR (Spark quota).
