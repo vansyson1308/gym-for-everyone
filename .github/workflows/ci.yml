@@ -67,6 +67,44 @@ jobs:
         run: yarn bench:core
         continue-on-error: true
 
+  # Dev gates G1-G5 of ADR-0006 round 3 (R09): every dev clip through the TS
+  # core under the simulated phone pipeline (fps grid x 10 seeds, noise),
+  # per landmark source. Prints the tables; the gates are a report for the
+  # round log and QC, so a gate that does not pass does not fail CI.
+  dev-gates:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: mediapipe
+            args: --detector mediapipe
+          - source: mp-full
+            args: --detector mp-full
+          - source: mp-lite
+            args: --detector mp-lite
+          - source: mp-full-apple-vision
+            args: --detector mp-full --profile apple-vision
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Dev gates G1, G2, G3, G5 (${{ matrix.source }})
+        run: |
+          mkdir -p .cache/gates
+          yarn eval:fixtures ${{ matrix.args }} --gates | tee .cache/gates/${{ matrix.source }}.md
+          cat .cache/gates/${{ matrix.source }}.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload gate tables
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-gates-${{ matrix.source }}-${{ github.sha }}
+          path: .cache/gates/${{ matrix.source }}.md
+          retention-days: 30
+
   build-library:
     runs-on: ubuntu-latest
     steps:

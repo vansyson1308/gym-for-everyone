@@ -10,6 +10,16 @@
  *       # frames from the app's replay export of that detector (R07,
  *       # <id>.<detector>.landmarks.json); default `mediapipe` = the
  *       # fixtures extracted offline with MediaPipe full (Python)
+ *
+ * Phone pipeline simulation (ADR-0006 round 3, R09), dev split only:
+ *   --fps 15|10|7.5|5          every (camera, L) cell of that level
+ *   --camera-fps 30|15 --busy-ms L   one cell (diagnosis)
+ *   --jitter 0.2               arrival jitter, fraction of the frame interval
+ *   --seeds 1-10               seeds (default 1-10)
+ *   --noise σ [--noise-ar1]    seeded Gaussian noise on x, y (AR(1): report only)
+ *   --profile apple-vision     hide joints Apple Vision lacks, drop z
+ *   --gates                    G1-G5 tables, leave-one-subject-out, f_min
+ *   --downsample N             QC-R08's plain downsampling (comparison only)
  */
 import * as path from 'node:path';
 import {
@@ -28,6 +38,18 @@ import {
   type Split,
 } from './evalLib';
 import { syntheticClips } from './synthetic';
+import { bySubject, runCondition, runSeeds, type Condition } from './gates';
+import { cellName, gateReport } from './gatesReport';
+import {
+  AR1_RHO,
+  DEFAULT_JITTER,
+  DEFAULT_SEEDS,
+  FPS_GRID,
+  parseSeeds,
+  PROFILES,
+  type PipelineCell,
+  type Profile,
+} from './simulate';
 
 const ROOT = path.resolve(__dirname, '../..');
 
@@ -67,7 +89,187 @@ export function parseDetector(argv: string[]): string | undefined {
   return v;
 }
 
+function flag(argv: string[], name: string): string | undefined {
+  const i = argv.indexOf(name);
+  if (i < 0) return undefined;
+  const v = argv[i + 1];
+  if (v === undefined || v.startsWith('--')) {
+    throw new Error(`${name} needs a value`);
+  }
+  return v;
+}
+
+function num(argv: string[], name: string): number | undefined {
+  const v = flag(argv, name);
+  if (v === undefined) return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) throw new Error(`${name}: bad number ${v}`);
+  return n;
+}
+
+export type SimArgs = {
+  /** Pipeline cells to run; empty = native rate. */
+  cells: PipelineCell[];
+  level?: string;
+  jitter: number;
+  seeds: number[];
+  noise?: { sigma: number; rho?: number };
+  profile?: Profile;
+  gates: boolean;
+  downsampleFps?: number;
+};
+
+/** Parses the simulation flags; null when none is given. */
+export function parseSimArgs(argv: string[]): SimArgs | null {
+  const level = flag(argv, '--fps');
+  const camera = num(argv, '--camera-fps');
+  const busy = num(argv, '--busy-ms');
+  const jitter = num(argv, '--jitter');
+  const seedsText = flag(argv, '--seeds');
+  const sigma = num(argv, '--noise');
+  const ar1 = argv.includes('--noise-ar1');
+  const profile = flag(argv, '--profile');
+  const gates = argv.includes('--gates');
+  const down = num(argv, '--downsample');
+  const any =
+    down !== undefined ||
+    level !== undefined ||
+    camera !== undefined ||
+    busy !== undefined ||
+    jitter !== undefined ||
+    seedsText !== undefined ||
+    sigma !== undefined ||
+    ar1 ||
+    profile !== undefined ||
+    gates;
+  if (!any) return null;
+  if (level !== undefined && (camera !== undefined || busy !== undefined)) {
+    throw new Error('--fps and --camera-fps/--busy-ms are exclusive');
+  }
+  if ((camera === undefined) !== (busy === undefined)) {
+    throw new Error('--camera-fps and --busy-ms go together');
+  }
+  if (camera !== undefined && camera !== 30 && camera !== 15) {
+    throw new Error('--camera-fps takes 30 or 15');
+  }
+  if (down !== undefined && (level !== undefined || camera !== undefined)) {
+    throw new Error('--downsample excludes --fps and --camera-fps');
+  }
+  let cells: PipelineCell[] = [];
+  if (level !== undefined) {
+    const grid = FPS_GRID[level];
+    if (!grid) {
+      throw new Error(`--fps takes ${Object.keys(FPS_GRID).join(', ')}`);
+    }
+    cells = [...grid];
+  } else if (camera !== undefined && busy !== undefined) {
+    cells = [{ cameraFps: camera, busyMs: busy }];
+  }
+  if (ar1 && sigma === undefined)
+    throw new Error('--noise-ar1 needs --noise σ');
+  if (
+    profile !== undefined &&
+    !(PROFILES as readonly string[]).includes(profile)
+  ) {
+    throw new Error(`--profile takes ${PROFILES.join(', ')}`);
+  }
+  if (jitter !== undefined && jitter >= 0.5) {
+    throw new Error('--jitter must be below 0.5 (frames would reorder)');
+  }
+  return {
+    cells,
+    level,
+    jitter: jitter ?? DEFAULT_JITTER,
+    seeds: seedsText === undefined ? [...DEFAULT_SEEDS] : parseSeeds(seedsText),
+    noise:
+      sigma === undefined
+        ? undefined
+        : { sigma, rho: ar1 ? AR1_RHO : undefined },
+    profile: profile as Profile | undefined,
+    gates,
+    downsampleFps: down,
+  };
+}
+
+function simulate(argv: string[], sim: SimArgs): void {
+  const detector = parseDetector(argv);
+  if (parseSplit(argv) === 'holdout') {
+    throw new Error('simulation runs on the dev split only');
+  }
+  const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+  const clips = loadClips(path.join(ROOT, 'fixtures'), detector).filter(
+    (c) => c.labels.split === 'dev'
+  );
+  const views = readManifestViews(
+    path.join(ROOT, 'tools/fixtures/manifest.yaml')
+  );
+  const label = detector ?? 'mediapipe';
+  if (sim.gates) {
+    const r = gateReport(label, clips, defs, views, {
+      profile: sim.profile,
+      seeds: sim.seeds,
+    });
+    console.log(r.markdown);
+    return;
+  }
+  if (sim.downsampleFps !== undefined) {
+    const s = runSeeds(
+      clips,
+      defs,
+      views,
+      {
+        jitter: sim.jitter,
+        noise: sim.noise,
+        profile: sim.profile,
+        downsampleFps: sim.downsampleFps,
+      },
+      sim.seeds
+    );
+    console.log(
+      `lấy mẫu thưa ${sim.downsampleFps} khung/s (cách QC-R08): lõi theo seed ${s.coreExactBySeed.join(' ')} · rep ảo (xấu nhất) ${s.phantomMax} ${JSON.stringify(s.phantomClips)} · giữ lệch (xấu nhất) ${s.maxHoldErrorMs === null ? '—' : (s.maxHoldErrorMs / 1000).toFixed(1)} s`
+    );
+    console.log(`  clip lõi sai (số seed): ${JSON.stringify(s.missCounts)}`);
+    return;
+  }
+  const base: Condition = {
+    jitter: sim.jitter,
+    noise: sim.noise,
+    profile: sim.profile,
+  };
+  console.log(
+    `Bộ nhận dạng: ${label} · ${clips.length} clip dev · dao động ${sim.jitter} · seed ${sim.seeds.join(',')}${sim.noise ? ` · nhiễu σ ${sim.noise.sigma}${sim.noise.rho ? ` AR(1) ρ ${sim.noise.rho}` : ''}` : ''}${sim.profile ? ` · hồ sơ ${sim.profile}` : ''}\n`
+  );
+  if (!sim.cells.length) {
+    const results = runCondition(clips, defs, views, base, sim.seeds[0] ?? 1);
+    if (argv.includes('--json')) {
+      console.log(JSON.stringify(results, null, 2));
+      return;
+    }
+    for (const [s, v] of bySubject(results)) {
+      console.log(`${s}: ${v.exact}/${v.runs}`);
+    }
+    console.log(gateLine(accuracyGate(results.filter((r) => r.onSetup))));
+    return;
+  }
+  for (const cell of sim.cells) {
+    const s = runSeeds(clips, defs, views, { ...base, cell }, sim.seeds);
+    if (argv.includes('--json')) {
+      console.log(JSON.stringify({ cell, ...s }, null, 2));
+      continue;
+    }
+    console.log(
+      `${cellName(cell)}: lõi theo seed ${s.coreExactBySeed.join(' ')} · p10 ${s.coreP10} · min ${s.coreMin} · rep ảo (xấu nhất) ${s.phantomMax} ${JSON.stringify(s.phantomClips)} · giữ lệch (xấu nhất) ${s.maxHoldErrorMs === null ? '—' : (s.maxHoldErrorMs / 1000).toFixed(1)} s · sai số p90 ${s.absErrorP90}/${s.coreLabelReps} · precision push-up ${s.pushupTruePos}/${s.pushupTruePos + s.pushupFalsePos}`
+    );
+    console.log(`  clip lõi sai (số seed): ${JSON.stringify(s.missCounts)}`);
+  }
+}
+
 function main(argv: string[]): void {
+  const sim = parseSimArgs(argv);
+  if (sim) {
+    simulate(argv, sim);
+    return;
+  }
   const only = parseSplit(argv);
   const detector = parseDetector(argv);
   const defs = loadDefs(path.join(ROOT, 'content/exercises'));
