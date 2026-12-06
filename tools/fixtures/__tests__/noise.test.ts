@@ -11,6 +11,7 @@ import {
 import {
   jitter,
   measureNoise,
+  MIN_AMPLITUDE_EXCEPTIONS,
   NOISE_FACTOR,
   percentile,
   probeDef,
@@ -100,11 +101,11 @@ describe('noise floor helpers', () => {
     const p = probeDef(squat);
     expect(p.counter!.signals.side![0]!.minAmplitude).toBe(PROBE_FRAC * 85);
     // The original is untouched.
-    expect(squat.counter!.signals.side![0]!.minAmplitude).toBe(22);
+    expect(squat.counter!.signals.side![0]!.minAmplitude).toBe(32);
   });
 });
 
-describe('minAmplitude = 3 × noise floor of the app detector on dev (R06, R07)', () => {
+describe('minAmplitude = 3 × noise floor of the app detector on dev (R06, R07, R08)', () => {
   const rows = measureNoise(NOISE_FACTOR, APP_DETECTOR);
   const defs = loadDefs(path.join(ROOT, 'content/exercises'));
 
@@ -130,13 +131,26 @@ describe('minAmplitude = 3 × noise floor of the app detector on dev (R06, R07)'
         .counter!.signals[r.view as 'side']!.find(
           (s) => s.measure === r.measure
         )!;
-      expect({
-        key: `${r.exercise}/${r.view}/${r.measure}`,
-        v: sig.minAmplitude,
-      }).toEqual({
-        key: `${r.exercise}/${r.view}/${r.measure}`,
-        v: recommendedMinAmplitude(r),
+      const key = `${r.exercise}/${r.view}/${r.measure}`;
+      const exception = MIN_AMPLITUDE_EXCEPTIONS[key];
+      expect({ key, v: sig.minAmplitude }).toEqual({
+        key,
+        v: exception?.value ?? recommendedMinAmplitude(r),
       });
+      // An exception is only for a value below the rule, with a reason.
+      if (exception) {
+        expect(exception.value).toBeLessThan(recommendedMinAmplitude(r));
+        expect(exception.reason.length).toBeGreaterThan(20);
+      }
+    }
+  });
+
+  it('lists exceptions only for measured signals', () => {
+    const keys = new Set(
+      rows.map((r) => `${r.exercise}/${r.view}/${r.measure}`)
+    );
+    for (const k of Object.keys(MIN_AMPLITUDE_EXCEPTIONS)) {
+      expect(keys.has(k)).toBe(true);
     }
   });
 });

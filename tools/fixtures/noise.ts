@@ -250,6 +250,31 @@ export const NOISE_FACTOR = 3;
  * The value written to content: `factor × floor` rounded up, to whole
  * degrees for angles and to 0.01 for `scale: rest` fractions.
  */
+/**
+ * Signals whose content value is below the rule on purpose (R08, ML Kit):
+ * key `exercise/view/measure`. Each keeps every labelled dev rep the rule
+ * value would lose and still counts 0 reps on the dev rest clips.
+ */
+export const MIN_AMPLITUDE_EXCEPTIONS: Readonly<
+  Record<string, { value: number; reason: string }>
+> = {
+  'pushup/side/shoulderLift': {
+    value: 0.15,
+    reason:
+      'Rule 0.19 drops 6 of the 17 shallow (partial) reps of s016-bad; 0.13–0.16 keep them all, 0.17 loses 2.',
+  },
+  'situp/side/headHip': {
+    value: 18,
+    reason:
+      'The p99 includes real head motion; rule 38 loses reps on 3 dev clips (MediaPipe 17/17 → 14/17, ML Kit 13/17 → 12/17).',
+  },
+  'situp/side/hip': {
+    value: 17,
+    reason:
+      'Same clips as headHip; the rule value 35 changes no count alone and is kept with headHip for one sit-up profile.',
+  },
+};
+
 export function recommendedMinAmplitude(row: NoiseRow): number {
   const step = row.scale === 'rest' ? 100 : 1;
   return Math.ceil(row.minAmplitude * step - 1e-9) / step;
