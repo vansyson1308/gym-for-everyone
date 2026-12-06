@@ -29,6 +29,7 @@ import {
   pipelineProblems,
   planClips,
   replayMarkdown,
+  testLabPlan,
   type AppReplayReport,
   type ClipInfo,
   type PlannedClip,
@@ -42,6 +43,8 @@ type Config = {
   runs: number;
   /** ADR-0006 candidates replayed (R07); default ML Kit only. */
   detectors?: string[];
+  /** Real-phone subset (test-lab.yml): clips and exercises, all detectors. */
+  testLab?: { clips: string[]; exercises: string[] };
 };
 
 export function readConfig(): Config {
@@ -228,6 +231,23 @@ function main() {
     process.stdout.write(clipsCacheKey(plan) + '\n');
     return;
   }
+  if (cmd === 'plan-test-lab' && a) {
+    const cfg = readConfig();
+    if (!cfg.testLab) throw new Error('replay-clips.json has no testLab');
+    const plan = testLabPlan(
+      planClips(
+        readFileSync(path.join(ROOT, 'tools/fixtures/manifest.yaml'), 'utf8'),
+        clipInfos(cfg.split),
+        1,
+        cfg.detectors
+      ),
+      cfg.testLab.clips,
+      cfg.testLab.exercises
+    );
+    writeFileSync(a, JSON.stringify(plan, null, 2));
+    process.stdout.write(clipsCacheKey(plan) + '\n');
+    return;
+  }
   if (cmd === 'shard' && a && b && c) {
     const plan = JSON.parse(readFileSync(a, 'utf8')) as PlannedClip[];
     writeFileSync(
@@ -267,7 +287,9 @@ function main() {
     const plan = JSON.parse(
       readFileSync(path.join(a, 'plan.json'), 'utf8')
     ) as PlannedClip[];
-    const runs = readConfig().runs;
+    // Test Lab replays once per phone: `table <dir> <commit> 1 <where>`.
+    const runs = c ? Number(c) : readConfig().runs;
+    const where = process.argv[6];
     const ids = new Set(plan.map((p) => p.clipId));
     const clips = new Map(
       loadClips(path.join(ROOT, 'fixtures'))
@@ -281,7 +303,7 @@ function main() {
       loadDefs(path.join(ROOT, 'content/exercises')),
       evaluateClip
     );
-    process.stdout.write(replayMarkdown(rows, runs, b));
+    process.stdout.write(replayMarkdown(rows, runs, b, where));
     writeFileSync(
       path.join(a, 'replay-rows.json'),
       JSON.stringify(
@@ -303,7 +325,7 @@ function main() {
     return;
   }
   console.error(
-    'usage: replay.ts plan <out> | shard <plan> <k> <out> | manifest <plan> <out> | table <dir> [commit]'
+    'usage: replay.ts plan <out> | plan-test-lab <out> | shard <plan> <k> <out> | manifest <plan> <out> | table <dir> [commit] [runs] [where]'
   );
   process.exit(2);
 }

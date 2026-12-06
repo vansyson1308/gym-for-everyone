@@ -43,7 +43,7 @@ run() {
   tail -n 20 "$OUT/$name.log"
 }
 run smoke --scenario-numbers=1 --timeout=10m
-run replay --scenario-numbers=2 --timeout=30m --other-files="$OTHER"
+run replay --scenario-numbers=2 --timeout=40m --other-files="$OTHER"
 
 # Pull per-device results (logcat, pulled device-lab folder) from the
 # project's default results bucket.

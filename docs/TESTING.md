@@ -79,7 +79,10 @@ vấn đề trên máy anh Sơn, gửi tệp này kèm mô tả.
 `test-lab.yml` chạy trên máy thật của Firebase Test Lab bằng loại test **game loop**:
 
 - Kịch bản 1: camera thật, squat 5 phút, tự thoát.
-- Kịch bản 2: phát lại các clip CC BY (đẩy bằng `--other-files`), tự thoát.
+- Kịch bản 2: phát lại các clip CC BY (đẩy bằng `--other-files`), tự thoát. Từ R07 là **bộ con** khai trong
+  `tools/device/replay-clips.json` (`testLab`): squat, push-up, plank và một clip nghỉ của MM-Fit w16 cùng plank DVIDS,
+  khoảng 2,8 phút video cho mỗi bộ nhận dạng, chạy trên **cả ba** ứng viên ADR-0006, một lần mỗi máy (vừa một game loop
+  40 phút). `replay.ts plan-test-lab` lập kế hoạch; bảng mỗi máy là `device-report.md` trong artifact `test-lab-<sha>`.
 
 Chạy tay (Actions → Test Lab → Run workflow) và hằng đêm lúc 02:23 giờ Việt Nam. Không chạy mỗi PR để giữ hạn mức
 miễn phí (gói Spark: 5 lượt máy thật và 10 lượt máy ảo mỗi ngày; xem

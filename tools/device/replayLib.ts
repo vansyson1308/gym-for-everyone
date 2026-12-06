@@ -337,6 +337,30 @@ const range = (xs: Array<number | null>, f: (x: number) => string) => {
 };
 
 /** Pipeline gate: every planned run reported, with a person in some frame. */
+/**
+ * The Test Lab subset of a full plan (MT-5, MT-7, ADR-0006 C3 on real
+ * phones): the listed clips, scored as the listed exercises, on every
+ * detector. Real phones run the whole manifest once inside one game loop,
+ * so the subset must fit its timeout; shards do not apply.
+ */
+export function testLabPlan(
+  plan: PlannedClip[],
+  clipIds: readonly string[],
+  exercises: readonly string[]
+): PlannedClip[] {
+  const ids = new Set(clipIds);
+  const ex = new Set(exercises);
+  const out = plan
+    .filter((p) => ids.has(p.clipId) && ex.has(p.exercise))
+    .map((p) => ({ ...p, shard: 0 }));
+  const found = new Set(out.map((p) => p.clipId));
+  const missing = clipIds.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    throw new Error(`test lab clips not in the plan: ${missing.join(', ')}`);
+  }
+  return out;
+}
+
 export function pipelineProblems(rows: ReplayRow[], runs: number): string[] {
   const out: string[] = [];
   for (const r of rows) {
@@ -409,7 +433,8 @@ function gateRows(
 export function replayMarkdown(
   rows: ReplayRow[],
   runs: number,
-  commit = ''
+  commit = '',
+  where = 'emulator x86_64, chỉ để so giữa các commit'
 ): string {
   const problems = pipelineProblems(rows, runs);
   const detectors = detectorsOf(rows);
@@ -512,7 +537,7 @@ export function replayMarkdown(
       })
     ),
     '',
-    '## Hiệu năng phát lại (emulator x86_64, chỉ để so giữa các commit; trung vị theo bài)',
+    `## Hiệu năng phát lại (${where}; trung vị theo bài)`,
     '',
     perfTable(rows),
     '',
