@@ -113,6 +113,8 @@ export type CameraSample = {
   detections?: number;
   infer?: number[];
   jsLag?: number[];
+  /** Sensor timestamp → events (ms, R09). */
+  sensorLag?: number[];
   stalls?: number;
   maxGap?: number;
   delegate?: string | null;
@@ -142,6 +144,8 @@ export type CameraFigures = {
   inferP50: number | null;
   inferP95: number | null;
   jsP95: number | null;
+  /** Sensor timestamp → events p95 (R09; MT-7 C3 ≤ 250 ms). */
+  sensorP95: number | null;
   stalls700: number;
   maxGapMs: number | null;
   delegate: string | null;
@@ -178,6 +182,7 @@ export function cameraFigures(seg: CameraSegmentFile): CameraFigures {
     );
   const infer = s.flatMap((x) => (x.infer ?? []).filter(isNum));
   const js = s.flatMap((x) => (x.jsLag ?? []).filter(isNum));
+  const sensor = s.flatMap((x) => (x.sensorLag ?? []).filter(isNum));
   const steps: Record<string, number[]> = {};
   for (const x of s) {
     for (const [k, v] of Object.entries(x.steps ?? {})) {
@@ -200,6 +205,7 @@ export function cameraFigures(seg: CameraSegmentFile): CameraFigures {
     inferP50: percentile(infer, 50),
     inferP95: percentile(infer, 95),
     jsP95: percentile(js, 95),
+    sensorP95: percentile(sensor, 95),
     stalls700: s.reduce((a, x) => a + (isNum(x.stalls) ? x.stalls : 0), 0),
     maxGapMs: gaps.length ? Math.max(...gaps) : null,
     delegate: last((x) => x.delegate),
@@ -320,6 +326,7 @@ export function deviceMarkdown(
           'Phát hiện/s (p50)',
           'Suy luận p50 / p95 (ms)',
           'JS p95 (ms)',
+          'Cảm biến → sự kiện p95 (ms)',
           'Khung đứng > 700 ms',
           'Khoảng trống lớn nhất (ms)',
         ],
@@ -332,6 +339,7 @@ export function deviceMarkdown(
           fmt(f.detectFps, 1),
           `${fmt(f.inferP50)} / ${fmt(f.inferP95)}`,
           fmt(f.jsP95),
+          fmt(f.sensorP95),
           f.stalls700,
           fmt(f.maxGapMs),
         ])

@@ -120,6 +120,7 @@ export const en: Messages = {
     'Detector {{inference}} ms · thread hop {{hop}} ms · core {{core}} ms',
   'stats.fps': 'Core {{core}} fps · detector {{detect}} fps',
   'stats.rep': 'Rep events: p95 {{value}} ms ({{count}} reps)',
+  'stats.sensor': 'Sensor → event: p95 {{value}} ms',
   'detector.mlkit': 'ML Kit fast (default)',
   'detector.mlkit-accurate': 'ML Kit high accuracy',
   'detector.mp-lite': 'MediaPipe lite',

@@ -20,7 +20,7 @@ describe('perf sampler', () => {
     const p = new PerfSampler('camera', '480x640 yuv @30');
     const c = { frames: 100, detections: 50, dropped: 5 };
     expect(p.flush(0, c)).toBeNull(); // baseline
-    p.result(100, 40, 3);
+    p.result(100, 40, 3, 95.04);
     p.result(200, 42.26, null);
     p.result(200 + STALL_MS + 1, null, 2);
     expect(
@@ -36,12 +36,14 @@ describe('perf sampler', () => {
       dropped: 1,
       infer: [40, 42.3],
       jsLag: [3, 2],
+      sensorLag: [95],
       stalls: 1,
       maxGap: 701,
     });
     // Next window starts empty; a stall in progress shows in maxGap.
     const s2 = p.flush(3000, { frames: 130, detections: 63, dropped: 6 })!;
     expect(s2).toMatchObject({ frames: 0, infer: [], stalls: 0, maxGap: 2099 });
+    expect(s2.sensorLag).toBeUndefined();
     p.setFormat('640x480');
     expect(p.flush(3100, c, true)).toMatchObject({
       format: '640x480',

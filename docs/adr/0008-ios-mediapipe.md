@@ -43,6 +43,22 @@
 | Mức iOS tối thiểu | Trang cài đặt: "iOS device or simulator with at least iOS 15.0"; Podfile của app: iOS 16 | Không chặn. Ma trận MT-11 cần máy yếu nhất cho iOS 16 (A11) |
 | Không có máy iOS thật trước lần chạy cuối | Test Lab iOS cần IPA ký (có thể cần Apple Developer Program); anh Sơn quyết khi tới bước đó | Hiệu năng iOS thật chỉ có ở lần chạy cuối; trước đó dựa vào phát lại iOS trên simulator arm64 (chỉ so tương đối) |
 
+## Hiện trạng đường iOS (đọc ở R09, chưa sửa)
+
+Đọc `ios/NitroPoseExercises.swift` (`detectPoseIOS`) ở commit R09; chưa chạy trên máy iOS nào (CI không có phát lại iOS).
+
+- **Suy luận đồng bộ trong worklet:** `VNImageRequestHandler.perform([request])` chạy ngay trên luồng của async runner
+  VisionCamera và chặn tới khi có kết quả; khung đến lúc đó bị bỏ (`dropFramesWhileBusy`).
+- **Tạo request mới cho mỗi khung:** `VNDetectHumanBodyPoseRequest()` và `VNImageRequestHandler` được tạo lại mỗi lần gọi,
+  không tái dùng giữa các khung. Chi phí tạo chưa đo.
+- **Thời gian suy luận** đo bằng `CFAbsoluteTimeGetCurrent()` (đồng hồ treo tường, có thể nhảy khi đồng bộ giờ). Nên đổi sang
+  đồng hồ đơn điệu ở R10.
+- **Timestamp:** từ R09, `PoseFrame.t` lấy từ `frame.timestamp` của VisionCamera (giây, đồng hồ host của
+  `CMSampleBuffer`) đổi ra ms. `GfeDevice.sensorClocksMs()` trả `CACurrentMediaTime()` (cùng đồng hồ host) cho cả hai
+  trường, để đo độ trễ cảm biến → sự kiện như Android. Phần này được test logic trên Node và build qua job `build-ios` của CI
+  (simulator); chưa chạy trên máy iOS.
+- Sửa ở R10 cùng spike MediaPipe iOS: tái dùng request, đo trên đồng hồ đơn điệu, cân nhắc chuyển suy luận ra hàng đợi riêng.
+
 ## Kế hoạch spike (R10)
 
 1. Nhánh riêng. Thêm `MediaPipeTasksVision` (SPM, bản 1.3.0, khớp bản Android nếu R10 nâng Android lên 1.3.0) qua

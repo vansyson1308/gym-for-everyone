@@ -14,6 +14,7 @@ public protocol HybridGfeDeviceSpec_protocol: HybridObject {
 
   // Methods
   func deviceInfo() throws -> DeviceInfo
+  func sensorClocksMs() throws -> SensorClocks
   func appendLog(line: String) throws -> Void
   func readLog() throws -> String
   func clearLog() throws -> Void

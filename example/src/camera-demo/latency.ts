@@ -7,6 +7,10 @@
  * - tDetected: the native detector returned;
  * - tJs:       the JS thread received the result;
  * - tEvent:    the TS core finished processing it (events are ready).
+ *
+ * R09: sensorToEventMs is measured on the camera sensor's own clock (frame
+ * timestamp → events ready), so it also covers the time before the frame
+ * reached the frame processor.
  */
 
 export type PoseTiming = {
@@ -16,6 +20,8 @@ export type PoseTiming = {
   tEvent: number;
   /** Time inside the detector reported by native code. */
   inferenceMs: number;
+  /** Sensor timestamp → events ready; null when the clock is unknown. */
+  sensorToEventMs?: number | null;
 };
 
 export type LatencySummary = {
@@ -32,6 +38,8 @@ export type LatencySummary = {
   /** Latency of REP_DONE events only. */
   repEvents: number;
   repP95Ms: number | null;
+  /** Sensor timestamp → events ready (R09, MT-7 C3: p95 ≤ 250 ms). */
+  sensorP95Ms: number | null;
 };
 
 /** Fixed-size ring buffer of numbers. */
@@ -84,6 +92,7 @@ export class LatencyTracker {
   private readonly core: Ring;
   private readonly processedAt: Ring;
   private readonly rep: Ring;
+  private readonly sensor: Ring;
   private repCount = 0;
 
   constructor(window = 300) {
@@ -93,6 +102,7 @@ export class LatencyTracker {
     this.core = new Ring(window);
     this.processedAt = new Ring(window);
     this.rep = new Ring(window);
+    this.sensor = new Ring(window);
   }
 
   record(timing: PoseTiming, hadRepEvent = false): void {
@@ -102,6 +112,10 @@ export class LatencyTracker {
     this.hop.push(timing.tJs - timing.tDetected);
     this.core.push(timing.tEvent - timing.tJs);
     this.processedAt.push(timing.tEvent);
+    const s = timing.sensorToEventMs;
+    if (s !== null && s !== undefined && Number.isFinite(s)) {
+      this.sensor.push(s);
+    }
     if (hadRepEvent) {
       this.rep.push(total);
       this.repCount += 1;
@@ -126,6 +140,7 @@ export class LatencyTracker {
       processedFps: round1(fps),
       repEvents: this.repCount,
       repP95Ms: round1(percentile(this.rep.values(), 95)),
+      sensorP95Ms: round1(percentile(this.sensor.values(), 95)),
     };
   }
 
@@ -137,6 +152,7 @@ export class LatencyTracker {
       this.core,
       this.processedAt,
       this.rep,
+      this.sensor,
     ].forEach((r) => r.clear());
     this.repCount = 0;
   }

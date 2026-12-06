@@ -118,6 +118,7 @@ export const vi = {
     'Nhận diện {{inference}} ms · chuyển luồng {{hop}} ms · core {{core}} ms',
   'stats.fps': 'Core {{core}} khung/giây · nhận diện {{detect}} khung/giây',
   'stats.rep': 'Sự kiện rep: p95 {{value}} ms ({{count}} rep)',
+  'stats.sensor': 'Cảm biến → sự kiện: p95 {{value}} ms',
   'detector.mlkit': 'ML Kit nhanh (mặc định)',
   'detector.mlkit-accurate': 'ML Kit chính xác cao',
   'detector.mp-lite': 'MediaPipe lite',

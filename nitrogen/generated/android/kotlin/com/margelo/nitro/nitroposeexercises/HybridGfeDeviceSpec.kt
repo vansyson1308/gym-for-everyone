@@ -34,6 +34,10 @@ abstract class HybridGfeDeviceSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun sensorClocksMs(): SensorClocks
+  
+  @DoNotStrip
+  @Keep
   abstract fun appendLog(line: String): Unit
   
   @DoNotStrip

@@ -22,6 +22,13 @@ export type DetectionResult = {
   inferenceMs: number | null;
   /** Date.now() when the frame reached the frame processor. */
   tFrame: number;
+  /**
+   * The frame's sensor timestamp in ms (R09: `PoseFrame.t`); null when the
+   * frame had none (invalid frame).
+   */
+  tSensor: number | null;
+  /** Clock the sensor timestamp is on; null when unknown. */
+  sensorClock: 'monotonic' | 'realtime' | null;
   /** Date.now() when the detector returned. */
   tDetected: number;
   /** Detector runs since mount (for detection fps). */
@@ -81,6 +88,14 @@ export function parseMailbox(raw: string): DetectionResult {
     pose: hasPerson(pose) ? pose : null,
     inferenceMs: pose ? pose.inferenceMs : null,
     tFrame: num(o.tFrame, 'tFrame'),
+    tSensor:
+      typeof o.tSensor === 'number' && Number.isFinite(o.tSensor)
+        ? o.tSensor
+        : null,
+    sensorClock:
+      o.sensorClock === 'monotonic' || o.sensorClock === 'realtime'
+        ? o.sensorClock
+        : null,
     tDetected: num(o.tDetected, 'tDetected'),
     detections: num(o.detections, 'detections'),
     frames: num(o.frames, 'frames'),

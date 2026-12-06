@@ -15,8 +15,11 @@
 
 // Forward declaration of `DeviceInfo` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct DeviceInfo; }
+// Forward declaration of `SensorClocks` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct SensorClocks; }
 
 #include "DeviceInfo.hpp"
+#include "SensorClocks.hpp"
 #include <string>
 #include <optional>
 
@@ -52,6 +55,7 @@ namespace margelo::nitro::nitroposeexercises {
     public:
       // Methods
       virtual DeviceInfo deviceInfo() = 0;
+      virtual SensorClocks sensorClocksMs() = 0;
       virtual void appendLog(const std::string& line) = 0;
       virtual std::string readLog() = 0;
       virtual void clearLog() = 0;

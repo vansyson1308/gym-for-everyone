@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.annotation.Keep
 import androidx.core.content.FileProvider
 import com.facebook.proguard.annotations.DoNotStrip
@@ -33,6 +34,15 @@ class GfeDevice : HybridGfeDeviceSpec() {
 
   private val current: File get() = File(logDir, "log.txt")
   private val previous: File get() = File(logDir, "log.1.txt")
+
+  // A camera frame's sensor timestamp is on CLOCK_MONOTONIC (CameraX
+  // timestamp source UNKNOWN) or on elapsedRealtime (source REALTIME); the
+  // caller picks the clock the timestamp is close to (R09, latency).
+  override fun sensorClocksMs(): SensorClocks =
+    SensorClocks(
+      monotonicMs = System.nanoTime() / 1_000_000.0,
+      realtimeMs = SystemClock.elapsedRealtimeNanos() / 1_000_000.0,
+    )
 
   override fun deviceInfo(): DeviceInfo {
     val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

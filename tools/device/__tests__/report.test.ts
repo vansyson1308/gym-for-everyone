@@ -134,6 +134,7 @@ describe('perf summary', () => {
         detections: 10,
         infer: [10, 20],
         jsLag: [1],
+        sensorLag: [40, 60],
         stalls: 1,
         dropped: 2,
       },
@@ -142,6 +143,7 @@ describe('perf summary', () => {
         detections: 5,
         infer: [30],
         jsLag: [3, 5],
+        sensorLag: [80],
         ms: 500,
         dropped: 1,
       },
@@ -154,6 +156,7 @@ describe('perf summary', () => {
       inferP50: 20,
       inferP95: 29,
       jsLagP95: 4.8,
+      sensorLagP95: 78,
       stalls700: 1,
       dropped: 3,
     });

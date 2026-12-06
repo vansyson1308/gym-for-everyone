@@ -18,7 +18,11 @@ import {
   useCameraPermission,
   type CameraSessionConfig,
 } from 'react-native-vision-camera';
-import { nitroPoseExercises } from 'react-native-nitro-pose-exercises';
+import {
+  gfeDevice,
+  nitroPoseExercises,
+} from 'react-native-nitro-pose-exercises';
+import { monotonicT, sensorAgeMs } from '../camera-demo/sensorTime';
 import {
   poseFrameFromDetector,
   sourceSupport,
@@ -133,6 +137,8 @@ export function CameraDemoScreen({
 
   const sessionRef = useRef<DemoSession | null>(null);
   const trackerRef = useRef(new LatencyTracker());
+  /** Last engine time (sensor clock, ms), so it never goes back (R09). */
+  const lastTRef = useRef<number | null>(null);
   const lastLmRef = useRef<Landmark[] | null>(null);
   const viewKeyRef = useRef('');
   const detectRef = useRef<{ t: number; n: number } | null>(null);
@@ -186,11 +192,24 @@ export function CameraDemoScreen({
       const session = sessionRef.current;
       if (!session) return;
       const tJs = Date.now();
-      const frame = r.pose
-        ? poseFrameFromDetector(r.pose, r.tFrame, src)
-        : null;
-      const state = session.handle(frame, r.tFrame);
+      // R09: engine time = the frame's sensor timestamp. A frame without
+      // one is skipped rather than mixed in on another clock.
+      if (r.tSensor === null) return;
+      const tCore = monotonicT(r.tSensor, lastTRef.current);
+      lastTRef.current = tCore;
+      const frame = r.pose ? poseFrameFromDetector(r.pose, tCore, src) : null;
+      const state = session.handle(frame, tCore);
       const tEvent = Date.now();
+      let sensorLagMs: number | null = null;
+      try {
+        sensorLagMs = sensorAgeMs(
+          r.tSensor,
+          r.sensorClock,
+          gfeDevice.sensorClocksMs()
+        );
+      } catch {
+        sensorLagMs = null;
+      }
       const hadRep = state.events.some((e) => e.type === 'REP_DONE');
       if (r.pose) {
         trackerRef.current.record(
@@ -200,6 +219,7 @@ export function CameraDemoScreen({
             tJs,
             tEvent,
             inferenceMs: r.pose.inferenceMs,
+            sensorToEventMs: sensorLagMs,
           },
           hadRep
         );
@@ -213,7 +233,12 @@ export function CameraDemoScreen({
       lastLmRef.current = frame?.lm ?? null;
 
       // MT-4: one GFE_PERF sample per second (numbers only).
-      perfRef.current.result(tEvent, r.inferenceMs, tEvent - r.tDetected);
+      perfRef.current.result(
+        tEvent,
+        r.inferenceMs,
+        tEvent - r.tDetected,
+        sensorLagMs
+      );
 
       const snap = state.snapshot;
       const framingHint =
@@ -313,6 +338,7 @@ export function CameraDemoScreen({
       source: src,
     });
     trackerRef.current.reset();
+    lastTRef.current = null;
     detectRef.current = null;
     viewKeyRef.current = '';
     perfRef.current = new PerfSampler('camera', undefined, detector);
@@ -724,6 +750,9 @@ function StatsPanel({
           value: fmt(stats?.repP95Ms),
           count: stats?.repEvents ?? 0,
         })}
+      </Text>
+      <Text style={styles.statsText}>
+        {t('stats.sensor', { value: fmt(stats?.sensorP95Ms) })}
       </Text>
     </View>
   );

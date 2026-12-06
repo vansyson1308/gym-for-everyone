@@ -18,11 +18,26 @@ interface DeviceInfo {
   testBuild: boolean;
 }
 
+/**
+ * "Now" on the clocks a camera frame's sensor timestamp can be on, in ms
+ * (R09, sensor → event latency). Android: CLOCK_MONOTONIC
+ * (`System.nanoTime`, CameraX timestamp source UNKNOWN) and
+ * `elapsedRealtimeNanos` (source REALTIME). iOS: the host clock
+ * (`CACurrentMediaTime`) for both, the clock of camera sample buffers.
+ */
+interface SensorClocks {
+  monotonicMs: number;
+  realtimeMs: number;
+}
+
 interface GfeDevice extends HybridObject<{
   ios: 'swift';
   android: 'kotlin';
 }> {
   deviceInfo(): DeviceInfo;
+
+  /** See SensorClocks. Cheap: callable once per frame from a worklet. */
+  sensorClocksMs(): SensorClocks;
 
   /**
    * Appends one line to the local diagnostic log. The log rotates so that it
@@ -49,4 +64,4 @@ interface GfeDevice extends HybridObject<{
   readLabFile(name: string): string | undefined;
 }
 
-export type { GfeDevice, DeviceInfo };
+export type { GfeDevice, DeviceInfo, SensorClocks };

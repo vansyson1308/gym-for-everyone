@@ -14,9 +14,12 @@ namespace NitroPoseExercises { class HybridGfeDeviceSpec_cxx; }
 
 // Forward declaration of `DeviceInfo` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct DeviceInfo; }
+// Forward declaration of `SensorClocks` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct SensorClocks; }
 
 #include "DeviceInfo.hpp"
 #include <string>
+#include "SensorClocks.hpp"
 #include <optional>
 
 #include "NitroPoseExercises-Swift-Cxx-Umbrella.hpp"
@@ -71,6 +74,14 @@ namespace margelo::nitro::nitroposeexercises {
     // Methods
     inline DeviceInfo deviceInfo() override {
       auto __result = _swiftPart.deviceInfo();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline SensorClocks sensorClocksMs() override {
+      auto __result = _swiftPart.sensorClocksMs();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

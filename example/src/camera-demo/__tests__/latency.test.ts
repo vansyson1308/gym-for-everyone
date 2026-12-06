@@ -47,8 +47,27 @@ describe('LatencyTracker', () => {
     expect(s.processedFps).toBeCloseTo(30.3, 1);
     expect(s.repEvents).toBe(1);
     expect(s.repP95Ms).toBe(47);
+    // No sensor clock in these samples: no sensor latency (R09).
+    expect(s.sensorP95Ms).toBeNull();
     tr.reset();
     expect(tr.summary().samples).toBe(0);
     expect(tr.summary().processedFps).toBeNull();
+  });
+});
+
+describe('LatencyTracker: sensor → event (R09)', () => {
+  it('reports the p95 of sensor timestamp → events, skipping unknown clocks', () => {
+    const tr = new LatencyTracker();
+    for (let i = 0; i < 20; i++) {
+      tr.record({
+        tFrame: i * 33,
+        tDetected: i * 33 + 40,
+        tJs: i * 33 + 45,
+        tEvent: i * 33 + 47,
+        inferenceMs: 38,
+        sensorToEventMs: i === 19 ? 300 : i === 18 ? null : 90,
+      });
+    }
+    expect(tr.summary().sensorP95Ms).toBe(300);
   });
 });

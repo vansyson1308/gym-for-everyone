@@ -21,6 +21,8 @@ export type PerfSample = {
   infer?: number[];
   /** Detector result → JS handled (ms) for results in this second. */
   jsLag?: number[];
+  /** Camera sensor timestamp → engine events (ms, R09). */
+  sensorLag?: number[];
   /** Gaps between consecutive results reaching JS (ms) longer than 700 ms. */
   stalls?: number;
   /** Duration this sample covers (ms); default 1000. */
@@ -35,6 +37,8 @@ export type PerfSummary = {
   inferP50: number | null;
   inferP95: number | null;
   jsLagP95: number | null;
+  /** Sensor timestamp → events p95 (R09; null before R09 or unknown clock). */
+  sensorLagP95: number | null;
   stalls700: number;
   dropped: number | null;
 };
@@ -69,6 +73,7 @@ export function summarizePerf(
       .map((s) => (s[key]! * 1000) / (isNum(s.ms) && s.ms > 0 ? s.ms : 1000));
   const infer = samples.flatMap((s) => nums(s.infer));
   const jsLag = samples.flatMap((s) => nums(s.jsLag));
+  const sensorLag = samples.flatMap((s) => nums(s.sensorLag));
   const dropped = samples.filter((s) => isNum(s.dropped));
   const format = samples.find((s) => typeof s.format === 'string')?.format;
   return {
@@ -79,6 +84,7 @@ export function summarizePerf(
     inferP50: percentile(infer, 50),
     inferP95: percentile(infer, 95),
     jsLagP95: percentile(jsLag, 95),
+    sensorLagP95: percentile(sensorLag, 95),
     stalls700: samples.reduce(
       (a, s) => a + (isNum(s.stalls) ? s.stalls : 0),
       0

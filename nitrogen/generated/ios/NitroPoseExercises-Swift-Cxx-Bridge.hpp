@@ -26,6 +26,8 @@ namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
 namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 // Forward declaration of `ReplayInfo` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
+// Forward declaration of `SensorClocks` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct SensorClocks; }
 
 // Forward declarations of Swift defined types
 // Forward declaration of `HybridFrameSpec_cxx` to properly resolve imports.
@@ -44,6 +46,7 @@ namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 #include "PoseModel.hpp"
 #include "ReplayFrame.hpp"
 #include "ReplayInfo.hpp"
+#include "SensorClocks.hpp"
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/PromiseHolder.hpp>
 #include <NitroModules/Result.hpp>
@@ -95,6 +98,15 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
   }
   inline Result_DeviceInfo_ create_Result_DeviceInfo_(const std::exception_ptr& error) noexcept {
     return Result<DeviceInfo>::withError(error);
+  }
+  
+  // pragma MARK: Result<SensorClocks>
+  using Result_SensorClocks_ = Result<SensorClocks>;
+  inline Result_SensorClocks_ create_Result_SensorClocks_(const SensorClocks& value) noexcept {
+    return Result<SensorClocks>::withValue(value);
+  }
+  inline Result_SensorClocks_ create_Result_SensorClocks_(const std::exception_ptr& error) noexcept {
+    return Result<SensorClocks>::withError(error);
   }
   
   // pragma MARK: Result<void>

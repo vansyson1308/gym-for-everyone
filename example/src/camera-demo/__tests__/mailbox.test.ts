@@ -13,6 +13,8 @@ const pose = (x: number, v = 0.9) => ({
 const base = {
   seq: 7,
   tFrame: 1000,
+  tSensor: 123456.5,
+  sensorClock: 'monotonic' as const,
   tDetected: 1030,
   detections: 7,
   frames: 9,
@@ -25,6 +27,14 @@ describe('parseMailbox', () => {
     const raw = JSON.stringify({ ...base, pose: pose(0.2) });
     const r = parseMailbox(raw);
     expect(r).toEqual({ ...base, pose: pose(0.2), inferenceMs: 21.5 });
+  });
+
+  it('reads a missing sensor time or an unknown clock as null (R09)', () => {
+    const r = parseMailbox(
+      JSON.stringify({ ...base, tSensor: null, sensorClock: 'x', pose: null })
+    );
+    expect(r.tSensor).toBeNull();
+    expect(r.sensorClock).toBeNull();
   });
 
   it('keeps inferenceMs when the detector ran but found no person (MT-4)', () => {

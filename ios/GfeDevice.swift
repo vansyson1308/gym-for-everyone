@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import QuartzCore
 import NitroModules
 
 class GfeDevice: HybridGfeDeviceSpec {
@@ -22,6 +23,13 @@ class GfeDevice: HybridGfeDeviceSpec {
 
   private var current: URL { logDir.appendingPathComponent("log.txt") }
   private var previous: URL { logDir.appendingPathComponent("log.1.txt") }
+
+  // Camera sample buffers are timed on the host clock; CACurrentMediaTime
+  // reads it (R09, sensor -> event latency). One clock for both fields.
+  func sensorClocksMs() throws -> SensorClocks {
+    let now = CACurrentMediaTime() * 1000
+    return SensorClocks(monotonicMs: now, realtimeMs: now)
+  }
 
   func deviceInfo() throws -> DeviceInfo {
     var sys = utsname()

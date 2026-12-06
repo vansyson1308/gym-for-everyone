@@ -9,10 +9,14 @@
 
 // Forward declaration of `DeviceInfo` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct DeviceInfo; }
+// Forward declaration of `SensorClocks` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct SensorClocks; }
 
 #include "DeviceInfo.hpp"
 #include "JDeviceInfo.hpp"
 #include <string>
+#include "SensorClocks.hpp"
+#include "JSensorClocks.hpp"
 #include <optional>
 
 namespace margelo::nitro::nitroposeexercises {
@@ -50,6 +54,11 @@ namespace margelo::nitro::nitroposeexercises {
   // Methods
   DeviceInfo JHybridGfeDeviceSpec::deviceInfo() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JDeviceInfo>()>("deviceInfo");
+    auto __result = method(_javaPart);
+    return __result->toCpp();
+  }
+  SensorClocks JHybridGfeDeviceSpec::sensorClocksMs() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JSensorClocks>()>("sensorClocksMs");
     auto __result = method(_javaPart);
     return __result->toCpp();
   }

@@ -153,6 +153,7 @@ export function smokeReport(dir: string, commit = ''): string {
             `${fmt(perf.inferP50)} / ${fmt(perf.inferP95)}`,
           ],
           ['Độ trễ JS p95 (ms)', fmt(perf.jsLagP95)],
+          ['Độ trễ cảm biến → sự kiện p95 (ms)', fmt(perf.sensorLagP95)],
           ['Khung đứng > 700 ms (lần)', perf.stalls700],
           ['Khung bị bỏ (tổng)', perf.dropped ?? '–'],
         ]

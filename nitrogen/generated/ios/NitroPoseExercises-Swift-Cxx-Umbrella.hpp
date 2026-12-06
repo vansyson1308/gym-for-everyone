@@ -34,6 +34,8 @@ namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
 namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 // Forward declaration of `ReplayInfo` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
+// Forward declaration of `SensorClocks` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct SensorClocks; }
 
 // Include C++ defined types
 #include "DeviceInfo.hpp"
@@ -48,6 +50,7 @@ namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
 #include "PoseModel.hpp"
 #include "ReplayFrame.hpp"
 #include "ReplayInfo.hpp"
+#include "SensorClocks.hpp"
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/Result.hpp>
 #include <VisionCamera/HybridFrameSpec.hpp>

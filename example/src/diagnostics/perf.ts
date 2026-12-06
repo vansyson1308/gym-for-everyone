@@ -14,6 +14,11 @@ export type PerfSample = {
   dropped: number;
   infer: number[];
   jsLag: number[];
+  /**
+   * Camera sensor timestamp → engine events ready (ms, R09; MT-7 C3:
+   * p95 ≤ 250). Absent when the sensor clock is unknown.
+   */
+  sensorLag?: number[];
   /** Gaps > STALL_MS between results reaching JS. */
   stalls: number;
   /** Longest gap between results reaching JS (ms). */
@@ -93,6 +98,7 @@ export class PerfSampler {
   private lastResultT: number | null = null;
   private infer: number[] = [];
   private jsLag: number[] = [];
+  private sensorLag: number[] = [];
   private stalls = 0;
   private maxGap = 0;
   private frames0 = 0;
@@ -121,7 +127,15 @@ export class PerfSampler {
   }
 
   /** A detector result reached JS at `now` (ms). */
-  result(now: number, inferenceMs: number | null, jsLagMs: number | null) {
+  result(
+    now: number,
+    inferenceMs: number | null,
+    jsLagMs: number | null,
+    sensorLagMs: number | null = null
+  ) {
+    if (sensorLagMs !== null && Number.isFinite(sensorLagMs)) {
+      this.sensorLag.push(round(Math.max(0, sensorLagMs)));
+    }
     if (this.start === null) this.start = now;
     if (inferenceMs !== null && Number.isFinite(inferenceMs)) {
       this.infer.push(round(inferenceMs));
@@ -169,6 +183,7 @@ export class PerfSampler {
       dropped: counters.dropped - this.dropped0,
       infer: this.infer,
       jsLag: this.jsLag,
+      ...(this.sensorLag.length ? { sensorLag: this.sensorLag } : {}),
       stalls: this.stalls,
       maxGap: Math.round(this.maxGap),
       ...(this.detector ? { detector: this.detector } : {}),
@@ -183,6 +198,7 @@ export class PerfSampler {
     this.dropped0 = counters.dropped;
     this.infer = [];
     this.jsLag = [];
+    this.sensorLag = [];
     this.stalls = 0;
     this.maxGap = 0;
     return sample;

@@ -32,9 +32,11 @@ import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { createSynchronizable } from 'react-native-worklets';
 import {
+  gfeDevice,
   nitroPoseExercises,
   type NativeLandmark,
 } from 'react-native-nitro-pose-exercises';
+import { frameTimestampMs, pickSensorClock } from './sensorTime';
 import {
   parseMailbox,
   smoothForDrawing,
@@ -203,6 +205,16 @@ export function SkeletonCameraView({
     onFrame(frame) {
       'worklet';
       const tFrame = Date.now();
+      // R09: the engine's time is the frame's own sensor time, not when the
+      // worklet happened to run (camera fps and jitter as the sensor saw
+      // them). Its clock is found by comparing with "now" on each candidate.
+      const tSensor = frameTimestampMs(frame.timestamp, Platform.OS);
+      let sensorClock: 'monotonic' | 'realtime' | null = null;
+      try {
+        sensorClock = pickSensorClock(tSensor, gfeDevice.sensorClocksMs());
+      } catch {
+        sensorClock = null;
+      }
       sync.frames.setBlocking(sync.frames.getDirty() + 1);
       if (sync.format.getDirty() === '') {
         sync.format.setBlocking(
@@ -232,6 +244,8 @@ export function SkeletonCameraView({
                   seq: detections,
                   pose: pose ?? null,
                   tFrame,
+                  tSensor: Number.isFinite(tSensor) ? tSensor : null,
+                  sensorClock,
                   tDetected,
                   detections,
                   frames: sync.frames.getDirty(),

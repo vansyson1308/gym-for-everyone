@@ -55,6 +55,7 @@ namespace margelo::nitro::nitroposeexercises {
   public:
     // Methods
     DeviceInfo deviceInfo() override;
+    SensorClocks sensorClocksMs() override;
     void appendLog(const std::string& line) override;
     std::string readLog() override;
     void clearLog() override;

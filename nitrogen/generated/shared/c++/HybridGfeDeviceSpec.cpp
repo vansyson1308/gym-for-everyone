@@ -15,6 +15,7 @@ namespace margelo::nitro::nitroposeexercises {
     // load custom methods/properties
     registerHybrids(this, [](Prototype& prototype) {
       prototype.registerHybridMethod("deviceInfo", &HybridGfeDeviceSpec::deviceInfo);
+      prototype.registerHybridMethod("sensorClocksMs", &HybridGfeDeviceSpec::sensorClocksMs);
       prototype.registerHybridMethod("appendLog", &HybridGfeDeviceSpec::appendLog);
       prototype.registerHybridMethod("readLog", &HybridGfeDeviceSpec::readLog);
       prototype.registerHybridMethod("clearLog", &HybridGfeDeviceSpec::clearLog);
