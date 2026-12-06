@@ -68,7 +68,7 @@ describe('no double counting (shipped squat, noisy landmarks)', () => {
   it('uses the counter v2 squat signal', () => {
     expect(squat.counter?.signals.side?.[0]).toMatchObject({
       measure: 'knee',
-      minAmplitude: 20,
+      minAmplitude: 22,
     });
     expect(squat.tempo.minRepMs).toBe(400);
     expect(bodyHeight).toBeGreaterThan(0.3);
@@ -138,9 +138,11 @@ describe('no double counting (shipped squat, noisy landmarks)', () => {
   });
 
   it('counts quarter squats as partial reps, never valid (R06)', () => {
-    // 135-165° pulses every 0.8 s: 30°, above the noise threshold, far from
-    // the 90° target. Quality comes from ROM only (QC-R04).
-    const knee = (t: number) => 150 + 15 * Math.cos((2 * Math.PI * t) / 800);
+    // Pulses every 0.8 s of 1.5 × the noise threshold (33° with the R07
+    // mp-full value 22°, about 133-167°): above the threshold after
+    // smoothing, far from the 90° target. Quality comes from ROM only (QC-R04).
+    const half = (1.5 * squat.counter!.signals.side![0]!.minAmplitude) / 2;
+    const knee = (t: number) => 150 + half * Math.cos((2 * Math.PI * t) / 800);
     for (const seed of SEEDS) {
       const r = reps(knee, 8000, REAL_NOISE, seed);
       expect(r.length).toBeGreaterThanOrEqual(8);

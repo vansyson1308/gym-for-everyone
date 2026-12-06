@@ -89,7 +89,7 @@
         {
           "measure": "knee",
           "direction": "decrease",
-          "minAmplitude": 30,
+          "minAmplitude": 45,
           "rom": {
             "start": 175,
             "target": 90,

@@ -222,6 +222,12 @@ khác làm dự phòng. Ví dụ: push-up quay chính diện, lunge quay chính 
   đỉnh–đỉnh của phần rung trong các cửa sổ đó: dao động lớn nhất mà rung đơn thuần tạo ra trong khoảng nửa rep.
 - `minAmplitude` = 3 × nhiễu, làm tròn lên (độ: số nguyên; thang `rest`: 0,01). Một chu kỳ do rung tạo ra nhỏ hơn chu
   kỳ nhỏ nhất được đếm ba lần. Test `tools/fixtures/__tests__/noise.test.ts` kiểm nội dung khớp số đo.
+- **Sửa ở R07 (ADR-0006):** nhiễu đo trên landmark của **bộ nhận dạng chạy trong app** (`mp-full`, bản xuất phát lại
+  `fixtures/**/<id>.mp-full.landmarks.json.gz`; `yarn noise:fixtures --detector mp-full`), không còn trên fixture
+  MediaPipe Python. Hằng `APP_DETECTOR` trong `tools/fixtures/evalLib.ts` chọn bộ này cho test. Giá trị đổi: squat
+  nhìn ngang `knee` 20 → 22 (nhiễu 7,0°), lunge `knee` 30 → 45 (nhiễu 14,8°: chân sau bị chân trước che khi nhìn ngang,
+  gối sau rung mạnh), sit-up `torsoRise` 15 → 12 (4,0°), `hip` 14 → 17 (5,6°). Các tín hiệu khác giữ nguyên vì 3 × nhiễu
+  mp-full làm tròn lên ra đúng giá trị cũ.
 - Chất lượng (`valid`/`partial`) chỉ do ROM mục tiêu. Rep nông (squat 1/4, gập bụng) được đếm là `partial`.
 - Test chống đếm đôi (`doubleCount.test.ts`) chạy ở nhiễu landmark 0,7% chiều cao người, mức cho cùng ngưỡng nhiễu gối
   (6,5°) với clip thật, và gấp đôi mức đó. Bản R04 dùng 2–3%, gấp 3–4,5 lần nhiễu thật.

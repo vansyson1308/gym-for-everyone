@@ -656,6 +656,14 @@ export function readJsonMaybeGz(file: string): unknown {
  * from that detector's replay export and clips without one are skipped
  * (holdout, synthetic); without it, from the MediaPipe fixture (required).
  */
+/**
+ * The detector the app runs (ADR-0006, R07: MediaPipe Pose Landmarker full,
+ * provisional until Test Lab confirms C3). Thresholds that depend on detector
+ * jitter (`minAmplitude`, R06 method) are measured on its replay export.
+ * Keep in step with `DEFAULT_DETECTOR` in example/src/detectors.ts.
+ */
+export const APP_DETECTOR = 'mp-full';
+
 export function loadClips(dir: string, detector?: string): Clip[] {
   const clips: Clip[] = [];
   const walk = (d: string) => {

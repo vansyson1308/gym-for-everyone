@@ -1,7 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 import * as path from 'node:path';
 import { ExerciseEngine } from '@gfe/core';
-import { isOnSetup, loadClips, loadDefs, readManifestViews } from '../evalLib';
+import {
+  APP_DETECTOR,
+  isOnSetup,
+  loadClips,
+  loadDefs,
+  readManifestViews,
+} from '../evalLib';
 import {
   jitter,
   measureNoise,
@@ -94,12 +100,12 @@ describe('noise floor helpers', () => {
     const p = probeDef(squat);
     expect(p.counter!.signals.side![0]!.minAmplitude).toBe(PROBE_FRAC * 85);
     // The original is untouched.
-    expect(squat.counter!.signals.side![0]!.minAmplitude).toBe(20);
+    expect(squat.counter!.signals.side![0]!.minAmplitude).toBe(22);
   });
 });
 
-describe('minAmplitude = 3 × noise floor on dev (R06, QC-R04)', () => {
-  const rows = measureNoise(NOISE_FACTOR);
+describe('minAmplitude = 3 × noise floor of the app detector on dev (R06, R07)', () => {
+  const rows = measureNoise(NOISE_FACTOR, APP_DETECTOR);
   const defs = loadDefs(path.join(ROOT, 'content/exercises'));
 
   it('measures every counter signal of the six exercises with dev clips', () => {
@@ -135,47 +141,50 @@ describe('minAmplitude = 3 × noise floor on dev (R06, QC-R04)', () => {
   });
 });
 
-describe('real rest clips of the dev set are never counted (R06)', () => {
-  const defs = loadDefs(path.join(ROOT, 'content/exercises'));
-  const views = readManifestViews(
-    path.join(ROOT, 'tools/fixtures/manifest.yaml')
-  );
-  const clips = loadClips(path.join(ROOT, 'fixtures')).filter(
-    (c) => c.labels.split === 'dev'
-  );
-  const negatives = clips.flatMap((c) =>
-    c.labels.evaluate
-      .filter((e) => e.kind === 'negative')
-      .map((e) => ({ clip: c, ex: e.exercise }))
-  );
+describe.each([undefined, APP_DETECTOR])(
+  'real rest clips of the dev set are never counted (R06; detector %s)',
+  (detector) => {
+    const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+    const views = readManifestViews(
+      path.join(ROOT, 'tools/fixtures/manifest.yaml')
+    );
+    const clips = loadClips(path.join(ROOT, 'fixtures'), detector).filter(
+      (c) => c.labels.split === 'dev'
+    );
+    const negatives = clips.flatMap((c) =>
+      c.labels.evaluate
+        .filter((e) => e.kind === 'negative')
+        .map((e) => ({ clip: c, ex: e.exercise }))
+    );
 
-  it('has rest clips, among them the MM-Fit w05/w20 rests', () => {
-    expect(negatives.length).toBeGreaterThanOrEqual(20);
-    const ids = new Set(negatives.map((n) => n.clip.id));
-    for (const id of ['neg-mmfit-w05-rest1', 'neg-mmfit-w20-rest1']) {
-      expect(ids.has(id)).toBe(true);
-    }
-  });
+    it('has rest clips, among them the MM-Fit w05/w20 rests', () => {
+      expect(negatives.length).toBeGreaterThanOrEqual(20);
+      const ids = new Set(negatives.map((n) => n.clip.id));
+      for (const id of ['neg-mmfit-w05-rest1', 'neg-mmfit-w20-rest1']) {
+        expect(ids.has(id)).toBe(true);
+      }
+    });
 
-  it('counts no rep and holds nothing on any of them, any camera view', () => {
-    for (const { clip, ex } of negatives) {
-      const def = defs.get(ex)!;
-      const e = new ExerciseEngine(def);
-      for (const f of clip.frames) e.process(f);
-      const s = e.summary();
-      expect({
-        clip: clip.id,
-        ex,
-        onSetup: isOnSetup(def, views.get(clip.id) ?? null),
-        reps: s.reps.total,
-        held: s.hold?.heldMs ?? 0,
-      }).toEqual({
-        clip: clip.id,
-        ex,
-        onSetup: isOnSetup(def, views.get(clip.id) ?? null),
-        reps: 0,
-        held: 0,
-      });
-    }
-  });
-});
+    it('counts no rep and holds nothing on any of them, any camera view', () => {
+      for (const { clip, ex } of negatives) {
+        const def = defs.get(ex)!;
+        const e = new ExerciseEngine(def);
+        for (const f of clip.frames) e.process(f);
+        const s = e.summary();
+        expect({
+          clip: clip.id,
+          ex,
+          onSetup: isOnSetup(def, views.get(clip.id) ?? null),
+          reps: s.reps.total,
+          held: s.hold?.heldMs ?? 0,
+        }).toEqual({
+          clip: clip.id,
+          ex,
+          onSetup: isOnSetup(def, views.get(clip.id) ?? null),
+          reps: 0,
+          held: 0,
+        });
+      }
+    });
+  }
+);
