@@ -48,10 +48,17 @@ Mục tiêu: logic bài tập chuyển sang TS core có test bằng dữ liệu 
 | M1-3 | 41 cấu hình upstream được chuyển sang JSON `ExerciseDef`; `yarn validate:content` kiểm tra JSON Schema |
 | M1-4 | `tools/fixtures`: script tải video theo manifest, trích landmark bằng MediaPipe Pose Landmarker, xuất JSON đã bỏ điểm mặt chi tiết; manifest có URL, license, sha256 |
 | M1-5 | (Sửa ở QC-R03) Fixture thật có nhãn cho **squat, push-up, lunge, sit-up, plank**, mỗi bài ≥ 2 clip từ ≥ 2 người; ≥ 4 clip âm tính thật; có holdout niêm phong khác người với dev. Các bài còn lại của catalog chuyển sang M2-9 |
-| M1-6 | Độ chính xác đếm rep (tổng rep, gồm cả rep thiếu biên độ) trên **holdout niêm phong** (nhánh `data/holdout-v2`, đo một lần): ≥ 90% clip đếm đúng tuyệt đối; tổng sai số tuyệt đối ≤ 5% tổng rep; 0 rep ảo trên clip âm tính. Hold: sai số thời gian giữ ≤ 1,5 s. Ngưỡng chỉ tính trên clip quay đúng góc `camera.view` của bài, cộng squat chính diện (ADR-0004); clip lệch góc hướng dẫn được báo cáo riêng, không tính vào ngưỡng (PM, chốt trước khi đo) |
-| M1-7 | Lỗi form có nhãn trên các bài có nguồn clip lỗi thật (hiện: squat, push-up; plank và lunge chuyển M2-9 khi có dữ liệu): precision ≥ 0,8; recall ≥ 0,7 trên holdout niêm phong |
+| M1-6 | (Sửa ở QC-R06) Độ chính xác đếm rep (tổng rep, gồm cả rep thiếu biên độ), đo **trên bộ nhận dạng chạy trong app** (phát lại, trung vị 3 lần), trên **holdout v3 niêm phong** (đo một lần): ≥ 90% clip đếm đúng tuyệt đối; tổng sai số tuyệt đối ≤ 5% tổng rep; 0 rep ảo trên clip âm tính. Hold: sai số thời gian giữ ≤ 1,5 s. Ngưỡng chỉ tính trên clip quay đúng `camera.view`/`altViews` của bài; clip lệch góc báo cáo riêng. **Chấm theo từng bài** (xem "Đóng M1") |
+| M1-7 | (Sửa ở QC-R06) Lỗi form: precision ≥ 0,8 và recall ≥ 0,7 trên holdout v3, **chỉ cho lỗi có trong `FAULT_TAXONOMY.md` với mức đo 2D = "đo được" và `speak: true`**, và chỉ nhãn mức **"rõ"** (nhãn mức "nhẹ" báo cáo riêng). Nhãn mức độ gắn bằng mắt theo tiêu chí viết sẵn trong bảng phân loại, trước khi chạy engine. Precision tính mọi lần một luật có giọng phát ra |
 | M1-8 | Test coverage `packages/core` ≥ 80%; benchmark xử lý 1 frame < 2 ms trên Node |
-| M1-9 🤖 | (Sửa ở QC-R05) Độ chính xác **trên bộ nhận dạng của app** (ML Kit, phát lại MT-3, trung vị 3 lần chạy mỗi clip) đạt cùng ngưỡng M1-6 trên dev, và trên holdout niêm phong khi đo |
+| M1-9 🤖 | (Sửa ở QC-R06) Bộ nhận dạng của app được chọn bằng ADR-0006 (ML Kit hay MediaPipe Pose Landmarker chạy trên máy) theo tiêu chí viết trước khi đo; dev đạt M1-6 trên bộ nhận dạng đã chọn trước khi PM giao holdout v3 |
+
+### Đóng M1 (chốt ở QC-R06, trước khi đo holdout v3)
+
+- M1 đóng khi nhóm lõi **squat + push-up + plank** đạt M1-6 trên holdout v3 (gộp ba bài cho tỉ lệ clip đúng; **từng bài** phải có 0 rep ảo và tổng sai số ≤ 5%), và push-up đạt M1-7.
+- Bài khác (lunge, sit-up, lateral raise…) đạt thì gắn "chuẩn". Không đạt thì vào app với nhãn **"Thử nghiệm"** (M2-9), không chặn M1.
+- Squat chưa có lỗi form nào "đo được" bằng 2D trên dữ liệu hiện có. Phản hồi form cho squat ở v1 gồm độ sâu (rep thiếu biên độ) và nhịp; lỗi tư thế squat là việc của v1.1 khi có dữ liệu lỗi rõ.
+- M1 được đo holdout **tối đa hai lần**, mỗi lần một bộ niêm phong mới (v3, rồi v4). Sau lần thứ hai, bài ngoài nhóm lõi chưa đạt thì vào app với nhãn "Thử nghiệm". Nếu chính nhóm lõi chưa đạt, M1 không đóng và PM phải ra quyết định kỹ thuật mới bằng ADR (đổi model, đổi cách đặt máy…), không đo thêm trên cùng cách làm.
 
 ## MT — Phòng thử thiết bị (thêm ở QC-R04, làm trước khi đóng M0/M1; tiếp tục trên `m1-core-engine`)
 
