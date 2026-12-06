@@ -1,0 +1,42 @@
+# Contact sheets of dev clips for labelling by eye (R07: fault severity,
+# docs/FAULT_TAXONOMY.md). Runs only when the request list changes. The
+# videos are downloaded on the runner (30 s apart), never committed, and
+# deleted with the runner; heads are pixelated. Dev clips only.
+name: Label sheets
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - tools/fixtures/label-sheets.txt
+      - tools/fixtures/contact_sheet.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sheets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install
+        run: python3 -m pip install --user opencv-python-headless numpy PyYAML
+
+      - name: Download and render
+        working-directory: tools/fixtures
+        run: |
+          ids=$(grep -v '^#' label-sheets.txt | grep -v '^\s*$' | tr '\n' ' ')
+          python3 download.py --spacing 30 $ids
+          python3 contact_sheet.py "$GITHUB_WORKSPACE/.cache/sheets" $ids
+          rm -rf "$GITHUB_WORKSPACE/.cache/videos"
+
+      - name: Upload sheets
+        uses: actions/upload-artifact@v4
+        with:
+          name: label-sheets-${{ github.sha }}
+          path: .cache/sheets/
+          retention-days: 1
