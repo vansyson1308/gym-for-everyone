@@ -349,7 +349,8 @@ jobs:
   #    seen; writes the M1-6/M1-7 tables (MediaPipe vs ML Kit median, min–max).
   device-replay:
     needs: [replay-clips, device-replay-shard]
-    if: always() && needs.replay-clips.result == 'success'
+    # !cancelled(): a run superseded by a newer push has no reports to score.
+    if: ${{ !cancelled() && needs.replay-clips.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
