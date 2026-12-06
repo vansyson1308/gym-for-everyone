@@ -101,3 +101,94 @@ Kết luận:
 ## Việc của anh Sơn
 
 - Xoá hai nhánh nháp `qc/test-lab-fix` và `qc/testlab-run` tại https://github.com/vansyson1308/gym-for-everyone/branches (proxy của QC không xoá được).
+
+## Bổ sung sau phản biện (07/12/2026, thay mục 1, 2, 6 của "Quyết định PM")
+
+Anh Sơn yêu cầu tính cho mọi máy Android và iOS, không chỉ hai máy OPPO. PM lập 4 nhóm nghiên cứu/phản biện độc lập (iOS, Android, hạ tầng thử, red-team). Red-team chạy lại bảng khung/s ở trên, ra cùng kết quả (±1 clip). Các phát hiện đã được PM kiểm lại trong repo.
+
+### Những gì QC-R08 bản đầu đã sai hoặc thiếu
+
+1. **iOS chưa từng được đo.** App iOS chạy Apple Vision: 19 khớp, không có gót (`heel`) và mũi chân (`foot_index`).
+   - Đo không được: plank `kneeClearance` cần `foot_index`. Red-team mô phỏng Apple Vision trên fixture: plank lệch **82,2 s** (ngưỡng 1,5 s), app không bao giờ tính giữ. `squat.heelsLifting` tắt, `calf-raise` không chạy được.
+   - Không có gì chặn bài khi nguồn thiếu khớp: `requiresLandmarks` chỉ được kiểm cú pháp (`checkExercise.ts`).
+   - iOS dùng `Date.now()` thay timestamp của khung, tạo `VNDetectHumanBodyPoseRequest` mới mỗi khung. CI iOS chỉ build simulator, không có phát lại, không có số đo.
+2. **Mọi số hiệu năng chỉ từ một họ chip:** MediaTek + GPU Mali (A38, A79, cả máy A6 Pro). Chưa có Adreno (Snapdragon), Xclipse (Exynos), PowerVR (Unisoc, Helio đời thấp), máy RAM ≤ 3 GB, iPhone.
+3. **GPU Android có thể chưa chạy đúng đường nhanh.** App target SDK 36 nhưng không khai `<uses-native-library android:name="libOpenCL.so" android:required="false"/>`. Từ Android 12, thiếu dòng này thì app không nạp được OpenCL của hãng, MediaPipe rơi về OpenGL. Số "GPU 59 ms" của A38 có thể là đường chậm.
+4. **Chuỗi dự phòng của PM kết thúc ở ML Kit, bộ đã trượt luật cứng** (rep ảo ở 10 khung/s, plank lệch 13,8 s). Nhiễu ML Kit cao hơn `mp-full` khoảng 1,5 lần. Nếu `minAmplitude` chỉnh theo `mp-full` thì ML Kit còn tệ hơn: 37/48 ở 10 khung/s, có rep ảo. Hạ xuống "bộ tệ hơn" khi máy yếu là sai hướng.
+5. **Ngưỡng 10 khung/s không có điểm gãy đo được.**
+   - `mp-full` ở 12 khung/s còn tệ hơn ở 10. Điểm gãy thật gần 8 khung/s.
+   - Đường ống "khung mới nhất" chỉ cho các mức 30/n: 30, 15, 10, 7,5. Phòng tối làm camera tụt 15 khung/s thì máy tụt xuống 7,5.
+   - Tạo GPU trên A38 mất 8 s, nên luật "sau 3 s khởi động" không dùng được.
+6. **Luật "0 rep ảo" mong manh và cổng 48 clip có độ nhiễu thống kê lớn.**
+   - Thêm nhiễu σ = 0,004 vào `mp-full` là có rep ảo ở 10 khung/s. Mọi rep ảo đến từ một clip: `neg-mmfit-w16-rest1`.
+   - 48 clip lõi đến từ 12 người. Khoảng tin cậy 95% của 44/48 là 80–97%.
+   - Lấy mẫu thưa landmark là mô phỏng lạc quan: không có mờ chuyển động, nhiễu thiếu sáng.
+7. **Phạm vi R09 bản đầu quá tải** (6 luồng việc lớn).
+
+### Nguyên tắc mới: "vùng hỗ trợ đo được"
+
+Không thể đo hết mọi máy. Cách làm:
+1. Định nghĩa một **vùng hỗ trợ** bằng các thông số đo được: khung/s thật f_op, nhiễu landmark, bộ khớp nguồn có.
+2. Chứng minh độ chính xác trong cả vùng bằng mô phỏng có kiểm soát (G1–G5).
+3. App tự đo các thông số đó trên máy người dùng và chọn chế độ. Ra ngoài vùng thì chuyển **chế độ an toàn**, không đếm sai.
+4. Lần chạy máy thật cuối kiểm vùng đó bằng ma trận máy đa dạng: mỗi họ GPU, mỗi hệ điều hành.
+
+### Quyết định PM (thay mục 1, 2, 6)
+
+1. **Một họ model cho cả hai nền tảng: MediaPipe Pose Landmarker full** (cùng file `.task` với fixture).
+   - Android: GPU (có OpenCL), rồi CPU full, rồi CPU lite.
+   - iOS: MediaPipe iOS thay Apple Vision. Apple Vision chỉ còn là dự phòng cuối, chạy với bảng khớp riêng (ADR-0008).
+2. **Mọi mắt xích dự phòng phải tự đạt G2 và G5 với hồ sơ nhiễu riêng, và chỉ được dùng khi f_op của nó ≥ f_min.**
+   - Mắt xích trượt G3 thì tắt luật lỗi form có giọng, chỉ đếm rep. Ví dụ `mp-lite`: precision push-up 69%.
+   - Điểm cuối là **chế độ hẹn giờ**: HLV đếm theo nhịp và thời gian, không chấm rep, nói rõ cho người tập.
+   - **ML Kit ra khỏi chuỗi.** Dữ liệu đã đủ: rep ảo ở 10 khung/s, nhiễu cao gấp 1,5 lần, plank lệch 13,8 s. Gỡ khỏi bản phát hành ở R10.
+3. **Ngưỡng chuyển chế độ rút từ số đo, không đặt tay.**
+   - f_min = mức khung/s thấp nhất (trong 30/n) mà cổng G2 còn đạt sau khi sửa bộ đếm.
+   - Runtime: f_op < f_min kéo dài thì hạ cấu hình; vẫn không đủ thì chuyển chế độ hẹn giờ.
+   - Chỉ đổi bộ nhận dạng giữa hai hiệp, có độ trễ chống dao động.
+4. **Bộ đếm thích nghi nhiễu.**
+   - Đo sàn nhiễu trong **tư thế bắt đầu của bài**, sau khi cổng tư thế đạt ≥ 1 s (push-up, plank đã vào tư thế). Không đo lúc đếm ngược đứng thẳng.
+   - Thiếu mẫu thì dùng giá trị trong content.
+   - `minAmplitude` hiệu lực = max(sàn trong bài, k × nhiễu đo được), và không vượt 50% biên độ ROM mục tiêu. Vượt thì chuyển chế độ hẹn giờ.
+   - k chọn trên dữ liệu có chuyển động. k được commit kèm số leave-one-subject-out **trước** khi chạy G2/G5.
+5. **Khớp theo nguồn.**
+   - Core biết nguồn nào có khớp nào. Đo lường có điểm dự phòng (vd. `foot_index` thiếu thì dùng `ankle`) khi bài cho phép.
+   - Bài hoặc luật không đo được thì bị chặn hoặc tắt, có lý do. Không bao giờ chạy im lặng mà sai.
+6. **Cổng dev mới** (thay G1–G4 ở trên), chấm trên `mp-full`:
+   - **G1** (tốc độ gốc): lõi ≥ 44/48; từng bài 0 rep ảo, sai số ≤ 5%; plank ≤ 1,5 s. Kèm bảng leave-one-subject-out.
+   - **G2** — đường ống mô phỏng: camera {30; 15} khung/s, bộ nhận dạng bận L ms (L chốt trước trong ADR), khung mới nhất thắng, dao động timestamp ±20%, **10 seed cố định 1–10**.
+     - Đạt ở 15 và 10 khung/s phát hiện, mỗi mức tính riêng:
+       - lõi đúng tính theo **p10 qua 10 seed** ≥ 43/48;
+       - rep ảo và thời gian giữ tính theo **seed xấu nhất**: 0 rep ảo, giữ ≤ 1,5 s;
+       - sai số ≤ 5%.
+     - f_min = mức thấp nhất trong {15; 10; 7,5; 5} mà các tiêu chí G2 còn đạt.
+   - **G3**: precision lỗi push-up ≥ 80% ở tốc độ gốc và ở 10 khung/s.
+   - **G4**: 3 lần phát lại giống hệt nhau.
+   - **G5** — bền vững: nhiễu Gauss σ ∈ {0,002; 0,004} × {15; 10} khung/s × 10 seed.
+     - 0 rep ảo ở mọi ô; lõi p10 ≥ 42/48 ở mọi ô.
+     - Thêm các ô chỉ báo cáo, không được dùng để chỉnh tham số: nhiễu AR(1) và σ = 0,006.
+     - Hồ sơ Apple Vision (bỏ khớp Apple Vision không có) chạy cùng bảng. Plank phải đo được hoặc bị chặn có lý do.
+7. **Lần chạy máy thật cuối** (trước M6-6, ghi ở MT-11):
+   - Android: mỗi họ GPU ít nhất một máy (Mali, Adreno, PowerVR/IMG, Xclipse), có máy RAM ≤ 3 GB và máy Android 8–10.
+   - iOS: máy yếu nhất mà mức iOS tối thiểu cho cài (Podfile iOS 16 cho cài cả A11: iPhone 8/X), hoặc nâng mức tối thiểu bằng ADR; thêm A13 và một đời mới.
+   - Mọi máy từ tầng A38 trở lên phải chạy được **chế độ đếm**, không được "đạt" nhờ rơi về chế độ hẹn giờ.
+   - Gói Spark 5 lượt/ngày, nên chia 2 ngày.
+   - iOS thật cần IPA ký: có thể phải có Apple Developer Program (99 USD/năm). Anh Sơn quyết khi tới bước đó.
+
+### Chia round
+
+- **R09 — lõi và công cụ đo** (không phụ thuộc thiết bị):
+  - công cụ đo G1–G5;
+  - khớp theo nguồn, sửa plank trên hồ sơ Apple Vision;
+  - bộ đếm thích nghi nhiễu, chịu khung/s thấp;
+  - timestamp cảm biến trên cả hai nền tảng;
+  - ADR-0006 vòng 3 và bản khung ADR-0008;
+  - gỡ lịch Test Lab.
+
+  Vòng phản biện thứ hai đã chuyển dòng OpenCL và việc ghi delegate GPU sang R10, và bỏ việc đo ML Kit.
+- **R10 — đường ống thiết bị:**
+  - Android nhả khung sớm, worker bất đồng bộ;
+  - dòng OpenCL trong manifest, ghi delegate GPU thực tế, `Build.SOC_MODEL` (API ≥ 31, máy cũ hơn ghi `Build.HARDWARE`), gỡ ML Kit khỏi bản phát hành;
+  - MediaPipe iOS (spike SPM, runner arm64), phát lại iOS trong CI;
+  - bộ điều khiển runtime: thăm dò lần đầu, kiểm GPU bằng ảnh avatar, nhiệt;
+  - đóng gói lại APK, kiểm trang bộ nhớ 16 KB.
