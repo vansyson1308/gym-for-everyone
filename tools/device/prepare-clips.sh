@@ -62,8 +62,8 @@ grep -F -f <(sed 's/$/ /' <<< "$keep") "$CUTS" > "$CUTS.tmp" || true
 mv "$CUTS.tmp" "$CUTS"
 
 # Bootstrap (caches saved before cuts.txt existed): a clip with no record is
-# adopted when its length matches the planned cut within 0.15 s (a whole
-# file has no cut to compare and is cut again). A changed window changes the
+# adopted when it is a whole source file (nothing to cut differently) or its
+# length matches the planned cut within 0.15 s. A changed window changes the
 # length, so it is cut again.
 need_ffmpeg() {
   command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
@@ -75,13 +75,14 @@ for f in "$DIR"/*.mp4; do
 done
 [ "$unrecorded" = 1 ] && need_ffmpeg
 if command -v ffprobe > /dev/null; then
-  jq -r --arg s "$SPEC" 'unique_by(.file)[] | select(.cut != null)
-    | "\(.file) \(.sha256) \(.cut.startS) \(.cut.endS) \($s)"' "$PLAN" |
+  jq -r --arg s "$SPEC" 'unique_by(.file)[]
+    | "\(.file) \(.sha256) \(.cut.startS // "null") \(.cut.endS // "null") \($s)"' "$PLAN" |
     while read -r file sha start end spec; do
       [ -s "$DIR/$file" ] || continue
       grep -q "^$file " "$CUTS" && continue
       d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$DIR/$file" 2> /dev/null || echo 0)
-      if [ "$(echo "x = $d - ($end - $start); if (x < 0) x = -x; x <= 0.15" | bc -l)" = 1 ]; then
+      if [ "$start" = null ] ||
+        [ "$(echo "x = $d - ($end - $start); if (x < 0) x = -x; x <= 0.15" | bc -l)" = 1 ]; then
         echo "$file $sha $start $end $spec" >> "$CUTS"
         echo "adopt $file (${d} s)"
       fi

@@ -134,9 +134,11 @@ describe('prepare-clips.sh bootstrap from a cache without cuts.txt', () => {
           ]);
         mk('same.mp4', 2);
         mk('moved.mp4', 2);
+        mk('whole.mp4', 1);
         const url = 'http://127.0.0.1:9/never';
         const plan = [
           { file: 'same.mp4', url, sha256: 'aa', cut: { startS: 3, endS: 5 } },
+          { file: 'whole.mp4', url, sha256: 'aa', cut: null },
           {
             file: 'moved.mp4',
             url: `${url}2`,
@@ -169,6 +171,7 @@ describe('prepare-clips.sh bootstrap from a cache without cuts.txt', () => {
           out = String((e as { stdout?: string }).stdout ?? '');
         }
         expect(out).toContain('adopt same.mp4');
+        expect(out).toContain('adopt whole.mp4');
         expect(out).not.toContain('adopt moved.mp4');
         expect(out).not.toContain(`download ${url}\n`);
         expect(out).toContain(`download ${url}2`);

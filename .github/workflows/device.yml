@@ -231,8 +231,12 @@ jobs:
           restore-keys: |
             replay-clips-
 
+      # Mendeley answered 502 for 6+ minutes several times on 06/12 (R08):
+      # wait up to 15 minutes, still one request a minute.
       - name: Download sources and cut clips (cache miss only)
         if: steps.clips.outputs.cache-hit != 'true'
+        env:
+          CLIP_RETRIES: '15'
         run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work
 
       - name: Save clips
