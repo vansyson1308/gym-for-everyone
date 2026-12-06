@@ -61,6 +61,24 @@ done
 grep -F -f <(sed 's/$/ /' <<< "$keep") "$CUTS" > "$CUTS.tmp" || true
 mv "$CUTS.tmp" "$CUTS"
 
+# Bootstrap (caches saved before cuts.txt existed): a clip with no record is
+# adopted when its length matches the planned cut within 0.15 s (a whole
+# file has no cut to compare and is cut again). A changed window changes the
+# length, so it is cut again.
+if command -v ffprobe > /dev/null; then
+  jq -r --arg s "$SPEC" 'unique_by(.file)[] | select(.cut != null)
+    | "\(.file) \(.sha256) \(.cut.startS) \(.cut.endS) \($s)"' "$PLAN" |
+    while read -r file sha start end spec; do
+      [ -s "$DIR/$file" ] || continue
+      grep -q "^$file " "$CUTS" && continue
+      d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$DIR/$file" 2> /dev/null || echo 0)
+      if [ "$(echo "x = $d - ($end - $start); if (x < 0) x = -x; x <= 0.15" | bc -l)" = 1 ]; then
+        echo "$file $sha $start $end $spec" >> "$CUTS"
+        echo "adopt $file (${d} s)"
+      fi
+    done
+fi
+
 downloaded=0
 reused=0
 for url in $(jq -r '.[].url' "$PLAN" | sort -u); do

@@ -101,3 +101,82 @@ describe('prepare-clips.sh incremental cache (R08)', () => {
     }
   });
 });
+
+describe('prepare-clips.sh bootstrap from a cache without cuts.txt', () => {
+  const hasFfmpeg = (() => {
+    try {
+      execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  (hasFfmpeg ? it : it.skip)(
+    'adopts a clip of the planned length and cuts a changed one again',
+    () => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'gfe-clips-'));
+      try {
+        const clips = path.join(dir, 'clips');
+        execFileSync('mkdir', ['-p', clips]);
+        const mk = (f: string, s: number) =>
+          execFileSync('ffmpeg', [
+            '-v',
+            'error',
+            '-f',
+            'lavfi',
+            '-i',
+            `color=c=black:s=64x64:d=${s}`,
+            '-c:v',
+            'libx264',
+            '-pix_fmt',
+            'yuv420p',
+            path.join(clips, f),
+          ]);
+        mk('same.mp4', 2);
+        mk('moved.mp4', 2);
+        const url = 'http://127.0.0.1:9/never';
+        const plan = [
+          { file: 'same.mp4', url, sha256: 'aa', cut: { startS: 3, endS: 5 } },
+          {
+            file: 'moved.mp4',
+            url: `${url}2`,
+            sha256: 'bb',
+            cut: { startS: 1, endS: 4 },
+          },
+        ];
+        writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+        let out = '';
+        try {
+          out = execFileSync(
+            'bash',
+            [
+              SCRIPT,
+              path.join(dir, 'plan.json'),
+              clips,
+              path.join(dir, 'work'),
+            ],
+            {
+              encoding: 'utf8',
+              env: {
+                ...process.env,
+                ALLOW_MISSING_SOURCES: '1',
+                CLIP_RETRIES: '0',
+              },
+              stdio: 'pipe',
+            }
+          );
+        } catch (e) {
+          out = String((e as { stdout?: string }).stdout ?? '');
+        }
+        expect(out).toContain('adopt same.mp4');
+        expect(out).not.toContain('adopt moved.mp4');
+        expect(out).not.toContain(`download ${url}\n`);
+        expect(out).toContain(`download ${url}2`);
+        expect(existsSync(path.join(clips, 'same.mp4'))).toBe(true);
+        expect(existsSync(path.join(clips, 'moved.mp4'))).toBe(false);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  );
+});
