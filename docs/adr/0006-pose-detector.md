@@ -3,7 +3,7 @@
 - Trạng thái: **Vòng 1 (R07)**: tiêu chí commit trước khi đo; chọn **tạm** `mp-full`. QC-R07 mở lại ADR vì số máy
   thật: `mp-full` trượt MT-7 (6,9–8 khung/s, p95 187–263 ms). **Vòng 2 (R08)**: tiêu chí ở mục "Vòng 2" cuối file,
   viết và commit ở R08 bước d, **trước khi đo**; "Kết quả" và "Quyết định" của vòng 2 điền sau khi đo, phần tiêu chí
-  không sửa sau khi thấy số. Chờ QC duyệt.
+  không sửa sau khi thấy số. **Vòng 2 chốt `mlkit`** (mục "Quyết định vòng 2"), bỏ chữ "tạm". Chờ QC duyệt.
 - Liên quan: MILESTONES M1-6, M1-7, M1-9 (sửa ở QC-R06), mục "Đóng M1", MT-7; QC-R06 ("Phân tích của QC" 1–3,
   "Quyết định PM" 1–2); ADR-0003 (TS core trên JS thread), ADR-0005 (phòng thử, phát lại); CLAUDE.md luật 5 (riêng tư),
   luật 7 (một nguồn sự thật).
@@ -273,6 +273,59 @@ vòng 1 không đủ để chọn.
 4. Không còn quyết định "tạm" theo emulator: nếu hết hạn mức Test Lab trước bước chốt thì quyết định để ngỏ, chờ ngày
    sau, ghi rõ trong round log.
 5. Quyết định chốt bỏ chữ "tạm"; `DEFAULT_DETECTOR` đổi theo; một ADR nhỏ quyết định gỡ các ứng viên không dùng khỏi APK.
+
+### Kết quả vòng 2
+
+**Bước lọc trên máy thật** (Test Lab, run `47655269478`, commit `3fcaeaa`, chỉ OPPO A38 `OP5759L1`, 1 lượt; QC đã dùng
+4 lượt cùng ngày nên không chạy được máy thứ hai). Camera 60 s mỗi ứng viên (squat, máy đặt trên giá, có thể không thấy
+người); phát lại `pushup-mendeley-s002-bad-side` (476 khung).
+
+| Ứng viên | Camera: phát hiện/s | Camera: suy luận p50 / p95 ms | Camera: khung > 700 ms | Phát lại: khung/s | Phát lại: p95 ms | Phát lại: khung > 700 ms | Rơi về CPU | Bước lọc |
+|---|---|---|---|---|---|---|---|---|
+| `mlkit` | 10,9 | 57 / 157 | 2 | 30,3 | 32 | 0 | — | (luôn vào bước chốt) |
+| `mp-lite` | 5,9 | 136 / 223 | 0 | 6,6 | 211 | 1 | — | trượt rõ |
+| `mp-full` | 7,9 | 117 / 168 | 0 | 5,5 | 250 | 1 | — | trượt rõ |
+| `mp-lite-gpu` | 10,9 | 79 / 113 | 0 | 9,8 | 106 | 1 | không | trượt rõ |
+| `mp-full-gpu` | 10,9 | 80 / 110 | 0 | 9,0 | 110 | 1 | không | trượt rõ |
+| `mp-full-r07` (chẩn đoán) | 5,9 | 153 / 201 | 0 | 4,3 | 299 | 1 | — | — |
+| `mp-lite-r07` (chẩn đoán) | không đo | — | — | 5,2 | 252 | 1 | — | — |
+
+Tách thời gian từng bước (p50 ms, máy A38): bộ chuyển `bulk` mới tốn 9–11 ms/khung (camera) so với 37 ms (camera) và
+51–53 ms (phát lại) của bộ chuyển R07, tức tiết kiệm khoảng 30–40 ms/khung. Phần còn lại gần như toàn bộ là suy luận của
+model: CPU 103–121 ms (camera) và 124–156 ms (phát lại); GPU khoảng 60 ms. Các bước xoay, tạo bitmap, `MPImage` và hậu
+xử lý đều dưới 2 ms. Vì vậy `lite` chỉ nhanh hơn `full` khoảng 10–20 %: chi phí nằm ở suy luận (và bước chuyển ảnh ở
+R07), không ở kích thước model. GPU giảm suy luận khoảng một nửa nhưng vẫn không đạt ngưỡng 80 ms p95 và 15 khung/s.
+
+Kiểm tra tương đương GPU (cùng run): `mp-lite-gpu` lệch trung vị / p95 = 0,0056 / 0,0213, `mp-full-gpu` 0,0037 / 0,0172,
+0 khung lệch có/không người, không rơi về CPU, nghĩa là đạt trên A38. Không dùng tới vì cả hai đã trượt rõ C3.
+
+Ghi chú về camera: cả `mlkit` lẫn hai bản GPU đều dừng ở 10,9 khung/s, dù camera được yêu cầu dải [30, 30] fps (logcat:
+`fpsRange=[30, 30]`). Số khung vào bộ xử lý bằng số khung phát hiện (bỏ 0–3 khung), nên giới hạn nhiều khả năng nằm ở đường
+xử lý (khung camera được giữ tới khi phát hiện xong mới trả lại, `frame.dispose()` sau `detect`), chưa phải ở camera;
+chưa có phép đo tách riêng để khẳng định. Phát lại không có giới hạn này (ML Kit
+30,3 khung/s). Mỗi lần phát lại MediaPipe có đúng 1 khung > 700 ms: khung đầu, gồm cả thời gian tạo model (GPU 8,1–8,6 s,
+CPU 0,8–1,2 s).
+
+**C1, C2 (emulator, toàn bộ dev)**: xem bảng do `device-replay` sinh ra cho commit đo, ghi trong `docs/rounds/R08.md`.
+Không cần cho quyết định vì không ứng viên MediaPipe nào còn lại sau C3.
+
+**Bước chốt** (`final`, chỉ `mlkit`, 300 s camera + toàn bộ bộ clip máy thật trên cả hai máy): báo cáo C3/MT-7 của
+`mlkit`, không đổi quyết định. Số liệu và số lượt Test Lab đã dùng ghi trong round log.
+
+### Quyết định vòng 2
+
+**Chốt `mlkit` (ML Kit Pose Detection base, chế độ stream). Bỏ chữ "tạm".**
+
+1. Luật chọn vòng 2, mục 1: mọi ứng viên MediaPipe (`mp-lite`, `mp-full`, `mp-lite-gpu`, `mp-full-gpu`) trượt rõ C3 ở
+   bước lọc trên OPPO A38 (khung/s < 12 hoặc p95 > 96 ms, ở cả camera và phát lại), nên bị loại. Theo giao thức, trượt
+   rõ trên một máy là đủ để loại, không cần máy thứ hai.
+2. Luật chọn vòng 2, mục 3: không ứng viên MediaPipe nào qua C3, nên chốt `mlkit`. Quyết định này không phụ thuộc kết quả
+   C3 của chính `mlkit`, nên mục 4 (để ngỏ khi hết hạn mức) không áp dụng: phần đã có là số máy thật.
+3. `mlkit` cũng chưa đạt C3 trên A38 ở bước lọc (camera 10,9 khung/s, p95 157 ms, 2 khung đứng). MT-7 vì vậy chưa đạt:
+   số 300 s trên hai máy của bước chốt ghi trong round log R08. Hướng xử lý (round sau, cần đo): trả khung camera ngay
+   sau khi chép dữ liệu thay vì giữ tới hết suy luận, xem lại khoảng đứng lúc khởi động.
+4. `DEFAULT_DETECTOR = 'mlkit'` trong `example/src/detectors.ts`. Các ứng viên khác ra khỏi APK theo ADR-0007
+   (`docs/adr/0007-slim-apk.md`); mã nguồn giữ lại sau cờ `-PgfeDetectors=all` để có thể đo lại.
 
 ## Nguồn (tài liệu chính thức)
 
