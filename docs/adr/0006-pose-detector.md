@@ -1,7 +1,9 @@
 # ADR-0006: Chọn bộ nhận dạng tư thế của app — ML Kit hay MediaPipe Pose Landmarker
 
-- Trạng thái: **Tiêu chí** viết và commit ở R07 bước a, **trước khi đo**. "Kết quả đo" và "Quyết định" điền ở R07
-  bước d (chọn **tạm** `mp-full`, chờ xác nhận máy thật); phần tiêu chí không sửa sau khi thấy số. Chờ QC duyệt.
+- Trạng thái: **Vòng 1 (R07)**: tiêu chí commit trước khi đo; chọn **tạm** `mp-full`. QC-R07 mở lại ADR vì số máy
+  thật: `mp-full` trượt MT-7 (6,9–8 khung/s, p95 187–263 ms). **Vòng 2 (R08)**: tiêu chí ở mục "Vòng 2" cuối file,
+  viết và commit ở R08 bước d, **trước khi đo**; "Kết quả" và "Quyết định" của vòng 2 điền sau khi đo, phần tiêu chí
+  không sửa sau khi thấy số. Chờ QC duyệt.
 - Liên quan: MILESTONES M1-6, M1-7, M1-9 (sửa ở QC-R06), mục "Đóng M1", MT-7; QC-R06 ("Phân tích của QC" 1–3,
   "Quyết định PM" 1–2); ADR-0003 (TS core trên JS thread), ADR-0005 (phòng thử, phát lại); CLAUDE.md luật 5 (riêng tư),
   luật 7 (một nguồn sự thật).
@@ -190,6 +192,88 @@ Hệ quả:
 - Khi quyết định thành chính thức: cân nhắc bỏ ML Kit và model không dùng khỏi APK (tiết kiệm ~22 MB ML Kit + 5,8 MB
   lite), bằng ADR riêng.
 
+## Vòng 2 (R08) — tốc độ trên máy thật
+
+Viết và commit ở R08 bước d, **trước mọi lần đo của vòng 2**. Lý do mở lại: QC-R07 (run 47639604851) đo trên OPPO A79 5G
+và OPPO A38: `mp-full` camera 8,0 / 6,9 khung/s, suy luận p50/p95 116/187 và 142/210 ms; phát lại `mp-lite` chỉ nhanh hơn
+`mp-full` 10–15 %; `mlkit` 18–39 khung/s, p95 30–74 ms. Emulator nhanh hơn máy thật khoảng 7 lần nên C3 emulator của
+vòng 1 không đủ để chọn.
+
+### Ứng viên vòng 2
+
+| Mã | Model | Delegate | Bộ chuyển ảnh YUV → ARGB | Vai trò |
+|---|---|---|---|---|
+| `mlkit` | ML Kit base | (SDK tự chọn) | trong SDK | ứng viên, phương án rơi về |
+| `mp-lite` | lite | CPU | `bulk` (R08) | ứng viên: CPU đã tối ưu đường ống |
+| `mp-full` | full | CPU | `bulk` (R08) | ứng viên: CPU đã tối ưu đường ống |
+| `mp-lite-gpu` | lite | GPU (`BaseOptions.Delegate.GPU`) | `bulk` | ứng viên |
+| `mp-full-gpu` | full | GPU | `bulk` | ứng viên |
+| `mp-lite-r07`, `mp-full-r07` | lite, full | CPU | `perPixel` (vòng lặp của R07) | **chỉ chẩn đoán**: đo phần tiết kiệm của bộ chuyển mới, không phải ứng viên |
+
+- `bulk` và `perPixel` cho **cùng điểm ảnh** (cùng công thức BT.601, cùng phép xoay); `bulk` chép cả plane một lần thay
+  vì gọi `ByteBuffer.get` 3 lần mỗi điểm ảnh, xoay bằng một vòng lặp riêng và dùng lại bitmap. Vì vậy `mp-lite` và
+  `mp-full` vòng 2 phải cho landmark và số rep **giống hệt** vòng 1 trên emulator (kiểm ở `device-replay`).
+- GPU: tạo `PoseLandmarker` với `Delegate.GPU` trên chính luồng gửi khung (theo mẫu chính thức). Tạo hoặc chạy lỗi thì
+  tự rơi về CPU cùng model, ghi `GFE_DIAG` `gpu-fallback` và trường `fallback` trong `GFE_PERF`; app không crash.
+- Cùng hợp đồng `PoseFrame`; chọn bằng `example/src/detectors.ts` (màn Thử nghiệm, manifest phát lại, `loop.json`).
+
+### Giao thức đo vòng 2
+
+- **C1, C2 (emulator)**: như vòng 1 (toàn bộ dev, 3 lần chạy, lần trung vị, cùng `scoreClip`), cho `mlkit`, `mp-lite`,
+  `mp-full` ở commit đo. Không holdout.
+- **C1, C2 của ứng viên GPU**: emulator không chạy được GPU delegate (tài liệu chính thức: "emulator chỉ dùng được cho
+  task không dùng GPU delegate"), nên ứng viên GPU **mượn C1, C2 của bản CPU cùng model** (`mp-full-gpu` ← `mp-full`)
+  khi qua **kiểm tra tương đương GPU** trên **cả hai** máy thật, ở mọi clip của bộ máy thật mà nó phát lại ở bước
+  "chốt":
+  1. không rơi về CPU (`fallback` rỗng);
+  2. landmark so với fixture emulator của bản CPU (`fixtures/<bài>/<clip>.<mp-lite|mp-full>.landmarks.json.gz`), khớp
+     khung theo thời gian, 12 khớp vai–khuỷu–cổ tay–hông–gối–cổ chân thấy được (v ≥ 0,5) ở cả hai bên: lệch trung bình
+     mỗi khung có **trung vị ≤ 0,01 và p95 ≤ 0,03** (đơn vị toạ độ chuẩn hoá), số khung lệch có/không người **≤ 2 %**
+     (`landmarkDrift` trong `tools/device/testLabLib.ts`);
+  3. số rep mỗi clip **bằng** số rep của bản CPU trên emulator (lần trung vị, cùng commit).
+
+  Không qua thì C1 của ứng viên GPU là "chưa xác minh" và ứng viên **không được chọn** ở vòng 2.
+- **C3 (máy thật, Test Lab)**: hai máy mặc định `model=OP573DL1,version=34` (OPPO A79 5G) và `model=OP5759L1,version=34`
+  (OPPO A38). Mỗi lần chạy là **một** execution mỗi máy, gộp kịch bản 1 (camera) và 2 (phát lại).
+  - Camera: mỗi ứng viên một đoạn camera trong `loop.json`, màn camera demo, bài squat.
+  - Phát lại: bộ clip máy thật trong `tools/device/replay-clips.json` `testLab.clips` (Mendeley dev + DVIDS: squat,
+    push-up có 1 clip lỗi hông, plank; không MM-Fit), chế độ VIDEO, mọi khung.
+  - Hai bước, tiết kiệm hạn mức (5 lượt máy thật/ngày):
+    - **Lọc** (`screen`, 1 lần chạy = 2 lượt): mọi ứng viên 60 s camera + phát lại 1 clip push-up; cả 2 ứng viên chẩn
+      đoán `-r07`. Ứng viên **trượt rõ** trên ít nhất một máy (camera hoặc phát lại: < 12 khung/s, hoặc p95 > 96 ms,
+      tức lệch ngưỡng quá 20 %, hoặc có khung đứng > 700 ms, hoặc GPU rơi về CPU) bị loại ở C3, không vào bước chốt.
+    - **Chốt** (`final`, 1 lần chạy = 2 lượt): mọi ứng viên không trượt rõ, luôn gồm `mlkit`; **300 s camera** mỗi ứng
+      viên + phát lại toàn bộ bộ clip máy thật. Danh sách `final` cập nhật bằng một commit sau bước lọc, theo đúng luật
+      này. Nếu ước lượng thời gian (`estimateMinutes` với tốc độ đo ở bước lọc) vượt 45 phút thì tách thành hai lần
+      chạy.
+  - **Chỉ bước chốt cho được kết quả "đạt C3".**
+- `inferenceMs` của MediaPipe vẫn **gồm cả bước chuyển ảnh** (như vòng 1, vì ML Kit cũng chuyển ảnh trong `process()`);
+  thời gian từng bước (chuyển, xoay, bitmap, `MPImage`, suy luận, hậu xử lý) ghi riêng trong `GFE_PERF` để giải thích.
+- Ghi chú: camera Test Lab có thể không thấy người (máy đặt trên giá). Khi không có người, MediaPipe chỉ chạy model phát
+  hiện, không chạy model landmark, nên số camera có thể lạc quan; vì vậy **phát lại (có người) cũng phải đạt**.
+
+### Tiêu chí vòng 2
+
+- **C1, C2, C4 và luật chọn: giữ nguyên như vòng 1**, cộng thêm luật C1 của ứng viên GPU ở trên.
+- **C3 chỉ tính trên máy thật**, trên **mỗi** máy trong hai máy, ở bước chốt:
+  - Camera 300 s: khung phát hiện/giây (trung vị theo từng giây, bỏ giây đầu) **≥ 15**, suy luận p95 **≤ 80 ms**, **0**
+    khung đứng > 700 ms, không rơi về CPU.
+  - Phát lại: **mọi clip** của bộ máy thật đều có khung phát hiện/giây ≥ 15, suy luận p95 ≤ 80 ms, 0 khung > 700 ms,
+    không rơi về CPU.
+  - Đạt C3 = đạt cả camera và phát lại trên cả hai máy. Độ trễ JS p95, bộ nhớ (MT-7) được báo cáo, không thuộc C3 vòng 2.
+- **C3 emulator chỉ còn để báo cáo**: QC-R07 cho thấy emulator nhanh hơn máy thật khoảng 7 lần, nên qua ngưỡng trên
+  emulator không nói lên được gì về máy tầm thấp–trung.
+
+### Luật chọn vòng 2
+
+1. Loại ứng viên trượt C3 (máy thật) và ứng viên GPU có C1 "chưa xác minh".
+2. Trong các ứng viên còn lại, chọn theo C1 rồi luật hoà của vòng 1 (mục "Luật chọn" 2–3).
+3. **Không ứng viên MediaPipe nào qua C3 → chốt `mlkit`**, kể cả khi `mlkit` cũng trượt một phần C3 (khi đó ghi rõ
+   MT-7 trượt ở đâu).
+4. Không còn quyết định "tạm" theo emulator: nếu hết hạn mức Test Lab trước bước chốt thì quyết định để ngỏ, chờ ngày
+   sau, ghi rõ trong round log.
+5. Quyết định chốt bỏ chữ "tạm"; `DEFAULT_DETECTOR` đổi theo; một ADR nhỏ quyết định gỡ các ứng viên không dùng khỏi APK.
+
 ## Nguồn (tài liệu chính thức)
 
 - MediaPipe Pose Landmarker — tổng quan, Android, iOS:
@@ -199,3 +283,11 @@ Hệ quả:
 - ML Kit Pose Detection (Android): https://developers.google.com/ml-kit/vision/pose-detection/android
 - ML Kit release notes: https://developers.google.com/ml-kit/release-notes
 - Phiên bản `tasks-vision`: Google Maven, `com/google/mediapipe/tasks-vision/maven-metadata.xml` (dl.google.com).
+- MediaPipe — cấu hình, GPU delegate, luồng: https://ai.google.dev/edge/mediapipe/solutions/setup_android ,
+  https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/android (mục "Configuration options",
+  "Prepare data"); ví dụ chính thức `mediapipe-samples/examples/pose_landmarker/android` (`PoseLandmarkerHelper.kt`:
+  bắt `RuntimeException` khi tạo bằng GPU rồi báo lỗi).
+- `MediaImageBuilder` chỉ nhận ảnh RGBA_8888 (Javadoc `com.google.mediapipe.framework.image.MediaImageBuilder`).
+- Firebase Test Lab — hạn mức gói Spark (5 lượt máy thật/ngày): https://firebase.google.com/docs/test-lab/usage-quotas-pricing ;
+  game loop, `--scenario-numbers`: https://firebase.google.com/docs/test-lab/android/game-loop ;
+  `gcloud firebase test android run`: https://cloud.google.com/sdk/gcloud/reference/firebase/test/android/run
