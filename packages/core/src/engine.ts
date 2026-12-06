@@ -71,7 +71,7 @@ export type EngineEvent =
   | { type: 'VIEW_OK'; t: number }
   /**
    * R09 (QC-R08 "Bổ sung" mục 4): the counter signal's noise, measured in
-   * the start posture, puts k × σ above half the ROM span, so reps cannot be
+   * the start posture, puts k × its jitter above half the ROM span, so reps cannot be
    * told from noise on this phone. Counting goes on at that limit; the app
    * switches to timer mode (runtime controller, R10). Once per signal.
    */
@@ -79,7 +79,8 @@ export type EngineEvent =
       type: 'SIGNAL_TOO_NOISY';
       t: number;
       measure: string;
-      sigma: number;
+      /** Peak-to-peak jitter measured in the start posture (noise.ts). */
+      jitter: number;
       limit: number;
     }
   | { type: 'HOLD_START'; t: number }
@@ -969,7 +970,7 @@ export class ExerciseEngine {
         type: 'SIGNAL_TOO_NOISY',
         t: emitT,
         measure: sig.measure,
-        sigma: noise.sigma,
+        jitter: noise.jitter,
         limit: noise.limit,
       });
     }

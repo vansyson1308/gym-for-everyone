@@ -1,6 +1,7 @@
 /**
  * Choice of NOISE_K, the factor of the in-session noise floor (R09, QC-R08
- * "Bổ sung" mục 4): effective minAmplitude = max(content value, k × σ̂).
+ * "Bổ sung" mục 4): effective minAmplitude = max(content value, k × the
+ * peak-to-peak jitter measured in the start posture, noise.ts).
  *
  * k is chosen on data with real movement and real detector noise: the dev
  * clips at their own frame rate, in every detector export (mediapipe
@@ -35,9 +36,7 @@ import { subjectOf } from './simulate';
 const ROOT = path.resolve(__dirname, '../..');
 
 /** Candidates, fixed before the sweep (0: content value only). */
-export const K_GRID = [
-  0, 4, 6, 8, 10, 12, 16, 21, 24, 32, 40, 48, 64, 80, 96, 128,
-] as const;
+export const K_GRID = [0, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 16] as const;
 /** Detector exports of the sweep (undefined: the Python mediapipe fixture). */
 export const K_DETECTORS = [undefined, 'mp-full', 'mp-lite', 'mlkit'] as const;
 

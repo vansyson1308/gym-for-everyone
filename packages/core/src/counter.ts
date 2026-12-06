@@ -47,27 +47,31 @@ const BOTTOM_BAND = 0.08;
 export const REANCHOR_FRACTION = 0.5;
 /**
  * Effective minimum amplitude = max(content `minAmplitude`, NOISE_K × the
- * noise measured in the start posture), at most NOISE_ROM_LIMIT of the ROM
- * span (R09, QC-R08 "Bổ sung" mục 4; noise.ts). k = 40: the largest
+ * jitter range measured in the start posture), at most NOISE_ROM_LIMIT of
+ * the ROM span (R09, QC-R08 "Bổ sung" mục 4; noise.ts). k = 1: the largest
  * candidate that costs no correct rep clip and no phantom rep on the dev
  * clips at their own rate, over the mediapipe, mp-full, mp-lite and mlkit
- * exports; 48 and above lose clips to timer mode (SIGNAL_TOO_NOISY on reps
- * that are real). Leave-one-subject-out picks 40 for 11 of 12 subjects and
- * 48 for one (tools/fixtures/noiseK.ts, docs/adr/0006: "Chọn k").
+ * exports; 1.5 and above lose clips. Leave-one-subject-out picks 1 for 11 of
+ * 12 subjects and 1.5 for one (tools/fixtures/noiseK.ts, docs/adr/0006:
+ * "Chọn k"). The threshold is the content value or the jitter measured in
+ * session, whichever is larger.
  */
-export const NOISE_K = 40;
+export const NOISE_K = 1;
 /** The noise threshold may take at most this share of the ROM span. */
 export const NOISE_ROM_LIMIT = 0.5;
 
 /** The signal's noise as the counter uses it (null before any signal). */
 export type CounterNoise = {
-  /** Measured σ in the start posture, NaN while too few samples. */
-  sigma: number;
+  /**
+   * Typical peak-to-peak jitter measured in the start posture (noise.ts),
+   * NaN until measured.
+   */
+  jitter: number;
   /** The minimum amplitude in use. */
   minAmplitude: number;
   /** NOISE_ROM_LIMIT × ROM span (Infinity without a ROM). */
   limit: number;
-  /** k × σ is above the limit: reps cannot be told from noise. */
+  /** k × jitter is above the limit: reps cannot be told from noise. */
   tooNoisy: boolean;
 };
 
@@ -138,7 +142,10 @@ export class RepCounter {
   private floors = new Map<string, NoiseFloor>();
   /** The posture gate has been ok long enough to measure noise. */
   private settled = false;
-  /** A cycle left rest since the posture was taken: no more noise samples. */
+  /**
+   * The set began since the posture was taken (a rep counted, or the signal
+   * went half the ROM span from rest): no more noise samples.
+   */
   private moved = false;
 
   constructor(private readonly opts: CounterOptions) {}
@@ -162,18 +169,18 @@ export class RepCounter {
   get noise(): CounterNoise | null {
     const sig = this.signal;
     if (!sig) return null;
-    const sigma = this.floor()?.sigma ?? Number.NaN;
+    const jitter = this.floor()?.jitter ?? Number.NaN;
     const limit = sig.rom
       ? NOISE_ROM_LIMIT * Math.abs(sig.rom.target - sig.rom.start)
       : Infinity;
-    const kSigma = Number.isFinite(sigma)
-      ? (this.opts.noiseK ?? NOISE_K) * sigma
+    const kJitter = Number.isFinite(jitter)
+      ? (this.opts.noiseK ?? NOISE_K) * jitter
       : 0;
     return {
-      sigma,
-      minAmplitude: Math.min(Math.max(sig.minAmplitude, kSigma), limit),
+      jitter,
+      minAmplitude: Math.min(Math.max(sig.minAmplitude, kJitter), limit),
       limit,
-      tooNoisy: kSigma > limit,
+      tooNoisy: kJitter > limit,
     };
   }
 
@@ -283,9 +290,7 @@ export class RepCounter {
     const sig = this.signal;
     if (!sig || Number.isNaN(v)) return [];
     this.lastValue = v;
-    const floor = this.floor();
-    if (this.settled && !this.moved && this.st === 'rest') floor?.add(t, v);
-    else floor?.break();
+    this.sampleNoise(t, v);
     if (this.r === null) {
       this.r = v;
       this.leaveT = t;
@@ -293,8 +298,45 @@ export class RepCounter {
       this.samples = [{ t, v }];
       return [];
     }
-    if (this.st === 'rest') return this.updateRest(t, v, sides);
-    return this.updatePeak(t, v, sides);
+    const out =
+      this.st === 'rest'
+        ? this.updateRest(t, v, sides)
+        : this.updatePeak(t, v, sides);
+    if (out.length) this.markMoved();
+    return out;
+  }
+
+  /**
+   * Start posture samples for the noise floor (noise.ts). Jitter larger
+   * than the content value leaves rest at once, so before the floor is
+   * measured leaving rest does not end the measure; the set beginning does
+   * (a rep counted, or half the ROM span from the start posture's level).
+   * Once the floor is measured, leaving rest past the threshold it set ends
+   * it, so slow movement never dilutes the jitter. Without a ROM the first
+   * departure from rest ends it.
+   */
+  private sampleNoise(t: number, v: number): void {
+    const floor = this.floor();
+    if (!floor) return;
+    if (this.settled && !this.moved && this.r !== null) {
+      // Distance from the start posture's median level: the rest value of
+      // the counter follows the noise's extremes.
+      const rom = this.signal!.rom;
+      const level = Number.isNaN(floor.level) ? this.r : floor.level;
+      const far = rom
+        ? this.excursion(v, level) >=
+          NOISE_ROM_LIMIT * Math.abs(rom.target - rom.start)
+        : this.st !== 'rest';
+      // Once measured, leaving rest past the threshold it set is movement.
+      if (far || (floor.ready && this.st !== 'rest')) this.markMoved();
+    }
+    if (this.settled && !this.moved) floor.add(t, v);
+    else floor.break();
+  }
+
+  private markMoved(): void {
+    this.moved = true;
+    this.floor()?.break();
   }
 
   private restward(a: number, b: number): boolean {
@@ -320,8 +362,6 @@ export class RepCounter {
     this.trackStill(t, v, e);
     if (e < min) return [];
     this.st = 'peak';
-    this.moved = true;
-    this.floor()?.break();
     this.rStart = this.r!;
     this.q = v;
     this.stillSince = null;
