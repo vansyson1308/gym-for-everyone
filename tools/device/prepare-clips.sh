@@ -12,6 +12,10 @@
 # Videos are never committed nor uploaded as artifacts.
 #
 #   bash tools/device/prepare-clips.sh <plan.json> <clips-dir> <work-dir>
+#   ALLOW_MISSING_SOURCES=1 bash tools/device/prepare-clips.sh ...
+#     (Test Lab only) a source that still fails after the retries is
+#     listed in <clips-dir>/missing-sources.txt and skipped; the workflow
+#     then prunes the plan (replay.ts prune) and does not cache the set.
 #   bash tools/device/prepare-clips.sh --verify <plan.json> <clips-dir>
 set -euo pipefail
 
@@ -38,9 +42,19 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
   src="$WORK/source"
   if [ "$downloaded" -gt 0 ]; then sleep 30; fi
   echo "download $url"
-  curl -fsSL --retry 4 --retry-delay 30 --retry-all-errors \
+  # A host can be down for minutes (Zenodo 504, R07): 6 retries 60 s apart.
+  if ! curl -fsSL --retry 6 --retry-delay 60 --retry-all-errors \
     -A "gym-for-everyone-device-lab (open source test runner)" \
-    -o "$src" "$url"
+    -o "$src" "$url"; then
+    downloaded=$((downloaded + 1))
+    rm -f "$src"
+    if [ "${ALLOW_MISSING_SOURCES:-}" = "1" ]; then
+      echo "skip source (download failed): $url" | tee -a "$DIR/missing-sources.txt"
+      continue
+    fi
+    echo "download failed: $url"
+    exit 1
+  fi
   downloaded=$((downloaded + 1))
   echo "$sha  $src" | sha256sum -c --quiet
   # One line per clip file of this source: file start end ("null" = whole).
@@ -60,5 +74,6 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
     done
   rm -f "$src"
 done
+ls "$DIR"/*.mp4 > /dev/null 2>&1 || { echo "no clip was prepared"; exit 1; }
 (cd "$DIR" && sha256sum -- *.mp4 > clips.sha256)
 echo "clips ready: $(ls "$DIR"/*.mp4 | wc -l) from $downloaded sources"

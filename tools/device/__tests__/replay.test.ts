@@ -41,6 +41,7 @@ import {
   replayGates,
   replayMarkdown,
   testLabPlan,
+  prunePlan,
   type AppReplayReport,
   type ClipInfo,
 } from '../replayLib';
@@ -174,6 +175,26 @@ describe('replay clip plan', () => {
       ['a-side__squat--mp-full', 0],
     ]);
     expect(() => testLabPlan(plan, ['zzz'], ['squat'])).toThrow(/zzz/);
+  });
+
+  it('drops runs whose clip could not be prepared (source down, R07)', () => {
+    const plan = planClips(
+      YAML,
+      [info('a-side', { exercises: ['squat', 'lunge'] }), info('d-session')],
+      2,
+      ['mlkit', 'mp-full']
+    );
+    const files = [...new Set(plan.map((p) => p.file))];
+    const keep = files.filter((f) => f.startsWith('a-side'));
+    const { kept, dropped } = prunePlan(plan, new Set(keep));
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.every((p) => keep.includes(p.file))).toBe(true);
+    // Every detector's run of a kept clip stays, so the tables still compare.
+    expect(new Set(kept.map((p) => p.detector))).toEqual(
+      new Set(['mlkit', 'mp-full'])
+    );
+    expect(dropped).toEqual(['d-session']);
+    expect(prunePlan(plan, new Set(files)).dropped).toEqual([]);
   });
 
   it('keeps the shipped Test Lab subset to core exercises and short video', () => {

@@ -364,6 +364,23 @@ export function testLabPlan(
 }
 
 /** Frames a replay should decode: video length × frame rate. */
+/**
+ * Test Lab: keeps the planned runs whose clip file was prepared. A source
+ * host that is down (Zenodo answered 504 for 7 minutes, R07) then costs the
+ * clips of that source, not the whole real-phone run. Returns the kept plan
+ * and the clip ids left out, so the report can say what is missing.
+ */
+export function prunePlan(
+  plan: PlannedClip[],
+  present: ReadonlySet<string>
+): { kept: PlannedClip[]; dropped: string[] } {
+  const kept = plan.filter((p) => present.has(p.file));
+  const dropped = [
+    ...new Set(plan.filter((p) => !present.has(p.file)).map((p) => p.clipId)),
+  ].sort();
+  return { kept, dropped };
+}
+
 export function expectedFrames(r: AppReplayReport): number | null {
   const v = r.video;
   if (!v || !(v.durationMs > 0) || !(v.fps > 0)) return null;

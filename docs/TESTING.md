@@ -83,6 +83,10 @@ vấn đề trên máy anh Sơn, gửi tệp này kèm mô tả.
   `tools/device/replay-clips.json` (`testLab`): squat, push-up, plank và một clip nghỉ của MM-Fit w16 cùng plank DVIDS,
   khoảng 2,8 phút video cho mỗi bộ nhận dạng, chạy trên **cả ba** ứng viên ADR-0006, một lần mỗi máy (vừa một game loop
   40 phút). `replay.ts plan-test-lab` lập kế hoạch; bảng mỗi máy là `device-report.md` trong artifact `test-lab-<sha>`.
+- Clip được cache trên Actions; cache có thể bị GitHub xoá khi repo vượt giới hạn dung lượng cache, khi đó workflow tải
+  lại nguồn. Nguồn nào vẫn lỗi sau 6 lần thử cách nhau 60 s (vd. Zenodo trả 504) thì **bỏ qua**: clip của nguồn đó không
+  phát, danh sách nằm ở `missing-sources.txt` trong artifact và tóm tắt của run; kịch bản 1 và các clip còn lại vẫn chạy;
+  bộ clip thiếu không được cache. Lần chạy sau sẽ thử tải lại.
 
 Chạy tay (Actions → Test Lab → Run workflow) và hằng đêm lúc 02:23 giờ Việt Nam. Không chạy mỗi PR để giữ hạn mức
 miễn phí (gói Spark: 5 lượt máy thật và 10 lượt máy ảo mỗi ngày; xem

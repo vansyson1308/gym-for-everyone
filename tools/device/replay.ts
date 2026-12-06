@@ -13,6 +13,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  statSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -30,6 +31,7 @@ import {
   planClips,
   replayMarkdown,
   testLabPlan,
+  prunePlan,
   type AppReplayReport,
   type ClipInfo,
   type PlannedClip,
@@ -273,6 +275,20 @@ function main() {
       }))
       .sort((x, y) => order.indexOf(x.detector) - order.indexOf(y.detector));
     writeFileSync(b, JSON.stringify({ clips }));
+    return;
+  }
+  // Test Lab: drop runs whose clip could not be prepared (source down).
+  if (cmd === 'prune' && a && b) {
+    const plan = JSON.parse(readFileSync(a, 'utf8')) as PlannedClip[];
+    const present = new Set(
+      readdirSync(b).filter((f) => statSync(path.join(b, f)).size > 0)
+    );
+    const { kept, dropped } = prunePlan(plan, present);
+    if (kept.length === 0) throw new Error('no clip was prepared');
+    writeFileSync(a, JSON.stringify(kept, null, 2));
+    process.stdout.write(
+      `kept ${kept.length}/${plan.length} runs; missing clips: ${dropped.join(', ') || 'none'}\n`
+    );
     return;
   }
   if (cmd === 'keep-median' && a) {

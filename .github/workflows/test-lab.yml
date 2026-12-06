@@ -112,12 +112,28 @@ jobs:
           path: .cache/replay-clips
           key: test-lab-${{ steps.plan.outputs.key }}
 
+      # The cache of an earlier run can be evicted (repository cache limit),
+      # and a source host can be down (Zenodo 504 for 7+ minutes, R07). A
+      # source that still fails after the retries is skipped: its clips are
+      # left out of this run and listed in the artifact, the camera smoke and
+      # the other clips still run, and the incomplete set is not cached.
       - name: Download sources and cut clips (cache miss only, 30 s apart)
         if: steps.clips.outputs.cache-hit != 'true'
+        env:
+          ALLOW_MISSING_SOURCES: '1'
         run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work
 
+      - name: Leave out clips whose source could not be downloaded
+        if: steps.clips.outputs.cache-hit != 'true' && hashFiles('.cache/replay-clips/missing-sources.txt') != ''
+        run: |
+          mkdir -p .cache/test-lab
+          cp .cache/replay-clips/missing-sources.txt .cache/test-lab/
+          yarn tsx tools/device/replay.ts prune .cache/replay/plan.json .cache/replay-clips | tee -a .cache/test-lab/missing-sources.txt
+          yarn tsx tools/device/replay.ts manifest .cache/replay/plan.json .cache/replay/manifest.json
+          { echo '### Clip thiếu (nguồn không tải được)'; echo '```'; cat .cache/test-lab/missing-sources.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Save clips
-        if: steps.clips.outputs.cache-hit != 'true'
+        if: steps.clips.outputs.cache-hit != 'true' && hashFiles('.cache/replay-clips/missing-sources.txt') == ''
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
           path: .cache/replay-clips
