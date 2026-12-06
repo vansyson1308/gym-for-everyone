@@ -3,18 +3,25 @@
   "split": "dev",
   "shards": 16,
   "runs": 3,
-  "detectors": ["mlkit", "mp-lite", "mp-full"],
+  "detectors": [
+    "mlkit",
+    "mp-lite",
+    "mp-full"
+  ],
   "testLab": {
-    "//": "R07 (ADR-0006 C3, MT-7): the real-phone subset. Core exercises only (squat, push-up, plank), sources the runner downloads anyway (MM-Fit w16, DVIDS), about 2.8 min of video per detector so three detectors fit one game loop. Replayed once per phone.",
+    "//": "R07 (ADR-0006 C3, MT-7): the real-phone subset. Core exercises only (squat, push-up, plank), sources the runner downloads anyway (MM-Fit w16, DVIDS), about 2.8 min of video per detector so three detectors fit one game loop. Replayed once per phone. QC run branch: Mendeley clips instead of MM-Fit w16 while Zenodo returned 504.",
     "clips": [
-      "squat-mmfit-w16-s1",
-      "squat-mmfit-w16-s2",
-      "pushup-mmfit-w16-s1",
-      "pushup-mmfit-w16-s2",
-      "neg-mmfit-w16-rest1",
+      "squat-mendeley-s016-good-side",
+      "squat-mendeley-s004-good-side",
+      "pushup-mendeley-s002-good-side",
+      "pushup-mendeley-s002-bad-side",
       "plank-dvids-825280-a",
       "plank-dvids-825280-b"
     ],
-    "exercises": ["squat", "pushup", "plank"]
+    "exercises": [
+      "squat",
+      "pushup",
+      "plank"
+    ]
   }
 }
