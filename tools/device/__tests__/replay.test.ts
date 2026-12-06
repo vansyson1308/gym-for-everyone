@@ -35,6 +35,7 @@ import {
   pipelineProblems,
   expectedFrames,
   missingFrames,
+  CUT_END_MARGIN_S,
   planClips,
   predictionOf,
   replayGates,
@@ -201,7 +202,7 @@ describe('replay clip plan', () => {
       info('d-session', { window: { fromMs: 2000, toMs: 25000 } }),
     ]);
     // Fixture t = 0 is the trim start; the window is on top of it.
-    expect(p!.cut).toEqual({ startS: 102.5, endS: 125.5 });
+    expect(p!.cut).toEqual({ startS: 102.5, endS: 125.5 + CUT_END_MARGIN_S });
     expect(p!.offsetMs).toBe(2000);
     const [whole] = planClips(YAML, [info('d-session')]);
     expect(whole!.cut).toEqual({ startS: 100.5, endS: 130.5 });

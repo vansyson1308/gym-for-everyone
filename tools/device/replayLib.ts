@@ -96,6 +96,17 @@ export function readManifest(yaml: string): Map<string, ManifestEntry> {
 }
 
 /**
+ * Seconds kept after the label window's end in the cut (R09). ffmpeg's
+ * `-t end-start` ends before the frame at `end`, and the encode drops up to
+ * a few more frames, so the exports lost the last frames of the window: on
+ * squat-mendeley-s016-bad-side 200 ms, the end of the last rep's ascent,
+ * whose window ends on the first upright frame. Scoring applies the window
+ * again (frames after `toMs` are dropped), so the margin only makes sure
+ * every frame of the window is in the clip.
+ */
+export const CUT_END_MARGIN_S = 0.25;
+
+/**
  * Plans one run per (clip, exercise, detector), with the cut that makes the
  * app see exactly the scored frames: fixture time 0 is the manifest trim
  * start, and the label window is applied on top of it. With several
@@ -126,7 +137,7 @@ export function planClips(
     const cut = c.window
       ? {
           startS: round(t0 + c.window.fromMs / 1000),
-          endS: round(t0 + c.window.toMs / 1000),
+          endS: round(t0 + c.window.toMs / 1000 + CUT_END_MARGIN_S),
         }
       : m.trim
         ? { startS: m.trim[0], endS: m.trim[1] }
