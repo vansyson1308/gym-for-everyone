@@ -212,7 +212,8 @@
             "id": { "$ref": "#/definitions/id" },
             "kind": { "const": "joint" },
             "points": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/definitions/joint" } },
-            "side": { "$ref": "#/definitions/side" }
+            "side": { "$ref": "#/definitions/side" },
+            "fallback": { "$ref": "#/definitions/angleFallback" }
           }
         },
         {
@@ -224,7 +225,8 @@
             "kind": { "const": "tilt" },
             "points": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/definitions/joint" } },
             "reference": { "enum": ["vertical", "horizontal"] },
-            "side": { "$ref": "#/definitions/side" }
+            "side": { "$ref": "#/definitions/side" },
+            "fallback": { "$ref": "#/definitions/angleFallback" }
           }
         },
         {
@@ -236,7 +238,8 @@
             "kind": { "const": "tiltDiff" },
             "points": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "$ref": "#/definitions/joint" } },
             "reference": { "enum": ["vertical", "horizontal"] },
-            "side": { "$ref": "#/definitions/side" }
+            "side": { "$ref": "#/definitions/side" },
+            "fallback": { "$ref": "#/definitions/angleFallback" }
           }
         },
         {
@@ -247,7 +250,8 @@
             "id": { "$ref": "#/definitions/id" },
             "kind": { "const": "height" },
             "points": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/definitions/joint" } },
-            "side": { "$ref": "#/definitions/side" }
+            "side": { "$ref": "#/definitions/side" },
+            "fallback": { "$ref": "#/definitions/angleFallback" }
           }
         },
         {
@@ -258,10 +262,25 @@
             "id": { "$ref": "#/definitions/id" },
             "kind": { "const": "clearance" },
             "points": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "$ref": "#/definitions/joint" } },
-            "side": { "$ref": "#/definitions/side" }
+            "side": { "$ref": "#/definitions/side" },
+            "fallback": { "$ref": "#/definitions/angleFallback" }
           }
         }
       ]
+    },
+    "angleFallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["replace", "reason"],
+      "properties": {
+        "replace": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/definitions/joint" }
+        },
+        "offset": { "type": "number" },
+        "reason": { "type": "string", "minLength": 20 }
+      }
     },
     "phase": {
       "type": "object",

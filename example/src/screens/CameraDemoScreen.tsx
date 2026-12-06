@@ -21,6 +21,7 @@ import {
 import { nitroPoseExercises } from 'react-native-nitro-pose-exercises';
 import {
   poseFrameFromDetector,
+  sourceSupport,
   type EngineSnapshot,
   type ExerciseDef,
   type Landmark,
@@ -33,6 +34,7 @@ import {
 } from '../camera-demo/SkeletonCameraView';
 import { styles } from '../camera-demo/camera-styles';
 import { getFramingStatus } from '../camera-demo/framing';
+import { sourceNotice } from '../camera-demo/sourceNotice';
 import { LatencyTracker, type LatencySummary } from '../camera-demo/latency';
 import {
   DemoSession,
@@ -293,9 +295,22 @@ export function CameraDemoScreen({
     return () => clearInterval(id);
   }, [appPhase]);
 
+  // R09: what this exercise can measure on this phone's pose source.
+  const support = useMemo(() => sourceSupport(exercise, src), [exercise, src]);
+  const notice = useMemo(() => sourceNotice(support, t), [support, t]);
+
   const start = useCallback(() => {
+    if (support.status === 'blocked') return;
+    diag.log('source-support', {
+      exercise: exercise.id,
+      source: src,
+      status: support.status,
+      missing: support.missing.join(','),
+      rulesOff: support.disabledRules.map((r) => r.id).join(','),
+    });
     sessionRef.current = new DemoSession(exercise, CUES, locale, {
       targetHoldMs: (exercise.defaults.holdSec ?? 30) * 1000,
+      source: src,
     });
     trackerRef.current.reset();
     detectRef.current = null;
@@ -308,7 +323,7 @@ export function CameraDemoScreen({
     setFaults([]);
     setStats(null);
     setAppPhase('active');
-  }, [exercise, locale, detector]);
+  }, [exercise, locale, detector, src, support]);
 
   const stop = useCallback(() => {
     const session = sessionRef.current;
@@ -455,10 +470,14 @@ export function CameraDemoScreen({
                 ))}
               </View>
             </ScrollView>
+            {notice && <Text style={styles.subtitleText}>{notice.text}</Text>}
             <TouchableOpacity
-              style={[styles.button, !ready && styles.buttonDisabled]}
+              style={[
+                styles.button,
+                (!ready || notice?.blocked) && styles.buttonDisabled,
+              ]}
               onPress={start}
-              disabled={!ready}
+              disabled={!ready || notice?.blocked === true}
             >
               <Text style={styles.buttonText}>
                 {!ready

@@ -5,6 +5,7 @@ import {
   catalogUpstreamIds,
   checkRom,
   loadContent,
+  sourceReport,
   validateContent,
   type LoadedContent,
 } from '../validateContent';
@@ -142,5 +143,31 @@ describe('upstream converter', () => {
       minPct: 80,
     });
     expect(def.postureGate.minVisibility).toBe(0.3);
+  });
+});
+
+describe('per-source report (R09)', () => {
+  it('lists blocked exercises, fallbacks and disabled rules per source', () => {
+    const report = validateContent(content, {
+      expectedV1: catalogUpstreamIds(),
+    });
+    const lines = sourceReport(report.sources);
+    expect(lines.some((l) => /^apple-vision · calf-raise: CHẶN/.test(l))).toBe(
+      true
+    );
+    expect(
+      lines.some((l) =>
+        /^apple-vision · plank: dự phòng kneeClearance: foot_index→ankle \(\+0\.08\)/.test(
+          l
+        )
+      )
+    ).toBe(true);
+    expect(
+      lines.some((l) =>
+        /^apple-vision · squat: tắt luật: squat\.heelsLifting/.test(l)
+      )
+    ).toBe(true);
+    // MediaPipe and ML Kit report all 33 points: nothing to say.
+    expect(lines.filter((l) => !l.startsWith('apple-vision'))).toEqual([]);
   });
 });

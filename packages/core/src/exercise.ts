@@ -40,39 +40,59 @@ export type LocalizedText = { vi: string; en: string };
  *   points[1]/points[2] (the support: elbow or wrist) to points[3] (the foot),
  *   divided by the length of that line.
  */
-export type AngleDef =
-  | {
-      id: string;
-      kind?: 'joint';
-      points: [JointRef, JointRef, JointRef];
-      side?: SideChoice;
-    }
-  | {
-      id: string;
-      kind: 'tilt';
-      points: [JointRef, JointRef];
-      reference: 'vertical' | 'horizontal';
-      side?: SideChoice;
-    }
-  | {
-      id: string;
-      kind: 'tiltDiff';
-      points: [JointRef, JointRef, JointRef, JointRef];
-      reference: 'vertical' | 'horizontal';
-      side?: SideChoice;
-    }
-  | {
-      id: string;
-      kind: 'height';
-      points: [JointRef, JointRef];
-      side?: SideChoice;
-    }
-  | {
-      id: string;
-      kind: 'clearance';
-      points: [JointRef, JointRef, JointRef, JointRef];
-      side?: SideChoice;
-    };
+/**
+ * A replacement point for sources that lack a joint (R09, sources.ts): when
+ * the source does not report a replaced joint, the measure reads the other
+ * one and adds `offset` so that thresholds keep their meaning. `reason` states
+ * the geometry that makes the swap valid.
+ */
+export type AngleFallback = {
+  replace: Record<JointRef, JointRef>;
+  offset?: number;
+  reason: string;
+};
+
+type AngleExtras = {
+  fallback?: AngleFallback;
+  /** Set by sourceSupport when a fallback is in use; not authored. */
+  valueOffset?: number;
+};
+
+export type AngleDef = AngleExtras &
+  (
+    | {
+        id: string;
+        kind?: 'joint';
+        points: [JointRef, JointRef, JointRef];
+        side?: SideChoice;
+      }
+    | {
+        id: string;
+        kind: 'tilt';
+        points: [JointRef, JointRef];
+        reference: 'vertical' | 'horizontal';
+        side?: SideChoice;
+      }
+    | {
+        id: string;
+        kind: 'tiltDiff';
+        points: [JointRef, JointRef, JointRef, JointRef];
+        reference: 'vertical' | 'horizontal';
+        side?: SideChoice;
+      }
+    | {
+        id: string;
+        kind: 'height';
+        points: [JointRef, JointRef];
+        side?: SideChoice;
+      }
+    | {
+        id: string;
+        kind: 'clearance';
+        points: [JointRef, JointRef, JointRef, JointRef];
+        side?: SideChoice;
+      }
+  );
 
 export type AngleKind = NonNullable<AngleDef['kind']>;
 

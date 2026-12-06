@@ -217,6 +217,7 @@ export async function runReplayClip(
   const detector = opts.detector ?? 'mlkit';
   const session = new DemoSession(def, cues, opts.locale ?? 'vi', {
     targetHoldMs: (def.defaults.holdSec ?? 30) * 1000,
+    source: detector,
   });
   const sampler = new PerfSampler('replay', undefined, clip.detector);
   const steps: Record<string, number[]> = {};

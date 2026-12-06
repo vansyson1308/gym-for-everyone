@@ -18,6 +18,22 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
     if (angleIds.has(a.id)) err(`duplicate angle id "${a.id}"`);
     angleIds.add(a.id);
     a.points.forEach((p) => joint(p, `angle ${a.id}`));
+    if (a.fallback) {
+      const pts = a.points as readonly string[];
+      for (const [from, to] of Object.entries(a.fallback.replace)) {
+        if (!pts.includes(from)) {
+          err(
+            `angle ${a.id}: fallback replaces "${from}", not one of its points`
+          );
+        }
+        joint(to, `angle ${a.id} fallback`);
+        if (to === from)
+          err(`angle ${a.id}: fallback replaces "${from}" by itself`);
+      }
+    }
+    if ((a as { valueOffset?: number }).valueOffset !== undefined) {
+      err(`angle ${a.id}: valueOffset is set by sourceSupport, not authored`);
+    }
   }
   const angle = (id: string, where: string) => {
     if (!angleIds.has(id)) err(`unknown angle "${id}" in ${where}`);

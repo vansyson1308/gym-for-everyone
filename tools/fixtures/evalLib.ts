@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import * as path from 'node:path';
 import {
   ExerciseEngine,
+  sourceSupport,
   type EngineEvent,
   type ExerciseDef,
   type PoseFrame,
@@ -126,6 +127,8 @@ export type ClipResult = {
   /** Detected fault episodes inside / outside a labelled interval. */
   faultTruePos: number;
   faultFalsePos: number;
+  /** The exercise is blocked on the clip's pose source (R09). */
+  blocked?: boolean;
 };
 
 /** A detected rep counts as matching a labelled rep within this window. */
@@ -263,10 +266,26 @@ export type Prediction = {
   reps: number;
   validReps: number;
   heldMs: number;
+  /** The exercise cannot run on the clip's pose source (R09). */
+  blocked?: boolean;
 };
 
 export function predictWithEngine(clip: Clip, def: ExerciseDef): Prediction {
-  const engine = new ExerciseEngine(def);
+  // R09: the engine adapts the exercise to the clip's pose source (joint
+  // fallbacks, rules off) or refuses it (blocked: nothing counted).
+  const source = clip.frames[0]?.src ?? 'mediapipe';
+  const support = sourceSupport(def, source);
+  if (!support.def) {
+    return {
+      repEnds: [],
+      faults: [],
+      reps: 0,
+      validReps: 0,
+      heldMs: 0,
+      blocked: true,
+    };
+  }
+  const engine = new ExerciseEngine(def, { source });
   const events: EngineEvent[] = [];
   for (const f of clip.frames) events.push(...engine.process(f));
   const summary = engine.summary();
@@ -332,6 +351,7 @@ export function scoreClip(
     labelHoldMs: def.mode === 'hold' ? (ev.holdMs ?? 0) : null,
     predHoldMs: def.mode === 'hold' ? p.heldMs : null,
     ...f,
+    ...(p.blocked ? { blocked: true } : {}),
   };
 }
 

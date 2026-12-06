@@ -48,6 +48,12 @@ export const en: Messages = {
   'camera.grantPermission': 'Grant camera permission',
   'camera.noDevice': 'No camera device found.',
   'camera.switch': 'Switch camera',
+  'camera.blockedOnSource':
+    "This phone's pose detector cannot see the {{joints}}, so it cannot count this exercise yet. Pick another one.",
+  'camera.rulesOffOnSource':
+    'This phone cannot see the {{joints}}: {{count}} form cue(s) that need them are off; counting works as usual.',
+  'joint.footIndex': 'toes',
+  'joint.heel': 'heels',
   'camera.chooseExercise': 'Pick an exercise to test',
   'camera.loadingEngine': 'Loading pose engine...',
   'camera.positionPhone':

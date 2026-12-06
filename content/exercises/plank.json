@@ -52,7 +52,14 @@
         "elbow",
         "wrist",
         "foot_index"
-      ]
+      ],
+      "fallback": {
+        "replace": {
+          "foot_index": "ankle"
+        },
+        "offset": 0.08,
+        "reason": "On the toes the ankle sits above the floor line by the foot's height, so the elbow-to-ankle line passes above the elbow-to-toe line by a near-constant share of body length at the knee: measured toe minus ankle clearance p50 0.075-0.088 on all 15 prone dev clips (R09). Adding 0.08 keeps the knee-down threshold; a knee on the floor still reads about -0.08 + 0.08 = 0, below 0.055."
+      }
     }
   ],
   "phases": [

@@ -10,6 +10,7 @@ export type DiagKind =
   | 'camera-config'
   | 'analysis-format'
   | 'detector-init'
+  | 'source-support'
   | 'detector-error'
   | 'gpu-fallback'
   | 'js-stall'

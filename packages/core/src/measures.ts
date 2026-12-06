@@ -111,6 +111,14 @@ export class AngleMeter {
     lm: readonly Landmark[],
     aspect: number
   ): number {
+    return this.measureRaw(def, lm, aspect) + (def.valueOffset ?? 0);
+  }
+
+  private measureRaw(
+    def: AngleDef,
+    lm: readonly Landmark[],
+    aspect: number
+  ): number {
     if (!usesSides(def.points)) {
       return measureAngleOnSide(def, lm, 'left', aspect, this.minVis);
     }

@@ -57,3 +57,12 @@ export {
   type AppleVisionJoint,
 } from './appleVision';
 export { ViewMonitor, type ViewChange, type ViewMonitorOptions } from './view';
+export {
+  ExerciseBlockedError,
+  POSE_SOURCES,
+  refAvailable,
+  SOURCE_JOINTS,
+  sourceSupport,
+  type SourceSupport,
+  type Substitution,
+} from './sources';

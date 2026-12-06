@@ -10,7 +10,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import Ajv from 'ajv';
-import { checkExerciseDef, type ExerciseDef } from '@gfe/core';
+import {
+  checkExerciseDef,
+  POSE_SOURCES,
+  sourceSupport,
+  type ExerciseDef,
+  type SourceSupport,
+} from '@gfe/core';
 
 export const CONTENT_DIR = path.resolve(__dirname, '../../content');
 export const EXERCISES_DIR = path.join(CONTENT_DIR, 'exercises');
@@ -87,6 +93,8 @@ const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
 export type ValidationReport = {
   errors: string[];
+  /** Every exercise on every pose source (R09). */
+  sources: SourceSupport[];
   counts: { total: number; v1: number; hidden: number; rules: number };
 };
 
@@ -156,6 +164,9 @@ export function validateContent(
 
   return {
     errors,
+    sources: defs.flatMap((d) =>
+      POSE_SOURCES.map((src) => sourceSupport(d, src))
+    ),
     counts: {
       total: defs.length,
       v1: v1.length,
@@ -169,6 +180,44 @@ export function validateContent(
  * Exercise ids marked "Có sẵn" in docs/EXERCISE_CATALOG.md: the upstream
  * exercises that belong to the v1 catalog. "Mới" exercises arrive in M2.
  */
+/**
+ * Lines (Vietnamese) for every exercise that does not run as written on a
+ * pose source: blocked, or measured with fallbacks / rules off (R09).
+ */
+export function sourceReport(
+  sources: readonly SourceSupport[],
+  v1Only?: ReadonlySet<string>
+): string[] {
+  const out: string[] = [];
+  for (const s of sources) {
+    if (s.status === 'ok') continue;
+    if (v1Only && !v1Only.has(s.exercise)) continue;
+    const parts: string[] = [];
+    if (s.status === 'blocked') {
+      parts.push(
+        `CHẶN: thiếu ${s.missing.join(', ')} (${s.blockedBy.join('; ')})`
+      );
+    }
+    for (const sub of s.substitutions) {
+      parts.push(
+        `dự phòng ${sub.angle}: ${Object.entries(sub.replace)
+          .map(([a, b]) => `${a}→${b}`)
+          .join(', ')} (+${sub.offset})`
+      );
+    }
+    if (s.disabledRules.length) {
+      parts.push(
+        `tắt luật: ${s.disabledRules.map((r) => `${r.id} (thiếu ${r.missing.join(', ')})`).join(', ')}`
+      );
+    }
+    if (s.droppedSignals.length) {
+      parts.push(`bỏ tín hiệu đếm: ${s.droppedSignals.join(', ')}`);
+    }
+    out.push(`${s.source} · ${s.exercise}: ${parts.join(' · ')}`);
+  }
+  return out;
+}
+
 export function catalogUpstreamIds(
   catalogPath = path.resolve(CONTENT_DIR, '../docs/EXERCISE_CATALOG.md')
 ): string[] {

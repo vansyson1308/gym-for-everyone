@@ -49,6 +49,12 @@ export const vi = {
   'camera.grantPermission': 'Cấp quyền camera',
   'camera.noDevice': 'Không tìm thấy camera trên thiết bị.',
   'camera.switch': 'Đổi camera',
+  'camera.blockedOnSource':
+    'Bộ nhận diện trên máy này không thấy {{joints}}, nên chưa đếm được bài này. Hãy chọn bài khác.',
+  'camera.rulesOffOnSource':
+    'Máy này không thấy {{joints}}: tắt {{count}} lời nhắc form cần các điểm đó, vẫn đếm bình thường.',
+  'joint.footIndex': 'mũi chân',
+  'joint.heel': 'gót chân',
   'camera.chooseExercise': 'Chọn bài để thử',
   'camera.loadingEngine': 'Đang tải bộ nhận diện tư thế...',
   'camera.positionPhone': 'Đặt điện thoại cố định, lùi lại để thấy toàn thân.',

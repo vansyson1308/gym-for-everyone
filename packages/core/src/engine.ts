@@ -33,7 +33,12 @@ import {
   type SetSummary,
 } from './metrics';
 import { classifyPhase, PhaseDebouncer } from './phases';
-import type { Landmark, PoseFrame } from './pose';
+import type { Landmark, PoseFrame, PoseSource } from './pose';
+import {
+  ExerciseBlockedError,
+  sourceSupport,
+  type SourceSupport,
+} from './sources';
 import { PostureGate, TravelMonitor, type GateState } from './posture';
 import { LandmarkSmoother, type OneEuroParams } from './smoothing';
 import { ViewMonitor } from './view';
@@ -78,6 +83,14 @@ export type EngineOptions = {
   poseLostAfterMs?: number;
   /** Posture failing this long abandons a rep in progress (default 3000). */
   abandonRepAfterMs?: number;
+  /**
+   * Pose source the frames will come from (R09, sources.ts). The exercise is
+   * adapted to its joints (fallbacks, rules off); the constructor throws
+   * ExerciseBlockedError when it cannot run there. Default `mediapipe` (all
+   * 33 joints); a frame from a source that would change the exercise then
+   * throws, so a caller can never run it silently wrong.
+   */
+  source?: PoseSource;
 };
 
 export type EngineSnapshot = {
@@ -469,6 +482,10 @@ class HoldTracker {
 
 export class ExerciseEngine {
   readonly def: ExerciseDef;
+  /** What the exercise can measure on the engine's source. */
+  readonly support: SourceSupport;
+  private readonly source: PoseSource;
+  private sourceChecked = new Set<PoseSource>();
   private readonly smoother: LandmarkSmoother | null;
   private readonly meter: AngleMeter;
   private readonly gate: PostureGate;
@@ -499,8 +516,13 @@ export class ExerciseEngine {
   private angles: AngleValues = {};
   private lastT = 0;
 
-  constructor(def: ExerciseDef, options: EngineOptions = {}) {
+  constructor(authored: ExerciseDef, options: EngineOptions = {}) {
+    this.source = options.source ?? 'mediapipe';
+    this.support = sourceSupport(authored, this.source);
+    if (!this.support.def) throw new ExerciseBlockedError(this.support);
+    const def = this.support.def;
     this.def = def;
+    this.sourceChecked.add(this.source);
     const minVis = def.postureGate.minVisibility;
     this.smoother =
       options.smoothing === false
@@ -553,7 +575,20 @@ export class ExerciseEngine {
    * Feeds one frame. Pass `null` (with its timestamp) when the detector found
    * no person. Returns the events produced by this frame, in order.
    */
+  /** A frame from another source is fine only if nothing would change. */
+  private checkSource(src: PoseSource): void {
+    const other = sourceSupport(this.def, src);
+    if (other.status !== 'ok') {
+      throw new Error(
+        `ExerciseEngine(${this.def.id}) was built for ${this.source} but got a ${src} frame, which would change the exercise (${other.status}); pass options.source`
+      );
+    }
+    this.sourceChecked.add(src);
+  }
+
   process(frame: PoseFrame | null, tIfMissing?: number): EngineEvent[] {
+    if (frame && !this.sourceChecked.has(frame.src))
+      this.checkSource(frame.src);
     const t = frame ? frame.t : (tIfMissing ?? this.lastT);
     this.lastT = t;
     const events: EngineEvent[] = [];
