@@ -147,6 +147,7 @@ jobs:
           ls -la "$(dirname "$APK_PATH")"
           test -f "$APK_PATH"
           sha256sum "$APK_PATH"
+          bash tools/device/check-no-telemetry.sh "$APK_PATH"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

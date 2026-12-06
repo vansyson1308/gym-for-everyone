@@ -64,6 +64,9 @@ jobs:
           ./gradlew assembleRelease --no-daemon --console=plain \
             -PreactNativeArchitectures=x86_64 -PgfeTestBuild=true
 
+      - name: Check no telemetry backend (CLAUDE.md rule 5)
+        run: bash tools/device/check-no-telemetry.sh "$X86_APK"
+
       - name: Upload x86_64 APK
         uses: actions/upload-artifact@v4
         with:
