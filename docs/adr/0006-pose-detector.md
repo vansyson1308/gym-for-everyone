@@ -1,7 +1,7 @@
 # ADR-0006: Chọn bộ nhận dạng tư thế của app — ML Kit hay MediaPipe Pose Landmarker
 
-- Trạng thái: **Tiêu chí** viết và commit ở R07 bước a, **trước khi đo**. Phần "Kết quả đo" và "Quyết định" điền ở
-  R07 bước d; không sửa phần tiêu chí sau khi thấy số. Chờ QC duyệt.
+- Trạng thái: **Tiêu chí** viết và commit ở R07 bước a, **trước khi đo**. "Kết quả đo" và "Quyết định" điền ở R07
+  bước d (chọn **tạm** `mp-full`, chờ xác nhận máy thật); phần tiêu chí không sửa sau khi thấy số. Chờ QC duyệt.
 - Liên quan: MILESTONES M1-6, M1-7, M1-9 (sửa ở QC-R06), mục "Đóng M1", MT-7; QC-R06 ("Phân tích của QC" 1–3,
   "Quyết định PM" 1–2); ADR-0003 (TS core trên JS thread), ADR-0005 (phòng thử, phát lại); CLAUDE.md luật 5 (riêng tư),
   luật 7 (một nguồn sự thật).
@@ -105,11 +105,90 @@ Dung lượng app tăng thêm (thư viện + model, arm64), license, tình trạ
 
 ## Kết quả đo
 
-_(Điền ở R07 bước d.)_
+Đo theo giao thức trên ở commit `1827c6b` (run Device 47616858791, artifact `device-replay-9b85908…`: sha merge ref
+của PR), trước mọi tinh chỉnh của bước e. 354 lượt (118 lượt × 3 ứng viên) × 3 lần chạy, lần nào cũng có báo cáo và
+thấy người; không crash, không ANR. Bảng do `tools/device/replay.ts` in tự động (`adrScores`, `chooseDetector`).
+
+### C1, C2, C3 (emulator)
+
+| Ứng viên | C1a (lõi ≥90% · squat · push-up · plank · giữ) | C1b clip lõi đúng | C1c precision lỗi push-up | C1d sai số lõi | C1e mọi bài: clip đúng · sai số · rep ảo | C2a (C1b từng lần) | C2b | C3 suy luận p50 / p95 | C3 khung/s | C3 emulator |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `mlkit` | 3/5 (✗ ✓ ✓ ✓ ✗) | 38/48 | 19/38 = 50% | 15/583 | 52/71 · 28/807 · 0 | 4 (41, 38, 37) | 17 | 11 / 14 ms (×1,00) | 74,2 (×1,00) | qua |
+| `mp-lite` | 4/5 (✗ ✓ ✓ ✓ ✓) | 42/48 | 11/16 = 69% | 8/583 | 62/71 · 11/807 · 0 | 0 (42, 42, 42) | 0 | 20 / 23 ms (×1,68) | 43,1 (×0,58) | qua |
+| `mp-full` | 4/5 (✗ ✓ ✓ ✓ ✓) | 43/48 | 17/18 = 94% | 6/583 | 64/71 · 8/807 · 0 | 0 (43, 43, 43) | 0 | 28 / 32 ms (×2,27) | 31,9 (×0,43) | qua |
+
+- C1a ✗ đầu tiên: nhóm lõi gộp chưa tới 90% ở **cả ba** ứng viên (mp-full 43/48 = 89,6%, thiếu 1 clip). ✗ cuối của
+  `mlkit`: sai số giữ plank lớn nhất 13,8 s (> 1,5 s).
+- C2: hai ứng viên MediaPipe cho **cùng một kết quả** ở cả 3 lần chạy (chế độ VIDEO tất định); ML Kit lệch giữa các lần
+  ở 17 lượt.
+- C3 emulator: cả ba qua điều kiện cần (p95 ≤ 80 ms, ≥ 15 khung/s). Số đo là CPU x86 của runner, chạy song song 16
+  emulator; chỉ dùng để so tương đối.
+- C3 máy thật: **BLOCKED** — Test Lab chưa có secrets (`test-lab.yml`: `secrets-check` xanh, `test-lab` bị bỏ qua).
+
+### M1-6 / M1-7 dev theo từng ứng viên (app, trung vị 3 lần; ngoặc là min–max)
+
+| Ứng viên | Clip đếm đúng | Tổng sai số | Rep ảo / clip âm | Giữ lệch lớn nhất | M1-6 | Precision lỗi | Recall nhãn rõ | Nhãn nhẹ | M1-7 |
+|---|---|---|---|---|---|---|---|---|---|
+| Eval fixture (MediaPipe full, Python) | 65/71 = 92% | 7/807 = 0,9% | 0/28 | 0,3 s | đạt | 16/18 = 89% | 1/1 | 1/5 | đạt |
+| `mlkit` | 52/71 = 73% (75–76%) | 28/807 = 3,5% | 0/28 | 13,8 s | chưa | 19/38 = 50% | 1/1 | 2/5 | chưa |
+| `mp-lite` | 62/71 = 87% (87–87%) | 11/807 = 1,4% | 0/28 | 0,3 s | chưa | 11/16 = 69% | 1/1 | 1/5 | chưa |
+| `mp-full` | 64/71 = 90% (90–90%) | 8/807 = 1,0% | 0/28 | 0,3 s | đạt | 17/18 = 94% | 1/1 | 1/5 | đạt |
+
+### Nhiễu theo bộ nhận dạng (`yarn noise:fixtures --detector <id>`, p99 đỉnh–đỉnh trong 1 s lúc nghỉ)
+
+| Bài · tín hiệu | MediaPipe (Python) | `mp-full` (app) | `mp-lite` (app) | `mlkit` (app) |
+|---|---|---|---|---|
+| squat side · knee (°) | 6,5 | 7,0 | 4,3 | 24,6 |
+| squat front · hipHeight (rest) | 0,035 | 0,036 | 0,033 | 0,056 |
+| push-up side · shoulderLift (rest) | 0,034 | 0,036 | 0,050 | 0,036 |
+| lunge side · knee (°) | 9,9 | 14,8 | 19,7 | 17,3 |
+| sit-up side · headHip (°) | 5,8 | 5,9 | 10,8 | 10,5 |
+| sit-up side · hip (°) | 4,7 | 5,6 | 10,6 | 9,4 |
+| lateral-raise front · armRaise (°) | 7,7 | 7,7 | 8,2 | 7,5 |
+
+`mp-full` trên máy cho nhiễu gần như bằng fixture Python (cùng file model); chênh lớn nhất là lunge (14,8° so với 9,9°).
+
+### C4 — chi phí và rủi ro
+
+| | `mlkit` | `mp-lite` | `mp-full` |
+|---|---|---|---|
+| Dung lượng (APK arm64, số đo trên APK CI) | `libxeno_native.so` 10,3 MB + `assets/mlkit_pose` 12,3 MB (gồm cả bản accurate) | `libmediapipe_tasks_vision_jni.so` 10,3 MB + dex ~2,5 MB + model 5,8 MB | như lite, model 9,4 MB |
+| APK arm64 cả gói | trước R07 (`f0c69d5`): 69,4 MB | sau R07 (`1827c6b`, đủ ba ứng viên): 94,0 MB (+24,5 MB) | |
+| License | điều khoản ML Kit / Google APIs (miễn phí, không mã nguồn) | Apache-2.0 (thư viện và model; NOTICE, ASSET_LICENSES) | Apache-2.0 |
+| Bảo trì | Pose Detection **beta**, bản cuối `18.0.0-beta5` (07/08/2024) | `tasks-vision` đang phát hành (bản mới nhất 1.3.0, 03/12/2026; app dùng 0.10.32) | như lite |
+| iOS | có SDK (beta); app iOS hiện dùng Apple Vision | có SDK iOS chính thức | có SDK iOS chính thức |
+| Cùng họ model với fixture | không | cùng họ, khác model | **cùng file model** (cùng sha256) |
+| Riêng tư (luật 5) | ghi log qua `datatransport` | ghi log qua `datatransport` | như lite |
+
+Riêng tư: cả hai thư viện kéo `com.google.android.datatransport`; manifest của app gỡ backend gửi đi (`cct`) và CI kiểm
+APK bằng `tools/device/check-no-telemetry.sh` (`aapt2 dump xmltree`). Frame không rời máy ở cả ba ứng viên.
 
 ## Quyết định
 
-_(Điền ở R07 bước d.)_
+**Chọn `mp-full` (MediaPipe Pose Landmarker, model full) làm bộ nhận dạng của app trên Android — TẠM, chờ xác nhận máy
+thật** (luật chọn mục 4: Test Lab còn BLOCKED).
+
+Áp luật đã commit:
+
+1. Loại theo C3: không ứng viên nào trượt C3 trên emulator.
+2. Đứng đầu C1: `mp-full` (C1a 4 = `mp-lite` 4 > `mlkit` 3; C1b 43 > 42).
+3. Hoà? `mp-full` với `mp-lite`: cùng C1a, |chênh C1b| = 1 ≤ max(1, 0), nhưng |chênh C1c| = 94% − 69% = 25 điểm > 10
+   → **không hoà**. Không cần dùng C4.
+4. Test Lab BLOCKED → quyết định tạm. Khi có số máy thật: nếu `mp-full` trượt MT-7 trên máy thử, theo cùng luật thì
+   chọn ứng viên kế tiếp qua C3 (`mp-lite`, C1a 4 > `mlkit` 3).
+
+Hệ quả:
+
+- Bản app mặc định dùng `mp-full` (`example/src/detectors.ts` `DEFAULT_DETECTOR`), cả camera (LIVE_STREAM) và phát
+  lại (VIDEO). ML Kit và `mp-lite` giữ nguyên code, chọn được trong màn Thử nghiệm và bằng `-PgfePoseModels`; chưa xoá.
+- Bước e (tinh chỉnh) của R07 chỉ dùng landmark `mp-full` trên máy (`fixtures/**/<id>.mp-full.landmarks.json.gz`).
+  Số cuối round lấy từ commit cuối cho cả ba ứng viên để so sánh, nhưng quyết định chỉ dựa trên lần đo trên.
+- iOS: MediaPipe Pose Landmarker có SDK iOS; app iOS hiện dùng Apple Vision. Chuyển iOS sang MediaPipe là việc riêng,
+  có ADR/đo riêng; chưa làm ở R07.
+- Rủi ro còn lại: `mp-full` chậm hơn ML Kit ×2,3 trên emulator. Đây là rủi ro lớn nhất cho máy tầm trung–thấp (QC-R06
+  mục 3); cần Test Lab (MT-5, MT-7) trước khi bỏ chữ "tạm".
+- Khi quyết định thành chính thức: cân nhắc bỏ ML Kit và model không dùng khỏi APK (tiết kiệm ~22 MB ML Kit + 5,8 MB
+  lite), bằng ADR riêng.
 
 ## Nguồn (tài liệu chính thức)
 
