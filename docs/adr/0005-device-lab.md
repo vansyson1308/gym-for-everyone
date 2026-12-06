@@ -98,10 +98,13 @@ lệch đến từ môi trường chạy, không từ mô hình: màn hình 1080
 | Phần | AVD | Camera | Quay màn hình | Thời gian | Dùng cho |
 |---|---|---|---|---|---|
 | `screens` | skin 1080×2400, 420 dpi | `-camera-back emulated -camera-front emulated` | có | 2 phút | ảnh chụp từng màn hình chính, video, luồng Maestro, chia sẻ nhật ký (MT-6). **Không** dùng số hiệu năng. |
-| `measure` | AVD mặc định (cùng cache với `device-replay`) | `-camera-back emulated -camera-front none` | không | 5 phút | số GFE_PERF, gfxinfo, bộ nhớ, crash/ANR/đơ UI — đây là số báo cáo |
+| `measure` | AVD cỡ mặc định (cache riêng) | `-camera-back none -camera-front emulated` | không | 5 phút | số GFE_PERF, gfxinfo, bộ nhớ, crash/ANR/đơ UI — đây là số báo cáo |
 
 - Camera `emulated` là camera giả lập bằng phần mềm (khung hoạ tiết chuyển động), **không** phải `virtualscene` (cảnh
-  phòng 3D dựng bằng OpenGL). Camera trước tắt vì app chỉ mở camera sau trong bài kiểm tra.
+  phòng 3D dựng bằng OpenGL). Chỉ bật một camera: camera **trước**, vì màn camera demo mở camera trước đầu tiên. Bản
+  đầu của R07 tắt nhầm camera trước (`-camera-front none`), nên lần chạy đầu của phần đo (commit `20c7e3b`) dừng ở
+  "Không tìm thấy camera trên thiết bị" và Maestro không thấy nút "Squat"; đã đổi thành `-camera-back none
+  -camera-front emulated`, AVD có cache riêng (`front-v1`).
 - Cả hai phần là hai biến thể của job `device-smoke` (ma trận `part`); cả hai phải xanh (luật 13). Artifact
   `device-smoke-<sha>` là phần đo (giữ tên cũ vì luật 13 và QC trỏ tới tên này), `device-smoke-screens-<sha>` là
   phần ảnh chụp. `device-report.md` ghi rõ phần nào ở dòng tiêu đề.
