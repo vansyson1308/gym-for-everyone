@@ -20,6 +20,8 @@ namespace margelo::nitro::nitroposeexercises { class HybridNitroPoseExercisesSpe
 namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
 // Forward declaration of `NativePose` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct NativePose; }
+// Forward declaration of `PoseModel` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
 // Forward declaration of `ReplayFrame` to properly resolve imports.
 namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 // Forward declaration of `ReplayInfo` to properly resolve imports.
@@ -39,6 +41,7 @@ namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 #include "HybridNitroPoseExercisesSpec.hpp"
 #include "NativeLandmark.hpp"
 #include "NativePose.hpp"
+#include "PoseModel.hpp"
 #include "ReplayFrame.hpp"
 #include "ReplayInfo.hpp"
 #include <NitroModules/Promise.hpp>
@@ -186,6 +189,17 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
     return Func_void_std__exception_ptr_Wrapper(std::move(value));
   }
   
+  // pragma MARK: std::vector<PoseModel>
+  /**
+   * Specialized version of `std::vector<PoseModel>`.
+   */
+  using std__vector_PoseModel_ = std::vector<PoseModel>;
+  inline std::vector<PoseModel> create_std__vector_PoseModel_(size_t size) noexcept {
+    std::vector<PoseModel> vector;
+    vector.reserve(size);
+    return vector;
+  }
+  
   // pragma MARK: std::vector<NativeLandmark>
   /**
    * Specialized version of `std::vector<NativeLandmark>`.
@@ -326,6 +340,15 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
   }
   inline Result_std__shared_ptr_Promise_void___ create_Result_std__shared_ptr_Promise_void___(const std::exception_ptr& error) noexcept {
     return Result<std::shared_ptr<Promise<void>>>::withError(error);
+  }
+  
+  // pragma MARK: Result<std::vector<PoseModel>>
+  using Result_std__vector_PoseModel__ = Result<std::vector<PoseModel>>;
+  inline Result_std__vector_PoseModel__ create_Result_std__vector_PoseModel__(const std::vector<PoseModel>& value) noexcept {
+    return Result<std::vector<PoseModel>>::withValue(value);
+  }
+  inline Result_std__vector_PoseModel__ create_Result_std__vector_PoseModel__(const std::exception_ptr& error) noexcept {
+    return Result<std::vector<PoseModel>>::withError(error);
   }
   
   // pragma MARK: Result<std::optional<NativePose>>

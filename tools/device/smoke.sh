@@ -148,21 +148,6 @@ else
 fi
 adb shell input keyevent KEYCODE_BACK
 
-# R08: the GPU candidate on an emulator without a GPU delegate must fall
-# back to CPU and keep running (screens part only; the measure part keeps
-# the app's own detector).
-if [ "$PART" = "screens" ]; then
-  adb shell input keyevent KEYCODE_BACK
-  if ! maestro_flow gpu-fallback.yaml gpu; then
-    fail "Maestro: GPU candidate camera run (see maestro-gpu.log)"
-  fi
-  sleep 20
-  adb exec-out screencap -p > "$OUT/screens/32-camera-gpu-20s.png" 2>/dev/null
-  [ -z "$(app_pid)" ] && fail "app process gone during the GPU candidate run"
-  grep -E 'GFE_(DIAG|PERF)' "$OUT/logcat.txt" | grep -E 'gpu-fallback|"delegate":"(gpu|cpu)"' \
-    | grep -E 'gpu-fallback|mp-full-gpu' | head -n 5 > "$OUT/gpu-fallback.txt" || true
-fi
-
 sleep 2
 kill "$LOGCAT_PID" 2>/dev/null || true
 adb shell dumpsys activity anr > "$OUT/dumpsys-anr.txt" 2>&1 || true

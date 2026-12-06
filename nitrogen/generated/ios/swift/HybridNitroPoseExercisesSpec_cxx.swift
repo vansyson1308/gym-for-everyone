@@ -157,6 +157,24 @@ open class HybridNitroPoseExercisesSpec_cxx {
   }
   
   @inline(__always)
+  public final func availableModels() -> bridge.Result_std__vector_PoseModel__ {
+    do {
+      let __result = try self.__implementation.availableModels()
+      let __resultCpp = { () -> bridge.std__vector_PoseModel_ in
+        var __vector = bridge.create_std__vector_PoseModel_(__result.count)
+        for __item in __result {
+          __vector.push_back(__item)
+        }
+        return __vector
+      }()
+      return bridge.create_Result_std__vector_PoseModel__(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__vector_PoseModel__(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
   public final func release() -> bridge.Result_void_ {
     do {
       try self.__implementation.release()

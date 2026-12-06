@@ -35,11 +35,11 @@ namespace margelo::nitro::nitroposeexercises { enum class ImageConverter; }
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/JPromise.hpp>
 #include <NitroModules/JUnit.hpp>
+#include <vector>
 #include "NativePose.hpp"
 #include <optional>
 #include "JNativePose.hpp"
 #include "NativeLandmark.hpp"
-#include <vector>
 #include "JNativeLandmark.hpp"
 #include "ReplayInfo.hpp"
 #include "JReplayInfo.hpp"
@@ -112,6 +112,20 @@ namespace margelo::nitro::nitroposeexercises {
       });
       return __promise;
     }();
+  }
+  std::vector<PoseModel> JHybridNitroPoseExercisesSpec::availableModels() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JArrayClass<JPoseModel>>()>("availableModels");
+    auto __result = method(_javaPart);
+    return [&](auto&& __input) {
+      size_t __size = __input->size();
+      std::vector<PoseModel> __vector;
+      __vector.reserve(__size);
+      for (size_t __i = 0; __i < __size; __i++) {
+        auto __element = __input->getElement(__i);
+        __vector.push_back(__element->toCpp());
+      }
+      return __vector;
+    }(__result);
   }
   void JHybridNitroPoseExercisesSpec::release() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("release");

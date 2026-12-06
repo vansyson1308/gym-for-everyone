@@ -16,6 +16,7 @@ public protocol HybridNitroPoseExercisesSpec_protocol: HybridObject {
 
   // Methods
   func initialize(model: PoseModel) throws -> Promise<Void>
+  func availableModels() throws -> [PoseModel]
   func release() throws -> Void
   func isReady() throws -> Bool
   func detectPoseAndroid(frame: (any HybridFrameSpec)) throws -> NativePose?

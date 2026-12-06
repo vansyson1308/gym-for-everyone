@@ -56,6 +56,7 @@ namespace margelo::nitro::nitroposeexercises {
   public:
     // Methods
     std::shared_ptr<Promise<void>> initialize(PoseModel model) override;
+    std::vector<PoseModel> availableModels() override;
     void release() override;
     bool isReady() override;
     std::optional<NativePose> detectPoseAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override;

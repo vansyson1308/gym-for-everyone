@@ -2,7 +2,8 @@ import { StyleSheet, Text } from 'react-native';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { useI18n } from '../i18n';
-import { nextDetector } from '../detectors';
+import { nextDetector, usableDetector } from '../detectors';
+import { buildDetectors } from '../buildDetectors';
 import type { Navigate } from '../navigation';
 import {
   setExperimentSettings,
@@ -20,6 +21,8 @@ export function ExperimentsScreen({
   const { t } = useI18n();
   const settings = useExperimentSettings();
   const state = (on: boolean) => t(on ? 'experiments.on' : 'experiments.off');
+  const available = buildDetectors();
+  const detector = usableDetector(settings.detector, available);
   return (
     <Screen title={t('experiments.title')} onBack={onBack}>
       <Text style={styles.notice}>{t('experiments.notice')}</Text>
@@ -32,10 +35,12 @@ export function ExperimentsScreen({
       <Button
         variant="secondary"
         label={t('experiments.detector')}
-        badge={t(`detector.${settings.detector}`)}
+        badge={t(`detector.${detector}`)}
         hint={t('experiments.detectorBody')}
         onPress={() =>
-          setExperimentSettings({ detector: nextDetector(settings.detector) })
+          setExperimentSettings({
+            detector: nextDetector(detector, available),
+          })
         }
       />
       <Text style={styles.body}>{t('experiments.detectorBody')}</Text>

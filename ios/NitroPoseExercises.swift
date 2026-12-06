@@ -57,6 +57,9 @@ class NitroPoseExercises: HybridNitroPoseExercisesSpec {
     }
   }
 
+  /// Apple Vision only; the model passed to initialize() is ignored (ADR-0007).
+  func availableModels() throws -> [PoseModel] { [.fast] }
+
   func release() throws {
     ready = false
   }

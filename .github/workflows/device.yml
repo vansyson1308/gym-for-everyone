@@ -56,13 +56,18 @@ jobs:
       # Release build (JS bundled, no Metro) for the emulator ABI only. The
       # test build flag enables replay mode (MT-3); phones get the arm64 APK
       # from ci.yml, where the flag is off.
+      # Detectors in the APK (docs/adr/0007-slim-apk.md): ML Kit only, as in
+      # the store APK, unless replay-clips.json `detectors` lists another
+      # ADR-0006 candidate.
       - name: Build Android APK (release, x86_64, test build)
         env:
           JAVA_OPTS: '-XX:MaxHeapSize=6g'
         run: |
+          det=$(yarn tsx tools/device/replay.ts gradle-detectors | tail -n 1)
+          echo "detectors in the APK: $det" | tee -a "$GITHUB_STEP_SUMMARY"
           cd example/android
           ./gradlew assembleRelease --no-daemon --console=plain \
-            -PreactNativeArchitectures=x86_64 -PgfeTestBuild=true
+            -PreactNativeArchitectures=x86_64 -PgfeTestBuild=true -PgfeDetectors="$det"
 
       - name: Check no telemetry backend (CLAUDE.md rule 5)
         run: bash tools/device/check-no-telemetry.sh "$X86_APK"

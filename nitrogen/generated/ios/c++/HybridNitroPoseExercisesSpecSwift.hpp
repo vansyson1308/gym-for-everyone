@@ -36,10 +36,10 @@ namespace margelo::nitro::nitroposeexercises { enum class ImageConverter; }
 #include "PoseModel.hpp"
 #include "FrameSourceKind.hpp"
 #include <NitroModules/Promise.hpp>
+#include <vector>
 #include "NativePose.hpp"
 #include <optional>
 #include "NativeLandmark.hpp"
-#include <vector>
 #include <memory>
 #include <VisionCamera/HybridFrameSpec.hpp>
 #include "ReplayInfo.hpp"
@@ -108,6 +108,14 @@ namespace margelo::nitro::nitroposeexercises {
     // Methods
     inline std::shared_ptr<Promise<void>> initialize(PoseModel model) override {
       auto __result = _swiftPart.initialize(static_cast<int>(model));
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::vector<PoseModel> availableModels() override {
+      auto __result = _swiftPart.availableModels();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

@@ -36,18 +36,3 @@ describe('device-smoke Maestro flows', () => {
     expect(s).not.toMatch(/visible: 'Cài đặt'/);
   });
 });
-
-describe('GPU candidate flow (R08)', () => {
-  it('taps the detector row until the GPU candidate the flow expects', async () => {
-    const { DEFAULT_DETECTOR, nextDetector } =
-      await import('../../../example/src/detectors');
-    const { vi } = await import('../../../example/src/i18n/vi');
-    const s = read('gpu-fallback.yaml');
-    const taps = s.match(/- tapOn: 'Bộ nhận dạng tư thế'/g)?.length ?? 0;
-    let d = DEFAULT_DETECTOR;
-    for (let i = 0; i < taps; i++) d = nextDetector(d);
-    expect(d).toBe('mp-full-gpu');
-    const label = (vi as Record<string, string>)[`detector.${d}`];
-    expect(s).toContain(`visible: '${label}'`);
-  });
-});

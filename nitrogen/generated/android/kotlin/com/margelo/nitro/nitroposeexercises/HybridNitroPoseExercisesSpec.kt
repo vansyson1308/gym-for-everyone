@@ -42,6 +42,10 @@ abstract class HybridNitroPoseExercisesSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun availableModels(): Array<PoseModel>
+  
+  @DoNotStrip
+  @Keep
   abstract fun release(): Unit
   
   @DoNotStrip

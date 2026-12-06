@@ -104,6 +104,12 @@ interface NitroPoseExercises extends HybridObject<{
 }> {
   /** Creates (or re-creates) the detector. Safe to call again to switch model. */
   initialize(model: PoseModel): Promise<void>;
+  /**
+   * Models this build carries (docs/adr/0007-slim-apk.md). The default
+   * Android APK has ML Kit fast only; a -PgfeDetectors=all build has every
+   * ADR-0006 candidate. iOS: 'fast' (Apple Vision, the model is ignored).
+   */
+  availableModels(): PoseModel[];
   release(): void;
   isReady(): boolean;
   readonly model: PoseModel;

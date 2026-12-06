@@ -31,6 +31,7 @@ import { evaluateClip, loadClips, loadDefs } from '../fixtures/evalLib';
 import {
   buildDetectorFixture,
   clipsCacheKey,
+  gradleDetectors,
   median,
   medianKey,
   compareReplay,
@@ -286,6 +287,18 @@ function main() {
     const cfg = readConfig();
     if (!cfg.testLab) throw new Error('replay-clips.json has no testLab');
     writeFileSync(a, loopJson(stageOf(cfg.testLab, b || DEFAULT_STAGE)));
+    return;
+  }
+  if (cmd === 'gradle-detectors') {
+    // No stage: device-replay (`detectors`); a stage: that Test Lab stage.
+    const cfg = readConfig();
+    let ids: string[] = cfg.detectors ?? ['mlkit'];
+    if (a) {
+      if (!cfg.testLab) throw new Error('replay-clips.json has no testLab');
+      const stage = stageOf(cfg.testLab, a);
+      ids = [...stage.camera.map((x) => x.detector), ...stage.replay.detectors];
+    }
+    process.stdout.write(gradleDetectors(ids) + '\n');
     return;
   }
   if (cmd === 'test-lab-devices') {

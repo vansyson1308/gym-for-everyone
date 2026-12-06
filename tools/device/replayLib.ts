@@ -175,6 +175,15 @@ export function assignShards(
 }
 
 /**
+ * Gradle -PgfeDetectors value an APK needs to run `detectors`
+ * (docs/adr/0007-slim-apk.md): `mlkit` (the store APK, ML Kit fast only)
+ * when every id is `mlkit`, else `all` (every ADR-0006 candidate).
+ */
+export function gradleDetectors(detectors: readonly string[]): 'mlkit' | 'all' {
+  return detectors.every((d) => d === 'mlkit') ? 'mlkit' : 'all';
+}
+
+/**
  * How prepare-clips.sh cuts and encodes (part of the cache key): scaled to fit
  * 640x640 like the camera's VGA analysis frames (ADR-0005), H.264 CRF 18, no
  * audio.

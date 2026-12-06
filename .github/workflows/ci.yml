@@ -148,6 +148,8 @@ jobs:
           test -f "$APK_PATH"
           sha256sum "$APK_PATH"
           bash tools/device/check-no-telemetry.sh "$APK_PATH"
+          # ML Kit fast only (docs/adr/0007-slim-apk.md); prints the size.
+          bash tools/device/check-slim-apk.sh "$APK_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

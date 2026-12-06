@@ -40,7 +40,13 @@ import {
   type FaultCount,
 } from '../camera-demo/session';
 import { CUES, V1_EXERCISES } from '../content/exercises';
-import { applyDetector, type DetectorId, poseSourceOf } from '../detectors';
+import {
+  applyDetector,
+  type DetectorId,
+  poseSourceOf,
+  usableDetector,
+} from '../detectors';
+import { buildDetectors } from '../buildDetectors';
 import { diag, logPerf } from '../diagnostics';
 import {
   parseTimings,
@@ -135,7 +141,11 @@ export function CameraDemoScreen({
   const errorsLoggedRef = useRef(0);
 
   // Test Lab camera loop (R08): each segment runs one ADR-0006 candidate.
-  const detector: DetectorId = auto?.detector ?? settings.detector;
+  // A loop plan names its detector as is (a missing one shows up as
+  // detector-error); a setting falls back to the default when this build
+  // does not carry it (docs/adr/0007-slim-apk.md).
+  const detector: DetectorId =
+    auto?.detector ?? usableDetector(settings.detector, buildDetectors());
   const src = poseSourceOf(detector, Platform.OS === 'ios' ? 'ios' : 'android');
 
   useEffect(() => {

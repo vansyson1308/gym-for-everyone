@@ -40,11 +40,12 @@ export type DetectorConfig = {
 };
 
 /**
- * Detector of the app: MediaPipe Pose Landmarker full, chosen provisionally
- * by ADR-0006 (R07) until Test Lab confirms it on real phones. The other
- * candidates stay selectable in Experiments.
+ * Detector of the app: ML Kit fast, chosen by ADR-0006 round 2 (R08) on real
+ * phones: no MediaPipe candidate reached 15 fps / p95 80 ms on the OPPO A38.
+ * The store APK carries only this one (docs/adr/0007-slim-apk.md); a
+ * -PgfeDetectors=all build makes the others selectable in Experiments.
  */
-export const DEFAULT_DETECTOR: DetectorId = 'mp-full';
+export const DEFAULT_DETECTOR: DetectorId = 'mlkit';
 
 const cpu: NativeMediaPipeOptions = { delegate: 'cpu', converter: 'bulk' };
 const gpu: NativeMediaPipeOptions = { delegate: 'gpu', converter: 'bulk' };
@@ -105,8 +106,37 @@ export function poseSourceOf(
   return id.startsWith('mp-') ? 'mediapipe' : 'mlkit';
 }
 
-/** Next detector in the list (the Experiments button cycles through them). */
-export function nextDetector(id: DetectorId): DetectorId {
-  const i = DETECTOR_IDS.indexOf(id);
-  return DETECTOR_IDS[(i + 1) % DETECTOR_IDS.length]!;
+/**
+ * Candidates the running build can use, from the native module's
+ * availableModels() (docs/adr/0007-slim-apk.md). Never empty: the default
+ * detector is always there.
+ */
+export function availableDetectors(
+  models: readonly NativePoseModel[]
+): DetectorId[] {
+  const ids = DETECTOR_IDS.filter((id) => models.includes(CONFIG[id].model));
+  return ids.length > 0 ? ids : [DEFAULT_DETECTOR];
+}
+
+/**
+ * The detector to run: `id` when the build has it, else the default (a
+ * setting can name a candidate an earlier build carried).
+ */
+export function usableDetector(
+  id: DetectorId,
+  available: readonly DetectorId[]
+): DetectorId {
+  return available.includes(id) ? id : DEFAULT_DETECTOR;
+}
+
+/**
+ * Next detector among `available` (the Experiments button cycles through
+ * them).
+ */
+export function nextDetector(
+  id: DetectorId,
+  available: readonly DetectorId[] = DETECTOR_IDS
+): DetectorId {
+  const i = available.indexOf(id);
+  return available[(i + 1) % available.length]!;
 }

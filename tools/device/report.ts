@@ -118,13 +118,6 @@ export function smokeReport(dir: string, commit = ''): string {
   lines.push(
     `- Crash (FATAL EXCEPTION của app): ${scan.fatal.length}; ANR: ${scan.anr.length}`
   );
-  const gpu = read(dir, 'gpu-fallback.txt');
-  if (gpu !== null) {
-    // R08: the screens part ends with the GPU candidate on the emulator.
-    lines.push(
-      `- Ứng viên GPU trên emulator (không có GPU delegate): ${/gpu-fallback/.test(gpu) ? 'đã rơi về CPU, app vẫn chạy (GFE_DIAG gpu-fallback)' : 'không thấy GFE_DIAG gpu-fallback'}`
-    );
-  }
   lines.push('');
   lines.push('## Lỗi');
   lines.push('');

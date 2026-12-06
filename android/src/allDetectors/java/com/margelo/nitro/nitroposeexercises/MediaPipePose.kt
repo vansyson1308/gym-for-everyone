@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit
 internal class MediaPipePose(
   private val context: Context,
   val variant: Variant,
-  private val mode: RunningMode,
+  private val mode: MediaPipeMode,
   private val options: MediaPipeOptions,
   private val timings: StepTimings,
 ) : Closeable {
@@ -79,13 +79,15 @@ internal class MediaPipePose(
       .build()
     val builder = PoseLandmarker.PoseLandmarkerOptions.builder()
       .setBaseOptions(base)
-      .setRunningMode(mode)
+      .setRunningMode(
+        if (mode == MediaPipeMode.VIDEO) RunningMode.VIDEO else RunningMode.LIVE_STREAM
+      )
       .setNumPoses(1)
       .setMinPoseDetectionConfidence(0.5f)
       .setMinPosePresenceConfidence(0.5f)
       .setMinTrackingConfidence(0.5f)
       .setOutputSegmentationMasks(false)
-    if (mode == RunningMode.LIVE_STREAM) {
+    if (mode == MediaPipeMode.LIVE_STREAM) {
       builder
         .setResultListener { result, _ -> onLiveResult(result) }
         .setErrorListener { e -> onLiveError(e) }
@@ -200,9 +202,8 @@ internal class MediaPipePose(
     videoTimestampMs: Long,
     timeoutMs: Long,
   ): PoseLandmarkerResult? = when (mode) {
-    RunningMode.VIDEO -> lm.detectForVideo(mpImage, videoTimestampMs)
-    RunningMode.LIVE_STREAM -> detectLive(lm, mpImage, timeoutMs)
-    else -> lm.detect(mpImage)
+    MediaPipeMode.VIDEO -> lm.detectForVideo(mpImage, videoTimestampMs)
+    MediaPipeMode.LIVE_STREAM -> detectLive(lm, mpImage, timeoutMs)
   }
 
   private fun detectLive(lm: PoseLandmarker, mpImage: MPImage, timeoutMs: Long): PoseLandmarkerResult? {

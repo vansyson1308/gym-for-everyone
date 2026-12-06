@@ -89,16 +89,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      # Real phones are arm64; the test-build flag enables the game loop
-      # scenarios and replay mode.
-      - name: Build Android APK (release, arm64-v8a, test build)
-        env:
-          JAVA_OPTS: '-XX:MaxHeapSize=6g'
-        run: |
-          cd example/android
-          ./gradlew assembleRelease --no-daemon --console=plain \
-            -PreactNativeArchitectures=arm64-v8a -PgfeTestBuild=true
-
       # R08: one stage of replay-clips.json `testLab` (Mendeley + DVIDS
       # clips, camera segments in loop.json). Caches saved by PR runs are not
       # visible to this workflow, so a cache miss downloads and cuts the
@@ -115,6 +105,21 @@ jobs:
           yarn tsx tools/device/replay.ts loop-test-lab .cache/replay/loop.json "$STAGE"
           echo "stage: $STAGE, replay runs: $(jq length .cache/replay/plan.json), video: $(jq '[.[].durationS] | add | floor' .cache/replay/plan.json) s" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "camera: $(cat .cache/replay/loop.json)" | tee -a "$GITHUB_STEP_SUMMARY"
+          det=$(yarn tsx tools/device/replay.ts gradle-detectors "$STAGE" | tail -n 1)
+          echo "detectors=$det" >> "$GITHUB_OUTPUT"
+          echo "detectors in the APK: $det" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Real phones are arm64; the test-build flag enables the game loop
+      # scenarios and replay mode. ML Kit only (the store APK) unless the
+      # stage measures another candidate (docs/adr/0007-slim-apk.md).
+      - name: Build Android APK (release, arm64-v8a, test build)
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: |
+          cd example/android
+          ./gradlew assembleRelease --no-daemon --console=plain \
+            -PreactNativeArchitectures=arm64-v8a -PgfeTestBuild=true \
+            -PgfeDetectors=${{ steps.plan.outputs.detectors }}
 
       - name: Restore clips
         id: clips

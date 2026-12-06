@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import {
   applyDetector,
+  availableDetectors,
   DEFAULT_DETECTOR,
   detectorConfig,
   DETECTOR_IDS,
@@ -8,6 +9,7 @@ import {
   nextDetector,
   poseModelOf,
   poseSourceOf,
+  usableDetector,
 } from '../detectors';
 
 describe('detector candidates (ADR-0006)', () => {
@@ -75,9 +77,34 @@ describe('detector candidates (ADR-0006)', () => {
     expect(calls).toEqual(['opts gpu bulk', 'init mpFull', 'init fast']);
   });
 
-  it('defaults to the ADR-0006 choice (MediaPipe full)', () => {
-    expect(DEFAULT_DETECTOR).toBe('mp-full');
-    expect(poseModelOf(DEFAULT_DETECTOR)).toBe('mpFull');
-    expect(poseSourceOf(DEFAULT_DETECTOR)).toBe('mediapipe');
+  it('defaults to the ADR-0006 round 2 choice (ML Kit fast)', () => {
+    expect(DEFAULT_DETECTOR).toBe('mlkit');
+    expect(poseModelOf(DEFAULT_DETECTOR)).toBe('fast');
+    expect(poseSourceOf(DEFAULT_DETECTOR)).toBe('mlkit');
+  });
+});
+
+describe('detectors of the running build (ADR-0007)', () => {
+  it('offers ML Kit fast alone in the store APK', () => {
+    const slim = availableDetectors(['fast']);
+    expect(slim).toEqual(['mlkit']);
+    expect(nextDetector('mlkit', slim)).toBe('mlkit');
+  });
+
+  it('offers every candidate in a -PgfeDetectors=all build', () => {
+    expect(
+      availableDetectors(['fast', 'accurate', 'mpLite', 'mpFull'])
+    ).toEqual(DETECTOR_IDS);
+  });
+
+  it('never returns an empty list', () => {
+    expect(availableDetectors([])).toEqual([DEFAULT_DETECTOR]);
+  });
+
+  it('runs the default when a setting names a candidate the build lacks', () => {
+    const slim = availableDetectors(['fast']);
+    expect(usableDetector('mp-full', slim)).toBe('mlkit');
+    expect(usableDetector('mlkit', slim)).toBe('mlkit');
+    expect(usableDetector('mp-full', DETECTOR_IDS)).toBe('mp-full');
   });
 });

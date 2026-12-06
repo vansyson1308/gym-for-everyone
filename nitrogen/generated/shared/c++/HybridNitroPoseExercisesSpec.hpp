@@ -31,6 +31,7 @@ namespace margelo::nitro::nitroposeexercises { struct MediaPipeOptions; }
 #include "PoseModel.hpp"
 #include "FrameSourceKind.hpp"
 #include <NitroModules/Promise.hpp>
+#include <vector>
 #include "NativePose.hpp"
 #include <optional>
 #include <memory>
@@ -73,6 +74,7 @@ namespace margelo::nitro::nitroposeexercises {
     public:
       // Methods
       virtual std::shared_ptr<Promise<void>> initialize(PoseModel model) = 0;
+      virtual std::vector<PoseModel> availableModels() = 0;
       virtual void release() = 0;
       virtual bool isReady() = 0;
       virtual std::optional<NativePose> detectPoseAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) = 0;

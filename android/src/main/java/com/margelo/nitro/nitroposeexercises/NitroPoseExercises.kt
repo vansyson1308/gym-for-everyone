@@ -12,9 +12,7 @@ import com.google.mlkit.vision.pose.Pose
 import com.google.mlkit.vision.pose.PoseDetection
 import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.PoseLandmark
-import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
-import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.margelo.nitro.NitroModules
 import com.margelo.nitro.camera.HybridFrameSpec
 import com.margelo.nitro.camera.public.NativeFrame
@@ -71,15 +69,12 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
               .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
               .build()
           )
-          PoseModel.ACCURATE -> detector = PoseDetection.getClient(
-            AccuratePoseDetectorOptions.Builder()
-              .setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE)
-              .build()
-          )
+          // Only in the -PgfeDetectors=all build (docs/adr/0007-slim-apk.md).
+          PoseModel.ACCURATE -> detector = ExtraDetectors.accurateMlKit()
           PoseModel.MPLITE, PoseModel.MPFULL -> mediaPipe = MediaPipePose(
             appContext(),
             variantOf(model)!!,
-            RunningMode.LIVE_STREAM,
+            MediaPipeMode.LIVE_STREAM,
             mpOptions,
             cameraTimings,
           )
@@ -97,6 +92,9 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
       mediaPipe = null
     }
   }
+
+  /** Models this APK carries (docs/adr/0007-slim-apk.md). */
+  override fun availableModels(): Array<PoseModel> = ExtraDetectors.models.copyOf()
 
   override fun isReady(): Boolean = synchronized(lock) { detector != null || mediaPipe != null }
 
@@ -282,7 +280,7 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         val variant = variantOf(synchronized(lock) { currentModel })
         if (variant != null) {
           // VIDEO mode: every frame in order, never dropped (ADR-0006).
-          replayMediaPipe = MediaPipePose(appContext(), variant, RunningMode.VIDEO, mpOptions, replayTimings)
+          replayMediaPipe = MediaPipePose(appContext(), variant, MediaPipeMode.VIDEO, mpOptions, replayTimings)
         }
         lastReplayTs = -1L
         val decoder = ReplayDecoder(path)

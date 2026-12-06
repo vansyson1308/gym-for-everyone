@@ -67,6 +67,9 @@ không bị khởi động lại, bước Maestro cuối chạy được (UI cò
   người) và hiệu năng. Đỏ khi thiếu báo cáo, không thấy người, crash hoặc ANR. Chi tiết: ADR-0005 mục "Phát lại toàn
   bộ dev (R06)".
 - Chạy lại cục bộ phần chấm: tải artifact `device-replay-<sha>` rồi `yarn tsx tools/device/replay.ts table <thư mục>`.
+- Từ R08 (ADR-0006 vòng 2 chốt `mlkit`, ADR-0007): `detectors` chỉ còn `mlkit` và APK phòng thử là bản ML Kit như bản
+  phát hành. Muốn đo lại ứng viên khác: thêm id vào `detectors` (hoặc vào stage Test Lab); `replay.ts gradle-detectors`
+  khi đó trả `all` và workflow build với `-PgfeDetectors=all` (MediaPipe + ML Kit accurate).
 
 ## Nhật ký chẩn đoán trong app
 
@@ -85,7 +88,8 @@ vấn đề trên máy anh Sơn, gửi tệp này kèm mô tả.
     squat, push-up có 1 clip lỗi hông, plank; **không MM-Fit**), đẩy bằng `--other-files`.
 - Máy mặc định: `model=OP573DL1,version=34 model=OP5759L1,version=34` (OPPO A79 5G, OPPO A38). Ghi đè bằng ô
   `devices` khi chạy tay hoặc biến `GFE_TESTLAB_DEVICES`.
-- Ô `stage`: `screen` (mọi ứng viên, 60 s camera + 1 clip) hoặc `final` (300 s camera + cả bộ clip). Kế hoạch:
+- Ô `stage`: `screen` (mọi ứng viên, 60 s camera + 1 clip; cần bản `-PgfeDetectors=all`, workflow tự chọn) hoặc
+  `final` (300 s camera + cả bộ clip; từ R08 chỉ `mlkit`, bản build như bản phát hành). Kế hoạch:
   `replay.ts plan-test-lab`, `loop-test-lab`; thời gian ước lượng phải ≤ 45 phút (giới hạn của Test Lab, có test).
 - **Không video**: tắt quay màn hình (`--no-record-video`); khi kéo kết quả, `gsutil rsync -x` bỏ mọi `*.mp4` (clip
   đã đẩy lên máy); một bước kiểm tra làm job đỏ nếu còn `*.mp4`; artifact loại `*.mp4`.
