@@ -109,11 +109,16 @@ kiểm tra secrets chạy (không tốn lượt máy thật) để thấy trạn
      - **Firebase Test Lab Admin** (`roles/cloudtestservice.testAdmin`) — chạy test.
      - **Firebase Analytics Viewer** (`roles/firebase.analyticsViewer`) — tài liệu CI của Firebase yêu cầu để đọc
        kết quả.
-     - **Storage Object Viewer** (`roles/storage.objectViewer`) — để workflow tải logcat và báo cáo từ bucket kết quả.
+     - **Storage Object Admin** (`roles/storage.objectAdmin`) — `gcloud` **tải APK lên** bucket kết quả mặc định
+       (`test-lab-…`) trước khi chạy, rồi workflow tải logcat và báo cáo về. Cần `storage.objects.create` và
+       `storage.objects.list`; vai trò "Storage Object Viewer" (bản R05 của hướng dẫn này) **không đủ** — lần chạy
+       R07 dừng ở lỗi 403 `storage.objects.create` đúng vì thế.
    - Done.
-   - Nếu lần chạy đầu báo thiếu quyền (`PERMISSION_DENIED`), tài liệu
-     https://firebase.google.com/docs/test-lab/android/continuous dùng vai trò **Editor** cho service account; chỉ
-     dùng khi cách trên không đủ.
+   - Nếu vẫn báo thiếu quyền (`PERMISSION_DENIED` / 403), tài liệu chính thức
+     https://firebase.google.com/docs/test-lab/android/continuous chỉ nêu một vai trò cho service account chạy từ CI:
+     **Editor**. Khi đó thay các vai trò trên bằng Editor.
+   - **Đã tạo service account rồi, chỉ cần thêm quyền:** IAM & Admin → IAM → tìm dòng `github-test-lab@…` → bút chì
+     (Edit principal) → "Add another role" → **Storage Object Admin** → Save. Không cần tạo khoá mới hay sửa secret.
 5. **Tạo khoá JSON.** Bấm vào service account vừa tạo → tab Keys → Add key → Create new key → JSON → Create. Một tệp
    `.json` được tải về máy. Tệp này là mật khẩu: **không** gửi qua chat, không commit vào repo.
 6. **Thêm secrets vào GitHub.** Mở https://github.com/vansyson1308/gym-for-everyone → Settings → Secrets and variables
