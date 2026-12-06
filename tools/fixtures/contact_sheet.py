@@ -1,11 +1,14 @@
 """Contact sheets for labelling by eye (R07: fault severity).
 
 Usage:
-  python tools/fixtures/contact_sheet.py <out-dir> <video-id> [<video-id> ...]
+  python tools/fixtures/contact_sheet.py <out-dir> [--plan plan.json --clips DIR] <video-id> ...
 
-For each id, samples up to 24 frames of the labelled window from the cached
-source video (download.py first) and writes <out-dir>/<id>.jpg, a grid of
-small frames with the fixture time (ms) on each. The head is pixelated using
+For each id, samples up to 24 frames of the labelled window and writes
+<out-dir>/<id>.jpg, a grid of
+small frames with the fixture time (ms) on each. Frames come from the cached
+source video (download.py first), or with --plan from the cut clips of the
+device-replay cache (tools/device/replay.ts plan: the clip starts at the
+label window, `offsetMs` maps clip time back to fixture time). The head is pixelated using
 the clip's fixture landmarks (CLAUDE.md rule 4), so a sheet shows the body
 line, not a face. Sheets are for the labeller only: never commit them.
 
@@ -63,14 +66,19 @@ def pixelate(img: np.ndarray, cx: int, cy: int, r: int) -> None:
     img[y0:y1, x0:x1] = cv2.resize(small, (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST)
 
 
-def sheet(entry: dict, out: pathlib.Path) -> None:
+def sheet(entry: dict, out: pathlib.Path, cut: dict | None = None) -> None:
     frames, labels = load_fixture(entry)
     window = (labels or {}).get("window") or {}
     t0 = window.get("fromMs", frames[0]["t"])
     t1 = window.get("toMs", frames[-1]["t"])
     step = max(1000.0, (t1 - t0) / MAX_FRAMES)
-    trim_start = (entry.get("trim") or [0])[0] * 1000.0
-    cap = cv2.VideoCapture(str(video_path(entry)))
+    if cut:
+        # Cut clip: clip time 0 = fixture time offsetMs.
+        trim_start = -float(cut["offsetMs"])
+        cap = cv2.VideoCapture(str(cut["path"]))
+    else:
+        trim_start = (entry.get("trim") or [0])[0] * 1000.0
+        cap = cv2.VideoCapture(str(video_path(entry)))
     tiles = []
     t = float(t0)
     while t <= t1 and len(tiles) < MAX_FRAMES:
@@ -102,12 +110,23 @@ def main(argv: list[str]) -> None:
     if len(argv) < 2:
         raise SystemExit(__doc__)
     out_dir = pathlib.Path(argv[0])
+    rest = argv[1:]
+    cuts: dict[str, dict] = {}
+    if rest and rest[0] == "--plan":
+        plan = json.loads(pathlib.Path(rest[1]).read_text())
+        assert rest[2] == "--clips", "--plan needs --clips DIR"
+        clips_dir = pathlib.Path(rest[3])
+        for p in plan:
+            cuts.setdefault(p["clipId"], {"path": clips_dir / p["file"], "offsetMs": p["offsetMs"]})
+        rest = rest[4:]
     manifest = load_manifest()
-    for vid in argv[1:]:
+    for vid in rest:
         entry = find_video(manifest, vid)
         if entry.get("split") != "dev" or entry.get("excluded"):
             raise SystemExit(f"{vid}: only non-excluded dev clips (holdout stays sealed)")
-        sheet(entry, out_dir / f"{vid}.jpg")
+        if cuts and vid not in cuts:
+            raise SystemExit(f"{vid}: not in the replay plan")
+        sheet(entry, out_dir / f"{vid}.jpg", cuts.get(vid))
 
 
 if __name__ == "__main__":
