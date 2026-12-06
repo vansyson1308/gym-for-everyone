@@ -1,6 +1,8 @@
 # Device lab tier 4: Firebase Test Lab on real phones (docs/adr/0005-device-lab.md,
 # MT-5, docs/TESTING.md#test-lab). Runs by hand and nightly, never on every PR,
-# to stay inside the free Spark quota (5 physical-device runs a day).
+# to stay inside the free Spark quota (5 physical-device runs a day). One run
+# = one execution per phone (camera + replay scenarios together, R08), so a
+# run on the two default phones costs 2 of the 5.
 #
 # Needs two repository secrets: GCP_SA_KEY (service account JSON) and
 # GCP_PROJECT_ID. Without them every job is skipped and the round log says
@@ -10,9 +12,13 @@ on:
   workflow_dispatch:
     inputs:
       devices:
-        description: 'Space-separated gcloud --device specs, e.g. "model=a12,version=31 model=RMX3511,version=31". Empty = repo variable GFE_TESTLAB_DEVICES or auto-pick.'
+        description: 'Space-separated gcloud --device specs. Empty = repo variable GFE_TESTLAB_DEVICES, else replay-clips.json testLab.devices (OPPO A79 5G + OPPO A38).'
         required: false
         default: ''
+      stage:
+        description: 'testLab stage of replay-clips.json: screen (every candidate, short) or final (5 camera minutes + whole replay subset).'
+        required: false
+        default: 'final'
   schedule:
     # 19:23 UTC = 02:23 in Vietnam; off the top of the hour.
     - cron: '23 19 * * *'
@@ -93,17 +99,22 @@ jobs:
           ./gradlew assembleRelease --no-daemon --console=plain \
             -PreactNativeArchitectures=arm64-v8a -PgfeTestBuild=true
 
-      # R07: the real-phone subset of replay-clips.json (`testLab`), every
-      # ADR-0006 candidate. Caches saved by PR runs are not visible to this
-      # workflow, so a cache miss downloads and cuts the sources here.
-      - name: Plan clips
+      # R08: one stage of replay-clips.json `testLab` (Mendeley + DVIDS
+      # clips, camera segments in loop.json). Caches saved by PR runs are not
+      # visible to this workflow, so a cache miss downloads and cuts the
+      # sources here.
+      - name: Plan clips and camera segments
         id: plan
+        env:
+          STAGE: ${{ inputs.stage || 'final' }}
         run: |
           mkdir -p .cache/replay
-          key=$(yarn tsx tools/device/replay.ts plan-test-lab .cache/replay/plan.json | tail -n 1)
+          key=$(yarn tsx tools/device/replay.ts plan-test-lab .cache/replay/plan.json "$STAGE" | tail -n 1)
           echo "key=$key" >> "$GITHUB_OUTPUT"
           yarn tsx tools/device/replay.ts manifest .cache/replay/plan.json .cache/replay/manifest.json
-          echo "runs: $(jq length .cache/replay/plan.json), video: $(jq '[.[].durationS] | add | floor' .cache/replay/plan.json) s"
+          yarn tsx tools/device/replay.ts loop-test-lab .cache/replay/loop.json "$STAGE"
+          echo "stage: $STAGE, replay runs: $(jq length .cache/replay/plan.json), video: $(jq '[.[].durationS] | add | floor' .cache/replay/plan.json) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "camera: $(cat .cache/replay/loop.json)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Restore clips
         id: clips
@@ -150,36 +161,57 @@ jobs:
       - name: Set up gcloud
         uses: google-github-actions/setup-gcloud@v2
 
-      - name: Run smoke + replay on real phones
+      - name: Run camera + replay on real phones (one execution per phone)
         env:
           PROJECT: ${{ secrets.GCP_PROJECT_ID }}
           DEVICES: ${{ inputs.devices || vars.GFE_TESTLAB_DEVICES || '' }}
         run: |
           bash tools/device/test-lab.sh \
             example/android/app/build/outputs/apk/release/app-release.apk \
-            .cache/replay/manifest.json .cache/replay-clips .cache/test-lab
+            .cache/replay/manifest.json .cache/replay/loop.json \
+            .cache/replay-clips .cache/test-lab
 
       - name: Replay table (per device)
         if: always()
         run: |
           for d in .cache/test-lab/*/; do
             [ -d "$d/device-lab" ] || continue
-            # One replay per phone: the reports go to run-1/ like a device-replay run.
+            # Camera segments, replay speed, step times, GPU landmark drift
+            # and C3 (R08), read from the files as the phone wrote them ...
+            yarn tsx tools/device/replay.ts test-lab-report "${d%/}" .cache/replay/plan.json \
+              > "$d/device-report.md" || true
+            # ... then counts against the labels, as device-replay does: one
+            # replay per phone, so the reports go to run-1/.
             mkdir -p "$d/device-lab/run-1"
-            find "$d/device-lab" -maxdepth 1 -name 'replay-*.json' -exec mv {} "$d/device-lab/run-1/" \;
+            find "$d/device-lab" -maxdepth 1 -name 'replay-*.json' ! -name 'replay-done.json' -exec mv {} "$d/device-lab/run-1/" \;
             cp .cache/replay/plan.json "$d/device-lab/plan.json"
-            echo "### $(basename "$d")" >> "$GITHUB_STEP_SUMMARY"
             yarn tsx tools/device/replay.ts table "$d/device-lab" "${{ github.sha }}" 1 \
-              "máy thật Test Lab $(basename "$d")" > "$d/device-report.md" || true
+              "máy thật Test Lab $(basename "$d")" >> "$d/device-report.md" || true
             cat "$d/device-report.md" >> "$GITHUB_STEP_SUMMARY"
           done
+
+      # No video in the artifact (CLAUDE.md rules 3 and 4, QC-R07): the
+      # pull already skips *.mp4; this step fails the run if one slipped in.
+      - name: Check that no video is uploaded
+        if: always()
+        run: |
+          found=$(find .cache/test-lab -iname '*.mp4' 2>/dev/null | head -n 5)
+          if [ -n "$found" ]; then
+            echo "video files in the results, deleting them and failing: $found"
+            find .cache/test-lab -iname '*.mp4' -delete
+            exit 1
+          fi
 
       - name: Upload Test Lab results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-lab-${{ github.sha }}
-          path: .cache/test-lab
+          name: test-lab-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            .cache/test-lab
+            !.cache/test-lab/**/*.mp4
+            !.cache/test-lab/**/*.MP4
+            !.cache/test-lab/results/**
           retention-days: 30
 
       - name: Delete clips

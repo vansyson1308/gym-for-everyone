@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { summarizePerf } from '../perf';
+import { mainDetectorSamples, summarizePerf } from '../perf';
 import { pipelineProblem, smokePart, smokeReport } from '../report';
 import {
   parseGfxinfo,
@@ -115,6 +115,17 @@ describe('device report parsers', () => {
 });
 
 describe('perf summary', () => {
+  it('keeps the main detector samples apart from a later GPU run (R08)', () => {
+    const raw = [
+      { detector: 'mp-full', infer: [20] },
+      { infer: [21] },
+      { detector: 'mp-full', infer: [22] },
+      { detector: 'mp-full-gpu', infer: [500] },
+    ];
+    expect(mainDetectorSamples(raw)).toHaveLength(3);
+    expect(mainDetectorSamples([{ infer: [1] }])).toHaveLength(1);
+  });
+
   it('pools per-frame values across samples', () => {
     const s = summarizePerf([
       {

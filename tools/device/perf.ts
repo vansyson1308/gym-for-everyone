@@ -44,6 +44,20 @@ const isNum = (x: unknown): x is number =>
 const nums = (x: unknown): number[] =>
   Array.isArray(x) ? x.filter(isNum) : [];
 
+/**
+ * Samples of the run's main detector: the first sample's `detector` (R08).
+ * The screens part of device-smoke ends with a short run on a GPU candidate;
+ * its samples must not mix into the main figures. Samples without a
+ * `detector` field (before R08) are all kept.
+ */
+export function mainDetectorSamples(
+  raw: Record<string, unknown>[]
+): Record<string, unknown>[] {
+  const first = raw.find((s) => typeof s.detector === 'string')?.detector;
+  if (first === undefined) return raw;
+  return raw.filter((s) => s.detector === undefined || s.detector === first);
+}
+
 export function summarizePerf(
   raw: Record<string, unknown>[]
 ): PerfSummary | null {

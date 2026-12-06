@@ -8,6 +8,13 @@
  *   tsx tools/device/replay.ts keep-median <shard-dir>  keep the median run's landmarks-<id>.json (R07)
  *   tsx tools/device/replay.ts fixtures <dir> <out> [commit]
  *       <out>/<exercise>/<clipId>.<detector>.landmarks.json from the kept landmarks
+ *
+ * Test Lab (R08, tools/device/testLabLib.ts):
+ *   tsx tools/device/replay.ts plan-test-lab <out.json> [stage]  replay runs of a stage; prints the cache key
+ *   tsx tools/device/replay.ts loop-test-lab <out.json> [stage]  loop.json (camera segments) of a stage
+ *   tsx tools/device/replay.ts test-lab-devices                  default --device specs
+ *   tsx tools/device/replay.ts bucket <gcloud.log>               results bucket from gcloud's output
+ *   tsx tools/device/replay.ts test-lab-report <device-dir> <plan.json>  camera + replay + C3 markdown
  */
 import {
   existsSync,
@@ -18,7 +25,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import * as path from 'node:path';
 import { evaluateClip, loadClips, loadDefs } from '../fixtures/evalLib';
 import {
@@ -37,6 +44,21 @@ import {
   type PlannedClip,
 } from './replayLib';
 
+import {
+  deviceMarkdown,
+  driftMarkdown,
+  landmarkDrift,
+  type DriftFrame,
+  type DriftRow,
+  loopJson,
+  resultsBucket,
+  stageOf,
+  stagePlan,
+  type CameraSegmentFile,
+  type ReplayPerf,
+  type TestLabConfig,
+} from './testLabLib';
+
 const ROOT = path.resolve(__dirname, '../..');
 
 type Config = {
@@ -45,9 +67,30 @@ type Config = {
   runs: number;
   /** ADR-0006 candidates replayed (R07); default ML Kit only. */
   detectors?: string[];
-  /** Real-phone subset (test-lab.yml): clips and exercises, all detectors. */
-  testLab?: { clips: string[]; exercises: string[] };
+  /** Real phones (test-lab.yml, R08): devices, replay subset, stages. */
+  testLab?: TestLabConfig;
 };
+
+/** Default Test Lab stage (workflow input `stage`). */
+export const DEFAULT_STAGE = 'final';
+
+/** The replay runs of a Test Lab stage, from the dev plan on every detector. */
+export function testLabStagePlan(cfg: Config, stage: string): PlannedClip[] {
+  if (!cfg.testLab) throw new Error('replay-clips.json has no testLab');
+  const st = stageOf(cfg.testLab, stage);
+  const dets = [...new Set(st.replay.detectors)];
+  const subset = testLabPlan(
+    planClips(
+      readFileSync(path.join(ROOT, 'tools/fixtures/manifest.yaml'), 'utf8'),
+      clipInfos(cfg.split),
+      1,
+      dets
+    ),
+    cfg.testLab.clips,
+    cfg.testLab.exercises
+  );
+  return stagePlan(subset, cfg.testLab, st);
+}
 
 export function readConfig(): Config {
   return JSON.parse(
@@ -234,20 +277,95 @@ function main() {
     return;
   }
   if (cmd === 'plan-test-lab' && a) {
-    const cfg = readConfig();
-    if (!cfg.testLab) throw new Error('replay-clips.json has no testLab');
-    const plan = testLabPlan(
-      planClips(
-        readFileSync(path.join(ROOT, 'tools/fixtures/manifest.yaml'), 'utf8'),
-        clipInfos(cfg.split),
-        1,
-        cfg.detectors
-      ),
-      cfg.testLab.clips,
-      cfg.testLab.exercises
-    );
+    const plan = testLabStagePlan(readConfig(), b || DEFAULT_STAGE);
     writeFileSync(a, JSON.stringify(plan, null, 2));
     process.stdout.write(clipsCacheKey(plan) + '\n');
+    return;
+  }
+  if (cmd === 'loop-test-lab' && a) {
+    const cfg = readConfig();
+    if (!cfg.testLab) throw new Error('replay-clips.json has no testLab');
+    writeFileSync(a, loopJson(stageOf(cfg.testLab, b || DEFAULT_STAGE)));
+    return;
+  }
+  if (cmd === 'test-lab-devices') {
+    process.stdout.write((readConfig().testLab?.devices ?? '') + '\n');
+    return;
+  }
+  if (cmd === 'bucket' && a) {
+    const bucket = resultsBucket(readFileSync(a, 'utf8'));
+    if (!bucket) {
+      console.error(`no results bucket in ${a}`);
+      process.exit(1);
+    }
+    process.stdout.write(bucket + '\n');
+    return;
+  }
+  if (cmd === 'test-lab-report' && a && b) {
+    const plan = JSON.parse(readFileSync(b, 'utf8')) as PlannedClip[];
+    const lab = path.join(a, 'device-lab');
+    const files = existsSync(lab) ? readdirSync(lab).sort() : [];
+    const read = <T>(f: string): T | null => {
+      try {
+        return JSON.parse(readFileSync(path.join(lab, f), 'utf8')) as T;
+      } catch {
+        return null;
+      }
+    };
+    const camera = files
+      .filter((f) => /^camera-\d+-.+\.json$/.test(f))
+      .sort((x, y) => Number(x.split('-')[1]) - Number(y.split('-')[1]))
+      .map((f) => read<CameraSegmentFile>(f))
+      .filter((x): x is CameraSegmentFile => x !== null);
+    const replay = files
+      .filter((f) => /^replay-.+\.json$/.test(f) && f !== 'replay-done.json')
+      .map((f) => read<ReplayPerf>(f))
+      .filter((x): x is ReplayPerf => x !== null && typeof x.perf === 'object');
+    const expected = new Map<string, number>();
+    for (const p of plan) {
+      const d = p.detector ?? 'mlkit';
+      expected.set(d, (expected.get(d) ?? 0) + 1);
+    }
+    process.stdout.write(
+      deviceMarkdown(path.basename(a), camera, replay, expected)
+    );
+    // GPU candidates: landmarks against the CPU twin's emulator fixture
+    // (ADR-0006 round 2, C1 of a GPU candidate).
+    const drift: DriftRow[] = [];
+    for (const p of plan) {
+      const twin = p.detector.endsWith('-gpu')
+        ? p.detector.slice(0, -'-gpu'.length)
+        : null;
+      if (!twin) continue;
+      const ref = path.join(
+        ROOT,
+        'fixtures',
+        p.exercise,
+        `${p.clipId}.${twin}.landmarks.json.gz`
+      );
+      const cand = read<{ frames: DriftFrame[] }>(`landmarks-${p.id}.json`);
+      if (!cand || !existsSync(ref)) {
+        drift.push({
+          clipId: p.clipId,
+          detector: p.detector,
+          twin,
+          drift: null,
+        });
+        continue;
+      }
+      const refFrames = (
+        JSON.parse(gunzipSync(readFileSync(ref)).toString('utf8')) as {
+          frames: DriftFrame[];
+        }
+      ).frames;
+      drift.push({
+        clipId: p.clipId,
+        detector: p.detector,
+        twin,
+        drift: landmarkDrift(cand.frames, refFrames),
+      });
+    }
+    if (drift.length > 0) process.stdout.write(driftMarkdown(drift));
     return;
   }
   if (cmd === 'shard' && a && b && c) {

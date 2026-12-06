@@ -19,7 +19,6 @@ import {
 import {
   clipInfos,
   keepMedianLandmarks,
-  readConfig,
   readRuns,
   writeDetectorFixtures,
 } from '../replay';
@@ -195,26 +194,6 @@ describe('replay clip plan', () => {
     );
     expect(dropped).toEqual(['d-session']);
     expect(prunePlan(plan, new Set(files)).dropped).toEqual([]);
-  });
-
-  it('keeps the shipped Test Lab subset to core exercises and short video', () => {
-    const cfg = readConfig();
-    const yaml = readFileSync(
-      path.join(ROOT, 'tools/fixtures/manifest.yaml'),
-      'utf8'
-    );
-    const sub = testLabPlan(
-      planClips(yaml, clipInfos(cfg.split), 1, cfg.detectors),
-      cfg.testLab!.clips,
-      cfg.testLab!.exercises
-    );
-    expect(new Set(sub.map((p) => p.exercise))).toEqual(
-      new Set(['squat', 'pushup', 'plank'])
-    );
-    expect(new Set(sub.map((p) => p.detector))).toEqual(new Set(cfg.detectors));
-    // One game loop of 40 min on a slow phone: at most ~10 min of video.
-    const seconds = sub.reduce((a, p) => a + p.durationS, 0);
-    expect(seconds).toBeLessThan(600);
   });
 
   it('cuts to the trim plus the label window and maps app time back', () => {

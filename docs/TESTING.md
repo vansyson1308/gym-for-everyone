@@ -76,22 +76,31 @@ vấn đề trên máy anh Sơn, gửi tệp này kèm mô tả.
 
 ## Test Lab
 
-`test-lab.yml` chạy trên máy thật của Firebase Test Lab bằng loại test **game loop**:
+`test-lab.yml` chạy trên máy thật của Firebase Test Lab bằng loại test **game loop**. Từ R08 (QC-R07, ADR-0006 vòng 2):
 
-- Kịch bản 1: camera thật, squat 5 phút, tự thoát.
-- Kịch bản 2: phát lại các clip CC BY (đẩy bằng `--other-files`), tự thoát. Từ R07 là **bộ con** khai trong
-  `tools/device/replay-clips.json` (`testLab`): squat, push-up, plank và một clip nghỉ của MM-Fit w16 cùng plank DVIDS,
-  khoảng 2,8 phút video cho mỗi bộ nhận dạng, chạy trên **cả ba** ứng viên ADR-0006, một lần mỗi máy (vừa một game loop
-  40 phút). `replay.ts plan-test-lab` lập kế hoạch; bảng mỗi máy là `device-report.md` trong artifact `test-lab-<sha>`.
+- **Một execution mỗi máy** gộp hai kịch bản (`--scenario-numbers=1,2`): một lần chạy trên 2 máy tốn **2 lượt** máy thật.
+  - Kịch bản 1: camera thật, màn camera demo, squat; các đoạn camera (bộ nhận dạng × số giây) lấy từ `loop.json`.
+    Mỗi đoạn ghi `camera-<n>-<bộ nhận dạng>.json` (mẫu `GFE_PERF` từng giây, gồm thời gian từng bước).
+  - Kịch bản 2: phát lại bộ clip máy thật (`tools/device/replay-clips.json` `testLab.clips`: Mendeley dev + DVIDS,
+    squat, push-up có 1 clip lỗi hông, plank; **không MM-Fit**), đẩy bằng `--other-files`.
+- Máy mặc định: `model=OP573DL1,version=34 model=OP5759L1,version=34` (OPPO A79 5G, OPPO A38). Ghi đè bằng ô
+  `devices` khi chạy tay hoặc biến `GFE_TESTLAB_DEVICES`.
+- Ô `stage`: `screen` (mọi ứng viên, 60 s camera + 1 clip) hoặc `final` (300 s camera + cả bộ clip). Kế hoạch:
+  `replay.ts plan-test-lab`, `loop-test-lab`; thời gian ước lượng phải ≤ 45 phút (giới hạn của Test Lab, có test).
+- **Không video**: tắt quay màn hình (`--no-record-video`); khi kéo kết quả, `gsutil rsync -x` bỏ mọi `*.mp4` (clip
+  đã đẩy lên máy); một bước kiểm tra làm job đỏ nếu còn `*.mp4`; artifact loại `*.mp4`.
+- Bucket kết quả lấy từ link console trong log gcloud (gcloud không in `gs://`): `replay.ts bucket run.log`. Thư mục
+  đích được tạo trước khi chép.
+- Báo cáo mỗi máy `device-report.md` (artifact `test-lab-<sha>-<lần>`): camera (khung phát hiện/giây, suy luận
+  p50/p95, JS p95, khung đứng, khoảng trống lớn nhất, delegate, rơi về CPU), thời gian từng bước, phát lại từng clip,
+  độ lệch landmark GPU so với CPU, kết luận C3, rồi bảng đếm theo nhãn như `device-replay`.
 - Clip được cache trên Actions; cache có thể bị GitHub xoá khi repo vượt giới hạn dung lượng cache, khi đó workflow tải
-  lại nguồn. Nguồn nào vẫn lỗi sau 6 lần thử cách nhau 60 s (vd. Zenodo trả 504) thì **bỏ qua**: clip của nguồn đó không
-  phát, danh sách nằm ở `missing-sources.txt` trong artifact và tóm tắt của run; kịch bản 1 và các clip còn lại vẫn chạy;
-  bộ clip thiếu không được cache. Lần chạy sau sẽ thử tải lại.
+  lại nguồn. Nguồn nào vẫn lỗi sau 6 lần thử cách nhau 60 s thì **bỏ qua**: clip của nguồn đó không phát, danh sách
+  nằm ở `missing-sources.txt`; bộ clip thiếu không được cache.
 
 Chạy tay (Actions → Test Lab → Run workflow) và hằng đêm lúc 02:23 giờ Việt Nam. Không chạy mỗi PR để giữ hạn mức
-miễn phí (gói Spark: 5 lượt máy thật và 10 lượt máy ảo mỗi ngày; xem
-https://firebase.google.com/docs/test-lab/usage-quotas-billing). Mỗi lần chạy dùng 2 kịch bản × số máy lượt, nên với
-2 máy là 4 lượt máy thật.
+miễn phí (gói Spark: 5 lượt máy thật mỗi ngày; xem https://firebase.google.com/docs/test-lab/usage-quotas-pricing).
+Không dùng gói trả phí; `--results-bucket` cần billing nên không dùng.
 
 Chưa có secrets thì job tự bỏ qua và ghi `BLOCKED`. Trên PR có sửa `test-lab.yml` hoặc `tools/device/test-lab.sh`, chỉ bước
 kiểm tra secrets chạy (không tốn lượt máy thật) để thấy trạng thái `BLOCKED`/sẵn sàng.
@@ -135,7 +144,7 @@ kiểm tra secrets chạy (không tốn lượt máy thật) để thấy trạn
    https://firebase.google.com/docs/test-lab/android/available-testing-devices hoặc tệp `models.json` trong artifact
    của lần chạy đầu. Ưu tiên máy tầm trung–thấp chip MediaTek (GPU Mali), giống Oppo A6 Pro. Để trống thì workflow tự
    chọn 2 máy thật.
-8. **Chạy thử.** Actions → "Test Lab" → Run workflow → Run. Kết quả: artifact `test-lab-<sha>` (logcat, video Test Lab,
-   báo cáo phát lại từng máy) và Summary của job.
+8. **Chạy thử.** Actions → "Test Lab" → Run workflow → Run. Kết quả: artifact `test-lab-<sha>-<lần>` (logcat, báo cáo
+   từng máy, không có video) và Summary của job.
 
 Thu hồi quyền khi cần: xoá khoá trong tab Keys của service account, hoặc xoá secret `GCP_SA_KEY` trên GitHub.
