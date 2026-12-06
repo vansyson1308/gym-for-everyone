@@ -1,0 +1,29 @@
+{
+  "id": "squat-mendeley-s003-bad-side",
+  "split": "dev",
+  "window": {
+    "fromMs": 667,
+    "toMs": 30000,
+    "reason": "Starts at the bottom (partial, not counted under the R03 rule); top (hips still bent, this person's top) at 0.67 s. Top at 30.0 s; the last descent (30.3 s) is still rising in the last frame (31.27 s) and was not counted, so the window ends at 30.0 s."
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "fault",
+      "reps": 22,
+      "faults": [
+        {
+          "ruleId": "squat.torsoLean",
+          "fromMs": 667,
+          "toMs": 30000,
+          "grade": "clear",
+          "gradeReason": "Contact sheet (24 frames, 0.7-28.8 s): the torso is bent far forward at every bottom shown (4.3, 5.6, 12.9, 14.1, 15.3, 22.7, 23.9, 25.1 s), shoulders well ahead of the toes, and stays bent between reps."
+        }
+      ],
+      "faultsComplete": true
+    }
+  ],
+  "method": "By eye on the original video frames (temporary, deleted): a slit-scan contact sheet (one 5-px pixel column per frame through the hips for squats or the shoulders for push-ups, 60-120 px per second, 1 s ticks; the fixture was used only to place the column) to count the cycles, checked against frame strips of the person's region (every 0.25-0.5 s) at the clip start, the clip end and any unclear stretch. Counting rule: a rep is one full cycle of the definition's repSequence (up-down-up) that starts inside the clip; partial cycles cut by the clip start or end are not counted. Form judged on enlarged frames at the bottom of several reps, compared with the same person's clip of the other label. The dataset's clip-level good/bad label was the starting point; the fault id and interval are the builder's. Clip notes: Fast reps (~1.4 s); the person stays bent forward at the hips even at the top and the chest drops far forward at the bottom. Rows 15-17 s and 26-31 s of the slit-scan were checked on frame strips. A passer-by crosses in front at ~26.5 s. R06 relabel against docs/FAULT_TAXONOMY.md (good and bad clips of the same person compared at the bottoms, 0.4 s frames): torso leans far forward at the bottoms; head stays in line with the torso (no headDown).",
+  "labeledBy": "builder (R03); window R06; faults relabelled R06",
+  "reviewed": false
+}

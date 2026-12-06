@@ -12,64 +12,42 @@
 // Forward declaration of `HybridNitroPoseExercisesSpec_cxx` to properly resolve imports.
 namespace NitroPoseExercises { class HybridNitroPoseExercisesSpec_cxx; }
 
-// Forward declaration of `SessionStatus` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class SessionStatus; }
-// Forward declaration of `RepData` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct RepData; }
-// Forward declaration of `AngleSnapshot` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct AngleSnapshot; }
-// Forward declaration of `ExercisePhase` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class ExercisePhase; }
-// Forward declaration of `FormFeedback` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct FormFeedback; }
-// Forward declaration of `FormSeverity` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class FormSeverity; }
-// Forward declaration of `HoldProgress` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct HoldProgress; }
-// Forward declaration of `SessionResult` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct SessionResult; }
-// Forward declaration of `Landmark` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct Landmark; }
-// Forward declaration of `ExerciseConfig` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct ExerciseConfig; }
-// Forward declaration of `ExerciseType` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class ExerciseType; }
-// Forward declaration of `AngleDefinition` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct AngleDefinition; }
-// Forward declaration of `PhaseThreshold` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct PhaseThreshold; }
-// Forward declaration of `FormRule` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct FormRule; }
-// Forward declaration of `PostureFamily` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class PostureFamily; }
-// Forward declaration of `CameraAngleType` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class CameraAngleType; }
+// Forward declaration of `PoseModel` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
+// Forward declaration of `FrameSourceKind` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class FrameSourceKind; }
+// Forward declaration of `NativePose` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct NativePose; }
+// Forward declaration of `NativeLandmark` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `ReplayInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
+// Forward declaration of `ReplayFrame` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
+// Forward declaration of `MediaPipeOptions` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct MediaPipeOptions; }
+// Forward declaration of `MediaPipeDelegate` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class MediaPipeDelegate; }
+// Forward declaration of `ImageConverter` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class ImageConverter; }
 
-#include "SessionStatus.hpp"
-#include "RepData.hpp"
-#include <functional>
-#include <optional>
-#include "AngleSnapshot.hpp"
-#include <vector>
-#include <string>
-#include "ExercisePhase.hpp"
-#include "FormFeedback.hpp"
-#include "FormSeverity.hpp"
-#include "HoldProgress.hpp"
-#include "SessionResult.hpp"
-#include "Landmark.hpp"
+#include "PoseModel.hpp"
+#include "FrameSourceKind.hpp"
 #include <NitroModules/Promise.hpp>
-#include "ExerciseConfig.hpp"
-#include "ExerciseType.hpp"
-#include "AngleDefinition.hpp"
-#include "PhaseThreshold.hpp"
-#include "FormRule.hpp"
-#include "PostureFamily.hpp"
-#include "CameraAngleType.hpp"
+#include <vector>
+#include "NativePose.hpp"
+#include <optional>
+#include "NativeLandmark.hpp"
 #include <memory>
 #include <VisionCamera/HybridFrameSpec.hpp>
+#include "ReplayInfo.hpp"
+#include <string>
+#include "ReplayFrame.hpp"
+#include "MediaPipeOptions.hpp"
+#include "MediaPipeDelegate.hpp"
+#include "ImageConverter.hpp"
 
 #include "NitroPoseExercises-Swift-Cxx-Umbrella.hpp"
 
@@ -117,89 +95,27 @@ namespace margelo::nitro::nitroposeexercises {
 
   public:
     // Properties
-    inline SessionStatus getStatus() noexcept override {
-      auto __result = _swiftPart.getStatus();
-      return static_cast<SessionStatus>(__result);
+    inline PoseModel getModel() noexcept override {
+      auto __result = _swiftPart.getModel();
+      return static_cast<PoseModel>(__result);
     }
-    inline std::optional<std::function<void(const RepData& /* data */)>> getOnRepComplete() noexcept override {
-      auto __result = _swiftPart.getOnRepComplete();
-      return __result;
-    }
-    inline void setOnRepComplete(const std::optional<std::function<void(const RepData& /* data */)>>& onRepComplete) noexcept override {
-      _swiftPart.setOnRepComplete(onRepComplete);
-    }
-    inline std::optional<std::function<void(ExercisePhase /* phase */)>> getOnPhaseChange() noexcept override {
-      auto __result = _swiftPart.getOnPhaseChange();
-      return __result;
-    }
-    inline void setOnPhaseChange(const std::optional<std::function<void(ExercisePhase /* phase */)>>& onPhaseChange) noexcept override {
-      _swiftPart.setOnPhaseChange(onPhaseChange);
-    }
-    inline std::optional<std::function<void(const FormFeedback& /* feedback */)>> getOnFormFeedback() noexcept override {
-      auto __result = _swiftPart.getOnFormFeedback();
-      return __result;
-    }
-    inline void setOnFormFeedback(const std::optional<std::function<void(const FormFeedback& /* feedback */)>>& onFormFeedback) noexcept override {
-      _swiftPart.setOnFormFeedback(onFormFeedback);
-    }
-    inline std::optional<std::function<void(const HoldProgress& /* progress */)>> getOnHoldProgress() noexcept override {
-      auto __result = _swiftPart.getOnHoldProgress();
-      return __result;
-    }
-    inline void setOnHoldProgress(const std::optional<std::function<void(const HoldProgress& /* progress */)>>& onHoldProgress) noexcept override {
-      _swiftPart.setOnHoldProgress(onHoldProgress);
-    }
-    inline std::optional<std::function<void()>> getOnPoseLost() noexcept override {
-      auto __result = _swiftPart.getOnPoseLost();
-      return __result;
-    }
-    inline void setOnPoseLost(const std::optional<std::function<void()>>& onPoseLost) noexcept override {
-      _swiftPart.setOnPoseLost(onPoseLost);
-    }
-    inline std::optional<std::function<void()>> getOnPoseRegained() noexcept override {
-      auto __result = _swiftPart.getOnPoseRegained();
-      return __result;
-    }
-    inline void setOnPoseRegained(const std::optional<std::function<void()>>& onPoseRegained) noexcept override {
-      _swiftPart.setOnPoseRegained(onPoseRegained);
-    }
-    inline std::optional<std::function<void(const SessionResult& /* result */)>> getOnSessionComplete() noexcept override {
-      auto __result = _swiftPart.getOnSessionComplete();
-      return __result;
-    }
-    inline void setOnSessionComplete(const std::optional<std::function<void(const SessionResult& /* result */)>>& onSessionComplete) noexcept override {
-      _swiftPart.setOnSessionComplete(onSessionComplete);
-    }
-    inline std::optional<std::function<void()>> getOnPostureLost() noexcept override {
-      auto __result = _swiftPart.getOnPostureLost();
-      return __result;
-    }
-    inline void setOnPostureLost(const std::optional<std::function<void()>>& onPostureLost) noexcept override {
-      _swiftPart.setOnPostureLost(onPostureLost);
-    }
-    inline std::optional<std::function<void()>> getOnPostureRegained() noexcept override {
-      auto __result = _swiftPart.getOnPostureRegained();
-      return __result;
-    }
-    inline void setOnPostureRegained(const std::optional<std::function<void()>>& onPostureRegained) noexcept override {
-      _swiftPart.setOnPostureRegained(onPostureRegained);
-    }
-    inline ExercisePhase getCurrentPhase() noexcept override {
-      auto __result = _swiftPart.getCurrentPhase();
-      return static_cast<ExercisePhase>(__result);
-    }
-    inline double getRepCount() noexcept override {
-      return _swiftPart.getRepCount();
-    }
-    inline std::vector<Landmark> getLandmarks() noexcept override {
-      auto __result = _swiftPart.getLandmarks();
-      return __result;
+    inline FrameSourceKind getFrameSource() noexcept override {
+      auto __result = _swiftPart.getFrameSource();
+      return static_cast<FrameSourceKind>(__result);
     }
 
   public:
     // Methods
-    inline std::shared_ptr<Promise<void>> initialize(const std::string& modelPath) override {
-      auto __result = _swiftPart.initialize(modelPath);
+    inline std::shared_ptr<Promise<void>> initialize(PoseModel model) override {
+      auto __result = _swiftPart.initialize(static_cast<int>(model));
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::vector<PoseModel> availableModels() override {
+      auto __result = _swiftPart.availableModels();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }
@@ -212,50 +128,60 @@ namespace margelo::nitro::nitroposeexercises {
         std::rethrow_exception(__result.error());
       }
     }
-    inline void loadExercise(const ExerciseConfig& config) override {
-      auto __result = _swiftPart.loadExercise(std::forward<decltype(config)>(config));
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-    }
-    inline void processFrameIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override {
-      auto __result = _swiftPart.processFrameIOS(frame);
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-    }
-    inline void processFrameAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override {
-      auto __result = _swiftPart.processFrameAndroid(frame);
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-    }
-    inline void startSession(double targetReps, double countdownSeconds) override {
-      auto __result = _swiftPart.startSession(std::forward<decltype(targetReps)>(targetReps), std::forward<decltype(countdownSeconds)>(countdownSeconds));
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-    }
-    inline void pauseSession() override {
-      auto __result = _swiftPart.pauseSession();
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-    }
-    inline void resumeSession() override {
-      auto __result = _swiftPart.resumeSession();
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-    }
-    inline void stopSession() override {
-      auto __result = _swiftPart.stopSession();
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-    }
     inline bool isReady() override {
       auto __result = _swiftPart.isReady();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::optional<NativePose> detectPoseAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override {
+      auto __result = _swiftPart.detectPoseAndroid(frame);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::optional<NativePose> detectPoseIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override {
+      auto __result = _swiftPart.detectPoseIOS(frame);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::shared_ptr<Promise<ReplayInfo>> openReplay(const std::string& path) override {
+      auto __result = _swiftPart.openReplay(path);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() override {
+      auto __result = _swiftPart.nextReplayFrame();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline void closeReplay() override {
+      auto __result = _swiftPart.closeReplay();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
+    inline void setMediaPipeOptions(const MediaPipeOptions& options) override {
+      auto __result = _swiftPart.setMediaPipeOptions(std::forward<decltype(options)>(options));
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
+    inline std::string drainTimings() override {
+      auto __result = _swiftPart.drainTimings();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

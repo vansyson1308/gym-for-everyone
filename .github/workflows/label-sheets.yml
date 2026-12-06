@@ -1,0 +1,58 @@
+# Contact sheets of dev clips for labelling by eye (R07: fault severity,
+# docs/FAULT_TAXONOMY.md). Runs only when the request list changes. Frames
+# come from the cut dev clips of the device-replay cache (no download; the
+# clips are deleted with the runner, never committed); heads are pixelated.
+# Dev clips only.
+name: Label sheets
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - tools/fixtures/label-sheets.txt
+      - tools/fixtures/contact_sheet.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sheets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Plan clips
+        id: plan
+        run: |
+          mkdir -p .cache/replay
+          key=$(yarn tsx tools/device/replay.ts plan .cache/replay/plan.json | tail -n 1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cut clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Render
+        working-directory: tools/fixtures
+        run: |
+          python3 -m pip install --user opencv-python-headless numpy PyYAML
+          ids=$(grep -v '^#' label-sheets.txt | grep -v '^\s*$' | tr '\n' ' ')
+          python3 contact_sheet.py "$GITHUB_WORKSPACE/.cache/sheets" \
+            --plan "$GITHUB_WORKSPACE/.cache/replay/plan.json" --clips "$GITHUB_WORKSPACE/.cache/replay-clips" $ids
+          rm -rf "$GITHUB_WORKSPACE/.cache/replay-clips"
+
+      - name: Upload sheets
+        uses: actions/upload-artifact@v4
+        with:
+          name: label-sheets-${{ github.sha }}
+          path: .cache/sheets/
+          retention-days: 1

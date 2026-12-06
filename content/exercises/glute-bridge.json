@@ -1,0 +1,106 @@
+{
+  "id": "glute-bridge",
+  "name": {
+    "vi": "Cầu mông",
+    "en": "Glute Bridge"
+  },
+  "catalog": "v1",
+  "category": "lower",
+  "level": "beginner",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "glutes"
+    ],
+    "secondary": [
+      "hamstrings",
+      "core"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2,
+    "phoneHeight": "floor",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "supine",
+    "minVisibility": 0.3,
+    "required": [
+      "hip",
+      "knee",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "hip",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "hip",
+          "max": 135
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "hip",
+          "min": 155
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "countAt": "peak",
+  "formRules": [],
+  "tempo": {
+    "minRepMs": 900
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 12,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "hip",
+    "knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/glute-bridge.ts",
+    "license": "MIT",
+    "notes": "Upstream \"hipsNotHigh\" repeated the top phase threshold (now range of motion) and \"kneesTooWide\" measured knee flexion, so both were removed."
+  },
+  "rom": {
+    "angle": "hip",
+    "start": 115,
+    "target": 170,
+    "minPct": 75
+  }
+}

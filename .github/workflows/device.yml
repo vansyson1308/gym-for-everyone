@@ -1,0 +1,427 @@
+# Device lab, tiers run on every PR (docs/adr/0005-device-lab.md,
+# docs/TESTING.md). An x86_64 release APK of the test build runs on an
+# Android emulator with KVM. The arm64 APK for phones is built by ci.yml.
+name: Device
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  API_LEVEL: 34
+  X86_APK: example/android/app/build/outputs/apk/release/app-release.apk
+
+jobs:
+  build-android-x86:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Install JDK
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Finalize Android SDK
+        run: |
+          /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
+
+      - name: Cache Gradle
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-x86-${{ hashFiles('example/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      # Release build (JS bundled, no Metro) for the emulator ABI only. The
+      # test build flag enables replay mode (MT-3); phones get the arm64 APK
+      # from ci.yml, where the flag is off.
+      # Detectors in the APK (docs/adr/0007-slim-apk.md): ML Kit only, as in
+      # the store APK, unless replay-clips.json `detectors` lists another
+      # ADR-0006 candidate.
+      - name: Build Android APK (release, x86_64, test build)
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: |
+          det=$(yarn tsx tools/device/replay.ts gradle-detectors | tail -n 1)
+          echo "detectors in the APK: $det" | tee -a "$GITHUB_STEP_SUMMARY"
+          cd example/android
+          ./gradlew assembleRelease --no-daemon --console=plain \
+            -PreactNativeArchitectures=x86_64 -PgfeTestBuild=true -PgfeDetectors="$det"
+
+      - name: Check no telemetry backend (CLAUDE.md rule 5)
+        run: bash tools/device/check-no-telemetry.sh "$X86_APK"
+
+      - name: Upload x86_64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: gfe-android-x86_64-test-apk
+          path: ${{ env.X86_APK }}
+          if-no-files-found: error
+          retention-days: 7
+
+  # R07 (QC-R06 §6, ADR-0005): two parts on two emulators.
+  #  - screens: 1080x2400 phone screen, screenshots + screen recording; its
+  #    numbers are not used (big software-rendered screen + recorder).
+  #  - measure: the 5-minute run whose GFE_PERF numbers are reported, on the
+  #    default-size AVD with one simple software camera (`emulated`) as the
+  #    front camera the camera demo opens first (back camera off), no screen
+  #    recording. Own AVD cache key: the camera set differs from replay's.
+  device-smoke:
+    needs: build-android-x86
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: screens
+            seconds: 120
+            avd-key: 1080x2400-v1
+            skin: -skin 1080x2400
+            cameras: -camera-back emulated -camera-front emulated
+            artifact: device-smoke-screens
+          - part: measure
+            seconds: 300
+            avd-key: front-v1
+            skin: ''
+            cameras: -camera-back none -camera-front emulated
+            artifact: device-smoke
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download x86_64 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: gfe-android-x86_64-test-apk
+          path: .cache/apk
+
+      # From the android-emulator-runner README: hosted Linux runners expose
+      # KVM, the udev rule makes it usable by the runner user.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      # Phone-size screen (QC-R05): 1080x2400 at 420 dpi. `wm size` alone
+      # cannot exceed the default AVD's 1:2 panel (it gave 1080x1920), so
+      # the screens AVD has its own skin and cache key; so has the measure
+      # part (front camera only).
+      - name: AVD cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-x86_64-google_apis-${{ matrix.avd-key }}
+
+      - name: Create AVD and snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: ${{ matrix.skin }} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim ${{ matrix.cameras }}
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      # The emulated camera shows a synthetic moving pattern; no person is in
+      # it, so this checks stability and the pipeline, not rep counting.
+      - name: Smoke test on emulator (${{ matrix.part }})
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: ${{ matrix.skin }} -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim ${{ matrix.cameras }}
+          disable-animations: true
+          script: bash tools/device/smoke.sh .cache/apk/app-release.apk .cache/device-smoke ${{ matrix.seconds }} ${{ matrix.part }}
+
+      - name: Write device-report.md
+        if: always()
+        run: |
+          mkdir -p .cache/device-smoke
+          code=0
+          yarn tsx tools/device/report.ts smoke .cache/device-smoke "${{ github.sha }}" > .cache/device-smoke/device-report.md || code=$?
+          cat .cache/device-smoke/device-report.md >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-${{ github.sha }}
+          path: .cache/device-smoke
+          retention-days: 30
+
+  # MT-3 (R06: the app's main accuracy measure): every dev clip with a
+  # downloadable video, decoded on the device → same ML Kit path as the
+  # camera → same DemoSession, three runs per clip, scored like
+  # `yarn eval:fixtures` and printed next to the MediaPipe eval.
+  #
+  # 1. replay-clips: downloads each source once (30 s apart), cuts the clips
+  #    with ffmpeg and caches the cut clips by sha256 (cache key from the
+  #    plan); a cache hit downloads nothing.
+  replay-clips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      key: ${{ steps.plan.outputs.key }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Plan clips
+        id: plan
+        run: |
+          mkdir -p .cache/replay
+          key=$(yarn tsx tools/device/replay.ts plan .cache/replay/plan.json | tail -n 1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Restore clips
+        id: clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+          lookup-only: true
+
+      # Miss: start from the latest earlier set (key prefix), so only the
+      # sources whose clips changed are downloaded again (R08).
+      - name: Restore earlier clips (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+          restore-keys: |
+            replay-clips-
+
+      # Mendeley answered 502 for 6+ minutes several times on 06/12 (R08):
+      # wait up to 15 minutes, still one request a minute.
+      - name: Download sources and cut clips (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        env:
+          CLIP_RETRIES: '15'
+        run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work
+
+      - name: Save clips
+        if: steps.clips.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+
+      - name: Upload plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: replay-plan
+          path: .cache/replay/plan.json
+          retention-days: 7
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-clips .cache/replay-work
+
+  # 2. One emulator per shard (replay-clips.json `shards`); each replays its
+  #    clips `runs` times.
+  device-replay-shard:
+    needs: [build-android-x86, replay-clips]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download x86_64 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: gfe-android-x86_64-test-apk
+          path: .cache/apk
+
+      - name: Download plan
+        uses: actions/download-artifact@v4
+        with:
+          name: replay-plan
+          path: .cache/replay
+
+      - name: Restore clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ needs.replay-clips.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Shard plan and verify clips
+        run: |
+          yarn tsx tools/device/replay.ts shard .cache/replay/plan.json ${{ matrix.shard }} .cache/replay/shard.json
+          echo "runs in shard: $(jq length .cache/replay/shard.json)"
+          bash tools/device/prepare-clips.sh --verify .cache/replay/shard.json .cache/replay-clips
+          echo "RUNS=$(jq .runs tools/device/replay-clips.json)" >> "$GITHUB_ENV"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-x86_64-google_apis-v1
+
+      - name: Create AVD and snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Replay clips on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          script: bash tools/device/replay.sh .cache/apk/app-release.apk .cache/replay/shard.json .cache/replay-clips .cache/device-replay/shard-${{ matrix.shard }} ${{ env.RUNS }} 2400
+
+      # R07: one landmark export per run id (the median run), not one per run.
+      - name: Keep the median run's landmarks
+        if: always()
+        run: |
+          if [ -f .cache/device-replay/shard-${{ matrix.shard }}/plan.json ]; then
+            yarn tsx tools/device/replay.ts keep-median .cache/device-replay/shard-${{ matrix.shard }}
+          fi
+
+      - name: Upload shard reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-replay-shard-${{ matrix.shard }}-${{ github.sha }}
+          path: .cache/device-replay
+          retention-days: 7
+
+      # Videos never leave the runner as artifacts; delete them after the job.
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-clips
+
+  # 3. The gate (CLAUDE.md rule 13): every planned run reported with a person
+  #    seen; writes the M1-6/M1-7 tables (MediaPipe vs ML Kit median, min–max).
+  device-replay:
+    needs: [replay-clips, device-replay-shard]
+    # !cancelled(): a run superseded by a newer push has no reports to score.
+    if: ${{ !cancelled() && needs.replay-clips.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download plan
+        uses: actions/download-artifact@v4
+        with:
+          name: replay-plan
+          path: .cache/device-replay
+
+      - name: Download shard reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: device-replay-shard-*-${{ github.sha }}
+          path: .cache/device-replay
+
+      - name: Write replay table
+        run: |
+          code=0
+          yarn tsx tools/device/replay.ts table .cache/device-replay "${{ github.sha }}" > .cache/device-replay/device-report.md || code=$?
+          cat .cache/device-replay/device-report.md >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      # R07 (ADR-0006): fixture files per detector from the median runs, to
+      # commit as fixtures/<exercise>/<clip>.<detector>.landmarks.json.
+      - name: Build detector fixtures
+        if: always()
+        run: |
+          yarn tsx tools/device/replay.ts fixtures .cache/device-replay .cache/replay-fixtures "${{ github.sha }}"
+          find .cache/replay-fixtures -type f | wc -l
+
+      - name: Upload detector fixtures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: replay-fixtures-${{ github.sha }}
+          path: .cache/replay-fixtures
+          retention-days: 30
+
+      - name: Upload replay artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-replay-${{ github.sha }}
+          path: |
+            .cache/device-replay
+            !.cache/device-replay/**/landmarks/**
+          retention-days: 30

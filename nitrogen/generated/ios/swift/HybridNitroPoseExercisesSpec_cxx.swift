@@ -122,333 +122,25 @@ open class HybridNitroPoseExercisesSpec_cxx {
   }
 
   // Properties
-  public final var status: Int32 {
+  public final var model: Int32 {
     @inline(__always)
     get {
-      return self.__implementation.status.rawValue
+      return self.__implementation.model.rawValue
     }
   }
   
-  public final var onRepComplete: bridge.std__optional_std__function_void_const_RepData_____data______ {
+  public final var frameSource: Int32 {
     @inline(__always)
     get {
-      return { () -> bridge.std__optional_std__function_void_const_RepData_____data______ in
-        if let __unwrappedValue = self.__implementation.onRepComplete {
-          return bridge.create_std__optional_std__function_void_const_RepData_____data______({ () -> bridge.Func_void_RepData in
-            let __closureWrapper = Func_void_RepData(__unwrappedValue)
-            return bridge.create_Func_void_RepData(__closureWrapper.toUnsafe())
-          }())
-        } else {
-          return .init()
-        }
-      }()
-    }
-    @inline(__always)
-    set {
-      self.__implementation.onRepComplete = { () -> ((_ data: RepData) -> Void)? in
-        if bridge.has_value_std__optional_std__function_void_const_RepData_____data______(newValue) {
-          let __unwrapped = bridge.get_std__optional_std__function_void_const_RepData_____data______(newValue)
-          return { () -> (RepData) -> Void in
-            let __wrappedFunction = bridge.wrap_Func_void_RepData(__unwrapped)
-            return { (__data: RepData) -> Void in
-              __wrappedFunction.call(__data)
-            }
-          }()
-        } else {
-          return nil
-        }
-      }()
-    }
-  }
-  
-  public final var onPhaseChange: bridge.std__optional_std__function_void_ExercisePhase____phase______ {
-    @inline(__always)
-    get {
-      return { () -> bridge.std__optional_std__function_void_ExercisePhase____phase______ in
-        if let __unwrappedValue = self.__implementation.onPhaseChange {
-          return bridge.create_std__optional_std__function_void_ExercisePhase____phase______({ () -> bridge.Func_void_ExercisePhase in
-            let __closureWrapper = Func_void_ExercisePhase(__unwrappedValue)
-            return bridge.create_Func_void_ExercisePhase(__closureWrapper.toUnsafe())
-          }())
-        } else {
-          return .init()
-        }
-      }()
-    }
-    @inline(__always)
-    set {
-      self.__implementation.onPhaseChange = { () -> ((_ phase: ExercisePhase) -> Void)? in
-        if bridge.has_value_std__optional_std__function_void_ExercisePhase____phase______(newValue) {
-          let __unwrapped = bridge.get_std__optional_std__function_void_ExercisePhase____phase______(newValue)
-          return { () -> (ExercisePhase) -> Void in
-            let __wrappedFunction = bridge.wrap_Func_void_ExercisePhase(__unwrapped)
-            return { (__phase: ExercisePhase) -> Void in
-              __wrappedFunction.call(__phase.rawValue)
-            }
-          }()
-        } else {
-          return nil
-        }
-      }()
-    }
-  }
-  
-  public final var onFormFeedback: bridge.std__optional_std__function_void_const_FormFeedback_____feedback______ {
-    @inline(__always)
-    get {
-      return { () -> bridge.std__optional_std__function_void_const_FormFeedback_____feedback______ in
-        if let __unwrappedValue = self.__implementation.onFormFeedback {
-          return bridge.create_std__optional_std__function_void_const_FormFeedback_____feedback______({ () -> bridge.Func_void_FormFeedback in
-            let __closureWrapper = Func_void_FormFeedback(__unwrappedValue)
-            return bridge.create_Func_void_FormFeedback(__closureWrapper.toUnsafe())
-          }())
-        } else {
-          return .init()
-        }
-      }()
-    }
-    @inline(__always)
-    set {
-      self.__implementation.onFormFeedback = { () -> ((_ feedback: FormFeedback) -> Void)? in
-        if bridge.has_value_std__optional_std__function_void_const_FormFeedback_____feedback______(newValue) {
-          let __unwrapped = bridge.get_std__optional_std__function_void_const_FormFeedback_____feedback______(newValue)
-          return { () -> (FormFeedback) -> Void in
-            let __wrappedFunction = bridge.wrap_Func_void_FormFeedback(__unwrapped)
-            return { (__feedback: FormFeedback) -> Void in
-              __wrappedFunction.call(__feedback)
-            }
-          }()
-        } else {
-          return nil
-        }
-      }()
-    }
-  }
-  
-  public final var onHoldProgress: bridge.std__optional_std__function_void_const_HoldProgress_____progress______ {
-    @inline(__always)
-    get {
-      return { () -> bridge.std__optional_std__function_void_const_HoldProgress_____progress______ in
-        if let __unwrappedValue = self.__implementation.onHoldProgress {
-          return bridge.create_std__optional_std__function_void_const_HoldProgress_____progress______({ () -> bridge.Func_void_HoldProgress in
-            let __closureWrapper = Func_void_HoldProgress(__unwrappedValue)
-            return bridge.create_Func_void_HoldProgress(__closureWrapper.toUnsafe())
-          }())
-        } else {
-          return .init()
-        }
-      }()
-    }
-    @inline(__always)
-    set {
-      self.__implementation.onHoldProgress = { () -> ((_ progress: HoldProgress) -> Void)? in
-        if bridge.has_value_std__optional_std__function_void_const_HoldProgress_____progress______(newValue) {
-          let __unwrapped = bridge.get_std__optional_std__function_void_const_HoldProgress_____progress______(newValue)
-          return { () -> (HoldProgress) -> Void in
-            let __wrappedFunction = bridge.wrap_Func_void_HoldProgress(__unwrapped)
-            return { (__progress: HoldProgress) -> Void in
-              __wrappedFunction.call(__progress)
-            }
-          }()
-        } else {
-          return nil
-        }
-      }()
-    }
-  }
-  
-  public final var onPoseLost: bridge.std__optional_std__function_void____ {
-    @inline(__always)
-    get {
-      return { () -> bridge.std__optional_std__function_void____ in
-        if let __unwrappedValue = self.__implementation.onPoseLost {
-          return bridge.create_std__optional_std__function_void____({ () -> bridge.Func_void in
-            let __closureWrapper = Func_void(__unwrappedValue)
-            return bridge.create_Func_void(__closureWrapper.toUnsafe())
-          }())
-        } else {
-          return .init()
-        }
-      }()
-    }
-    @inline(__always)
-    set {
-      self.__implementation.onPoseLost = { () -> (() -> Void)? in
-        if bridge.has_value_std__optional_std__function_void____(newValue) {
-          let __unwrapped = bridge.get_std__optional_std__function_void____(newValue)
-          return { () -> () -> Void in
-            let __wrappedFunction = bridge.wrap_Func_void(__unwrapped)
-            return { () -> Void in
-              __wrappedFunction.call()
-            }
-          }()
-        } else {
-          return nil
-        }
-      }()
-    }
-  }
-  
-  public final var onPoseRegained: bridge.std__optional_std__function_void____ {
-    @inline(__always)
-    get {
-      return { () -> bridge.std__optional_std__function_void____ in
-        if let __unwrappedValue = self.__implementation.onPoseRegained {
-          return bridge.create_std__optional_std__function_void____({ () -> bridge.Func_void in
-            let __closureWrapper = Func_void(__unwrappedValue)
-            return bridge.create_Func_void(__closureWrapper.toUnsafe())
-          }())
-        } else {
-          return .init()
-        }
-      }()
-    }
-    @inline(__always)
-    set {
-      self.__implementation.onPoseRegained = { () -> (() -> Void)? in
-        if bridge.has_value_std__optional_std__function_void____(newValue) {
-          let __unwrapped = bridge.get_std__optional_std__function_void____(newValue)
-          return { () -> () -> Void in
-            let __wrappedFunction = bridge.wrap_Func_void(__unwrapped)
-            return { () -> Void in
-              __wrappedFunction.call()
-            }
-          }()
-        } else {
-          return nil
-        }
-      }()
-    }
-  }
-  
-  public final var onSessionComplete: bridge.std__optional_std__function_void_const_SessionResult_____result______ {
-    @inline(__always)
-    get {
-      return { () -> bridge.std__optional_std__function_void_const_SessionResult_____result______ in
-        if let __unwrappedValue = self.__implementation.onSessionComplete {
-          return bridge.create_std__optional_std__function_void_const_SessionResult_____result______({ () -> bridge.Func_void_SessionResult in
-            let __closureWrapper = Func_void_SessionResult(__unwrappedValue)
-            return bridge.create_Func_void_SessionResult(__closureWrapper.toUnsafe())
-          }())
-        } else {
-          return .init()
-        }
-      }()
-    }
-    @inline(__always)
-    set {
-      self.__implementation.onSessionComplete = { () -> ((_ result: SessionResult) -> Void)? in
-        if bridge.has_value_std__optional_std__function_void_const_SessionResult_____result______(newValue) {
-          let __unwrapped = bridge.get_std__optional_std__function_void_const_SessionResult_____result______(newValue)
-          return { () -> (SessionResult) -> Void in
-            let __wrappedFunction = bridge.wrap_Func_void_SessionResult(__unwrapped)
-            return { (__result: SessionResult) -> Void in
-              __wrappedFunction.call(__result)
-            }
-          }()
-        } else {
-          return nil
-        }
-      }()
-    }
-  }
-  
-  public final var onPostureLost: bridge.std__optional_std__function_void____ {
-    @inline(__always)
-    get {
-      return { () -> bridge.std__optional_std__function_void____ in
-        if let __unwrappedValue = self.__implementation.onPostureLost {
-          return bridge.create_std__optional_std__function_void____({ () -> bridge.Func_void in
-            let __closureWrapper = Func_void(__unwrappedValue)
-            return bridge.create_Func_void(__closureWrapper.toUnsafe())
-          }())
-        } else {
-          return .init()
-        }
-      }()
-    }
-    @inline(__always)
-    set {
-      self.__implementation.onPostureLost = { () -> (() -> Void)? in
-        if bridge.has_value_std__optional_std__function_void____(newValue) {
-          let __unwrapped = bridge.get_std__optional_std__function_void____(newValue)
-          return { () -> () -> Void in
-            let __wrappedFunction = bridge.wrap_Func_void(__unwrapped)
-            return { () -> Void in
-              __wrappedFunction.call()
-            }
-          }()
-        } else {
-          return nil
-        }
-      }()
-    }
-  }
-  
-  public final var onPostureRegained: bridge.std__optional_std__function_void____ {
-    @inline(__always)
-    get {
-      return { () -> bridge.std__optional_std__function_void____ in
-        if let __unwrappedValue = self.__implementation.onPostureRegained {
-          return bridge.create_std__optional_std__function_void____({ () -> bridge.Func_void in
-            let __closureWrapper = Func_void(__unwrappedValue)
-            return bridge.create_Func_void(__closureWrapper.toUnsafe())
-          }())
-        } else {
-          return .init()
-        }
-      }()
-    }
-    @inline(__always)
-    set {
-      self.__implementation.onPostureRegained = { () -> (() -> Void)? in
-        if bridge.has_value_std__optional_std__function_void____(newValue) {
-          let __unwrapped = bridge.get_std__optional_std__function_void____(newValue)
-          return { () -> () -> Void in
-            let __wrappedFunction = bridge.wrap_Func_void(__unwrapped)
-            return { () -> Void in
-              __wrappedFunction.call()
-            }
-          }()
-        } else {
-          return nil
-        }
-      }()
-    }
-  }
-  
-  public final var currentPhase: Int32 {
-    @inline(__always)
-    get {
-      return self.__implementation.currentPhase.rawValue
-    }
-  }
-  
-  public final var repCount: Double {
-    @inline(__always)
-    get {
-      return self.__implementation.repCount
-    }
-  }
-  
-  public final var landmarks: bridge.std__vector_Landmark_ {
-    @inline(__always)
-    get {
-      return { () -> bridge.std__vector_Landmark_ in
-        var __vector = bridge.create_std__vector_Landmark_(self.__implementation.landmarks.count)
-        for __item in self.__implementation.landmarks {
-          __vector.push_back(__item)
-        }
-        return __vector
-      }()
+      return self.__implementation.frameSource.rawValue
     }
   }
 
   // Methods
   @inline(__always)
-  public final func initialize(modelPath: std.string) -> bridge.Result_std__shared_ptr_Promise_void___ {
+  public final func initialize(model: Int32) -> bridge.Result_std__shared_ptr_Promise_void___ {
     do {
-      let __result = try self.__implementation.initialize(modelPath: String(modelPath))
+      let __result = try self.__implementation.initialize(model: margelo.nitro.nitroposeexercises.PoseModel(rawValue: model)!)
       let __resultCpp = { () -> bridge.std__shared_ptr_Promise_void__ in
         let __promise = bridge.create_std__shared_ptr_Promise_void__()
         let __promiseHolder = bridge.wrap_std__shared_ptr_Promise_void__(__promise)
@@ -465,94 +157,27 @@ open class HybridNitroPoseExercisesSpec_cxx {
   }
   
   @inline(__always)
+  public final func availableModels() -> bridge.Result_std__vector_PoseModel__ {
+    do {
+      let __result = try self.__implementation.availableModels()
+      let __resultCpp = { () -> bridge.std__vector_PoseModel_ in
+        var __vector = bridge.create_std__vector_PoseModel_(__result.count)
+        for __item in __result {
+          __vector.push_back(__item)
+        }
+        return __vector
+      }()
+      return bridge.create_Result_std__vector_PoseModel__(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__vector_PoseModel__(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
   public final func release() -> bridge.Result_void_ {
     do {
       try self.__implementation.release()
-      return bridge.create_Result_void_()
-    } catch (let __error) {
-      let __exceptionPtr = __error.toCpp()
-      return bridge.create_Result_void_(__exceptionPtr)
-    }
-  }
-  
-  @inline(__always)
-  public final func loadExercise(config: ExerciseConfig) -> bridge.Result_void_ {
-    do {
-      try self.__implementation.loadExercise(config: config)
-      return bridge.create_Result_void_()
-    } catch (let __error) {
-      let __exceptionPtr = __error.toCpp()
-      return bridge.create_Result_void_(__exceptionPtr)
-    }
-  }
-  
-  @inline(__always)
-  public final func processFrameIOS(frame: bridge.std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_) -> bridge.Result_void_ {
-    do {
-      try self.__implementation.processFrameIOS(frame: { () -> any HybridFrameSpec in
-        let __unsafePointer = bridge.get_std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_(frame)
-        let __instance = HybridFrameSpec_cxx.fromUnsafe(__unsafePointer)
-        return __instance.getHybridFrameSpec()
-      }())
-      return bridge.create_Result_void_()
-    } catch (let __error) {
-      let __exceptionPtr = __error.toCpp()
-      return bridge.create_Result_void_(__exceptionPtr)
-    }
-  }
-  
-  @inline(__always)
-  public final func processFrameAndroid(frame: bridge.std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_) -> bridge.Result_void_ {
-    do {
-      try self.__implementation.processFrameAndroid(frame: { () -> any HybridFrameSpec in
-        let __unsafePointer = bridge.get_std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_(frame)
-        let __instance = HybridFrameSpec_cxx.fromUnsafe(__unsafePointer)
-        return __instance.getHybridFrameSpec()
-      }())
-      return bridge.create_Result_void_()
-    } catch (let __error) {
-      let __exceptionPtr = __error.toCpp()
-      return bridge.create_Result_void_(__exceptionPtr)
-    }
-  }
-  
-  @inline(__always)
-  public final func startSession(targetReps: Double, countdownSeconds: Double) -> bridge.Result_void_ {
-    do {
-      try self.__implementation.startSession(targetReps: targetReps, countdownSeconds: countdownSeconds)
-      return bridge.create_Result_void_()
-    } catch (let __error) {
-      let __exceptionPtr = __error.toCpp()
-      return bridge.create_Result_void_(__exceptionPtr)
-    }
-  }
-  
-  @inline(__always)
-  public final func pauseSession() -> bridge.Result_void_ {
-    do {
-      try self.__implementation.pauseSession()
-      return bridge.create_Result_void_()
-    } catch (let __error) {
-      let __exceptionPtr = __error.toCpp()
-      return bridge.create_Result_void_(__exceptionPtr)
-    }
-  }
-  
-  @inline(__always)
-  public final func resumeSession() -> bridge.Result_void_ {
-    do {
-      try self.__implementation.resumeSession()
-      return bridge.create_Result_void_()
-    } catch (let __error) {
-      let __exceptionPtr = __error.toCpp()
-      return bridge.create_Result_void_(__exceptionPtr)
-    }
-  }
-  
-  @inline(__always)
-  public final func stopSession() -> bridge.Result_void_ {
-    do {
-      try self.__implementation.stopSession()
       return bridge.create_Result_void_()
     } catch (let __error) {
       let __exceptionPtr = __error.toCpp()
@@ -569,6 +194,128 @@ open class HybridNitroPoseExercisesSpec_cxx {
     } catch (let __error) {
       let __exceptionPtr = __error.toCpp()
       return bridge.create_Result_bool_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func detectPoseAndroid(frame: bridge.std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_) -> bridge.Result_std__optional_NativePose__ {
+    do {
+      let __result = try self.__implementation.detectPoseAndroid(frame: { () -> any HybridFrameSpec in
+        let __unsafePointer = bridge.get_std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_(frame)
+        let __instance = HybridFrameSpec_cxx.fromUnsafe(__unsafePointer)
+        return __instance.getHybridFrameSpec()
+      }())
+      let __resultCpp = { () -> bridge.std__optional_NativePose_ in
+        if let __unwrappedValue = __result {
+          return bridge.create_std__optional_NativePose_(__unwrappedValue)
+        } else {
+          return .init()
+        }
+      }()
+      return bridge.create_Result_std__optional_NativePose__(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__optional_NativePose__(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func detectPoseIOS(frame: bridge.std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_) -> bridge.Result_std__optional_NativePose__ {
+    do {
+      let __result = try self.__implementation.detectPoseIOS(frame: { () -> any HybridFrameSpec in
+        let __unsafePointer = bridge.get_std__shared_ptr_margelo__nitro__camera__HybridFrameSpec_(frame)
+        let __instance = HybridFrameSpec_cxx.fromUnsafe(__unsafePointer)
+        return __instance.getHybridFrameSpec()
+      }())
+      let __resultCpp = { () -> bridge.std__optional_NativePose_ in
+        if let __unwrappedValue = __result {
+          return bridge.create_std__optional_NativePose_(__unwrappedValue)
+        } else {
+          return .init()
+        }
+      }()
+      return bridge.create_Result_std__optional_NativePose__(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__optional_NativePose__(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func openReplay(path: std.string) -> bridge.Result_std__shared_ptr_Promise_ReplayInfo___ {
+    do {
+      let __result = try self.__implementation.openReplay(path: String(path))
+      let __resultCpp = { () -> bridge.std__shared_ptr_Promise_ReplayInfo__ in
+        let __promise = bridge.create_std__shared_ptr_Promise_ReplayInfo__()
+        let __promiseHolder = bridge.wrap_std__shared_ptr_Promise_ReplayInfo__(__promise)
+        __result
+          .then({ __result in __promiseHolder.resolve(__result) })
+          .catch({ __error in __promiseHolder.reject(__error.toCpp()) })
+        return __promise
+      }()
+      return bridge.create_Result_std__shared_ptr_Promise_ReplayInfo___(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__shared_ptr_Promise_ReplayInfo___(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func nextReplayFrame() -> bridge.Result_std__shared_ptr_Promise_std__optional_ReplayFrame____ {
+    do {
+      let __result = try self.__implementation.nextReplayFrame()
+      let __resultCpp = { () -> bridge.std__shared_ptr_Promise_std__optional_ReplayFrame___ in
+        let __promise = bridge.create_std__shared_ptr_Promise_std__optional_ReplayFrame___()
+        let __promiseHolder = bridge.wrap_std__shared_ptr_Promise_std__optional_ReplayFrame___(__promise)
+        __result
+          .then({ __result in __promiseHolder.resolve({ () -> bridge.std__optional_ReplayFrame_ in
+              if let __unwrappedValue = __result {
+                return bridge.create_std__optional_ReplayFrame_(__unwrappedValue)
+              } else {
+                return .init()
+              }
+            }()) })
+          .catch({ __error in __promiseHolder.reject(__error.toCpp()) })
+        return __promise
+      }()
+      return bridge.create_Result_std__shared_ptr_Promise_std__optional_ReplayFrame____(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__shared_ptr_Promise_std__optional_ReplayFrame____(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func closeReplay() -> bridge.Result_void_ {
+    do {
+      try self.__implementation.closeReplay()
+      return bridge.create_Result_void_()
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_void_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func setMediaPipeOptions(options: MediaPipeOptions) -> bridge.Result_void_ {
+    do {
+      try self.__implementation.setMediaPipeOptions(options: options)
+      return bridge.create_Result_void_()
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_void_(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func drainTimings() -> bridge.Result_std__string_ {
+    do {
+      let __result = try self.__implementation.drainTimings()
+      let __resultCpp = std.string(__result)
+      return bridge.create_Result_std__string_(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__string_(__exceptionPtr)
     }
   }
 }

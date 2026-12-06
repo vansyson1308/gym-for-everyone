@@ -1,0 +1,24 @@
+# device-smoke, part 2: after the 5-minute run the UI must still respond.
+# If the JS thread is frozen, "Dừng" does nothing and the results screen never
+# appears, so this flow fails.
+appId: com.gymforeveryone.app
+---
+- extendedWaitUntil:
+    visible: 'Dừng|.*isn.t responding'
+    timeout: 20000
+- runFlow: dismiss-system-anr.yaml
+- takeScreenshot: 10-camera-after-run
+- tapOn: 'Dừng'
+- extendedWaitUntil:
+    visible: 'Hoàn thành hiệp'
+    timeout: 20000
+- takeScreenshot: 11-results
+- scrollUntilVisible:
+    element: 'Quay lại'
+    timeout: 10000
+    optional: true
+- tapOn: 'Quay lại'
+- extendedWaitUntil:
+    visible: 'Camera nhận diện tư thế'
+    timeout: 20000
+- takeScreenshot: 12-back-to-experiments

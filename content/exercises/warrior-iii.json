@@ -1,0 +1,143 @@
+{
+  "id": "warrior-iii",
+  "name": {
+    "vi": "Chiến binh III",
+    "en": "Warrior III (Virabhadrasana III)"
+  },
+  "catalog": "hidden",
+  "category": "yoga",
+  "level": "advanced",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "hamstrings",
+      "glutes",
+      "core"
+    ],
+    "secondary": []
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.4,
+    "required": [
+      "left_hip",
+      "left_knee",
+      "left_shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "standingLeg",
+      "points": [
+        "left_hip",
+        "left_knee",
+        "left_ankle"
+      ]
+    },
+    {
+      "id": "hipHinge",
+      "points": [
+        "left_shoulder",
+        "left_hip",
+        "left_knee"
+      ]
+    },
+    {
+      "id": "raisedLeg",
+      "points": [
+        "right_shoulder",
+        "right_hip",
+        "right_ankle"
+      ]
+    },
+    {
+      "id": "arms",
+      "points": [
+        "left_shoulder",
+        "left_elbow",
+        "left_wrist"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "hipHinge",
+          "min": 70,
+          "max": 110
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [
+    {
+      "id": "warrior-iii.standingLegBent",
+      "type": "angleRange",
+      "angle": "standingLeg",
+      "min": 165,
+      "severity": "warn",
+      "cueConcept": "standing-leg-bent"
+    },
+    {
+      "id": "warrior-iii.raisedLegLow",
+      "type": "angleRange",
+      "angle": "raisedLeg",
+      "min": 155,
+      "severity": "info",
+      "cueConcept": "raised-leg-low"
+    },
+    {
+      "id": "warrior-iii.armsNotExtended",
+      "type": "angleRange",
+      "angle": "arms",
+      "min": 160,
+      "severity": "info",
+      "cueConcept": "arms-not-extended"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "holdSec": 30,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "left_ankle",
+    "left_elbow",
+    "left_hip",
+    "left_knee",
+    "left_shoulder",
+    "left_wrist",
+    "right_ankle",
+    "right_hip",
+    "right_shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/warrior-iii.ts",
+    "license": "MIT"
+  },
+  "hold": {
+    "graceMs": 700
+  }
+}

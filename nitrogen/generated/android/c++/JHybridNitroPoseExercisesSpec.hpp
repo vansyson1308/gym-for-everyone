@@ -50,41 +50,22 @@ namespace margelo::nitro::nitroposeexercises {
 
   public:
     // Properties
-    SessionStatus getStatus() override;
-    std::optional<std::function<void(const RepData& /* data */)>> getOnRepComplete() override;
-    void setOnRepComplete(const std::optional<std::function<void(const RepData& /* data */)>>& onRepComplete) override;
-    std::optional<std::function<void(ExercisePhase /* phase */)>> getOnPhaseChange() override;
-    void setOnPhaseChange(const std::optional<std::function<void(ExercisePhase /* phase */)>>& onPhaseChange) override;
-    std::optional<std::function<void(const FormFeedback& /* feedback */)>> getOnFormFeedback() override;
-    void setOnFormFeedback(const std::optional<std::function<void(const FormFeedback& /* feedback */)>>& onFormFeedback) override;
-    std::optional<std::function<void(const HoldProgress& /* progress */)>> getOnHoldProgress() override;
-    void setOnHoldProgress(const std::optional<std::function<void(const HoldProgress& /* progress */)>>& onHoldProgress) override;
-    std::optional<std::function<void()>> getOnPoseLost() override;
-    void setOnPoseLost(const std::optional<std::function<void()>>& onPoseLost) override;
-    std::optional<std::function<void()>> getOnPoseRegained() override;
-    void setOnPoseRegained(const std::optional<std::function<void()>>& onPoseRegained) override;
-    std::optional<std::function<void(const SessionResult& /* result */)>> getOnSessionComplete() override;
-    void setOnSessionComplete(const std::optional<std::function<void(const SessionResult& /* result */)>>& onSessionComplete) override;
-    std::optional<std::function<void()>> getOnPostureLost() override;
-    void setOnPostureLost(const std::optional<std::function<void()>>& onPostureLost) override;
-    std::optional<std::function<void()>> getOnPostureRegained() override;
-    void setOnPostureRegained(const std::optional<std::function<void()>>& onPostureRegained) override;
-    ExercisePhase getCurrentPhase() override;
-    double getRepCount() override;
-    std::vector<Landmark> getLandmarks() override;
+    PoseModel getModel() override;
+    FrameSourceKind getFrameSource() override;
 
   public:
     // Methods
-    std::shared_ptr<Promise<void>> initialize(const std::string& modelPath) override;
+    std::shared_ptr<Promise<void>> initialize(PoseModel model) override;
+    std::vector<PoseModel> availableModels() override;
     void release() override;
-    void loadExercise(const ExerciseConfig& config) override;
-    void processFrameIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override;
-    void processFrameAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override;
-    void startSession(double targetReps, double countdownSeconds) override;
-    void pauseSession() override;
-    void resumeSession() override;
-    void stopSession() override;
     bool isReady() override;
+    std::optional<NativePose> detectPoseAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override;
+    std::optional<NativePose> detectPoseIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override;
+    std::shared_ptr<Promise<ReplayInfo>> openReplay(const std::string& path) override;
+    std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() override;
+    void closeReplay() override;
+    void setMediaPipeOptions(const MediaPipeOptions& options) override;
+    std::string drainTimings() override;
 
   private:
     jni::global_ref<JHybridNitroPoseExercisesSpec::JavaPart> _javaPart;

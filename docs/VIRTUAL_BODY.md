@@ -14,7 +14,7 @@ khung xương của người tập.
 
 ## Pipeline chuyển động (`tools/motion/`, Python)
 
-1. Tìm video demo từng bài (người tập đúng kỹ thuật, quay rõ toàn thân, góc nghiêng hoặc chính diện theo bài) trên Pexels, Pixabay, Mixkit, Wikimedia Commons, YouTube CC-BY. Ghi manifest: URL, license, tác giả, sha256, đoạn thời gian dùng.
+1. Tìm video demo từng bài (người tập đúng kỹ thuật, quay rõ toàn thân, góc nghiêng hoặc chính diện theo bài) từ nguồn hợp lệ theo `CLAUDE.md` luật 3 (CC0, CC BY, Public domain đã xác minh, hoặc video tự quay có đồng ý; không dùng kho stock). Ghi manifest: URL, license, tác giả, sha256, đoạn thời gian dùng.
 2. MediaPipe Pose Landmarker (bản heavy) → world landmarks 3D theo từng frame.
 3. Làm mượt (One Euro filter), lấp khoảng thiếu ngắn.
 4. Chuẩn hoá về bộ xương chuẩn (độ dài xương cố định theo tỉ lệ cơ thể trung bình), đặt gốc tại hông, căn sàn.

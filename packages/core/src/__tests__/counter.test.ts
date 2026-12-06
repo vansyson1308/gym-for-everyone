@@ -1,0 +1,410 @@
+import { describe, expect, it } from '@jest/globals';
+import { RepCounter } from '../counter';
+import type { CounterSignal } from '../exercise';
+import type { RepRecord } from '../metrics';
+
+const KNEE: CounterSignal = {
+  measure: 'knee',
+  direction: 'decrease',
+  minAmplitude: 45,
+  rom: { start: 175, target: 90, minPct: 80 },
+};
+
+const FPS = 30;
+const DT = 1000 / FPS;
+
+type Seg = { to: number; ms: number };
+
+/** Piecewise-linear signal sampled at 30 fps, starting at `from`. */
+function signal(from: number, segs: Seg[]): number[] {
+  const out = [from];
+  let v = from;
+  for (const s of segs) {
+    const n = Math.max(1, Math.round(s.ms / DT));
+    for (let i = 1; i <= n; i++) out.push(v + ((s.to - v) * i) / n);
+    v = s.to;
+  }
+  return out;
+}
+
+/** One rep: down to `bottom` and back to `top`. */
+function rep(bottom: number, top = 175, downMs = 700, upMs = 700): Seg[] {
+  return [
+    { to: bottom, ms: downMs },
+    { to: top, ms: upMs },
+  ];
+}
+
+function run(
+  values: number[],
+  sig: CounterSignal = KNEE,
+  opts: { minRepMs?: number; countAt?: 'peak' | 'cycleEnd' } = {}
+): { reps: Array<{ t: number; rep: RepRecord }>; counter: RepCounter } {
+  const counter = new RepCounter({
+    minRepMs: opts.minRepMs ?? 400,
+    countAt: opts.countAt,
+  });
+  counter.setSignal(sig, 'side:0');
+  const reps: Array<{ t: number; rep: RepRecord }> = [];
+  values.forEach((v, i) => {
+    const t = i * DT;
+    for (const r of counter.update(t, v)) reps.push({ t, rep: r });
+  });
+  return { reps, counter };
+}
+
+const hold = (v: number, ms: number): Seg => ({ to: v, ms });
+
+describe('RepCounter: counting', () => {
+  it('counts a set of squats; rep 1 is reported when rep 2 confirms it', () => {
+    const segs = [hold(175, 1000)];
+    for (let i = 0; i < 5; i++) segs.push(...rep(85), hold(175, 200));
+    const { reps } = run(signal(175, segs));
+    expect(reps.map((r) => r.rep.index)).toEqual([1, 2, 3, 4, 5]);
+    // Both first reps arrive on the same frame, with their own countT.
+    expect(reps[0]!.t).toBe(reps[1]!.t);
+    expect(reps[0]!.rep.countT).toBeLessThan(reps[1]!.rep.countT);
+    expect(reps.every((r) => r.rep.outcome === 'valid')).toBe(true);
+    // Counted when 65% of the way back: before the person is fully up.
+    const firstEnd = 1000 + 700 + 700 * 0.65;
+    expect(Math.abs(reps[0]!.rep.countT - firstEnd)).toBeLessThan(2 * DT);
+  });
+
+  it('counts reps that never return to full extension (relative return)', () => {
+    // Top only 150 instead of 175: an absolute "up ≥ 155" threshold misses
+    // every rep, the relative return does not.
+    const segs = [hold(150, 500)];
+    for (let i = 0; i < 6; i++) segs.push(...rep(80, 150, 500, 500));
+    expect(run(signal(150, segs)).reps).toHaveLength(6);
+  });
+
+  it('does not count a single dip (picking something up) in a rest', () => {
+    const segs = [hold(175, 2000), ...rep(60), hold(175, 6000)];
+    expect(run(signal(175, segs)).reps).toHaveLength(0);
+  });
+
+  it('does not start a set on two dissimilar cycles', () => {
+    // A deep crouch then a small dip a few seconds later.
+    const segs = [
+      hold(175, 1000),
+      ...rep(40, 175, 1500, 1500),
+      hold(175, 1000),
+      ...rep(125, 175, 300, 300),
+      hold(175, 3000),
+    ];
+    expect(run(signal(175, segs)).reps).toHaveLength(0);
+  });
+
+  it('does not pair two similar cycles far apart in time', () => {
+    const segs = [
+      hold(175, 500),
+      ...rep(80),
+      hold(175, 5000),
+      ...rep(80),
+      hold(175, 500),
+    ];
+    expect(run(signal(175, segs)).reps).toHaveLength(0);
+  });
+
+  it('ignores movements smaller than minAmplitude', () => {
+    const segs = [hold(175, 500)];
+    for (let i = 0; i < 8; i++) segs.push(...rep(140, 175, 400, 400));
+    expect(run(signal(175, segs)).reps).toHaveLength(0);
+  });
+
+  it('ignores cycles faster than minRepMs', () => {
+    const segs = [hold(175, 500)];
+    for (let i = 0; i < 8; i++) segs.push(...rep(90, 175, 120, 120));
+    expect(run(signal(175, segs)).reps).toHaveLength(0);
+  });
+
+  it('ends the set after a long pause: the next rep needs a partner again', () => {
+    const set = () => {
+      const s: Seg[] = [];
+      for (let i = 0; i < 3; i++) s.push(...rep(85), hold(175, 100));
+      return s;
+    };
+    const lone = [hold(175, 8000), ...rep(85), hold(175, 8000)];
+    const { reps } = run(signal(175, [hold(175, 500), ...set(), ...lone]));
+    expect(reps).toHaveLength(3);
+  });
+});
+
+describe('RepCounter: no double counting', () => {
+  it('a bounce at the bottom smaller than 65% of the rep is one rep', () => {
+    const segs = [hold(175, 500)];
+    for (let i = 0; i < 4; i++) {
+      segs.push(
+        { to: 80, ms: 600 },
+        { to: 115, ms: 200 }, // bounce up 35° (< 45° minimum, < 65%)
+        { to: 85, ms: 200 },
+        { to: 175, ms: 600 },
+        hold(175, 200)
+      );
+    }
+    expect(run(signal(175, segs)).reps).toHaveLength(4);
+  });
+
+  it('jitter around the threshold does not create extra reps', () => {
+    const base = [hold(175, 500)];
+    for (let i = 0; i < 5; i++) base.push(...rep(85), hold(175, 300));
+    const values = signal(175, base).map(
+      (v, i) => v + 3 * Math.sin(i * 1.7) + 2 * Math.cos(i * 0.9)
+    );
+    expect(run(values).reps).toHaveLength(5);
+  });
+
+  it('peak mode counts once per cycle, at the peak, inside a set', () => {
+    const RAISE: CounterSignal = {
+      measure: 'armRaise',
+      direction: 'increase',
+      minAmplitude: 30,
+      rom: { start: 15, target: 90, minPct: 80 },
+    };
+    const segs = [hold(15, 500)];
+    for (let i = 0; i < 5; i++) segs.push(...rep(95, 15, 600, 600));
+    const { reps } = run(signal(15, segs), RAISE, { countAt: 'peak' });
+    expect(reps.map((r) => r.rep.index)).toEqual([1, 2, 3, 4, 5]);
+    // From rep 3 on the set is active: counted on the way up, at the peak.
+    const third = reps[2]!;
+    expect(third.t).toBe(third.rep.countT);
+    const start3 = 500 + 2 * 1200;
+    expect(third.t).toBeLessThan(start3 + 600 + DT);
+    // The record is completed with the way down afterwards.
+    expect(third.rep.endT).toBeGreaterThan(third.t);
+  });
+});
+
+describe('RepCounter: grading', () => {
+  it('counts shallow reps and grades them partial', () => {
+    const segs = [hold(175, 500)];
+    for (const bottom of [85, 85, 120, 120, 85]) {
+      segs.push(...rep(bottom), hold(175, 200));
+    }
+    const { reps } = run(signal(175, segs));
+    expect(reps.map((r) => r.rep.outcome)).toEqual([
+      'valid',
+      'valid',
+      'partial',
+      'partial',
+      'valid',
+    ]);
+    expect(reps[2]!.rep.romPct).toBe(Math.round(((175 - 120) / 85) * 100));
+    expect(reps[2]!.rep.romAngle).toBe(120);
+  });
+
+  it('measures `rest`-scaled signals as a ratio of the rest value', () => {
+    const HIP: CounterSignal = {
+      measure: 'hipHeight',
+      direction: 'decrease',
+      scale: 'rest',
+      minAmplitude: 0.08,
+      rom: { start: 1, target: 0.5, minPct: 80 },
+    };
+    // Hip height in image units: 0.4 standing (far camera); 0.2 = half.
+    const segs = [hold(0.4, 500)];
+    for (const b of [0.2, 0.2, 0.3]) segs.push(...rep(b, 0.4), hold(0.4, 200));
+    const { reps } = run(signal(0.4, segs), HIP);
+    expect(reps).toHaveLength(3);
+    expect(reps[0]!.rep.romAngle).toBeCloseTo(0.5, 2);
+    expect(reps[0]!.rep.outcome).toBe('valid');
+    expect(reps[2]!.rep.romPct).toBe(50);
+    expect(reps[2]!.rep.outcome).toBe('partial');
+    // The same motion 2x farther from the camera counts the same.
+    const far = run(
+      signal(0.4, segs).map((v) => v / 2),
+      HIP
+    ).reps;
+    expect(far.map((r) => r.rep.romPct)).toEqual(reps.map((r) => r.rep.romPct));
+  });
+
+  it('collects faults seen during the peak of a rep', () => {
+    const counter = new RepCounter({ minRepMs: 400 });
+    counter.setSignal(KNEE, 'side:0');
+    const values = signal(175, [
+      hold(175, 300),
+      ...rep(85),
+      ...rep(85),
+      hold(175, 100),
+    ]);
+    const reps: RepRecord[] = [];
+    values.forEach((v, i) => {
+      if (i > 25 && i < 35) counter.addFaults([['squat.torsoLean', 'warn']]);
+      if (i === 30) counter.addFaults([['squat.x', 'danger']]);
+      reps.push(...counter.update(i * DT, v));
+    });
+    expect(reps[0]!.faults.map((f) => f.ruleId)).toEqual([
+      'squat.torsoLean',
+      'squat.x',
+    ]);
+    expect(reps[0]!.outcome).toBe('rejected');
+    expect(reps[1]!.faults).toEqual([]);
+  });
+});
+
+describe('RepCounter: signal and state', () => {
+  it('a signal switch abandons the cycle in progress, keeps the set', () => {
+    const counter = new RepCounter({ minRepMs: 400 });
+    counter.setSignal(KNEE, 'side:0');
+    const values = signal(175, [hold(175, 300), ...rep(85), ...rep(85)]);
+    let n = 0;
+    values.forEach((v, i) => (n += counter.update(i * DT, v).length));
+    expect(n).toBe(2);
+    expect(counter.active).toBe(true);
+    // Half a rep, then the view changes: that rep is lost.
+    let t = values.length * DT;
+    for (const v of signal(175, [{ to: 85, ms: 600 }])) {
+      n += counter.update((t += DT), v).length;
+    }
+    counter.setSignal({ ...KNEE, measure: 'hip' }, 'front:0');
+    expect(counter.state).toBe('rest');
+    for (const v of signal(85, [{ to: 175, ms: 600 }, ...rep(85)])) {
+      n += counter.update((t += DT), v).length;
+    }
+    expect(counter.active).toBe(true);
+    expect(n).toBe(3);
+    // The same key again is not a switch.
+    counter.setSignal(KNEE, 'front:0');
+    expect(counter.signalKey).toBe('front:0');
+  });
+
+  it('re-anchors on a stale rest value (lying flat before bending the knees)', () => {
+    const SITUP: CounterSignal = {
+      measure: 'hip',
+      direction: 'decrease',
+      minAmplitude: 35,
+    };
+    // Lying flat (178) once, then sit-ups between 100 (lying, knees bent)
+    // and 40 (sitting up): never back to 65% of the way to 178.
+    const segs = [hold(178, 1000)];
+    for (let i = 0; i < 5; i++)
+      segs.push({ to: 40, ms: 700 }, { to: 100, ms: 700 });
+    segs.push(hold(100, 500));
+    const { reps } = run(signal(178, segs), SITUP);
+    expect(reps).toHaveLength(5);
+  });
+
+  it('reports the rest/peak zone and a still rest pose', () => {
+    const counter = new RepCounter({ minRepMs: 400 });
+    expect(counter.zone()).toBeNull();
+    expect(Number.isNaN(counter.referenceAmplitude)).toBe(true);
+    expect(counter.update(0, 170)).toEqual([]);
+    counter.setSignal(KNEE, 'side:0');
+    const values = signal(175, [hold(175, 800)]);
+    values.forEach((v, i) => counter.update(i * DT, v));
+    expect(counter.atRestStill).toBe(true);
+    expect(counter.zone()).toBe('rest');
+    let t = values.length * DT;
+    for (const v of signal(175, [{ to: 120, ms: 400 }])) {
+      counter.update((t += DT), v);
+    }
+    expect(counter.atRestStill).toBe(false);
+    expect(counter.state).toBe('peak');
+    expect(counter.zone()).toBe('peak');
+    expect(counter.update((t += DT), Number.NaN)).toEqual([]);
+  });
+
+  it('abandon() and reset() clear the set', () => {
+    const { counter } = run(
+      signal(175, [hold(175, 300), ...rep(85), ...rep(85)])
+    );
+    expect(counter.active).toBe(true);
+    counter.abandon();
+    expect(counter.active).toBe(false);
+    counter.reset();
+    expect(counter.signalKey).toBeNull();
+    expect(counter.zone()).toBeNull();
+  });
+});
+
+describe('RepCounter: first rep of a set (QC-R07 rule a)', () => {
+  it('counts a shallower first rep once the set is confirmed, as partial', () => {
+    // After the countdown: a shallow first squat (amplitude 50), then deep
+    // ones (amplitude 105, more than twice as deep: not alike the first).
+    const segs = [hold(175, 1000), ...rep(125), hold(175, 300)];
+    for (let i = 0; i < 3; i++) segs.push(...rep(70), hold(175, 300));
+    const { reps } = run(signal(175, segs));
+    expect(reps.map((r) => r.rep.index)).toEqual([1, 2, 3, 4]);
+    expect(reps[0]!.rep.outcome).toBe('partial');
+    expect(reps.slice(1).every((r) => r.rep.outcome === 'valid')).toBe(true);
+    // The three first reps arrive together, each with its own countT.
+    expect(reps[0]!.t).toBe(reps[2]!.t);
+    expect(reps[0]!.rep.countT).toBeLessThan(reps[1]!.rep.countT);
+  });
+
+  it('does not count a first cycle that starts halfway down', () => {
+    // The clip (or the camera) starts at 120°, already going down.
+    const segs = [{ to: 70, ms: 500 }, hold(175, 700), hold(175, 300)];
+    for (let i = 0; i < 3; i++) segs.push(...rep(70), hold(175, 300));
+    const { reps } = run(signal(120, segs));
+    expect(reps).toHaveLength(3);
+  });
+
+  it('does not count a stray movement long before the set', () => {
+    const segs = [hold(175, 500), ...rep(125), hold(175, 5000)];
+    for (let i = 0; i < 3; i++) segs.push(...rep(70), hold(175, 300));
+    expect(run(signal(175, segs)).reps).toHaveLength(3);
+  });
+
+  it('still needs two alike cycles: a lone first rep never counts', () => {
+    const segs = [
+      hold(175, 1000),
+      ...rep(125),
+      hold(175, 300),
+      ...rep(70),
+      hold(175, 6000),
+    ];
+    expect(run(signal(175, segs)).reps).toHaveLength(0);
+  });
+
+  it('forgets the held cycle when the signal changes', () => {
+    const counter = new RepCounter({ minRepMs: 400 });
+    counter.setSignal(KNEE, 'side:0');
+    const first = signal(175, [hold(175, 1000), ...rep(125), hold(175, 300)]);
+    let t = 0;
+    for (const v of first) counter.update((t += DT), v);
+    counter.setSignal(KNEE, 'side:1');
+    const out: RepRecord[] = [];
+    const rest: Seg[] = [hold(175, 300)];
+    for (let i = 0; i < 3; i++) rest.push(...rep(70), hold(175, 300));
+    for (const v of signal(175, rest))
+      out.push(...counter.update((t += DT), v));
+    expect(out).toHaveLength(3);
+  });
+});
+
+describe('RepCounter: a set starts from the rest posture (R08)', () => {
+  // Sit-up, side view: head-hip angle from 115° (lying) to 30° (sitting up).
+  const HEAD_HIP: CounterSignal = {
+    measure: 'headHip',
+    direction: 'decrease',
+    minAmplitude: 18,
+    rom: { start: 115, target: 30, minPct: 70 },
+  };
+  /** Rocking while seated: 40° → 15° → 40°, far past the middle of the ROM. */
+  const rock = (): Seg[] => [hold(15, 300), hold(40, 300), hold(40, 300)];
+
+  it('does not count alike cycles that rest at the far end of the ROM', () => {
+    const segs = [hold(40, 1000)];
+    for (let i = 0; i < 4; i++) segs.push(...rock());
+    expect(run(signal(40, segs), HEAD_HIP).reps).toHaveLength(0);
+  });
+
+  it('counts the same cycles when they leave from the start side', () => {
+    const segs = [hold(100, 1000)];
+    for (let i = 0; i < 4; i++)
+      segs.push(hold(75, 300), hold(100, 300), hold(100, 300));
+    expect(run(signal(100, segs), HEAD_HIP).reps).toHaveLength(4);
+  });
+
+  it('still counts a real set after rocking at the far end', () => {
+    const segs = [hold(40, 1000)];
+    for (let i = 0; i < 3; i++) segs.push(...rock());
+    segs.push(hold(115, 1500));
+    for (let i = 0; i < 3; i++)
+      segs.push(hold(30, 900), hold(115, 900), hold(115, 300));
+    const { reps } = run(signal(40, segs), HEAD_HIP);
+    expect(reps).toHaveLength(3);
+    expect(reps.every((r) => r.rep.outcome === 'valid')).toBe(true);
+  });
+});

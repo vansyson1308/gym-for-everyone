@@ -13,40 +13,33 @@
 #error NitroModules cannot be found! Are you sure you installed NitroModules properly?
 #endif
 
-// Forward declaration of `SessionStatus` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class SessionStatus; }
-// Forward declaration of `RepData` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct RepData; }
-// Forward declaration of `ExercisePhase` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class ExercisePhase; }
-// Forward declaration of `FormFeedback` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct FormFeedback; }
-// Forward declaration of `HoldProgress` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct HoldProgress; }
-// Forward declaration of `SessionResult` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct SessionResult; }
-// Forward declaration of `Landmark` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct Landmark; }
-// Forward declaration of `ExerciseConfig` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct ExerciseConfig; }
+// Forward declaration of `PoseModel` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
+// Forward declaration of `FrameSourceKind` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class FrameSourceKind; }
+// Forward declaration of `NativePose` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct NativePose; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `ReplayInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
+// Forward declaration of `ReplayFrame` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
+// Forward declaration of `MediaPipeOptions` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct MediaPipeOptions; }
 
-#include "SessionStatus.hpp"
-#include "RepData.hpp"
-#include <functional>
-#include <optional>
-#include "ExercisePhase.hpp"
-#include "FormFeedback.hpp"
-#include "HoldProgress.hpp"
-#include "SessionResult.hpp"
-#include "Landmark.hpp"
-#include <vector>
+#include "PoseModel.hpp"
+#include "FrameSourceKind.hpp"
 #include <NitroModules/Promise.hpp>
-#include <string>
-#include "ExerciseConfig.hpp"
+#include <vector>
+#include "NativePose.hpp"
+#include <optional>
 #include <memory>
 #include <VisionCamera/HybridFrameSpec.hpp>
+#include "ReplayInfo.hpp"
+#include <string>
+#include "ReplayFrame.hpp"
+#include "MediaPipeOptions.hpp"
 
 namespace margelo::nitro::nitroposeexercises {
 
@@ -75,41 +68,22 @@ namespace margelo::nitro::nitroposeexercises {
 
     public:
       // Properties
-      virtual SessionStatus getStatus() = 0;
-      virtual std::optional<std::function<void(const RepData& /* data */)>> getOnRepComplete() = 0;
-      virtual void setOnRepComplete(const std::optional<std::function<void(const RepData& /* data */)>>& onRepComplete) = 0;
-      virtual std::optional<std::function<void(ExercisePhase /* phase */)>> getOnPhaseChange() = 0;
-      virtual void setOnPhaseChange(const std::optional<std::function<void(ExercisePhase /* phase */)>>& onPhaseChange) = 0;
-      virtual std::optional<std::function<void(const FormFeedback& /* feedback */)>> getOnFormFeedback() = 0;
-      virtual void setOnFormFeedback(const std::optional<std::function<void(const FormFeedback& /* feedback */)>>& onFormFeedback) = 0;
-      virtual std::optional<std::function<void(const HoldProgress& /* progress */)>> getOnHoldProgress() = 0;
-      virtual void setOnHoldProgress(const std::optional<std::function<void(const HoldProgress& /* progress */)>>& onHoldProgress) = 0;
-      virtual std::optional<std::function<void()>> getOnPoseLost() = 0;
-      virtual void setOnPoseLost(const std::optional<std::function<void()>>& onPoseLost) = 0;
-      virtual std::optional<std::function<void()>> getOnPoseRegained() = 0;
-      virtual void setOnPoseRegained(const std::optional<std::function<void()>>& onPoseRegained) = 0;
-      virtual std::optional<std::function<void(const SessionResult& /* result */)>> getOnSessionComplete() = 0;
-      virtual void setOnSessionComplete(const std::optional<std::function<void(const SessionResult& /* result */)>>& onSessionComplete) = 0;
-      virtual std::optional<std::function<void()>> getOnPostureLost() = 0;
-      virtual void setOnPostureLost(const std::optional<std::function<void()>>& onPostureLost) = 0;
-      virtual std::optional<std::function<void()>> getOnPostureRegained() = 0;
-      virtual void setOnPostureRegained(const std::optional<std::function<void()>>& onPostureRegained) = 0;
-      virtual ExercisePhase getCurrentPhase() = 0;
-      virtual double getRepCount() = 0;
-      virtual std::vector<Landmark> getLandmarks() = 0;
+      virtual PoseModel getModel() = 0;
+      virtual FrameSourceKind getFrameSource() = 0;
 
     public:
       // Methods
-      virtual std::shared_ptr<Promise<void>> initialize(const std::string& modelPath) = 0;
+      virtual std::shared_ptr<Promise<void>> initialize(PoseModel model) = 0;
+      virtual std::vector<PoseModel> availableModels() = 0;
       virtual void release() = 0;
-      virtual void loadExercise(const ExerciseConfig& config) = 0;
-      virtual void processFrameIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) = 0;
-      virtual void processFrameAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) = 0;
-      virtual void startSession(double targetReps, double countdownSeconds) = 0;
-      virtual void pauseSession() = 0;
-      virtual void resumeSession() = 0;
-      virtual void stopSession() = 0;
       virtual bool isReady() = 0;
+      virtual std::optional<NativePose> detectPoseAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) = 0;
+      virtual std::optional<NativePose> detectPoseIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) = 0;
+      virtual std::shared_ptr<Promise<ReplayInfo>> openReplay(const std::string& path) = 0;
+      virtual std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() = 0;
+      virtual void closeReplay() = 0;
+      virtual void setMediaPipeOptions(const MediaPipeOptions& options) = 0;
+      virtual std::string drainTimings() = 0;
 
     protected:
       // Hybrid Setup

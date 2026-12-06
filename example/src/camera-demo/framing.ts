@@ -1,4 +1,4 @@
-import type { Landmark } from 'react-native-nitro-pose-exercises';
+import type { Landmark } from '@gfe/core';
 import type { MessageKey } from '../i18n';
 
 export type FramingIssue =
@@ -30,7 +30,7 @@ export function getFramingStatus(
   const lw = landmarks[15];
   const rw = landmarks[16];
 
-  if (!ls || !rs || ls.visibility < 0.2 || rs.visibility < 0.2) {
+  if (!ls || !rs || ls.v < 0.2 || rs.v < 0.2) {
     return { ready: false, issue: 'noPerson', hint: 'framing.noPerson' };
   }
 
@@ -58,7 +58,7 @@ export function getFramingStatus(
   }
 
   if (options.floorPose && requiredView === 'front' && lw && rw) {
-    const wristsVisible = lw.visibility > 0.2 && rw.visibility > 0.2;
+    const wristsVisible = lw.v > 0.2 && rw.v > 0.2;
     if (wristsVisible) {
       const wristY = (lw.y + rw.y) / 2;
       const shoulderY = (ls.y + rs.y) / 2;

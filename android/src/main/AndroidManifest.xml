@@ -1,2 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Shares the diagnostic log when the user taps "Chia sẻ nhật ký" (MT-6). -->
+    <provider
+      android:name="com.margelo.nitro.nitroposeexercises.GfeFileProvider"
+      android:authorities="${applicationId}.gfe.fileprovider"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/gfe_file_paths" />
+    </provider>
+  </application>
 </manifest>

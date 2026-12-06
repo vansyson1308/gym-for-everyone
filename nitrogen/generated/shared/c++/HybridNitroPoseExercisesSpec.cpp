@@ -14,38 +14,19 @@ namespace margelo::nitro::nitroposeexercises {
     HybridObject::loadHybridMethods();
     // load custom methods/properties
     registerHybrids(this, [](Prototype& prototype) {
-      prototype.registerHybridGetter("status", &HybridNitroPoseExercisesSpec::getStatus);
-      prototype.registerHybridGetter("onRepComplete", &HybridNitroPoseExercisesSpec::getOnRepComplete);
-      prototype.registerHybridSetter("onRepComplete", &HybridNitroPoseExercisesSpec::setOnRepComplete);
-      prototype.registerHybridGetter("onPhaseChange", &HybridNitroPoseExercisesSpec::getOnPhaseChange);
-      prototype.registerHybridSetter("onPhaseChange", &HybridNitroPoseExercisesSpec::setOnPhaseChange);
-      prototype.registerHybridGetter("onFormFeedback", &HybridNitroPoseExercisesSpec::getOnFormFeedback);
-      prototype.registerHybridSetter("onFormFeedback", &HybridNitroPoseExercisesSpec::setOnFormFeedback);
-      prototype.registerHybridGetter("onHoldProgress", &HybridNitroPoseExercisesSpec::getOnHoldProgress);
-      prototype.registerHybridSetter("onHoldProgress", &HybridNitroPoseExercisesSpec::setOnHoldProgress);
-      prototype.registerHybridGetter("onPoseLost", &HybridNitroPoseExercisesSpec::getOnPoseLost);
-      prototype.registerHybridSetter("onPoseLost", &HybridNitroPoseExercisesSpec::setOnPoseLost);
-      prototype.registerHybridGetter("onPoseRegained", &HybridNitroPoseExercisesSpec::getOnPoseRegained);
-      prototype.registerHybridSetter("onPoseRegained", &HybridNitroPoseExercisesSpec::setOnPoseRegained);
-      prototype.registerHybridGetter("onSessionComplete", &HybridNitroPoseExercisesSpec::getOnSessionComplete);
-      prototype.registerHybridSetter("onSessionComplete", &HybridNitroPoseExercisesSpec::setOnSessionComplete);
-      prototype.registerHybridGetter("onPostureLost", &HybridNitroPoseExercisesSpec::getOnPostureLost);
-      prototype.registerHybridSetter("onPostureLost", &HybridNitroPoseExercisesSpec::setOnPostureLost);
-      prototype.registerHybridGetter("onPostureRegained", &HybridNitroPoseExercisesSpec::getOnPostureRegained);
-      prototype.registerHybridSetter("onPostureRegained", &HybridNitroPoseExercisesSpec::setOnPostureRegained);
-      prototype.registerHybridGetter("currentPhase", &HybridNitroPoseExercisesSpec::getCurrentPhase);
-      prototype.registerHybridGetter("repCount", &HybridNitroPoseExercisesSpec::getRepCount);
-      prototype.registerHybridGetter("landmarks", &HybridNitroPoseExercisesSpec::getLandmarks);
+      prototype.registerHybridGetter("model", &HybridNitroPoseExercisesSpec::getModel);
+      prototype.registerHybridGetter("frameSource", &HybridNitroPoseExercisesSpec::getFrameSource);
       prototype.registerHybridMethod("initialize", &HybridNitroPoseExercisesSpec::initialize);
+      prototype.registerHybridMethod("availableModels", &HybridNitroPoseExercisesSpec::availableModels);
       prototype.registerHybridMethod("release", &HybridNitroPoseExercisesSpec::release);
-      prototype.registerHybridMethod("loadExercise", &HybridNitroPoseExercisesSpec::loadExercise);
-      prototype.registerHybridMethod("processFrameIOS", &HybridNitroPoseExercisesSpec::processFrameIOS);
-      prototype.registerHybridMethod("processFrameAndroid", &HybridNitroPoseExercisesSpec::processFrameAndroid);
-      prototype.registerHybridMethod("startSession", &HybridNitroPoseExercisesSpec::startSession);
-      prototype.registerHybridMethod("pauseSession", &HybridNitroPoseExercisesSpec::pauseSession);
-      prototype.registerHybridMethod("resumeSession", &HybridNitroPoseExercisesSpec::resumeSession);
-      prototype.registerHybridMethod("stopSession", &HybridNitroPoseExercisesSpec::stopSession);
       prototype.registerHybridMethod("isReady", &HybridNitroPoseExercisesSpec::isReady);
+      prototype.registerHybridMethod("detectPoseAndroid", &HybridNitroPoseExercisesSpec::detectPoseAndroid);
+      prototype.registerHybridMethod("detectPoseIOS", &HybridNitroPoseExercisesSpec::detectPoseIOS);
+      prototype.registerHybridMethod("openReplay", &HybridNitroPoseExercisesSpec::openReplay);
+      prototype.registerHybridMethod("nextReplayFrame", &HybridNitroPoseExercisesSpec::nextReplayFrame);
+      prototype.registerHybridMethod("closeReplay", &HybridNitroPoseExercisesSpec::closeReplay);
+      prototype.registerHybridMethod("setMediaPipeOptions", &HybridNitroPoseExercisesSpec::setMediaPipeOptions);
+      prototype.registerHybridMethod("drainTimings", &HybridNitroPoseExercisesSpec::drainTimings);
     });
   }
 

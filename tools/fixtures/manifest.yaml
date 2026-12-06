@@ -1,0 +1,1573 @@
+# Source videos for fixtures. Videos are NEVER committed: they are downloaded
+# into .cache/videos/ (gitignored), landmarks are extracted, then deleted.
+# Every entry is also registered in docs/ASSET_LICENSES.md.
+#
+# Allowed sources (CLAUDE.md rule 3, revised in QC-R02): self-recorded with
+# consent, CC0, CC BY (not BY-SA), verified public domain. No stock video sites
+# (Mixkit/Envato, Pexels, Pixabay, ...). The license is checked on the file's
+# own page before download (`license_page`).
+
+model:
+  # Pinned model version ("/1/", not "/latest/") and its sha256.
+  url: https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+  file: .cache/models/pose_landmarker_full.task
+  sha256: 5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1
+  license: Apache-2.0
+
+# Every entry names the `person` in the video (dataset session or uploader
+# when no subject id is published). The dev/holdout `split` is chosen per
+# person: one person never appears in both splits.
+#
+# `excluded: <reason>` marks an entry that was looked at but is not used (no
+# landmarks or labels committed); `download.py` without ids skips it.
+
+videos:
+  - id: squat-wmc-fitnessscape-a
+    url: https://upload.wikimedia.org/wikipedia/commons/5/5c/Squat_-_exercise_demonstration_video.webm
+    license_page: https://commons.wikimedia.org/wiki/File:Squat_-_exercise_demonstration_video.webm
+    platform: wikimedia-commons
+    license: CC BY 3.0
+    author: FitnessScape
+    person: fitnessscape
+    exercise: squat
+    view: oblique
+    trim: null
+    sha256: 2440985661c3533a4ce78472b0f4577dbdf023aff3f8f9a225bbb5ff8071b1e9
+    split: dev
+
+  - id: shoulder-press-wmc-fitnessscape-a
+    url: https://upload.wikimedia.org/wikipedia/commons/6/69/Shoulder_press_-_exercise_demonstration_video.webm
+    license_page: https://commons.wikimedia.org/wiki/File:Shoulder_press_-_exercise_demonstration_video.webm
+    platform: wikimedia-commons
+    license: CC BY 3.0
+    author: FitnessScape
+    person: fitnessscape
+    exercise: shoulder-press
+    view: rear
+    trim: null
+    sha256: c0ffde36fca4e9702460ffe35ce2dea50f4c0a5ad9ef426d134466a45d0e3b7a
+    split: dev
+
+  - id: situp-wmc-nesnad-a
+    url: https://upload.wikimedia.org/wikipedia/commons/4/4c/Situps-tokyoarea-2018.webm
+    license_page: https://commons.wikimedia.org/wiki/File:Situps-tokyoarea-2018.webm
+    platform: wikimedia-commons
+    license: CC BY 4.0
+    author: Nesnad
+    person: nesnad
+    exercise: situp
+    # R06: rechecked by eye: the camera is behind and to the side of the
+    # person (about 45°), not side-on, so the clip is off-setup for sit-up.
+    view: oblique
+    trim: null
+    sha256: fbdda4c8afea5a61b6858e42d70b7112e685f79bbaa6a9bac8cab5a0a558ca20
+    split: dev
+
+  # Pending (R02): Wikimedia upload server answered HTTP 429 for these two;
+  # licenses checked on the file pages, not downloaded yet, no fixture.
+  - id: jumping-jack-wmc-earthperp-a
+    url: https://upload.wikimedia.org/wikipedia/commons/5/53/Jumping_jack_slow_motion.webm
+    license_page: https://commons.wikimedia.org/wiki/File:Jumping_jack_slow_motion.webm
+    platform: wikimedia-commons
+    license: CC0
+    author: Earthperp
+    person: earthperp
+    exercise: _negative
+    view: front
+    trim: null
+    sha256: null
+
+  - id: jumping-jack-wmc-sandburg-a
+    url: https://upload.wikimedia.org/wikipedia/commons/f/f1/Jumping_Jacks-GcfADxQr0kI.webm
+    license_page: https://commons.wikimedia.org/wiki/File:Jumping_Jacks-GcfADxQr0kI.webm
+    platform: wikimedia-commons
+    license: CC BY 3.0
+    author: Paul Sandburg Fitness
+    person: sandburg
+    exercise: _negative
+    view: front
+    trim: null
+    sha256: null
+
+  - id: squat-mmfit-w16-s1
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: squat
+    view: front
+    trim: [122.73, 149.43]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: squat-mmfit-w16-s2
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: squat
+    view: front
+    trim: [190.97, 214.33]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: squat-mmfit-w16-s3
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: squat
+    view: front
+    trim: [244.1, 266.5]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: pushup-mmfit-w16-s1
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: pushup
+    view: side
+    trim: [315.57, 333.2]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: pushup-mmfit-w16-s2
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: pushup
+    view: side
+    trim: [388.17, 417.0]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: pushup-mmfit-w16-s3
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: pushup
+    view: side
+    trim: [453.53, 478.37]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: pushup-mmfit-w16-s4
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: pushup
+    view: side
+    trim: [515.1, 541.13]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: lunge-mmfit-w16-s1
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: lunge
+    view: side
+    trim: [873.43, 908.53]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: lunge-mmfit-w16-s2
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: lunge
+    view: side
+    trim: [946.3, 978.87]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: lunge-mmfit-w16-s3
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: lunge
+    view: side
+    trim: [1048.5, 1084.43]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: situp-mmfit-w16-s1
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: situp
+    view: side
+    trim: [1498.17, 1527.4]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: situp-mmfit-w16-s2
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: situp
+    view: side
+    trim: [1560.43, 1588.17]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: situp-mmfit-w16-s3
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: situp
+    view: side
+    trim: [1654.53, 1673.4]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: situp-mmfit-w16-s4
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: situp
+    view: side
+    trim: [1708.3, 1735.8]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: lateral-raise-mmfit-w16-s1
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: lateral-raise
+    view: front
+    trim: [2248.4, 2289.67]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: lateral-raise-mmfit-w16-s2
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: lateral-raise
+    view: front
+    trim: [2339.23, 2374.6]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: lateral-raise-mmfit-w16-s3
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: lateral-raise
+    view: front
+    trim: [2447.7, 2488.17]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: jumping-jack-mmfit-w16-s1
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: jumping-jack
+    view: front
+    trim: [2535.17, 2537.47]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+    pending: no ExerciseDef for jumping-jack yet (M2) - registered, not extracted
+
+  - id: jumping-jack-mmfit-w16-s2
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: jumping-jack
+    view: front
+    trim: [2549.17, 2561.77]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+    pending: no ExerciseDef for jumping-jack yet (M2) - registered, not extracted
+
+  - id: jumping-jack-mmfit-w16-s3
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: jumping-jack
+    view: front
+    trim: [2605.4, 2618.07]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+    pending: no ExerciseDef for jumping-jack yet (M2) - registered, not extracted
+
+  - id: jumping-jack-mmfit-w16-s4
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: jumping-jack
+    view: front
+    trim: [2667.7, 2680.5]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+    pending: no ExerciseDef for jumping-jack yet (M2) - registered, not extracted
+
+  - id: neg-mmfit-w16-rest1
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: _negative
+    view: side
+    trim: [1390.2, 1410.2]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: neg-mmfit-w16-rest2
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: _negative
+    view: side
+    trim: [809.37, 829.37]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev
+
+  - id: squat-mmfit-w19-s1
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: squat
+    view: front
+    trim: [30.8, 51.83]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: squat-mmfit-w19-s2
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: squat
+    view: front
+    trim: [79.3, 100.0]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: squat-mmfit-w19-s3
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: squat
+    view: front
+    trim: [125.97, 146.27]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: pushup-mmfit-w19-s1
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: pushup
+    view: side
+    trim: [177.67, 204.43]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: pushup-mmfit-w19-s2
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: pushup
+    view: side
+    trim: [258.5, 292.5]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: pushup-mmfit-w19-s3
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: pushup
+    view: side
+    trim: [394.0, 423.3]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: lunge-mmfit-w19-s1
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: lunge
+    view: side
+    trim: [661.33, 699.97]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: lunge-mmfit-w19-s2
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: lunge
+    view: side
+    trim: [721.2, 753.2]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: lunge-mmfit-w19-s3
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: lunge
+    view: side
+    trim: [776.87, 807.17]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: situp-mmfit-w19-s1
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: situp
+    view: side
+    trim: [1051.67, 1082.93]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: situp-mmfit-w19-s2
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: situp
+    view: side
+    trim: [1111.77, 1142.83]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: situp-mmfit-w19-s3
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: situp
+    view: side
+    trim: [1158.97, 1190.1]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: lateral-raise-mmfit-w19-s1
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: lateral-raise
+    view: front
+    trim: [1734.8, 1753.5]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: neg-mmfit-w19-rest1
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: _negative
+    view: side
+    trim: [334.0, 354.0]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: neg-mmfit-w19-rest2
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: _negative
+    view: side
+    trim: [1554.38, 1574.38]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  # Multi-View Fitness Exercise Video Dataset (Good/Bad Form), Mendeley Data,
+  # doi:10.17632/kgbb3yn47p.2, CC BY 4.0. Each file is published on its own
+  # (folder API), with its sha256: no need to read members of the 3.1 GB zip.
+  # Subjects 001-004 are dev, 007/010/013/016 holdout (person-disjoint).
+  - id: squat-mendeley-s001-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/2d1ab70a-2d69-4fa0-945f-8b74b4d2a6bf/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s001
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_001_squat_good_side.mp4
+    trim: null
+    sha256: 44ff1ddfce1f197b67a4cf3434fefb7f1ef695269e00725021c70299676978a0
+    split: dev
+
+  - id: squat-mendeley-s001-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/463181cd-dec8-4adb-8f07-f962a1131d02/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s001
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_001_squat_bad_side.mp4
+    trim: null
+    sha256: 06d7eea19599aacef66fd50da985d10074e42fc87b70bf135993f66f682c0ce5
+    split: dev
+
+  - id: pushup-mendeley-s001-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/f5b3d804-89f5-42b4-af6e-6debedaf3f11/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s001
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_001_push_up_good_side.mp4
+    trim: null
+    sha256: 816e914603f479ef2b28eadb66d268f675f103c17e1f28cb9159f0694d79f17b
+    split: dev
+
+  - id: pushup-mendeley-s001-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/e4c377dd-525c-4dde-97f2-6f6ef4971256/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s001
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_001_push_up_bad_side.mp4
+    trim: null
+    sha256: 6b15b5def051b84e6e21b17cc3c2ad1202a3e0c4cc67caea442db4a42b1238db
+    split: dev
+
+  - id: squat-mendeley-s002-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/cc5ef28d-1070-4e03-aaee-46b1be7a661c/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s002
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_002_squat_good_side.mp4
+    trim: null
+    sha256: 62d4c84c1b61e1456a576a8bff3ac7caccf08a5ca9b01a6c467a0cfd8afb1bc8
+    split: dev
+
+  - id: squat-mendeley-s002-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/1297274a-6cea-4057-964e-e541bf19dc9b/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s002
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_002_squat_bad_side.mp4
+    trim: null
+    sha256: 0240235c9f4de6b2c9bb14dcc7f43e427404ce780e8ed3fd30dad733baf3ea7f
+    split: dev
+
+  - id: pushup-mendeley-s002-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/116a40d3-cdb3-4bc8-957d-67b17fb6108f/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s002
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_002_push_up_good_side.mp4
+    trim: null
+    sha256: f8f93dc6e015927824b359e6ef1f86234993cf4cd7b4b0c2f48a3de169ba81f0
+    split: dev
+
+  - id: pushup-mendeley-s002-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/d3e9a78a-8f96-4692-949a-635a7eacd686/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s002
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_002_push_up_bad_side.mp4
+    trim: null
+    sha256: c520b1a64145f8bc04e4bae508de311516a9b6c10b49a0e7ad3517444ab53c13
+    split: dev
+
+  - id: squat-mendeley-s003-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/c347abfd-9502-4a31-bf26-d3e4e83901a9/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s003
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_003_squat_good_side.mp4
+    trim: null
+    sha256: 4ff946dd993b1d89f269f0b3f9ed0bb2d1c6cc81b53c52af18fc389a6c58c582
+    split: dev
+
+  - id: squat-mendeley-s003-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/c9a783a1-b539-486b-8722-ef6ac4213603/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s003
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_003_squat_bad_side.mp4
+    trim: null
+    sha256: 888529846af807fa85034599023917523f9c1523ab77e7b196aa1d602fd285db
+    split: dev
+
+  - id: pushup-mendeley-s003-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/3c7847ce-b4ca-4766-90ca-0ea4e22df22b/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s003
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_003_push_up_good_side.mp4
+    trim: null
+    sha256: 8fb5e86017351c64728a359b25963bcc0f2401f3899654945b626daa47e267a9
+    split: dev
+    excluded: "unlabelable: camouflage clothing on a cluttered floor and push-ups on dumbbells; reps could not be counted reliably from frames or slit-scan"
+
+  - id: pushup-mendeley-s003-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/c50d0ca2-f065-46dd-9b8a-e9355ce84b4b/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s003
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_003_push_up_bad_side.mp4
+    trim: null
+    sha256: f1e8b5d9b0ea4eb51961bc1bc9c07f09c321953e722db60991ec89ea910966a9
+    split: dev
+    excluded: "not labelled in R03 (by-eye labelling time went to the s001-s003, s007 and s010 clips); no landmarks committed"
+
+  - id: squat-mendeley-s004-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/ee0cde8e-a5dd-43ef-b874-05f1028cdb50/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s004
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_004_squat_good_side.mp4
+    trim: null
+    sha256: a3dc2cd90f9fb28ea5d0ad5bb896ba267627f16bfb9020b0d41de5729a64ccd6
+    split: dev
+
+  - id: squat-mendeley-s004-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/ba3569ad-e389-481f-9423-5e44686c4337/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s004
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_004_squat_bad_side.mp4
+    trim: null
+    sha256: bf355da504b78bea9eb05c360db808e2dae4c453683a79b72c0934a8b6549f48
+    split: dev
+
+  - id: pushup-mendeley-s004-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/91f87f17-42f9-4d53-8b2b-2ba7499f1833/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s004
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_004_push_up_good_side.mp4
+    trim: null
+    sha256: 60a816bacd073bfe84b4c72f963a64355884ba3f5e0c4257a8c31baafcd587ed
+    split: dev
+
+  - id: pushup-mendeley-s004-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/06e71cc4-2bdd-41f3-a36f-532ad292200d/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s004
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_004_push_up_bad_side.mp4
+    trim: null
+    sha256: a92f443de64792b7526d42e7a48eabd3acd72af4bcd52048c12553ec7a8c328f
+    split: dev
+
+  - id: squat-mendeley-s007-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/13f1bfa6-0d87-48e8-9e0f-be4d0ff0f07e/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s007
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_007_squat_good_side.mp4
+    trim: null
+    sha256: 129ce457add43a26860ed55026fa17572ac554807a2227a42b0bd4f06b017d3a
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: squat-mendeley-s007-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/5bf5b583-3a01-4de7-bf71-d18d9be0aa55/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s007
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_007_squat_bad_side.mp4
+    trim: null
+    sha256: 9eeccf208f2ee07605079d51416ce6d71fe6a4379ff4022b700df0b286038385
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: pushup-mendeley-s007-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/57c4c34d-92f8-434d-bcaf-97c1e41294d7/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s007
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_007_push_up_good_side.mp4
+    trim: null
+    sha256: 7f076fed2470fe0272f754f2774d050f377fff8d4bd35bd7bec57b5580177ed6
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+    excluded: "unlabelable: handheld camera drifts through the clip; rep count unreliable"
+
+  - id: pushup-mendeley-s007-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/d99b6d64-40a7-49f1-876d-2b079579e4b4/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s007
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_007_push_up_bad_side.mp4
+    trim: null
+    sha256: ccbfc7651c894811089469b86bede650566c7b3eb65d3eeeb72762d2aae78a74
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+    excluded: "unlabelable: camera moves and reframes after ~6 s; rep count and fault timing unreliable"
+
+  - id: squat-mendeley-s010-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/308e2078-2144-412a-84e0-6f8b9f5d236b/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s010
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_010_squat_good_side.mp4
+    trim: null
+    sha256: b9f0e763f3bb6e50fabba68f477873477ab8f5f1cd4597719d1c5f53b446a6a1
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: squat-mendeley-s010-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/a8bb30f6-d5f6-4976-8784-874635bb003a/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s010
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_010_squat_bad_side.mp4
+    trim: null
+    sha256: cba356008a1a37f5efa75d5dec06cf30487bf3b39af10eef0242e46daf7bc732
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: pushup-mendeley-s010-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/26a8c353-2296-4a17-b361-7a969a9f97bc/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s010
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_010_push_up_good_side.mp4
+    trim: null
+    sha256: c27c0902c088272c38abdfd2fbcfe129f6a725239e95aec2365947adb63e4700
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: pushup-mendeley-s010-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/e10ce457-945a-4768-859c-01457f3d4b73/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s010
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_010_push_up_bad_side.mp4
+    trim: null
+    sha256: ae4a76ada4af2bcf14a524d68b43d86f4ae10675459836fdefd24b5ac3645bfb
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: squat-mendeley-s013-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/e86b5f0d-db8a-45a6-9f3e-afec1a6629eb/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s013
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_013_squat_good_side.mp4
+    trim: null
+    sha256: 50d6559c935e16f88d94f39eccd8249e8f8461d4450868dceb560a6332f0792d
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: squat-mendeley-s013-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/6feb5ee0-5b64-4866-913c-6b5ddcd90091/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s013
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_013_squat_bad_side.mp4
+    trim: null
+    sha256: 362d76050326dc3903f096dfad14d97b814c9c33675c4cea943fbb061b54351f
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: pushup-mendeley-s013-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/c5daeeaa-9be7-49bd-a004-38fd2253579c/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s013
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_013_push_up_good_side.mp4
+    trim: null
+    sha256: c27c0902c088272c38abdfd2fbcfe129f6a725239e95aec2365947adb63e4700
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+    excluded: duplicate file in the dataset (byte-identical to pushup-mendeley-s010-good-side, same sha256); QC-R05 keeps s010 and drops this one (R06)
+  - id: pushup-mendeley-s013-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/00ef935c-5818-49ad-894d-439a3481f18d/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s013
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_013_push_up_bad_side.mp4
+    trim: null
+    sha256: 1c911138bda87d2e08e07718a7b5af4564f514317727de00988f344aaacfd39d
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: squat-mendeley-s016-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/5965b80c-920b-438c-bd30-f3deb33dd5e4/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s016
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_016_squat_good_side.mp4
+    trim: null
+    sha256: b444a929143366d65f16deef790ca2c73e354a9e43f8a5ab1bedf0f79eca08df
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: squat-mendeley-s016-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/aef84fd1-4b8f-46ba-961a-03df7e6970aa/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s016
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_016_squat_bad_side.mp4
+    trim: null
+    sha256: a19e1bfc3409e167eef3cf7e35e0ccc6e456bb16006471f96e5c5230431a29e4
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: pushup-mendeley-s016-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/9ee6e046-512b-448c-8bd1-c56cb9cc125b/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s016
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_016_push_up_good_side.mp4
+    trim: null
+    sha256: 9acc20cc79f10a3adb6919de1ec7486ff4b8c3ea0e62c03476d7f0fe7d646bf0
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: pushup-mendeley-s016-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/18eb579e-16a6-475e-86c4-54caa621a439/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s016
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_016_push_up_bad_side.mp4
+    trim: null
+    sha256: ff0fb8be21861ac0ccfb1e87ea4cdd526c1d4251a299739d37d758f88c30439b
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+
+  - id: squat-mendeley-s002-good-front
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/196a3b6c-8fa5-4a37-a4c1-704f8e177ae2/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s002
+    exercise: squat
+    view: front
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/front/subject_002_squat_good_front.mp4
+    trim: null
+    sha256: ebd2ea52a0f15d576114a88fe2b6dfee31f10d6e8eee9f5824aedd4264a62d18
+    split: dev
+
+  - id: squat-mendeley-s002-bad-front
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/5d3c3b50-db7f-42d4-a35a-6a56b7fef1df/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s002
+    exercise: squat
+    view: front
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/front/subject_002_squat_bad_front.mp4
+    trim: null
+    sha256: ad87c6e302bcd013a5526996118833d039484db36bd7934c4e2ab67403e20005
+    split: dev
+
+  - id: squat-mendeley-s013-good-front
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/c6dcbd3c-8bc8-40aa-9414-5cab350a29a7/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s013
+    exercise: squat
+    view: front
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/front/subject_013_squat_good_front.mp4
+    trim: null
+    sha256: 4d561a4bbcba809c21d1c1521c1766bd6f1e5bec8497cf7fa60e23926c5966b1
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+    excluded: "unlabelable: striped shirt makes the hip slit-scan ambiguous; rep count unreliable"
+
+  - id: squat-mendeley-s013-bad-front
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/75a637d1-cc40-48ed-b89d-2471dd873f8e/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s013
+    exercise: squat
+    view: front
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/front/subject_013_squat_bad_front.mp4
+    trim: null
+    sha256: 14287e1a02839694d229d8b22c96ccd82bfad5437283abd3429f68dff9221a6b
+    split: dev  # was holdout until R03; seen at the R03 measurement, moved to dev (QC-R03)
+    excluded: "unlabelable: striped shirt makes the hip slit-scan ambiguous; rep count unreliable"
+
+  # DVIDS (U.S. Department of Defense), public domain — imported by PM (QC-R03, 05/12/2026).
+  # Works of U.S. federal employees in their official duties; each DVIDS page is marked "PUBLIC DOMAIN".
+  - id: plank-dvids-840093-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2204/DOD_108923107/DOD_108923107.mp4
+    license_page: https://www.dvidshub.net/video/840093/acft-prep-plank
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Spc. William China and Sgt. Bertha Smith, U.S. Army Central (DVIDS video 840093)
+    person: dvids-840093
+    exercise: plank
+    view: side
+    trim: [5.0, 9.1]
+    sha256: 9f2f8d29aa3426952985c74e5f657453a27b65cc320eacc49bfb671bbea9122e
+    split: dev
+
+  # Former sealed holdout v2 (QC-R03), dev since QC-R04: MM-Fit w20 is in the authors' unseen-subject test set (EDA.ipynb: no subject of
+  # the unseen test set appears in the train/validation workouts, which include w16 and w19). Imported by PM.
+  - id: squat-mmfit-w20-s1
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: squat
+    view: front
+    trim: [69.6, 100.7]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: squat-mmfit-w20-s2
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: squat
+    view: front
+    trim: [131.23, 162.13]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: squat-mmfit-w20-s3
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: squat
+    view: front
+    trim: [216.97, 249.77]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: pushup-mmfit-w20-s1
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: pushup
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
+    trim: [333.43, 355.53]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: pushup-mmfit-w20-s2
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: pushup
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
+    trim: [416.73, 442.33]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: pushup-mmfit-w20-s3
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: pushup
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
+    trim: [517.1, 545.87]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: situp-mmfit-w20-s1
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: situp
+    view: side
+    trim: [1521.8, 1554.07]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: situp-mmfit-w20-s2
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: situp
+    view: side
+    trim: [1657.47, 1687.9]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: situp-mmfit-w20-s3
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: situp
+    view: side
+    trim: [1764.37, 1794.33]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: neg-mmfit-w20-rest1
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: _negative
+    view: side
+    trim: [1370.42, 1390.42]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: neg-mmfit-w20-rest2
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: _negative
+    view: side
+    trim: [973.63, 993.63]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+  - id: lunge-mmfit-w20-s1
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: lunge
+    view: front
+    trim: [677.83, 715.8]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: lunge-mmfit-w20-s2
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: lunge
+    view: front
+    trim: [761.67, 796.37]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: lunge-mmfit-w20-s3
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: lunge
+    view: front
+    trim: [876.73, 914.0]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  # Former sealed holdout v2 (QC-R03), dev since QC-R04: MM-Fit w05 is in the authors' unseen-subject test set (EDA.ipynb: no subject of
+  # the unseen test set appears in the train/validation workouts, which include w16 and w19). Imported by PM.
+  - id: squat-mmfit-w05-s1
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: squat
+    view: front
+    trim: [91.33, 113.33]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: squat-mmfit-w05-s2
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: squat
+    view: front
+    trim: [118.17, 139.93]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: squat-mmfit-w05-s3
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: squat
+    view: front
+    trim: [167.4, 191.87]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: pushup-mmfit-w05-s1
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: pushup
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
+    trim: [208.77, 227.5]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: pushup-mmfit-w05-s2
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: pushup
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
+    trim: [260.23, 280.17]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: pushup-mmfit-w05-s3
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: pushup
+    # R06: rechecked by eye: the camera is about 45° in front of the person
+    # (both shoulders and the chest in view), not side-on.
+    view: oblique
+    trim: [309.17, 326.87]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: lunge-mmfit-w05-s1
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: lunge
+    view: front
+    trim: [557.7, 589.5]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: lunge-mmfit-w05-s2
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: lunge
+    view: front
+    trim: [651.53, 684.27]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: lunge-mmfit-w05-s3
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: lunge
+    view: front
+    trim: [754.83, 788.37]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: situp-mmfit-w05-s1
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: situp
+    view: side
+    trim: [1119.83, 1145.07]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: situp-mmfit-w05-s2
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: situp
+    view: side
+    trim: [1204.5, 1225.13]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: situp-mmfit-w05-s3
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: situp
+    view: side
+    trim: [1305.0, 1323.17]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: neg-mmfit-w05-rest1
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: _negative
+    view: side
+    trim: [1013.28, 1033.28]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: neg-mmfit-w05-rest2
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: _negative
+    view: side
+    trim: [888.32, 908.32]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  # Former sealed holdout v2 (QC-R03), dev since QC-R04: DVIDS 825280, public domain, single airman holding a forearm plank, side view.
+  # Segments are the stretches between on-screen title overlays; the plank is held through each whole segment.
+  - id: plank-dvids-825280-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2112/DOD_108726588/DOD_108726588.mp4
+    license_page: https://www.dvidshub.net/video/825280/forearm-plank
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Staff Sgt. Randall Moose, 301st Fighter Wing (DVIDS video 825280)
+    person: dvids-825280
+    exercise: plank
+    view: side
+    trim: [8.0, 26.0]
+    sha256: fd9faaca3b52db86f15a4e0de0456eca693239a5173a54a33f916dcf464ac5f7
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: plank-dvids-825280-b
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2112/DOD_108726588/DOD_108726588.mp4
+    license_page: https://www.dvidshub.net/video/825280/forearm-plank
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Staff Sgt. Randall Moose, 301st Fighter Wing (DVIDS video 825280)
+    person: dvids-825280
+    exercise: plank
+    view: side
+    trim: [36.2, 50.0]
+    sha256: fd9faaca3b52db86f15a4e0de0456eca693239a5173a54a33f916dcf464ac5f7
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: plank-dvids-825280-c
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2112/DOD_108726588/DOD_108726588.mp4
+    license_page: https://www.dvidshub.net/video/825280/forearm-plank
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Staff Sgt. Randall Moose, 301st Fighter Wing (DVIDS video 825280)
+    person: dvids-825280
+    exercise: plank
+    view: side
+    trim: [74.2, 156.4]
+    sha256: fd9faaca3b52db86f15a4e0de0456eca693239a5173a54a33f916dcf464ac5f7
+    split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)

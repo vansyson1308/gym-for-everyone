@@ -6,7 +6,8 @@ description: Tìm video tập luyện công khai có license phù hợp, trích 
 # Fixture từ video công khai
 
 ## Nguồn hợp lệ
-Pexels, Pixabay, Mixkit, Wikimedia Commons (CC0/CC-BY), YouTube có gắn license CC-BY. Kiểm tra license trên chính
+Theo `CLAUDE.md` luật 3 (bản sửa ở QC-R02): video tự quay có đồng ý (nguồn chính, xem `docs/fixtures/RECORDING_SCRIPT.md`),
+CC0, CC BY (không BY-SA), Public domain đã xác minh. Cấm Mixkit/Envato, Pexels, Pixabay và mọi kho stock. Kiểm tra license trên chính
 trang video trước khi tải. Không dùng video không rõ license. Ưu tiên: quay toàn thân, máy đứng yên, đúng góc máy của bài.
 
 ## Các bước

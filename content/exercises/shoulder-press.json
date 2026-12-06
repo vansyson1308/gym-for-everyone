@@ -1,0 +1,127 @@
+{
+  "id": "shoulder-press",
+  "name": {
+    "vi": "Đẩy tay qua đầu",
+    "en": "Shoulder Press"
+  },
+  "catalog": "v1",
+  "category": "upper",
+  "level": "beginner",
+  "equipment": [
+    "none",
+    "bottle"
+  ],
+  "muscles": {
+    "primary": [
+      "shoulders",
+      "triceps"
+    ],
+    "secondary": []
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "elbow",
+      "shoulder",
+      "wrist"
+    ]
+  },
+  "angles": [
+    {
+      "id": "elbow",
+      "points": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ],
+      "side": "mean"
+    },
+    {
+      "id": "elbowSides",
+      "points": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "elbow",
+          "max": 105
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "elbow",
+          "min": 150
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "countAt": "peak",
+  "formRules": [
+    {
+      "id": "shoulder-press.uneven",
+      "type": "symmetryDiff",
+      "angle": "elbowSides",
+      "maxDiffDeg": 25,
+      "severity": "warn",
+      "cueConcept": "even-arms",
+      "phases": [
+        "up"
+      ],
+      "inZone": true
+    }
+  ],
+  "tempo": {
+    "minRepMs": 900
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 10,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "elbow",
+    "shoulder",
+    "wrist"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/shoulder-press.ts",
+    "license": "MIT",
+    "notes": "Upstream rep sequence had no \"down\" start in its phases order; \"backArch\" removed (a front view cannot see it); added symmetry."
+  },
+  "rom": {
+    "angle": "elbow",
+    "start": 90,
+    "target": 170,
+    "minPct": 80
+  }
+}

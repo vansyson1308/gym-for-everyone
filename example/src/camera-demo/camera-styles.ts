@@ -102,6 +102,12 @@ export const styles = StyleSheet.create({
     color: '#aaa',
     letterSpacing: 4,
   },
+  partialLabel: {
+    fontSize: 13,
+    fontFamily: 'System',
+    color: '#f5c542',
+    marginTop: 2,
+  },
 
   // Phase Indicator
   phaseContainer: {
@@ -262,5 +268,32 @@ export const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 15,
     fontWeight: '600',
+  },
+  pickerScroll: {
+    maxHeight: 220,
+    alignSelf: 'stretch',
+  },
+  feedbackDanger: {
+    backgroundColor: 'rgba(211, 47, 47, 0.92)',
+  },
+  statsPanel: {
+    position: 'absolute',
+    top: 120,
+    left: 12,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderRadius: 8,
+    padding: 8,
+    maxWidth: 300,
+  },
+  statsTitle: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  statsText: {
+    color: '#e0e0e0',
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
 });

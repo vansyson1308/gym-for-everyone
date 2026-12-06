@@ -1,0 +1,21 @@
+# Dev clips to render as contact sheets for labelling by eye (R07, fault
+# severity). Edit this file to run .github/workflows/label-sheets.yml.
+# Only dev ids are accepted. Sheets are an artifact kept for 1 day.
+pushup-mendeley-s001-bad-side
+pushup-mendeley-s001-good-side
+pushup-mendeley-s002-bad-side
+pushup-mendeley-s002-good-side
+pushup-mendeley-s004-bad-side
+pushup-mendeley-s004-good-side
+pushup-mendeley-s010-bad-side
+pushup-mendeley-s010-good-side
+pushup-mendeley-s013-bad-side
+pushup-mendeley-s016-bad-side
+pushup-mendeley-s016-good-side
+squat-mendeley-s001-bad-side
+squat-mendeley-s002-bad-side
+squat-mendeley-s003-bad-side
+squat-mendeley-s004-bad-side
+squat-mendeley-s007-bad-side
+squat-mendeley-s010-bad-side
+squat-mendeley-s016-bad-side

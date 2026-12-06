@@ -1,0 +1,121 @@
+{
+  "id": "mountain-pose",
+  "name": {
+    "vi": "Tư thế ngọn núi",
+    "en": "Mountain Pose (Tadasana)"
+  },
+  "catalog": "hidden",
+  "category": "yoga",
+  "level": "beginner",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "core"
+    ],
+    "secondary": []
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.4,
+    "required": [
+      "ankle",
+      "hip",
+      "knee"
+    ]
+  },
+  "angles": [
+    {
+      "id": "knee",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ]
+    },
+    {
+      "id": "hipAngle",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "shoulderAlignment",
+      "points": [
+        "hip",
+        "shoulder",
+        "elbow"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "knee",
+          "min": 170
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [
+    {
+      "id": "mountain-pose.slouching",
+      "type": "angleRange",
+      "angle": "hipAngle",
+      "min": 170,
+      "severity": "info",
+      "cueConcept": "slouching"
+    },
+    {
+      "id": "mountain-pose.shouldersTense",
+      "type": "angleRange",
+      "angle": "shoulderAlignment",
+      "min": 5,
+      "max": 25,
+      "severity": "info",
+      "cueConcept": "shoulders-tense"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "holdSec": 30,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "elbow",
+    "hip",
+    "knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/mountain-pose.ts",
+    "license": "MIT"
+  },
+  "hold": {
+    "graceMs": 700
+  }
+}

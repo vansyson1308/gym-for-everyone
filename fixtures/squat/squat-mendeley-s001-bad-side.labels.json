@@ -1,0 +1,36 @@
+{
+  "id": "squat-mendeley-s001-bad-side",
+  "split": "dev",
+  "window": {
+    "fromMs": 700,
+    "toMs": 32267,
+    "reason": "Starts at the bottom (partial cycle, not counted), standing at 0.67-1.0 s. Ends standing at 32.0 s after the last rep."
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "fault",
+      "reps": 15,
+      "faults": [
+        {
+          "ruleId": "squat.torsoLean",
+          "fromMs": 1300,
+          "toMs": 31800,
+          "grade": "clear",
+          "gradeReason": "Contact sheet (24 frames, 0.7-31 s): at every bottom shown (2.0, 6.0, 9.9, 16.5, 20.4, 27.0, 31.0 s) the chest folds onto the thighs and the shoulders are far ahead of the toes."
+        },
+        {
+          "ruleId": "squat.headDown",
+          "fromMs": 1300,
+          "toMs": 31800,
+          "grade": "clear",
+          "gradeReason": "Same bottoms: the head is tucked down towards the knees, below the shoulder-hip line, in every rep shown."
+        }
+      ],
+      "faultsComplete": true
+    }
+  ],
+  "method": "By eye on the original video frames (temporary, deleted): a slit-scan contact sheet (one 5-px pixel column per frame through the hips for squats or the shoulders for push-ups, 60-120 px per second, 1 s ticks; the fixture was used only to place the column) to count the cycles, checked against frame strips of the person's region (every 0.25-0.5 s) at the clip start, the clip end and any unclear stretch. Counting rule: a rep is one full cycle of the definition's repSequence (up-down-up) that starts inside the clip; partial cycles cut by the clip start or end are not counted. Form judged on enlarged frames at the bottom of several reps, compared with the same person's clip of the other label. The dataset's clip-level good/bad label was the starting point; the fault id and interval are the builder's. Clip notes: Clip starts at the bottom of a squat (partial, not counted). Fast reps (~2 s); at every bottom the chest drops toward the knees, clearly more than in the good clip. R06 relabel against docs/FAULT_TAXONOMY.md (good and bad clips of the same person compared at the bottoms, 0.4 s frames): torso folds forward and the head drops towards the knees at every bottom.",
+  "labeledBy": "builder (R03); window R06; faults relabelled R06",
+  "reviewed": false
+}

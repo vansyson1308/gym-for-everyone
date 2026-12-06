@@ -1,0 +1,125 @@
+{
+  "id": "reverse-warrior",
+  "name": {
+    "vi": "Chiến binh ngược",
+    "en": "Reverse Warrior (Viparita Virabhadrasana)"
+  },
+  "catalog": "hidden",
+  "category": "yoga",
+  "level": "intermediate",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "quadriceps",
+      "obliques"
+    ],
+    "secondary": []
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.4,
+    "required": [
+      "left_ankle",
+      "left_hip",
+      "left_knee"
+    ]
+  },
+  "angles": [
+    {
+      "id": "frontKnee",
+      "points": [
+        "left_hip",
+        "left_knee",
+        "left_ankle"
+      ]
+    },
+    {
+      "id": "backLeg",
+      "points": [
+        "right_hip",
+        "right_knee",
+        "right_ankle"
+      ]
+    },
+    {
+      "id": "torsoArch",
+      "points": [
+        "left_shoulder",
+        "left_hip",
+        "left_knee"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "frontKnee",
+          "min": 80,
+          "max": 110
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [
+    {
+      "id": "reverse-warrior.frontKneeStraight",
+      "type": "angleRange",
+      "angle": "frontKnee",
+      "min": 80,
+      "max": 110,
+      "severity": "warn",
+      "cueConcept": "front-knee-straight"
+    },
+    {
+      "id": "reverse-warrior.backLegBent",
+      "type": "angleRange",
+      "angle": "backLeg",
+      "min": 160,
+      "severity": "warn",
+      "cueConcept": "back-leg-bent"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "holdSec": 30,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "left_ankle",
+    "left_hip",
+    "left_knee",
+    "left_shoulder",
+    "right_ankle",
+    "right_hip",
+    "right_knee"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/reverse-warrior.ts",
+    "license": "MIT"
+  },
+  "hold": {
+    "graceMs": 700
+  }
+}

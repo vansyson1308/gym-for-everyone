@@ -1,0 +1,123 @@
+{
+  "id": "triangle-pose",
+  "name": {
+    "vi": "Tư thế tam giác",
+    "en": "Triangle Pose (Trikonasana)"
+  },
+  "catalog": "hidden",
+  "category": "yoga",
+  "level": "intermediate",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "hamstrings",
+      "obliques"
+    ],
+    "secondary": []
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.4,
+    "required": [
+      "left_ankle",
+      "left_hip",
+      "left_knee"
+    ]
+  },
+  "angles": [
+    {
+      "id": "frontLeg",
+      "points": [
+        "left_hip",
+        "left_knee",
+        "left_ankle"
+      ]
+    },
+    {
+      "id": "backLeg",
+      "points": [
+        "right_hip",
+        "right_knee",
+        "right_ankle"
+      ]
+    },
+    {
+      "id": "torsoLateral",
+      "points": [
+        "left_shoulder",
+        "left_hip",
+        "left_knee"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "frontLeg",
+          "min": 160
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [
+    {
+      "id": "triangle-pose.frontKneeBending",
+      "type": "angleRange",
+      "angle": "frontLeg",
+      "min": 160,
+      "severity": "warn",
+      "cueConcept": "front-knee-bending"
+    },
+    {
+      "id": "triangle-pose.backKneeBending",
+      "type": "angleRange",
+      "angle": "backLeg",
+      "min": 160,
+      "severity": "warn",
+      "cueConcept": "back-knee-bending"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "holdSec": 30,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "left_ankle",
+    "left_hip",
+    "left_knee",
+    "left_shoulder",
+    "right_ankle",
+    "right_hip",
+    "right_knee"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/triangle-pose.ts",
+    "license": "MIT"
+  },
+  "hold": {
+    "graceMs": 700
+  }
+}

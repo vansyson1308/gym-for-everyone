@@ -1,0 +1,130 @@
+{
+  "id": "bicep-curl",
+  "name": {
+    "vi": "Cuốn tay trước",
+    "en": "Bicep Curl"
+  },
+  "catalog": "hidden",
+  "category": "upper",
+  "level": "beginner",
+  "equipment": [
+    "bottle"
+  ],
+  "muscles": {
+    "primary": [
+      "biceps"
+    ],
+    "secondary": []
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "elbow",
+      "shoulder",
+      "wrist"
+    ]
+  },
+  "angles": [
+    {
+      "id": "elbow",
+      "points": [
+        "shoulder",
+        "elbow",
+        "wrist"
+      ]
+    },
+    {
+      "id": "shoulder",
+      "points": [
+        "hip",
+        "shoulder",
+        "elbow"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "elbow",
+          "min": 150
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "elbow",
+          "min": 25,
+          "max": 70
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "countAt": "peak",
+  "formRules": [
+    {
+      "id": "bicep-curl.elbowFlare",
+      "type": "angleRange",
+      "angle": "shoulder",
+      "max": 30,
+      "severity": "warn",
+      "cueConcept": "elbow-flare"
+    },
+    {
+      "id": "bicep-curl.swinging",
+      "type": "angleRange",
+      "angle": "shoulder",
+      "max": 45,
+      "severity": "warn",
+      "cueConcept": "swinging"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 10,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "elbow",
+    "hip",
+    "shoulder",
+    "wrist"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/bicep-curl.ts",
+    "license": "MIT",
+    "notes": "Upstream \"error\" severity mapped to warn."
+  },
+  "rom": {
+    "angle": "elbow",
+    "start": 150,
+    "target": 70,
+    "minPct": 80
+  }
+}

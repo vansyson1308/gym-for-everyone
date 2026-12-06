@@ -55,6 +55,18 @@ jobs:
       - name: Run unit tests (Node)
         run: yarn test --ci
 
+      - name: Validate content (schema, cross references, cues)
+        run: yarn validate:content
+
+      - name: Evaluate fixtures (accuracy table)
+        run: yarn eval:fixtures
+
+      # Prints numbers only (M1-8); timing on shared runners is noisy, so it
+      # never fails the job.
+      - name: Benchmark TS core (numbers only)
+        run: yarn bench:core
+        continue-on-error: true
+
   build-library:
     runs-on: ubuntu-latest
     steps:
@@ -89,9 +101,11 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turborepo-android-
 
+      # Only the app workspace has build:android; other workspaces show up as
+      # MISS in the dry run, so select the app task explicitly.
       - name: Check turborepo cache for Android
         run: |
-          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:android --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.task === 'build:android').cache.status")
+          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:android --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.taskId === 'gym-for-everyone-app#build:android').cache.status")
           echo "Turbo cache status: $TURBO_CACHE_STATUS"
           if [[ $TURBO_CACHE_STATUS == "HIT" ]]; then
             echo "turbo_cache_hit=1" >> $GITHUB_ENV
@@ -126,13 +140,18 @@ jobs:
         env:
           JAVA_OPTS: '-XX:MaxHeapSize=6g'
         run: |
-          yarn turbo run build:android --cache-dir="${{ env.TURBO_CACHE_DIR }}"
+          yarn turbo run build:android --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}"
 
       - name: Verify APK
         run: |
           ls -la "$(dirname "$APK_PATH")"
           test -f "$APK_PATH"
           sha256sum "$APK_PATH"
+          bash tools/device/check-no-telemetry.sh "$APK_PATH"
+          # ML Kit fast only (docs/adr/0007-slim-apk.md); prints the size.
+          # pipefail: tee must not hide a failed check (R08).
+          set -o pipefail
+          bash tools/device/check-slim-apk.sh "$APK_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -162,6 +181,8 @@ jobs:
 
       - name: Cache turborepo for iOS
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
         with:
           path: ${{ env.TURBO_CACHE_DIR }}
           key: ${{ runner.os }}-turborepo-ios-${{ github.sha }}
@@ -170,7 +191,7 @@ jobs:
 
       - name: Check turborepo cache for iOS
         run: |
-          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:ios --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.task === 'build:ios').cache.status")
+          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:ios --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.taskId === 'gym-for-everyone-app#build:ios').cache.status")
           echo "Turbo cache status: $TURBO_CACHE_STATUS"
           if [[ $TURBO_CACHE_STATUS == "HIT" ]]; then
             echo "turbo_cache_hit=1" >> $GITHUB_ENV
@@ -189,9 +210,16 @@ jobs:
           xcodebuild -version
           xcodebuild -downloadComponent MetalToolchain
 
+      # A restore that times out part-way leaves a half-filled Pods folder
+      # (ff0b01f: "Failed to restore ... timeout" at 80%, then pod install could
+      # not find the React Native core tarball). Bound the download and start
+      # from an empty Pods folder unless the exact key was restored.
       - name: Cache CocoaPods
+        id: pods-cache
         if: env.turbo_cache_hit != 1
         uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
         with:
           path: example/ios/Pods
           key: ${{ runner.os }}-pods-${{ hashFiles('example/ios/Podfile.lock', 'yarn.lock') }}
@@ -201,13 +229,17 @@ jobs:
       - name: Install CocoaPods
         if: env.turbo_cache_hit != 1
         run: |
+          if [[ "${{ steps.pods-cache.outputs.cache-hit }}" != 'true' ]]; then
+            echo "No exact Pods cache hit: removing any partial restore"
+            rm -rf example/ios/Pods
+          fi
           cd example
           bundle install
           bundle exec pod install --project-directory=ios
 
       - name: Build iOS Simulator app (release, JS bundled)
         run: |
-          yarn turbo run build:ios --cache-dir="${{ env.TURBO_CACHE_DIR }}"
+          yarn turbo run build:ios --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}"
 
       - name: Upload iOS Simulator artifact
         uses: actions/upload-artifact@v4

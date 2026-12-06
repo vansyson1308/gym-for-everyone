@@ -1,0 +1,12 @@
+# Sub-flow: if another app's "<app> isn't responding" dialog covers the
+# screen (a cold-booted emulator's launcher, R07), keep that app waiting and
+# go on. Our own ANR still fails device-smoke through the logcat check in
+# smoke.sh, so this cannot hide a freeze of this app.
+appId: com.gymforeveryone.app
+---
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - takeScreenshot: 00-system-anr-dialog
+      - tapOn: 'Wait'

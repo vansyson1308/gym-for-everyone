@@ -78,3 +78,47 @@ export type PoseFrame = {
   height: number;
   mirrored: boolean;
 };
+
+/** Landmark layout returned by the native detectors (src/NitroPoseExercises.nitro.ts). */
+export type DetectorLandmark = { x: number; y: number; z: number; v: number };
+
+export type DetectorPose = {
+  landmarks: readonly DetectorLandmark[];
+  width: number;
+  height: number;
+  mirrored: boolean;
+};
+
+/**
+ * Builds the PoseFrame contract from a native detection. Pads or truncates to
+ * 33 landmarks, maps non-finite values to "not seen" and drops z when the
+ * detector has no depth (Apple Vision reports 0).
+ */
+export function poseFrameFromDetector(
+  pose: DetectorPose,
+  t: number,
+  src: PoseSource
+): PoseFrame {
+  const lm: Landmark[] = [];
+  for (let i = 0; i < LANDMARK_COUNT; i++) {
+    const p = pose.landmarks[i];
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+      lm.push({ x: 0, y: 0, v: 0 });
+      continue;
+    }
+    const v = Number.isFinite(p.v) ? Math.min(1, Math.max(0, p.v)) : 0;
+    lm.push(
+      src === 'apple-vision' || !Number.isFinite(p.z)
+        ? { x: p.x, y: p.y, v }
+        : { x: p.x, y: p.y, z: p.z, v }
+    );
+  }
+  return {
+    t,
+    lm,
+    src,
+    width: pose.width,
+    height: pose.height,
+    mirrored: pose.mirrored,
+  };
+}

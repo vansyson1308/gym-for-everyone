@@ -11,6 +11,7 @@
 #import <type_traits>
 
 #include "HybridNitroPoseExercisesSpecSwift.hpp"
+#include "HybridGfeDeviceSpecSwift.hpp"
 
 @interface NitroPoseExercisesAutolinking : NSObject
 @end
@@ -25,6 +26,13 @@
     "NitroPoseExercises",
     []() -> std::shared_ptr<HybridObject> {
       std::shared_ptr<HybridNitroPoseExercisesSpec> hybridObject = NitroPoseExercises::NitroPoseExercisesAutolinking::createNitroPoseExercises();
+      return hybridObject;
+    }
+  );
+  HybridObjectRegistry::registerHybridObjectConstructor(
+    "GfeDevice",
+    []() -> std::shared_ptr<HybridObject> {
+      std::shared_ptr<HybridGfeDeviceSpec> hybridObject = NitroPoseExercises::NitroPoseExercisesAutolinking::createGfeDevice();
       return hybridObject;
     }
   );

@@ -1,0 +1,103 @@
+{
+  "id": "side-plank",
+  "name": {
+    "vi": "Plank nghiêng",
+    "en": "Side Plank"
+  },
+  "catalog": "v1",
+  "category": "core",
+  "level": "intermediate",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "obliques",
+      "core"
+    ],
+    "secondary": [
+      "shoulders"
+    ]
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "front",
+    "distanceM": 2,
+    "phoneHeight": "floor",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "horizontalProne",
+    "minVisibility": 0.3,
+    "required": [
+      "ankle",
+      "hip",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "body",
+      "points": [
+        "shoulder",
+        "hip",
+        "ankle"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "body",
+          "min": 145
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [
+    {
+      "id": "side-plank.hipSag",
+      "type": "lineDeviation",
+      "points": [
+        "shoulder",
+        "hip",
+        "ankle"
+      ],
+      "maxDeg": 15,
+      "direction": "below",
+      "severity": "warn",
+      "cueConcept": "hips-up"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 2,
+    "holdSec": 20,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "hip",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/side-plank.ts",
+    "license": "MIT",
+    "notes": "Upstream sidePlank family expected shoulders above hips; seen from the front the body lies across the frame, so the horizontal band check is used. Upstream \"hipDrop\" duplicated the hold phase; now a line deviation rule."
+  },
+  "hold": {
+    "graceMs": 700
+  }
+}

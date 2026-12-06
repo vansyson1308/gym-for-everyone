@@ -1,0 +1,87 @@
+{
+  "id": "childs-pose",
+  "name": {
+    "vi": "Tư thế em bé (giãn)",
+    "en": "Child's pose"
+  },
+  "catalog": "v1",
+  "category": "stretch",
+  "level": "beginner",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "lower-back",
+      "glutes"
+    ],
+    "secondary": []
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "side",
+    "distanceM": 2,
+    "phoneHeight": "floor",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "kneeling",
+    "minVisibility": 0.3,
+    "required": [
+      "hip",
+      "knee",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "hip",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "hip",
+          "max": 85
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 1,
+    "holdSec": 30,
+    "restSec": 15
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "hip",
+    "knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/childs-pose.ts",
+    "license": "MIT",
+    "notes": "Upstream posture family was seated; the torso is folded over the knees. Time-only stretch (catalog); \"notRelaxing\" duplicated the hold phase."
+  },
+  "hold": {
+    "graceMs": 1500
+  }
+}

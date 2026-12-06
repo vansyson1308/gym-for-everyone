@@ -1,0 +1,169 @@
+{
+  "id": "situp",
+  "name": {
+    "vi": "Gập bụng",
+    "en": "Sit-up"
+  },
+  "catalog": "v1",
+  "category": "core",
+  "level": "beginner",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "abdominals"
+    ],
+    "secondary": [
+      "hip-flexors"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2,
+    "phoneHeight": "floor",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "supine",
+    "minVisibility": 0.3,
+    "required": [
+      "hip",
+      "knee",
+      "shoulder",
+      "ankle"
+    ]
+  },
+  "angles": [
+    {
+      "id": "hip",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "torsoRise",
+      "kind": "tilt",
+      "points": [
+        "hip",
+        "shoulder"
+      ],
+      "reference": "horizontal"
+    },
+    {
+      "id": "headHip",
+      "points": [
+        "nose",
+        "hip",
+        "knee"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "hip",
+          "min": 110
+        }
+      ]
+    },
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "hip",
+          "max": 90
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "down",
+    "up",
+    "down"
+  ],
+  "countAt": "peak",
+  "counter": {
+    "signals": {
+      "side": [
+        {
+          "measure": "headHip",
+          "direction": "decrease",
+          "minAmplitude": 18,
+          "rom": {
+            "start": 115,
+            "target": 30,
+            "minPct": 70
+          }
+        },
+        {
+          "measure": "torsoRise",
+          "direction": "increase",
+          "minAmplitude": 11,
+          "rom": {
+            "start": 0,
+            "target": 60,
+            "minPct": 70
+          }
+        },
+        {
+          "measure": "hip",
+          "direction": "decrease",
+          "minAmplitude": 17,
+          "rom": {
+            "start": 140,
+            "target": 70,
+            "minPct": 70
+          }
+        }
+      ]
+    }
+  },
+  "formRules": [
+    {
+      "id": "situp.jerking",
+      "type": "velocity",
+      "angle": "hip",
+      "maxDegPerSec": 300,
+      "severity": "info",
+      "cueConcept": "slow-down",
+      "speak": false
+    }
+  ],
+  "tempo": {
+    "minRepMs": 400
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 10,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "hip",
+    "knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/situp.ts",
+    "license": "MIT",
+    "notes": "Upstream posture family was standingUpright; the torso leaves the floor band while sitting up, so only visibility is gated. \"neckStrain\" measured the hip angle and was removed; jerking up is approximated by a speed rule (info)."
+  },
+  "rom": {
+    "angle": "hip",
+    "start": 140,
+    "target": 70,
+    "minPct": 70
+  }
+}

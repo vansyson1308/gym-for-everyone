@@ -29,150 +29,20 @@ abstract class HybridNitroPoseExercisesSpec: HybridObject() {
   // Properties
   @get:DoNotStrip
   @get:Keep
-  abstract val status: SessionStatus
-  
-  abstract var onRepComplete: ((data: RepData) -> Unit)?
-  
-  private var onRepComplete_cxx: Func_void_RepData?
-    @Keep
-    @DoNotStrip
-    get() {
-      return onRepComplete?.let { Func_void_RepData_java(it) }
-    }
-    @Keep
-    @DoNotStrip
-    set(value) {
-      onRepComplete = value?.let { it }
-    }
-  
-  abstract var onPhaseChange: ((phase: ExercisePhase) -> Unit)?
-  
-  private var onPhaseChange_cxx: Func_void_ExercisePhase?
-    @Keep
-    @DoNotStrip
-    get() {
-      return onPhaseChange?.let { Func_void_ExercisePhase_java(it) }
-    }
-    @Keep
-    @DoNotStrip
-    set(value) {
-      onPhaseChange = value?.let { it }
-    }
-  
-  abstract var onFormFeedback: ((feedback: FormFeedback) -> Unit)?
-  
-  private var onFormFeedback_cxx: Func_void_FormFeedback?
-    @Keep
-    @DoNotStrip
-    get() {
-      return onFormFeedback?.let { Func_void_FormFeedback_java(it) }
-    }
-    @Keep
-    @DoNotStrip
-    set(value) {
-      onFormFeedback = value?.let { it }
-    }
-  
-  abstract var onHoldProgress: ((progress: HoldProgress) -> Unit)?
-  
-  private var onHoldProgress_cxx: Func_void_HoldProgress?
-    @Keep
-    @DoNotStrip
-    get() {
-      return onHoldProgress?.let { Func_void_HoldProgress_java(it) }
-    }
-    @Keep
-    @DoNotStrip
-    set(value) {
-      onHoldProgress = value?.let { it }
-    }
-  
-  abstract var onPoseLost: (() -> Unit)?
-  
-  private var onPoseLost_cxx: Func_void?
-    @Keep
-    @DoNotStrip
-    get() {
-      return onPoseLost?.let { Func_void_java(it) }
-    }
-    @Keep
-    @DoNotStrip
-    set(value) {
-      onPoseLost = value?.let { it }
-    }
-  
-  abstract var onPoseRegained: (() -> Unit)?
-  
-  private var onPoseRegained_cxx: Func_void?
-    @Keep
-    @DoNotStrip
-    get() {
-      return onPoseRegained?.let { Func_void_java(it) }
-    }
-    @Keep
-    @DoNotStrip
-    set(value) {
-      onPoseRegained = value?.let { it }
-    }
-  
-  abstract var onSessionComplete: ((result: SessionResult) -> Unit)?
-  
-  private var onSessionComplete_cxx: Func_void_SessionResult?
-    @Keep
-    @DoNotStrip
-    get() {
-      return onSessionComplete?.let { Func_void_SessionResult_java(it) }
-    }
-    @Keep
-    @DoNotStrip
-    set(value) {
-      onSessionComplete = value?.let { it }
-    }
-  
-  abstract var onPostureLost: (() -> Unit)?
-  
-  private var onPostureLost_cxx: Func_void?
-    @Keep
-    @DoNotStrip
-    get() {
-      return onPostureLost?.let { Func_void_java(it) }
-    }
-    @Keep
-    @DoNotStrip
-    set(value) {
-      onPostureLost = value?.let { it }
-    }
-  
-  abstract var onPostureRegained: (() -> Unit)?
-  
-  private var onPostureRegained_cxx: Func_void?
-    @Keep
-    @DoNotStrip
-    get() {
-      return onPostureRegained?.let { Func_void_java(it) }
-    }
-    @Keep
-    @DoNotStrip
-    set(value) {
-      onPostureRegained = value?.let { it }
-    }
+  abstract val model: PoseModel
   
   @get:DoNotStrip
   @get:Keep
-  abstract val currentPhase: ExercisePhase
-  
-  @get:DoNotStrip
-  @get:Keep
-  abstract val repCount: Double
-  
-  @get:DoNotStrip
-  @get:Keep
-  abstract val landmarks: Array<Landmark>
+  abstract val frameSource: FrameSourceKind
 
   // Methods
   @DoNotStrip
   @Keep
-  abstract fun initialize(modelPath: String): Promise<Unit>
+  abstract fun initialize(model: PoseModel): Promise<Unit>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun availableModels(): Array<PoseModel>
   
   @DoNotStrip
   @Keep
@@ -180,35 +50,35 @@ abstract class HybridNitroPoseExercisesSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
-  abstract fun loadExercise(config: ExerciseConfig): Unit
-  
-  @DoNotStrip
-  @Keep
-  abstract fun processFrameIOS(frame: com.margelo.nitro.camera.HybridFrameSpec): Unit
-  
-  @DoNotStrip
-  @Keep
-  abstract fun processFrameAndroid(frame: com.margelo.nitro.camera.HybridFrameSpec): Unit
-  
-  @DoNotStrip
-  @Keep
-  abstract fun startSession(targetReps: Double, countdownSeconds: Double): Unit
-  
-  @DoNotStrip
-  @Keep
-  abstract fun pauseSession(): Unit
-  
-  @DoNotStrip
-  @Keep
-  abstract fun resumeSession(): Unit
-  
-  @DoNotStrip
-  @Keep
-  abstract fun stopSession(): Unit
-  
-  @DoNotStrip
-  @Keep
   abstract fun isReady(): Boolean
+  
+  @DoNotStrip
+  @Keep
+  abstract fun detectPoseAndroid(frame: com.margelo.nitro.camera.HybridFrameSpec): NativePose?
+  
+  @DoNotStrip
+  @Keep
+  abstract fun detectPoseIOS(frame: com.margelo.nitro.camera.HybridFrameSpec): NativePose?
+  
+  @DoNotStrip
+  @Keep
+  abstract fun openReplay(path: String): Promise<ReplayInfo>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun nextReplayFrame(): Promise<ReplayFrame?>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun closeReplay(): Unit
+  
+  @DoNotStrip
+  @Keep
+  abstract fun setMediaPipeOptions(options: MediaPipeOptions): Unit
+  
+  @DoNotStrip
+  @Keep
+  abstract fun drainTimings(): String
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

@@ -1,0 +1,228 @@
+# Device lab tier 4: Firebase Test Lab on real phones (docs/adr/0005-device-lab.md,
+# MT-5, docs/TESTING.md#test-lab). Runs by hand and nightly, never on every PR,
+# to stay inside the free Spark quota (5 physical-device runs a day). One run
+# = one execution per phone (camera + replay scenarios together, R08), so a
+# run on the two default phones costs 2 of the 5.
+#
+# Needs two repository secrets: GCP_SA_KEY (service account JSON) and
+# GCP_PROJECT_ID. Without them every job is skipped and the round log says
+# BLOCKED.
+name: Test Lab
+on:
+  workflow_dispatch:
+    inputs:
+      devices:
+        description: 'Space-separated gcloud --device specs. Empty = repo variable GFE_TESTLAB_DEVICES, else replay-clips.json testLab.devices (OPPO A79 5G + OPPO A38).'
+        required: false
+        default: ''
+      stage:
+        description: 'testLab stage of replay-clips.json: screen (every candidate, short) or final (5 camera minutes + whole replay subset).'
+        required: false
+        default: 'final'
+  schedule:
+    # 19:23 UTC = 02:23 in Vietnam; off the top of the hour.
+    - cron: '23 19 * * *'
+  # On PRs that touch the Test Lab files, only the secrets check runs: it
+  # registers the workflow before it reaches main and shows BLOCKED/ready.
+  # Real phones never run per PR (Spark quota).
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/test-lab.yml'
+      - 'tools/device/test-lab.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-lab-${{ github.event_name == 'pull_request' && github.ref || 'phones' }}
+  cancel-in-progress: false
+
+jobs:
+  secrets-check:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          if [ -n "$SA_KEY" ] && [ -n "$PROJECT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "BLOCKED: GCP_SA_KEY / GCP_PROJECT_ID secrets are not set (see docs/TESTING.md#test-lab)." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  test-lab:
+    needs: secrets-check
+    if: needs.secrets-check.outputs.ready == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Install JDK
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Finalize Android SDK
+        run: |
+          /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
+
+      - name: Cache Gradle
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-arm64-test-${{ hashFiles('example/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      # R08: one stage of replay-clips.json `testLab` (Mendeley + DVIDS
+      # clips, camera segments in loop.json). Caches saved by PR runs are not
+      # visible to this workflow, so a cache miss downloads and cuts the
+      # sources here.
+      - name: Plan clips and camera segments
+        id: plan
+        env:
+          STAGE: ${{ inputs.stage || 'final' }}
+        run: |
+          mkdir -p .cache/replay
+          key=$(yarn tsx tools/device/replay.ts plan-test-lab .cache/replay/plan.json "$STAGE" | tail -n 1)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          yarn tsx tools/device/replay.ts manifest .cache/replay/plan.json .cache/replay/manifest.json
+          yarn tsx tools/device/replay.ts loop-test-lab .cache/replay/loop.json "$STAGE"
+          echo "stage: $STAGE, replay runs: $(jq length .cache/replay/plan.json), video: $(jq '[.[].durationS] | add | floor' .cache/replay/plan.json) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "camera: $(cat .cache/replay/loop.json)" | tee -a "$GITHUB_STEP_SUMMARY"
+          det=$(yarn tsx tools/device/replay.ts gradle-detectors "$STAGE" | tail -n 1)
+          echo "detectors=$det" >> "$GITHUB_OUTPUT"
+          echo "detectors in the APK: $det" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Real phones are arm64; the test-build flag enables the game loop
+      # scenarios and replay mode. ML Kit only (the store APK) unless the
+      # stage measures another candidate (docs/adr/0007-slim-apk.md).
+      - name: Build Android APK (release, arm64-v8a, test build)
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: |
+          cd example/android
+          ./gradlew assembleRelease --no-daemon --console=plain \
+            -PreactNativeArchitectures=arm64-v8a -PgfeTestBuild=true \
+            -PgfeDetectors=${{ steps.plan.outputs.detectors }}
+
+      - name: Restore clips
+        id: clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: test-lab-${{ steps.plan.outputs.key }}
+          # A miss starts from the latest earlier set: only changed sources
+          # are downloaded again (R08).
+          restore-keys: |
+            test-lab-replay-clips-
+
+      # The cache of an earlier run can be evicted (repository cache limit),
+      # and a source host can be down (Zenodo 504 for 7+ minutes, R07). A
+      # source that still fails after the retries is skipped: its clips are
+      # left out of this run and listed in the artifact, the camera smoke and
+      # the other clips still run, and the incomplete set is not cached.
+      - name: Download changed sources and cut clips (cache miss only, 30 s apart)
+        if: steps.clips.outputs.cache-hit != 'true'
+        env:
+          ALLOW_MISSING_SOURCES: '1'
+        run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work
+
+      - name: Leave out clips whose source could not be downloaded
+        if: steps.clips.outputs.cache-hit != 'true' && hashFiles('.cache/replay-clips/missing-sources.txt') != ''
+        run: |
+          mkdir -p .cache/test-lab
+          cp .cache/replay-clips/missing-sources.txt .cache/test-lab/
+          yarn tsx tools/device/replay.ts prune .cache/replay/plan.json .cache/replay-clips | tee -a .cache/test-lab/missing-sources.txt
+          yarn tsx tools/device/replay.ts manifest .cache/replay/plan.json .cache/replay/manifest.json
+          { echo '### Clip thiếu (nguồn không tải được)'; echo '```'; cat .cache/test-lab/missing-sources.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save clips
+        if: steps.clips.outputs.cache-hit != 'true' && hashFiles('.cache/replay-clips/missing-sources.txt') == ''
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: test-lab-${{ steps.plan.outputs.key }}
+
+      - name: Verify clips
+        run: bash tools/device/prepare-clips.sh --verify .cache/replay/plan.json .cache/replay-clips
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Run camera + replay on real phones (one execution per phone)
+        env:
+          PROJECT: ${{ secrets.GCP_PROJECT_ID }}
+          DEVICES: ${{ inputs.devices || vars.GFE_TESTLAB_DEVICES || '' }}
+        run: |
+          bash tools/device/test-lab.sh \
+            example/android/app/build/outputs/apk/release/app-release.apk \
+            .cache/replay/manifest.json .cache/replay/loop.json \
+            .cache/replay-clips .cache/test-lab
+
+      - name: Replay table (per device)
+        if: always()
+        run: |
+          for d in .cache/test-lab/*/; do
+            [ -d "$d/device-lab" ] || continue
+            # Camera segments, replay speed, step times, GPU landmark drift
+            # and C3 (R08), read from the files as the phone wrote them ...
+            yarn tsx tools/device/replay.ts test-lab-report "${d%/}" .cache/replay/plan.json \
+              > "$d/device-report.md" || true
+            # ... then counts against the labels, as device-replay does: one
+            # replay per phone, so the reports go to run-1/.
+            mkdir -p "$d/device-lab/run-1"
+            find "$d/device-lab" -maxdepth 1 -name 'replay-*.json' ! -name 'replay-done.json' -exec mv {} "$d/device-lab/run-1/" \;
+            cp .cache/replay/plan.json "$d/device-lab/plan.json"
+            yarn tsx tools/device/replay.ts table "$d/device-lab" "${{ github.sha }}" 1 \
+              "máy thật Test Lab $(basename "$d")" >> "$d/device-report.md" || true
+            cat "$d/device-report.md" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      # No video in the artifact (CLAUDE.md rules 3 and 4, QC-R07): the
+      # pull already skips *.mp4; this step fails the run if one slipped in.
+      - name: Check that no video is uploaded
+        if: always()
+        run: |
+          found=$(find .cache/test-lab -iname '*.mp4' 2>/dev/null | head -n 5)
+          if [ -n "$found" ]; then
+            echo "video files in the results, deleting them and failing: $found"
+            find .cache/test-lab -iname '*.mp4' -delete
+            exit 1
+          fi
+
+      - name: Upload Test Lab results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-lab-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            .cache/test-lab
+            !.cache/test-lab/**/*.mp4
+            !.cache/test-lab/**/*.MP4
+            !.cache/test-lab/results/**
+          retention-days: 30
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-clips .cache/replay-work

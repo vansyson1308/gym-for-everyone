@@ -1,0 +1,54 @@
+# device-smoke, part 1 (docs/adr/0005-device-lab.md): Home → Thử nghiệm →
+# Camera demo → camera permission → Squat → Bắt đầu. Screenshots use stable
+# names so QC can compare them round to round.
+appId: com.gymforeveryone.app
+---
+- launchApp:
+    clearState: true
+# While another app's "isn't responding" dialog has focus, Maestro sees only
+# the dialog, not the app under it (R08: the launcher's dialog hid the title
+# for the whole 90 s wait). So each wait also stops at the dialog, clears it
+# and waits again.
+- extendedWaitUntil:
+    visible: 'Gym for Everyone|.*isn.t responding'
+    timeout: 90000
+- runFlow: dismiss-system-anr.yaml
+- extendedWaitUntil:
+    visible: 'Thử nghiệm|.*isn.t responding'
+    timeout: 30000
+- runFlow: dismiss-system-anr.yaml
+- extendedWaitUntil:
+    visible: 'Thử nghiệm'
+    timeout: 30000
+- takeScreenshot: 01-home
+- tapOn: 'Thử nghiệm'
+- extendedWaitUntil:
+    visible: 'Camera nhận diện tư thế'
+    timeout: 20000
+- takeScreenshot: 02-experiments
+- tapOn: 'Camera nhận diện tư thế'
+# The runtime permission dialog (Android 14 wording). Optional so a
+# pre-granted permission does not fail the flow.
+- extendedWaitUntil:
+    visible: 'While using the app|Only this time|Allow'
+    timeout: 20000
+    optional: true
+- takeScreenshot: 03-permission
+- tapOn:
+    text: 'While using the app|Allow'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Squat|.*isn.t responding'
+    timeout: 30000
+- runFlow: dismiss-system-anr.yaml
+- extendedWaitUntil:
+    visible: 'Squat'
+    timeout: 30000
+- tapOn: 'Squat'
+# "Đang tải..." until the pose detector is initialised.
+- extendedWaitUntil:
+    visible: 'Bắt đầu \(\d+ rep\)'
+    timeout: 90000
+- takeScreenshot: 04-camera-setup
+- tapOn: 'Bắt đầu \(\d+ rep\)'
+- takeScreenshot: 05-camera-active
