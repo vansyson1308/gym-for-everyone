@@ -453,6 +453,69 @@ và độ trễ, mà hai thứ đó đã đo trực tiếp.
   kiểm trang bộ nhớ 16 KB. Cho tới lúc đó bản phát hành vẫn như ADR-0007; `device-replay` của R09 đo `mp-full` bằng bản
   `-PgfeDetectors=all` (G4).
 
+### Chọn k (sàn nhiễu trong phiên, R09 bước d — commit trước G2/G5)
+
+`minAmplitude` hiệu lực = min(max(giá trị content, k × σ̂), 50% biên độ ROM), σ̂ đo trong tư thế bắt đầu (cổng tư thế
+đạt ≥ 1 s, trước khi chu kỳ đầu rời tư thế nghỉ; `packages/core/src/noise.ts`). Vượt 50% ROM → `SIGNAL_TOO_NOISY`, app
+chuyển chế độ hẹn giờ; bộ đo mô phỏng đúng hợp đồng này (rep sau sự kiện không được tính, `evalLib` `timerModeAt`).
+
+**Luật chọn (chốt trước khi quét):** dữ liệu là clip dev ở tốc độ gốc của bốn bản xuất (`mediapipe` Python, `mp-full`,
+`mp-lite`, `mlkit`): chuyển động thật, nhiễu bộ nhận dạng thật; không dùng ô mô phỏng của G2/G5, không dùng holdout.
+Trong các k không gây rep ảo trên clip âm nào, lấy **k lớn nhất** mà số clip rep đúng (mọi bài, đúng setup, cộng bốn bộ
+nhận dạng; k là một hằng số chung) bằng mức tốt nhất. k lớn hơn an toàn hơn trước nhiễu; cận trên đến từ chế độ hẹn
+giờ (k quá lớn làm tín hiệu "quá nhiễu" trên clip có rep thật). Lưới: {0; 4; 6; 8; 10; 12; 16; 21; 24; 32; 40; 48; 64;
+80; 96; 128}. Leave-one-subject-out: áp luật khi bỏ từng người tập, chấm trên người đó.
+
+Kết quả (`yarn noisek:fixtures`):
+
+Chọn NOISE_K trên clip dev tốc độ gốc · mediapipe 98 clip · mp-full 98 clip · mp-lite 98 clip · mlkit 98 clip
+
+| k | mediapipe: clip rep đúng · lõi · rep ảo | mp-full: clip rep đúng · lõi · rep ảo | mp-lite: clip rep đúng · lõi · rep ảo | mlkit: clip rep đúng · lõi · rep ảo | tổng clip rep đúng | tổng lõi | tổng rep ảo |
+|---|---|---|---|---|---|---|---|
+| 0 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 4 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 6 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 8 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 10 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 12 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 16 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 21 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 24 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 32 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 40 | 68/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 67/71 · 45/48 · 0 | 59/71 · 40/48 · 0 | 261/284 | 176/192 | 0 |
+| 48 | 67/71 · 46/48 · 0 | 67/71 · 45/48 · 0 | 65/71 · 45/48 · 0 | 57/71 · 40/48 · 0 | 256/284 | 176/192 | 0 |
+| 64 | 67/71 · 46/48 · 0 | 65/71 · 44/48 · 0 | 64/71 · 44/48 · 0 | 55/71 · 40/48 · 0 | 251/284 | 174/192 | 0 |
+| 80 | 66/71 · 46/48 · 0 | 64/71 · 44/48 · 0 | 62/71 · 44/48 · 0 | 55/71 · 40/48 · 0 | 247/284 | 174/192 | 0 |
+| 96 | 65/71 · 46/48 · 0 | 64/71 · 44/48 · 0 | 61/71 · 43/48 · 0 | 55/71 · 40/48 · 0 | 245/284 | 173/192 | 0 |
+| 128 | 63/71 · 45/48 · 0 | 62/71 · 43/48 · 0 | 61/71 · 43/48 · 0 | 52/71 · 39/48 · 0 | 238/284 | 170/192 | 0 |
+
+k chọn trên toàn bộ dev: **40**
+
+| Người tập bỏ ra | k chọn trên phần còn lại | Clip rep đúng phần còn lại | Người bỏ ra (k đó): clip rep đúng · lõi · rep ảo | Người bỏ ra (k cuối): clip rep đúng · lõi |
+|---|---|---|---|---|
+| mendeley-s001 | 40 | 245/268 | 16/16 · 16/16 · 0 | 16/16 · 16/16 |
+| mendeley-s002 | 40 | 241/260 | 20/24 · 20/24 · 0 | 20/24 · 20/24 |
+| mendeley-s003 | 40 | 256/276 | 5/8 · 5/8 · 0 | 5/8 · 5/8 |
+| mendeley-s004 | 40 | 246/268 | 15/16 · 15/16 · 0 | 15/16 · 15/16 |
+| mendeley-s007 | 40 | 253/276 | 8/8 · 8/8 · 0 | 8/8 · 8/8 |
+| mendeley-s010 | 40 | 245/268 | 16/16 · 16/16 · 0 | 16/16 · 16/16 |
+| mendeley-s013 | 40 | 251/272 | 10/12 · 10/12 · 0 | 10/12 · 10/12 |
+| mendeley-s016 | 40 | 251/268 | 10/16 · 10/16 · 0 | 10/16 · 10/16 |
+| mmfit-w05 | 40 | 239/260 | 22/24 · 12/12 · 0 | 22/24 · 12/12 |
+| mmfit-w16 | 48 | 193/216 | 63/68 · 28/28 · 0 | 68/68 · 28/28 |
+| mmfit-w19 | 40 | 213/232 | 48/52 · 24/24 · 0 | 48/52 · 24/24 |
+| mmfit-w20 | 40 | 238/260 | 23/24 · 12/12 · 0 | 23/24 · 12/12 |
+
+LOSO (tổng trên người bỏ ra, 4 bộ nhận dạng): clip rep đúng 256/284 · lõi 176/192 · rep ảo 0 · k chọn: 40, 48
+
+**k = 40** (`NOISE_K`). Từ 0 tới 40 kết quả như nhau: trên dữ liệu gốc σ̂ nhỏ (squat gối trung vị 0,0003°, push-up
+0,0004 phần rest trên `mp-full`), k × σ̂ hiếm khi vượt giá trị content; sàn nhiễu chỉ đo được ở khoảng một nửa số clip
+(cửa sổ dev bắt đầu sát rep đầu, cần ≥ 1,5 s đứng yên sau khi cổng đạt). Từ 48 trở lên mất clip lunge, sit-up,
+lateral-raise rồi tới lõi vì chế độ hẹn giờ. LOSO chọn 40 cho 11/12 người, 48 khi bỏ `mmfit-w16` (người đó mất 5 clip
+rep ở 48): k = 40 nằm sát cận trên, đó là bản chất của luật "lớn nhất không mất clip". Với σ = 0,004 (G5), σ̂ của
+`neg-mmfit-w16-rest1` ≈ 0,0089 phần rest → 40 × 0,0089 = 0,36, chạm trần 0,25: tín hiệu được báo quá nhiễu thay vì đếm
+rep ảo (dự đoán; số đo ở bảng G5).
+
 ### Kết quả vòng 3
 
 (Điền sau khi đo, ở R09 bước f; mọi số kèm run id CI.)

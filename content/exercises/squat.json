@@ -118,7 +118,7 @@
         {
           "measure": "knee",
           "direction": "decrease",
-          "minAmplitude": 32,
+          "minAmplitude": 22,
           "rom": {
             "start": 175,
             "target": 90,
@@ -131,7 +131,7 @@
           "measure": "hipHeight",
           "direction": "decrease",
           "scale": "rest",
-          "minAmplitude": 0.17,
+          "minAmplitude": 0.11,
           "rom": {
             "start": 1,
             "target": 0.5,

@@ -80,6 +80,8 @@ export type SquatOptions = {
   fps?: number;
   seed?: number;
   tailMs?: number;
+  /** Standing still before the first rep (default 1000 ms). */
+  leadMs?: number;
 };
 
 /** Squat body for a knee angle: shin forward, thigh back, torso leaning. */
@@ -102,7 +104,7 @@ export function squatBody(knee: number, torsoLean: number): BodyPoints {
 export function squatFrames(o: SquatOptions): PoseFrame[] {
   const repMs = o.repMs ?? 2000;
   const restMs = o.restMs ?? 600;
-  const lead = 1000;
+  const lead = o.leadMs ?? 1000;
   const total = lead + o.reps * (repMs + restMs) + (o.tailMs ?? 1500);
   return renderSequence(
     (t) => {

@@ -24,6 +24,7 @@ export type ViewChange =
 export class ViewMonitor {
   private samples: Array<{ t: number; view: CameraView }> = [];
   private settled: CameraView;
+  private full = false;
   private readonly windowMs: number;
   private readonly agreement: number;
   private readonly minFrames: number;
@@ -48,6 +49,19 @@ export class ViewMonitor {
     return this.settled;
   }
 
+  /**
+   * True once a full window has been seen, so `current` rests on evidence
+   * and not only on the expected view (R09: counting waits for it).
+   */
+  get confirmed(): boolean {
+    return this.full;
+  }
+
+  /** True when `view` is one the exercise supports. */
+  accepts(view: CameraView): boolean {
+    return this.accepted.has(view);
+  }
+
   /** The wrong view currently detected, or null. */
   get mismatch(): CameraView | null {
     return this.accepted.has(this.settled) ? null : this.settled;
@@ -66,6 +80,7 @@ export class ViewMonitor {
     if (n < this.minFrames) return null;
     // The window must really span most of windowMs (not a burst of frames).
     if (t - this.samples[0]!.t < this.windowMs * 0.75) return null;
+    this.full = true;
     const latest = this.samples[n - 1]!.view;
     if (latest === this.settled) return null;
     const agree = this.samples.filter((s) => s.view === latest).length;
@@ -81,5 +96,6 @@ export class ViewMonitor {
   reset(): void {
     this.samples = [];
     this.settled = this.expected;
+    this.full = false;
   }
 }

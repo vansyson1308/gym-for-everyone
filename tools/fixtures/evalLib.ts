@@ -268,9 +268,22 @@ export type Prediction = {
   heldMs: number;
   /** The exercise cannot run on the clip's pose source (R09). */
   blocked?: boolean;
+  /**
+   * When the engine said the counter signal is too noisy (R09): the app
+   * leaves rep counting for timer mode then, so reps after it are not
+   * counted here either.
+   */
+  timerModeAt?: number;
 };
 
-export function predictWithEngine(clip: Clip, def: ExerciseDef): Prediction {
+/** Engine settings an evaluation may override (R09: k selection). */
+export type EvalEngineOptions = { noiseK?: number };
+
+export function predictWithEngine(
+  clip: Clip,
+  def: ExerciseDef,
+  opts: EvalEngineOptions = {}
+): Prediction {
   // R09: the engine adapts the exercise to the clip's pose source (joint
   // fallbacks, rules off) or refuses it (blocked: nothing counted).
   const source = clip.frames[0]?.src ?? 'mediapipe';
@@ -285,22 +298,26 @@ export function predictWithEngine(clip: Clip, def: ExerciseDef): Prediction {
       blocked: true,
     };
   }
-  const engine = new ExerciseEngine(def, { source });
+  const engine = new ExerciseEngine(def, { source, ...opts });
   const events: EngineEvent[] = [];
   for (const f of clip.frames) events.push(...engine.process(f));
   const summary = engine.summary();
+  // The app's contract (R09): SIGNAL_TOO_NOISY ends rep counting (timer
+  // mode). Only reps reported before it count.
+  const noisy = events.findIndex((e) => e.type === 'SIGNAL_TOO_NOISY');
+  const counted = noisy < 0 ? events : events.slice(0, noisy);
+  const reps = counted.flatMap((e) => (e.type === 'REP_DONE' ? [e.rep] : []));
   return {
     // The first rep of a set is only reported once the second confirms it
     // (ADR-0004 §4): score when it would have been counted live.
-    repEnds: events.flatMap((e) =>
-      e.type === 'REP_DONE' ? [e.rep.countT] : []
-    ),
+    repEnds: reps.map((r) => r.countT),
     faults: events.flatMap((e) =>
       e.type === 'FORM_FAULT' ? [{ t: e.t, ruleId: e.ruleId }] : []
     ),
-    reps: summary.reps.total,
-    validReps: summary.reps.valid,
+    reps: reps.length,
+    validReps: reps.filter((r) => r.outcome === 'valid').length,
     heldMs: summary.hold?.heldMs ?? 0,
+    ...(noisy >= 0 ? { timerModeAt: events[noisy]!.t } : {}),
   };
 }
 
@@ -359,9 +376,10 @@ export function evaluateClip(
   clip: Clip,
   ev: Evaluation,
   def: ExerciseDef,
-  view: string | null = null
+  view: string | null = null,
+  opts: EvalEngineOptions = {}
 ): ClipResult {
-  return scoreClip(clip, ev, def, view, predictWithEngine(clip, def));
+  return scoreClip(clip, ev, def, view, predictWithEngine(clip, def, opts));
 }
 
 export type ExerciseRow = {
@@ -677,12 +695,13 @@ export function readJsonMaybeGz(file: string): unknown {
  * (holdout, synthetic); without it, from the MediaPipe fixture (required).
  */
 /**
- * The detector the app runs (ADR-0006 round 2, R08: ML Kit fast, decided on
- * real-phone numbers). Thresholds that depend on detector
- * jitter (`minAmplitude`, R06 method) are measured on its replay export.
- * Keep in step with `DEFAULT_DETECTOR` in example/src/detectors.ts.
+ * The detector content thresholds are measured on (ADR-0006 round 3, R09:
+ * `mp-full` is the common detector of both platforms; ML Kit leaves the
+ * chain). `minAmplitude` (R06 method) = 3 × its noise on its replay export;
+ * noisier links of the chain raise it in session (core noise.ts). The
+ * release APK's `DEFAULT_DETECTOR` (example/src/detectors.ts) follows at R10.
  */
-export const APP_DETECTOR = 'mlkit';
+export const APP_DETECTOR = 'mp-full';
 
 export function loadClips(dir: string, detector?: string): Clip[] {
   const clips: Clip[] = [];
@@ -732,13 +751,14 @@ export function loadDefs(dir: string): Map<string, ExerciseDef> {
 export function evaluateAll(
   clips: readonly Clip[],
   defs: ReadonlyMap<string, ExerciseDef>,
-  views: ReadonlyMap<string, string> = new Map()
+  views: ReadonlyMap<string, string> = new Map(),
+  opts: EvalEngineOptions = {}
 ): ClipResult[] {
   return clips.flatMap((clip) =>
     clip.labels.evaluate.map((ev) => {
       const def = defs.get(ev.exercise);
       if (!def) throw new Error(`${clip.id}: unknown exercise ${ev.exercise}`);
-      return evaluateClip(clip, ev, def, views.get(clip.id) ?? null);
+      return evaluateClip(clip, ev, def, views.get(clip.id) ?? null, opts);
     })
   );
 }

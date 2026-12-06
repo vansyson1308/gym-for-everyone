@@ -58,6 +58,18 @@ export {
 } from './appleVision';
 export { ViewMonitor, type ViewChange, type ViewMonitorOptions } from './view';
 export {
+  NOISE_K,
+  NOISE_ROM_LIMIT,
+  RepCounter,
+  type CounterNoise,
+} from './counter';
+export {
+  NoiseFloor,
+  NOISE_MIN_SAMPLES,
+  NOISE_MIN_SPAN_MS,
+  NOISE_SETTLE_MS,
+} from './noise';
+export {
   ExerciseBlockedError,
   POSE_SOURCES,
   refAvailable,

@@ -247,33 +247,28 @@ export function measureNoise(factor: number, detector?: string): NoiseRow[] {
 export const NOISE_FACTOR = 3;
 
 /**
+ * Fewest rest frames for the rule to apply (R09). Below it the floor rests
+ * on too little data and content keeps its value: lateral-raise front has
+ * 116 rest frames on mp-full since the counter reads the posture-gate delay
+ * (R09), so the frames once taken for rest at the start of the first rep
+ * are no longer rest.
+ */
+export const MIN_NOISE_FRAMES = 200;
+
+/**
  * The value written to content: `factor × floor` rounded up, to whole
  * degrees for angles and to 0.01 for `scale: rest` fractions.
  */
 /**
- * Signals whose content value is below the rule on purpose (R08, ML Kit):
- * key `exercise/view/measure`. Each keeps every labelled dev rep the rule
- * value would lose and still counts 0 reps on the dev rest clips.
+ * Signals whose content value is below the rule on purpose: key
+ * `exercise/view/measure`, each with its reason. R09: none. The R08 ML Kit
+ * exceptions (push-up shoulderLift, sit-up headHip and hip) are gone: the
+ * rule now uses `mp-full`, whose values keep every labelled dev rep, and a
+ * noisier detector raises the threshold in session instead.
  */
 export const MIN_AMPLITUDE_EXCEPTIONS: Readonly<
   Record<string, { value: number; reason: string }>
-> = {
-  'pushup/side/shoulderLift': {
-    value: 0.15,
-    reason:
-      'Rule 0.19 drops 6 of the 17 shallow (partial) reps of s016-bad; 0.13–0.16 keep them all, 0.17 loses 2.',
-  },
-  'situp/side/headHip': {
-    value: 18,
-    reason:
-      'The p99 includes real head motion; rule 38 loses reps on 3 dev clips (MediaPipe 17/17 → 14/17, ML Kit 13/17 → 12/17).',
-  },
-  'situp/side/hip': {
-    value: 17,
-    reason:
-      'Same clips as headHip; the rule value 35 changes no count alone and is kept with headHip for one sit-up profile.',
-  },
-};
+> = {};
 
 export function recommendedMinAmplitude(row: NoiseRow): number {
   const step = row.scale === 'rest' ? 100 : 1;
@@ -296,8 +291,12 @@ if (require.main === module) {
         (s) => s.measure === r.measure
       )!.minAmplitude;
     const f = (x: number) => (r.scale === 'rest' ? x.toFixed(3) : x.toFixed(1));
+    const rec =
+      r.frames < MIN_NOISE_FRAMES
+        ? `giữ (< ${MIN_NOISE_FRAMES} khung)`
+        : String(recommendedMinAmplitude(r));
     console.log(
-      `| ${r.exercise} | ${r.view} | ${r.measure} | ${r.scale} | ${r.clips} | ${r.frames} | ${f(r.floor)} | ${f(r.minAmplitude)} | ${recommendedMinAmplitude(r)} | ${cur} |`
+      `| ${r.exercise} | ${r.view} | ${r.measure} | ${r.scale} | ${r.clips} | ${r.frames} | ${f(r.floor)} | ${f(r.minAmplitude)} | ${rec} | ${cur} |`
     );
   }
 }

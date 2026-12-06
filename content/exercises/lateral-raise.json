@@ -96,7 +96,7 @@
         {
           "measure": "armRaise",
           "direction": "increase",
-          "minAmplitude": 23,
+          "minAmplitude": 24,
           "rom": {
             "start": 15,
             "target": 90,

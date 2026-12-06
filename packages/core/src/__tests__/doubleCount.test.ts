@@ -68,7 +68,7 @@ describe('no double counting (shipped squat, noisy landmarks)', () => {
   it('uses the counter v2 squat signal', () => {
     expect(squat.counter?.signals.side?.[0]).toMatchObject({
       measure: 'knee',
-      minAmplitude: 32,
+      minAmplitude: 22,
     });
     expect(squat.tempo.minRepMs).toBe(400);
     expect(bodyHeight).toBeGreaterThan(0.3);

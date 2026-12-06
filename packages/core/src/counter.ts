@@ -7,6 +7,7 @@
  */
 import type { CounterSignal, RepCountAt, Severity } from './exercise';
 import { repOutcome, romPercent, scoreRep, type RepRecord } from './metrics';
+import { NoiseFloor } from './noise';
 
 /** A rep ends once the signal has come back this share of its amplitude. */
 export const RETURN_FRACTION = 0.65;
@@ -23,7 +24,7 @@ export const REST_ZONE_FRACTION = 0.35;
  * units with a ROM.
  */
 export const REST_START_MAX_PCT = 75;
-/** Excursion below this share of `minAmplitude` still counts as "at rest". */
+/** Excursion below this share of the minimum amplitude is "at rest". */
 const REST_BAND = 0.25;
 /** Two cycles are alike when amplitude and duration ratios are in [½, 2]. */
 const SIMILAR_RATIO = 2;
@@ -37,6 +38,38 @@ const STILL_MS = 500;
 const STILL_FRACTION = 0.1;
 /** Tempo "bottom": samples within this share of the amplitude of the peak. */
 const BOTTOM_BAND = 0.08;
+/**
+ * Re-anchor (R09): the swing back and the new departure must each reach
+ * this fraction of the reference amplitude (and the minimum amplitude). A
+ * bounce at the bottom of a deep squat (28° on mp-full at 15 fps, against
+ * reps of 95°) is not a rep; a full oscillation from a stale rest is.
+ */
+export const REANCHOR_FRACTION = 0.5;
+/**
+ * Effective minimum amplitude = max(content `minAmplitude`, NOISE_K × the
+ * noise measured in the start posture), at most NOISE_ROM_LIMIT of the ROM
+ * span (R09, QC-R08 "Bổ sung" mục 4; noise.ts). k = 40: the largest
+ * candidate that costs no correct rep clip and no phantom rep on the dev
+ * clips at their own rate, over the mediapipe, mp-full, mp-lite and mlkit
+ * exports; 48 and above lose clips to timer mode (SIGNAL_TOO_NOISY on reps
+ * that are real). Leave-one-subject-out picks 40 for 11 of 12 subjects and
+ * 48 for one (tools/fixtures/noiseK.ts, docs/adr/0006: "Chọn k").
+ */
+export const NOISE_K = 40;
+/** The noise threshold may take at most this share of the ROM span. */
+export const NOISE_ROM_LIMIT = 0.5;
+
+/** The signal's noise as the counter uses it (null before any signal). */
+export type CounterNoise = {
+  /** Measured σ in the start posture, NaN while too few samples. */
+  sigma: number;
+  /** The minimum amplitude in use. */
+  minAmplitude: number;
+  /** NOISE_ROM_LIMIT × ROM span (Infinity without a ROM). */
+  limit: number;
+  /** k × σ is above the limit: reps cannot be told from noise. */
+  tooNoisy: boolean;
+};
 
 export type CounterState = 'rest' | 'peak';
 
@@ -59,6 +92,8 @@ export type CounterOptions = {
   countAt?: RepCountAt;
   /** See CounterDef.maxHipDrift (torso lengths). */
   maxHipDrift?: number;
+  /** Noise multiplier (default NOISE_K; evaluation sweeps it). */
+  noiseK?: number;
 };
 
 export class RepCounter {
@@ -99,8 +134,53 @@ export class RepCounter {
   private lastDur = 0;
   private amplitudes: number[] = [];
   private count = 0;
+  /** Noise floor per signal key, measured in the start posture. */
+  private floors = new Map<string, NoiseFloor>();
+  /** The posture gate has been ok long enough to measure noise. */
+  private settled = false;
+  /** A cycle left rest since the posture was taken: no more noise samples. */
+  private moved = false;
 
   constructor(private readonly opts: CounterOptions) {}
+
+  /** Called every frame by the engine (gate ok for NOISE_SETTLE_MS). */
+  setSettled(on: boolean): void {
+    this.settled = on;
+  }
+
+  private floor(): NoiseFloor | null {
+    if (!this.signal || this.key === null) return null;
+    let f = this.floors.get(this.key);
+    if (!f) {
+      f = new NoiseFloor(this.signal.scale === 'rest');
+      this.floors.set(this.key, f);
+    }
+    return f;
+  }
+
+  /** Current noise and threshold of the active signal. */
+  get noise(): CounterNoise | null {
+    const sig = this.signal;
+    if (!sig) return null;
+    const sigma = this.floor()?.sigma ?? Number.NaN;
+    const limit = sig.rom
+      ? NOISE_ROM_LIMIT * Math.abs(sig.rom.target - sig.rom.start)
+      : Infinity;
+    const kSigma = Number.isFinite(sigma)
+      ? (this.opts.noiseK ?? NOISE_K) * sigma
+      : 0;
+    return {
+      sigma,
+      minAmplitude: Math.min(Math.max(sig.minAmplitude, kSigma), limit),
+      limit,
+      tooNoisy: kSigma > limit,
+    };
+  }
+
+  /** Minimum amplitude in use (content value until noise is measured). */
+  private get minAmp(): number {
+    return this.noise?.minAmplitude ?? Number.NaN;
+  }
 
   get state(): CounterState {
     return this.st;
@@ -113,6 +193,11 @@ export class RepCounter {
 
   get signalKey(): string | null {
     return this.key;
+  }
+
+  /** End time of the last completed cycle, or null. */
+  get lastCycleEnd(): number | null {
+    return this.lastEnd;
   }
 
   /**
@@ -135,8 +220,9 @@ export class RepCounter {
     const sig = this.signal;
     if (!sig) return Number.NaN;
     const last = this.amplitudes.slice(-3).sort((a, b) => a - b);
-    if (last.length === 0) return sig.minAmplitude;
-    return Math.max(sig.minAmplitude, last[Math.floor(last.length / 2)]!);
+    const min = this.minAmp;
+    if (last.length === 0) return min;
+    return Math.max(min, last[Math.floor(last.length / 2)]!);
   }
 
   /** Excursion of `v` from `rest` towards the peak, in the signal's scale. */
@@ -197,6 +283,9 @@ export class RepCounter {
     const sig = this.signal;
     if (!sig || Number.isNaN(v)) return [];
     this.lastValue = v;
+    const floor = this.floor();
+    if (this.settled && !this.moved && this.st === 'rest') floor?.add(t, v);
+    else floor?.break();
     if (this.r === null) {
       this.r = v;
       this.leaveT = t;
@@ -217,11 +306,11 @@ export class RepCounter {
     v: number,
     sides?: { left: number; right: number }
   ): RepRecord[] {
-    const sig = this.signal!;
+    const min = this.minAmp;
     if (this.restward(v, this.r!)) this.r = v;
     const e = this.excursion(v, this.r!);
     if (Number.isNaN(e)) return [];
-    if (e <= REST_BAND * sig.minAmplitude) {
+    if (e <= REST_BAND * min) {
       this.leaveT = t;
       this.posAtLeave = this.pos;
       this.samples = [{ t, v }];
@@ -229,8 +318,10 @@ export class RepCounter {
       this.samples.push({ t, v });
     }
     this.trackStill(t, v, e);
-    if (e < sig.minAmplitude) return [];
+    if (e < min) return [];
     this.st = 'peak';
+    this.moved = true;
+    this.floor()?.break();
     this.rStart = this.r!;
     this.q = v;
     this.stillSince = null;
@@ -241,7 +332,8 @@ export class RepCounter {
 
   private trackStill(t: number, v: number, e: number): void {
     const sig = this.signal!;
-    if (e > REST_BAND * sig.minAmplitude) {
+    const min = this.minAmp;
+    if (e > REST_BAND * min) {
       this.still = [];
       this.stillSince = null;
       return;
@@ -259,7 +351,7 @@ export class RepCounter {
     const spread =
       sig.scale === 'rest' && this.r! > 0 ? (hi - lo) / this.r! : hi - lo;
     const spans = t - this.still[0]!.t >= STILL_MS * 0.9;
-    if (spans && spread < STILL_FRACTION * sig.minAmplitude) {
+    if (spans && spread < STILL_FRACTION * min) {
       this.stillSince ??= t;
     } else {
       this.stillSince = null;
@@ -308,7 +400,7 @@ export class RepCounter {
     // set off again by at least the minimum. That was a full oscillation:
     // close the cycle where it turned, and start the next one there.
     const b = this.back;
-    const min = this.signal!.minAmplitude;
+    const min = Math.max(this.minAmp, REANCHOR_FRACTION * this.refForCycle());
     if (
       b !== null &&
       this.excursion(this.q, b.v) >= min &&
@@ -433,6 +525,7 @@ export class RepCounter {
     if (
       p &&
       alike(p, c) &&
+      this.leftFromRest(p, c) &&
       c.startT - p.endT <= Math.max(PAIR_GAP_MS, p.endT - p.startT)
     ) {
       this.activeSet = true;
@@ -463,12 +556,23 @@ export class RepCounter {
    * confirms the set; it never drops this first rep.
    */
   private countsAsFirst(h: Cycle, p: Cycle): Cycle | null {
-    const min = this.signal!.minAmplitude;
-    const fromRest =
-      this.excursion(h.restV, p.restV) <= REST_ZONE_FRACTION * p.amplitude;
+    const min = this.minAmp;
+    const fromRest = this.leftFromRest(h, p);
     const near = p.startT - h.endT <= Math.max(PAIR_GAP_MS, h.endT - h.startT);
     const sameSignal = h.key === p.key && h.key === this.key;
     return sameSignal && fromRest && h.amplitude >= min && near ? h : null;
+  }
+
+  /**
+   * Cycle `a` left from the rest level of cycle `b`: its rest value is no
+   * further towards the peak than REST_ZONE_FRACTION of `b`'s amplitude.
+   * Required of the held cycle (rule a) and, since R09, of the first cycle
+   * of the confirming pair: when the counter starts mid-descent (a window
+   * or a gate replay that begins part-way down), that half cycle is not a
+   * rep, however alike its size.
+   */
+  private leftFromRest(a: Cycle, b: Cycle): boolean {
+    return this.excursion(a.restV, b.restV) <= REST_ZONE_FRACTION * b.amplitude;
   }
 
   private emit(c: Cycle): RepRecord {
@@ -550,6 +654,9 @@ export class RepCounter {
   /** Posture lost for long: drop the cycle, the pending cycle and the set. */
   abandon(): void {
     this.restartCycle();
+    // The person takes the start posture again: it may be measured again.
+    this.moved = false;
+    this.floors.forEach((f) => f.break());
     this.r = null;
     this.lastValue = null;
     this.activeSet = false;
@@ -565,6 +672,8 @@ export class RepCounter {
     this.lastDur = 0;
     this.amplitudes = [];
     this.count = 0;
+    this.floors.clear();
+    this.settled = false;
   }
 }
 

@@ -14,6 +14,7 @@ import {
   loadClips,
   loadDefs,
   matchReps,
+  predictWithEngine,
   readManifestViews,
   scoreFaults,
   silentRules,
@@ -21,6 +22,7 @@ import {
   MEASURABLE_FAULTS,
   type ClipResult,
 } from '../evalLib';
+import { addNoise } from '../simulate';
 import { syntheticClips } from '../synthetic';
 import type { ExerciseDef } from '@gfe/core';
 
@@ -445,5 +447,39 @@ describe('M1-7 scope follows docs/FAULT_TAXONOMY.md (R06)', () => {
         formRules: [{ id: 'a', speak: false }, { id: 'b' }],
       } as never)
     ).toEqual(new Set(['a']));
+  });
+});
+
+describe('timer mode in the evaluation (R09)', () => {
+  const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+  const clip = syntheticClips().find(
+    (c) =>
+      c.labels.evaluate[0]?.exercise === 'squat' &&
+      (c.labels.evaluate[0]?.reps ?? 0) > 0
+  )!;
+  // 2.5 s still in the start pose first: the noise floor is measured there.
+  const lead = Array.from({ length: 75 }, (_, i) => ({
+    ...clip.frames[0]!,
+    t: i * 33,
+  }));
+  const frames = [
+    ...lead,
+    ...clip.frames.map((f) => ({ ...f, t: f.t + 2500 })),
+  ];
+  const noisy = { ...clip, frames: addNoise(frames, { sigma: 0.002 }, 1) };
+  const def = defs.get('squat')!;
+
+  it('counts reps as usual while the signal is quiet enough', () => {
+    const p = predictWithEngine(noisy, def);
+    expect(p.timerModeAt).toBeUndefined();
+    expect(p.reps).toBe(clip.labels.evaluate[0]!.reps);
+  });
+
+  it('counts no rep after SIGNAL_TOO_NOISY (the app leaves rep mode)', () => {
+    // An absurd k makes any noise too much: timer mode before the first rep.
+    const p = predictWithEngine(noisy, def, { noiseK: 100000 });
+    expect(p.timerModeAt).toBeDefined();
+    expect(p.reps).toBe(0);
+    expect(p.repEnds).toEqual([]);
   });
 });

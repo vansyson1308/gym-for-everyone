@@ -12,6 +12,7 @@ import {
   jitter,
   measureNoise,
   MIN_AMPLITUDE_EXCEPTIONS,
+  MIN_NOISE_FRAMES,
   NOISE_FACTOR,
   percentile,
   probeDef,
@@ -101,11 +102,11 @@ describe('noise floor helpers', () => {
     const p = probeDef(squat);
     expect(p.counter!.signals.side![0]!.minAmplitude).toBe(PROBE_FRAC * 85);
     // The original is untouched.
-    expect(squat.counter!.signals.side![0]!.minAmplitude).toBe(32);
+    expect(squat.counter!.signals.side![0]!.minAmplitude).toBe(22);
   });
 });
 
-describe('minAmplitude = 3 × noise floor of the app detector on dev (R06, R07, R08)', () => {
+describe('minAmplitude = 3 × noise floor of mp-full on dev (R06, R07, R09)', () => {
   const rows = measureNoise(NOISE_FACTOR, APP_DETECTOR);
   const defs = loadDefs(path.join(ROOT, 'content/exercises'));
 
@@ -121,11 +122,15 @@ describe('minAmplitude = 3 × noise floor of the app detector on dev (R06, R07, 
         'lateral-raise/front/armRaise',
       ])
     );
-    for (const r of rows) expect(r.frames).toBeGreaterThan(200);
+    // Every core signal rests on enough frames; only lateral-raise is thin.
+    const thin = rows
+      .filter((r) => r.frames < MIN_NOISE_FRAMES)
+      .map((r) => `${r.exercise}/${r.view}/${r.measure}`);
+    expect(thin).toEqual(['lateral-raise/front/armRaise']);
   });
 
   it('content uses the recommended value for every measured signal', () => {
-    for (const r of rows) {
+    for (const r of rows.filter((x) => x.frames >= MIN_NOISE_FRAMES)) {
       const sig = defs
         .get(r.exercise)!
         .counter!.signals[r.view as 'side']!.find(

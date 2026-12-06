@@ -12,6 +12,7 @@ import type {
   Severity,
 } from './exercise';
 import { RepCounter } from './counter';
+import { NOISE_SETTLE_MS } from './noise';
 import { FaultTracker, RuleEvaluator } from './formRules';
 import { distance } from './geometry';
 import { isSideless, resolvePoint, type Side } from './joints';
@@ -68,6 +69,19 @@ export type EngineEvent =
       detected: CameraView;
     }
   | { type: 'VIEW_OK'; t: number }
+  /**
+   * R09 (QC-R08 "Bổ sung" mục 4): the counter signal's noise, measured in
+   * the start posture, puts k × σ above half the ROM span, so reps cannot be
+   * told from noise on this phone. Counting goes on at that limit; the app
+   * switches to timer mode (runtime controller, R10). Once per signal.
+   */
+  | {
+      type: 'SIGNAL_TOO_NOISY';
+      t: number;
+      measure: string;
+      sigma: number;
+      limit: number;
+    }
   | { type: 'HOLD_START'; t: number }
   | { type: 'HOLD_BREAK'; t: number; heldMs: number }
   | { type: 'HOLD_TARGET'; t: number; heldMs: number };
@@ -91,6 +105,8 @@ export type EngineOptions = {
    * throws, so a caller can never run it silently wrong.
    */
   source?: PoseSource;
+  /** Noise multiplier k of the counter (default NOISE_K; for evaluation). */
+  noiseK?: number;
 };
 
 export type EngineSnapshot = {
@@ -115,6 +131,29 @@ const PRESENCE_JOINTS = [11, 12, 23, 24];
 /** A fallback/primary counter signal must be preferred this long to switch. */
 const SIGNAL_SWITCH_MS = 300;
 
+/**
+ * Frames kept for a decision taken late (R09): the posture gate accepts a
+ * posture okAfterMs after it started to pass, and the camera view settles
+ * about 1.5–2 s after it changed; the counter then reads the frames those
+ * decisions were made on, so a first rep that started meanwhile is not cut.
+ */
+const REPLAY_MS = 3000;
+/**
+ * Counting waits until the camera view rests on a full window of evidence
+ * (ViewMonitor.confirmed), or the gate has been ok this long when the view
+ * stays undecided (oblique camera): a movement seen from a view the
+ * exercise does not support is never counted before the mismatch is known.
+ */
+const VIEW_WAIT_MS = 2000;
+
+/** One frame as the counter needs it again for a late decision. */
+type CounterFrame = {
+  t: number;
+  lm: readonly Landmark[];
+  aspect: number;
+  angles: AngleValues;
+};
+
 /** Angles within this many degrees of the deepest point count as "bottom". */
 const BOTTOM_BAND_DEG = 5;
 
@@ -135,6 +174,12 @@ function hipPosition(
     (ls.y + rs.y) / 2 - hy
   );
   return torso > 0 ? { x, torso } : null;
+}
+
+/** Appends `f`, keeping REPLAY_MS of frames. */
+function keep(buf: CounterFrame[], f: CounterFrame): void {
+  buf.push(f);
+  while (buf.length && f.t - buf[0]!.t > REPLAY_MS) buf.shift();
 }
 
 function personPresent(lm: readonly Landmark[]): boolean {
@@ -507,6 +552,15 @@ export class ExerciseEngine {
   /** Outside `counter.peakLimits` this long drops the cycle (R06). */
   private readonly peakLimitMs: number;
   private outsideSince: number | null = null;
+  /** When the posture gate last turned ok (null while it is not ok). */
+  private gateOkSince: number | null = null;
+  /** Frames passing the posture check while the gate is not yet ok. */
+  private pendingGate: CounterFrame[] = [];
+  /** Frames from a supported view while a mismatch is still settled. */
+  private blockedRun: CounterFrame[] = [];
+  /** Frames the counter read, for a late signal switch. */
+  private recent: CounterFrame[] = [];
+  private noisyKeys = new Set<string>();
 
   private records: RepRecord[] = [];
   private holdFaults: Array<{ ruleId: string; severity: Severity }> = [];
@@ -564,6 +618,7 @@ export class ExerciseEngine {
             maxRepMs: def.tempo.maxRepMs,
             countAt: def.countAt,
             maxHipDrift: def.counter.maxHipDrift,
+            noiseK: options.noiseK,
           })
         : null;
     this.poseLostAfterMs = options.poseLostAfterMs ?? 500;
@@ -639,31 +694,64 @@ export class ExerciseEngine {
     // Walking is not an exercise done in place (R06): treat it as out of the
     // starting posture, so nothing is counted while the person travels.
     const travelling = this.travel?.update(t, lm, aspect) ?? false;
-    const change = this.gate.update(
-      this.gate.check(lm, side, aspect) && !travelling,
-      t
-    );
+    const pass = this.gate.check(lm, side, aspect) && !travelling;
+    const change = this.gate.update(pass, t);
     if (change === 'ok') events.push({ type: 'POSTURE_OK', t });
     if (change === 'lost') events.push({ type: 'POSTURE_LOST', t });
+    const here: CounterFrame = { t, lm, aspect, angles: { ...this.angles } };
     if (this.gate.state !== 'ok') {
+      this.gateOkSince = null;
+      if (pass && this.counter) keep(this.pendingGate, here);
+      else this.pendingGate = [];
+      if (!pass) this.blockedRun = [];
       this.onPostureFail(t, events);
       return events;
     }
+    if (change === 'ok') this.gateOkSince = t;
     // Walking ends the set at once (no posture-loss delay): a pending first
     // rep or a cycle in progress was a step, not a rep (ADR-0004 §8).
     if (travelling) {
-      this.counter?.abandon();
+      this.abandonCounter();
       return events;
     }
     // ADR-0004 §8 (R06): filmed from a view the exercise does not support,
     // nothing is counted or graded; the coach asks to turn the phone.
     if (this.viewMonitor.mismatch !== null) {
       this.onViewBlocked(t, events);
+      // The view settles about 1.5 s after the phone was turned: frames
+      // already seen from a supported view (or undecided) since the last
+      // frame from the wrong one are counted once it settles, so a rep
+      // started right after turning the phone is not cut (R09).
+      if (
+        this.counter &&
+        (rawView === null || this.viewMonitor.accepts(rawView))
+      ) {
+        keep(this.blockedRun, here);
+      } else {
+        this.blockedRun = [];
+      }
       return events;
+    }
+    if (this.blockedRun.length) {
+      this.pendingGate = this.blockedRun;
+      this.blockedRun = [];
     }
 
     if (this.counter) {
-      this.processCounter(t, lm, aspect, events);
+      const viewReady =
+        this.viewMonitor.confirmed ||
+        (this.gateOkSince !== null && t - this.gateOkSince >= VIEW_WAIT_MS);
+      if (!viewReady) {
+        keep(this.pendingGate, here);
+        return events;
+      }
+      // The gate has accepted the posture and the view is known: count from
+      // where the posture started to pass, as a rep begun during those
+      // delays is a real rep.
+      const earlier = this.pendingGate;
+      this.pendingGate = [];
+      for (const f of earlier) this.processCounter(f, events, t, false);
+      this.processCounter(here, events, t, true);
       return events;
     }
 
@@ -728,23 +816,32 @@ export class ExerciseEngine {
    * to be the preferred one for SIGNAL_SWITCH_MS, so one missing frame does
    * not abandon a cycle. Returns null when the frame must be skipped.
    */
-  private selectSignal(t: number): { sig: CounterSignal; v: number } | null {
+  private selectSignal(
+    t: number,
+    angles: AngleValues
+  ): { sig: CounterSignal; v: number; switched: boolean } | null {
     const counter = this.counter!;
+    const before = counter.signalKey;
+    const set = (sig: CounterSignal, key: string) => {
+      counter.setSignal(sig, key);
+      return before !== null && before !== key;
+    };
     const signals = this.def.counter!.signals;
     const view = this.viewMonitor.current;
     // No signal for the view the camera sees: do not count (R06).
     const listView = view;
     const list = signals[listView] ?? [];
     const keyOf = (i: number) => `${listView}:${i}`;
-    const value = (s: CounterSignal) => this.angles[s.measure] ?? Number.NaN;
+    const value = (s: CounterSignal) => angles[s.measure] ?? Number.NaN;
     const first = list.findIndex((s) => !Number.isNaN(value(s)));
     if (first === -1) return null;
     const activeIdx = list.findIndex((_, i) => keyOf(i) === counter.signalKey);
     if (activeIdx === -1 || activeIdx === first) {
       this.signalCandidate = null;
-      if (activeIdx === -1) counter.setSignal(list[first]!, keyOf(first));
+      const switched =
+        activeIdx === -1 ? set(list[first]!, keyOf(first)) : false;
       const sig = list[first]!;
-      return { sig, v: value(sig) };
+      return { sig, v: value(sig), switched };
     }
     const key = keyOf(first);
     if (this.signalCandidate?.key !== key) {
@@ -752,83 +849,137 @@ export class ExerciseEngine {
     }
     if (t - this.signalCandidate.since >= SIGNAL_SWITCH_MS) {
       this.signalCandidate = null;
-      counter.setSignal(list[first]!, key);
-      return { sig: list[first]!, v: value(list[first]!) };
+      const switched = set(list[first]!, key);
+      return { sig: list[first]!, v: value(list[first]!), switched };
     }
     const sig = list[activeIdx]!;
     const v = value(sig);
-    return Number.isNaN(v) ? null : { sig, v };
+    return Number.isNaN(v) ? null : { sig, v, switched: false };
   }
 
+  /**
+   * Counter step for one frame. `live`: the current frame (form rules run);
+   * otherwise a frame read again for a late decision (counter only). Events
+   * carry `emitT`, the time they are emitted.
+   */
   private processCounter(
-    t: number,
-    lm: readonly Landmark[],
-    aspect: number,
-    events: EngineEvent[]
+    f: CounterFrame,
+    events: EngineEvent[],
+    emitT: number,
+    live: boolean
   ): void {
     const counter = this.counter!;
-    const selected = this.selectSignal(t);
+    const { t, lm, aspect, angles } = f;
+    const selected = this.selectSignal(t, angles);
     const [restPhase, peakPhase] = this.def.repSequence;
     const phaseOf = (s: 'rest' | 'peak' | null) =>
       s === 'rest' ? restPhase! : s === 'peak' ? peakPhase! : null;
 
-    const readings = this.rules.evaluate({
-      t,
-      lm,
-      aspect,
-      angles: this.angles,
-      angleDefs: this.angleDefs,
-      phase: selected ? phaseOf(counter.state) : this.counterPhase,
-      observedPhase: selected ? phaseOf(counter.zone()) : null,
-      view: this.view,
-      minVisibility: this.def.postureGate.minVisibility,
-      atRest: selected !== null && counter.atRestStill,
-    });
-    for (const onset of this.faults.update(readings, t)) {
-      events.push({ type: 'FORM_FAULT', t, ...onset });
+    if (live) {
+      const readings = this.rules.evaluate({
+        t,
+        lm,
+        aspect,
+        angles,
+        angleDefs: this.angleDefs,
+        phase: selected ? phaseOf(counter.state) : this.counterPhase,
+        observedPhase: selected ? phaseOf(counter.zone()) : null,
+        view: this.view,
+        minVisibility: this.def.postureGate.minVisibility,
+        atRest: selected !== null && counter.atRestStill,
+      });
+      for (const onset of this.faults.update(readings, t)) {
+        events.push({ type: 'FORM_FAULT', t, ...onset });
+      }
     }
     if (!selected) return;
+    if (selected.switched) {
+      // The camera view settled late (R09): the cycle in progress was cut.
+      // Read the frames since the last counted cycle again on the new
+      // signal, so the rep that started meanwhile is counted.
+      const from = counter.lastCycleEnd ?? -Infinity;
+      const again = this.recent.filter((x) => x.t > from && x.t < t);
+      this.outsideSince = null;
+      for (const x of again) {
+        const v = x.angles[selected.sig.measure] ?? Number.NaN;
+        if (!Number.isNaN(v)) {
+          this.feedCounter(x, selected.sig, v, events, emitT);
+        }
+      }
+    }
+    keep(this.recent, f);
+    if (live) {
+      counter.addFaults(
+        [...this.faults.activeIds].map((id): [string, Severity] => [
+          id,
+          this.def.formRules.find((r) => r.id === id)!.severity,
+        ])
+      );
+    }
+    this.feedCounter(f, selected.sig, selected.v, events, emitT);
+  }
 
-    counter.addFaults(
-      [...this.faults.activeIds].map((id): [string, Severity] => [
-        id,
-        this.def.formRules.find((r) => r.id === id)!.severity,
-      ])
-    );
+  private feedCounter(
+    f: CounterFrame,
+    sig: CounterSignal,
+    v: number,
+    events: EngineEvent[],
+    emitT: number
+  ): void {
+    const counter = this.counter!;
     // A rep never leaves `peakLimits` (R06, ADR-0004 §8): outside them for
     // as long as it takes to accept a posture, the cycle was another
     // movement (bending over to pick something up during a squat set).
     const outside = (this.def.counter?.peakLimits ?? []).some((c) => {
-      const v = this.angles[c.angle];
-      if (v === undefined || Number.isNaN(v)) return false;
+      const a = f.angles[c.angle];
+      if (a === undefined || Number.isNaN(a)) return false;
       return (
-        (c.min !== undefined && v < c.min) || (c.max !== undefined && v > c.max)
+        (c.min !== undefined && a < c.min) || (c.max !== undefined && a > c.max)
       );
     });
     if (!outside) this.outsideSince = null;
-    else this.outsideSince ??= t;
+    else this.outsideSince ??= f.t;
     if (
       this.outsideSince !== null &&
-      t - this.outsideSince >= this.peakLimitMs
+      f.t - this.outsideSince >= this.peakLimitMs
     ) {
-      counter.abandon();
+      this.abandonCounter();
       return;
     }
-    counter.setPosition(hipPosition(lm, aspect));
-    const reps = counter.update(
-      t,
-      selected.v,
-      this.sideValues(selected.sig, lm, aspect)
+    counter.setSettled(
+      this.gateOkSince !== null && f.t - this.gateOkSince >= NOISE_SETTLE_MS
     );
-    const phase = phaseOf(counter.state);
+    counter.setPosition(hipPosition(f.lm, f.aspect));
+    const reps = counter.update(f.t, v, this.sideValues(sig, f.lm, f.aspect));
+    const [restPhase, peakPhase] = this.def.repSequence;
+    const phase = counter.state === 'rest' ? restPhase! : peakPhase!;
     if (phase !== this.counterPhase) {
       this.counterPhase = phase;
-      if (phase !== null) events.push({ type: 'PHASE', t, phase });
+      events.push({ type: 'PHASE', t: emitT, phase });
     }
     for (const rep of reps) {
       this.records.push(rep);
-      events.push({ type: 'REP_DONE', t, rep });
+      events.push({ type: 'REP_DONE', t: emitT, rep });
     }
+    const noise = counter.noise;
+    const key = counter.signalKey;
+    if (noise?.tooNoisy && key !== null && !this.noisyKeys.has(key)) {
+      this.noisyKeys.add(key);
+      events.push({
+        type: 'SIGNAL_TOO_NOISY',
+        t: emitT,
+        measure: sig.measure,
+        sigma: noise.sigma,
+        limit: noise.limit,
+      });
+    }
+  }
+
+  /** Drops the cycle, the pending cycle and the frames kept for replay. */
+  private abandonCounter(): void {
+    this.counter?.abandon();
+    this.recent = [];
+    this.pendingGate = [];
   }
 
   /** Per-side values of a sideless joint/tilt signal (for side ROM). */
@@ -855,7 +1006,7 @@ export class ExerciseEngine {
       return;
     }
     this.reps.abandon();
-    this.counter?.abandon();
+    this.abandonCounter();
     this.debouncer.reset();
   }
 
@@ -865,7 +1016,7 @@ export class ExerciseEngine {
       events.push(...this.hold.update(t, false, [], 1));
     } else if (this.gate.failingFor(t) >= this.abandonRepAfterMs) {
       this.reps.abandon();
-      this.counter?.abandon();
+      this.abandonCounter();
       this.debouncer.reset();
     }
   }
@@ -914,6 +1065,11 @@ export class ExerciseEngine {
     this.gate.reset();
     this.travel?.reset();
     this.outsideSince = null;
+    this.gateOkSince = null;
+    this.pendingGate = [];
+    this.blockedRun = [];
+    this.recent = [];
+    this.noisyKeys.clear();
     this.gateSide.reset();
     this.debouncer.reset();
     this.rules.reset();
