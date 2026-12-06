@@ -220,6 +220,17 @@ jobs:
           key: ${{ steps.plan.outputs.key }}
           lookup-only: true
 
+      # Miss: start from the latest earlier set (key prefix), so only the
+      # sources whose clips changed are downloaded again (R08).
+      - name: Restore earlier clips (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+          restore-keys: |
+            replay-clips-
+
       - name: Download sources and cut clips (cache miss only)
         if: steps.clips.outputs.cache-hit != 'true'
         run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work

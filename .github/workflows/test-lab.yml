@@ -122,13 +122,17 @@ jobs:
         with:
           path: .cache/replay-clips
           key: test-lab-${{ steps.plan.outputs.key }}
+          # A miss starts from the latest earlier set: only changed sources
+          # are downloaded again (R08).
+          restore-keys: |
+            test-lab-replay-clips-
 
       # The cache of an earlier run can be evicted (repository cache limit),
       # and a source host can be down (Zenodo 504 for 7+ minutes, R07). A
       # source that still fails after the retries is skipped: its clips are
       # left out of this run and listed in the artifact, the camera smoke and
       # the other clips still run, and the incomplete set is not cached.
-      - name: Download sources and cut clips (cache miss only, 30 s apart)
+      - name: Download changed sources and cut clips (cache miss only, 30 s apart)
         if: steps.clips.outputs.cache-hit != 'true'
         env:
           ALLOW_MISSING_SOURCES: '1'

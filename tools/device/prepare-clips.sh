@@ -8,6 +8,12 @@
 #      scaled to fit 640x640 like the camera's VGA analysis frames, H.264
 #      CRF 18, no audio (replayLib CUT_SPEC; change both together);
 #   3. deletes the source and writes clips.sha256 for later verification.
+# Incremental (R08): <clips-dir> may hold clips of an earlier plan (the
+# workflow restores the last cache by key prefix). cuts.txt records how each
+# clip was cut (file, source sha256, start, end, cut spec); a source whose
+# clips are all present and cut the same way is not downloaded again, and
+# clips no longer in the plan are deleted. Changing one window then needs
+# one download, not all of them (Mendeley 502 for 6+ minutes, R08).
 # Licences are checked by the planner (CC0, CC BY, public domain only).
 # Videos are never committed nor uploaded as artifacts.
 #
@@ -34,16 +40,53 @@ PLAN=$1
 DIR=$2
 WORK=$3
 mkdir -p "$DIR" "$WORK"
-command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+# Keep in step with replayLib CUT_SPEC (a change there changes every cut).
+SPEC="fit640-h264-crf18-noaudio-v1"
+CUTS="$DIR/cuts.txt"
+touch "$CUTS"
+rm -f "$DIR/missing-sources.txt"
+# What a clip of the plan must be: "file sha start end spec".
+want() {
+  jq -r --arg u "$1" --arg s "$SPEC" \
+    '[.[] | select(.url == $u)] | unique_by(.file)[]
+     | "\(.file) \(.sha256) \(.cut.startS // "null") \(.cut.endS // "null") \($s)"' "$PLAN"
+}
+# Drop clips (and their records) that the plan no longer has.
+keep=$(jq -r '.[].file' "$PLAN" | sort -u)
+for f in "$DIR"/*.mp4; do
+  [ -e "$f" ] || continue
+  b=$(basename "$f")
+  grep -qxF "$b" <<< "$keep" || { rm -f "$f"; echo "drop $b"; }
+done
+grep -F -f <(sed 's/$/ /' <<< "$keep") "$CUTS" > "$CUTS.tmp" || true
+mv "$CUTS.tmp" "$CUTS"
 
 downloaded=0
+reused=0
 for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
   sha=$(jq -r --arg u "$url" '[.[] | select(.url == $u)][0].sha256' "$PLAN")
   src="$WORK/source"
+  ready=1
+  while read -r line; do
+    file=${line%% *}
+    if [ ! -s "$DIR/$file" ] || ! grep -qxF "$line" "$CUTS"; then ready=0; fi
+  done < <(want "$url")
+  if [ "$ready" = 1 ]; then
+    reused=$((reused + 1))
+    continue
+  fi
+  # Cut again from scratch: a stale clip must not survive a failed download.
+  while read -r line; do
+    file=${line%% *}
+    rm -f "$DIR/$file"
+    grep -v "^$file " "$CUTS" > "$CUTS.tmp" || true
+    mv "$CUTS.tmp" "$CUTS"
+  done < <(want "$url")
+  command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
   if [ "$downloaded" -gt 0 ]; then sleep 30; fi
   echo "download $url"
   # A host can be down for minutes (Zenodo 504, R07): 6 retries 60 s apart.
-  if ! curl -fsSL --retry 6 --retry-delay 60 --retry-all-errors \
+  if ! curl -fsSL --retry "${CLIP_RETRIES:-6}" --retry-delay 60 --retry-all-errors \
     -A "gym-for-everyone-device-lab (open source test runner)" \
     -o "$src" "$url"; then
     downloaded=$((downloaded + 1))
@@ -70,10 +113,13 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
         -vf "scale=w='min(640,iw)':h='min(640,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
         -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
         "$DIR/$file"
+      grep -v "^$file " "$CUTS" > "$CUTS.tmp" || true
+      echo "$file $sha $start $end $SPEC" >> "$CUTS.tmp"
+      mv "$CUTS.tmp" "$CUTS"
       echo "cut $file ${start}-${end}"
     done
   rm -f "$src"
 done
 ls "$DIR"/*.mp4 > /dev/null 2>&1 || { echo "no clip was prepared"; exit 1; }
 (cd "$DIR" && sha256sum -- *.mp4 > clips.sha256)
-echo "clips ready: $(ls "$DIR"/*.mp4 | wc -l) from $downloaded sources"
+echo "clips ready: $(ls "$DIR"/*.mp4 | wc -l) from $downloaded sources downloaded, $reused reused"
