@@ -17,7 +17,9 @@ import com.facebook.proguard.annotations.DoNotStrip
 @Keep
 enum class PoseModel(@DoNotStrip @Keep val value: Int) {
   FAST(0),
-  ACCURATE(1);
+  ACCURATE(1),
+  MPLITE(2),
+  MPFULL(3);
 
   companion object
 }

@@ -21,6 +21,10 @@ public extension PoseModel {
         self = .fast
       case "accurate":
         self = .accurate
+      case "mpLite":
+        self = .mplite
+      case "mpFull":
+        self = .mpfull
       default:
         return nil
     }
@@ -35,6 +39,10 @@ public extension PoseModel {
         return "fast"
       case .accurate:
         return "accurate"
+      case .mplite:
+        return "mpLite"
+      case .mpfull:
+        return "mpFull"
     }
   }
 }

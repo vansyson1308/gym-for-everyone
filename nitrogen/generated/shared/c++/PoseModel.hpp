@@ -31,6 +31,8 @@ namespace margelo::nitro::nitroposeexercises {
   enum class PoseModel {
     FAST      SWIFT_NAME(fast) = 0,
     ACCURATE      SWIFT_NAME(accurate) = 1,
+    MPLITE      SWIFT_NAME(mplite) = 2,
+    MPFULL      SWIFT_NAME(mpfull) = 3,
   } CLOSED_ENUM;
 
 } // namespace margelo::nitro::nitroposeexercises
@@ -45,6 +47,8 @@ namespace margelo::nitro {
       switch (hashString(unionValue.c_str(), unionValue.size())) {
         case hashString("fast"): return margelo::nitro::nitroposeexercises::PoseModel::FAST;
         case hashString("accurate"): return margelo::nitro::nitroposeexercises::PoseModel::ACCURATE;
+        case hashString("mpLite"): return margelo::nitro::nitroposeexercises::PoseModel::MPLITE;
+        case hashString("mpFull"): return margelo::nitro::nitroposeexercises::PoseModel::MPFULL;
         default: [[unlikely]]
           throw std::invalid_argument("Cannot convert \"" + unionValue + "\" to enum PoseModel - invalid value!");
       }
@@ -53,6 +57,8 @@ namespace margelo::nitro {
       switch (arg) {
         case margelo::nitro::nitroposeexercises::PoseModel::FAST: return JSIConverter<std::string>::toJSI(runtime, "fast");
         case margelo::nitro::nitroposeexercises::PoseModel::ACCURATE: return JSIConverter<std::string>::toJSI(runtime, "accurate");
+        case margelo::nitro::nitroposeexercises::PoseModel::MPLITE: return JSIConverter<std::string>::toJSI(runtime, "mpLite");
+        case margelo::nitro::nitroposeexercises::PoseModel::MPFULL: return JSIConverter<std::string>::toJSI(runtime, "mpFull");
         default: [[unlikely]]
           throw std::invalid_argument("Cannot convert PoseModel to JS - invalid value: "
                                     + std::to_string(static_cast<int>(arg)) + "!");
@@ -66,6 +72,8 @@ namespace margelo::nitro {
       switch (hashString(unionValue.c_str(), unionValue.size())) {
         case hashString("fast"):
         case hashString("accurate"):
+        case hashString("mpLite"):
+        case hashString("mpFull"):
           return true;
         default:
           return false;

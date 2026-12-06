@@ -46,8 +46,12 @@ và `tasks-core` ~34 MB; 0.10.32 chỉ có thư viện vision (~10 MB `.so` cho 
     `PoseLandmarker` riêng cho phát lại ở `RunningMode.VIDEO` (`detectForVideo`, timestamp = thời điểm khung trong video).
   - `numPoses` 1; `minPoseDetectionConfidence`, `minPosePresenceConfidence`, `minTrackingConfidence` 0,5 (mặc định, giống
     lúc trích fixture); không xuất mặt nạ phân đoạn; delegate **CPU** (emulator không có GPU thật; GPU đo ở Test Lab).
-  - Đầu vào: khung YUV_420_888 (camera và phát lại) → Bitmap ARGB_8888 bằng cùng một hàm → `BitmapImageBuilder`;
-    xoay bằng `ImageProcessingOptions.rotationDegrees`.
+  - Đầu vào: khung YUV_420_888 (camera và phát lại) → Bitmap ARGB_8888 bằng cùng một hàm (`YuvToArgb`), **xoay ngay
+    trong bước chuyển** nên MediaPipe nhận ảnh đã dựng thẳng → `BitmapImageBuilder`. (Sửa trước khi đo: bản đầu ghi
+    `ImageProcessingOptions.rotationDegrees`; xoay trong bước chuyển cho cùng kết quả mà không cần một lần xoay nữa trong
+    MediaPipe, và toạ độ ra theo ảnh dựng thẳng giống ML Kit. Không đổi tiêu chí nào.)
+  - Thời gian suy luận báo cáo (`inferenceMs`) của MediaPipe **gồm cả bước chuyển YUV→ARGB**, vì ML Kit cũng chuyển ảnh
+    bên trong `process()`.
   - Landmark: `x`, `y` chuẩn hoá theo ảnh đã xoay, `z`, `v` = `visibility`. 33 điểm, cùng chỉ số với fixture.
 - **Model:** tải lúc build từ `storage.googleapis.com/mediapipe-models/...` bản `1`, kiểm sha256, không commit.
 

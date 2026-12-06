@@ -34,11 +34,13 @@ interface NativePose {
 }
 
 /**
- * Detector model. Android: `fast` = ML Kit base pose model (bundled),
- * `accurate` = ML Kit accurate pose model. iOS: Apple Vision has one model,
- * both values behave the same.
+ * Detector model (docs/adr/0006-pose-detector.md). Android: `fast` = ML Kit
+ * base pose model, `accurate` = ML Kit accurate pose model, `mpLite` /
+ * `mpFull` = MediaPipe Pose Landmarker with the lite / full model (camera in
+ * LIVE_STREAM mode, replay in VIDEO mode; landmarks in the same 33-point
+ * layout). iOS: Apple Vision has one model, every value behaves the same.
  */
-type PoseModel = 'fast' | 'accurate';
+type PoseModel = 'fast' | 'accurate' | 'mpLite' | 'mpFull';
 
 /**
  * Where frames come from (docs/adr/0005-device-lab.md). `camera` = live

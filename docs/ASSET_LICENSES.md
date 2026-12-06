@@ -11,7 +11,7 @@ Mọi thứ đưa vào repo hoặc dùng để tạo dữ liệu trong repo ph�
 | srt-whiteboard-animation (tts.py) | https://github.com/vansyson1308/srt-whiteboard-animation | MIT | Tham khảo/tái sử dụng cách gọi VieNeu |
 | react-native-body-highlighter | https://github.com/HichamELBSI/react-native-body-highlighter | MIT | Bản đồ cơ (nếu dùng) |
 | free-exercise-db | https://github.com/yuhonas/free-exercise-db | Unlicense | Dữ liệu cơ chính/phụ tham khảo (không dùng ảnh) |
-| MediaPipe Pose Landmarker | https://github.com/google-ai-edge/mediapipe | Apache-2.0 | Chỉ dùng trong `tools/` (offline) |
+| MediaPipe Tasks Vision (`com.google.mediapipe:tasks-vision:0.10.32`, Pose Landmarker) | https://github.com/google-ai-edge/mediapipe | Apache-2.0 | Android: ứng viên bộ nhận dạng của ADR-0006 (R07), chạy trên máy, không gửi gì ra ngoài; backend telemetry `cct` của datatransport bị gỡ khỏi manifest (luật 5). Python: `tools/` (offline) |
 | Google ML Kit Pose Detection | https://developers.google.com/ml-kit | Điều khoản Google APIs | Phát hiện tư thế trên Android |
 | Apple Vision | iOS SDK | Điều khoản Apple | Phát hiện tư thế trên iOS |
 | React Native 0.85 | https://github.com/facebook/react-native | MIT | Nền tảng app |
@@ -28,10 +28,12 @@ Mọi thứ đưa vào repo hoặc dùng để tạo dữ liệu trong repo ph�
 | ajv | https://github.com/ajv-validator/ajv | MIT | `yarn validate:content`: kiểm JSON Schema (dev) |
 | tsx | https://github.com/privatenumber/tsx | MIT | Chạy script TS trong `tools/` (dev) |
 | MediaPipe (Python, `mediapipe==1.3.0`), OpenCV (`opencv-contrib-python`), NumPy, PyYAML | PyPI | Apache-2.0 / Apache-2.0 / BSD-3-Clause / MIT | `tools/fixtures` (offline, venv, không đóng gói) |
-| Model `pose_landmarker_full.task` (float16, bản 1) | https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task | Apache-2.0 | Trích landmark cho fixtures; không commit, tải vào `.cache/`; sha256 `5134a3aa…11b1` (đủ trong `tools/fixtures/manifest.yaml`) |
+| Model `pose_landmarker_full.task` (float16, bản 1) | https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task | Apache-2.0 | Trích landmark cho fixtures (tải vào `.cache/`); từ R07 cũng đóng gói vào APK Android (ứng viên `mp-full`, ADR-0006): Gradle tải lúc build (`gfeDownloadPoseModels` trong `android/build.gradle`), kiểm sha256 `5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1`, **không commit** |
+| Model `pose_landmarker_lite.task` (float16, bản 1) | https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task | Apache-2.0 | Đóng gói vào APK Android (ứng viên `mp-lite`, ADR-0006, R07): tải lúc build, kiểm sha256 `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`, **không commit** |
 
 Ghi chú M0: đã gỡ `pose_landmarker_lite.task` (MediaPipe, Apache-2.0, 5,7 MB) khỏi `example/android/app/src/main/assets`
-vì app không dùng (Android dùng ML Kit); gỡ `lucide-react-native` (ISC) vì không dùng.
+vì app không dùng (Android dùng ML Kit); gỡ `lucide-react-native` (ISC) vì không dùng. R07: model lite/full quay lại APK
+nhưng không nằm trong repo (tải lúc build, xem hai dòng model ở trên; tắt bằng `-PgfePoseModels=none`).
 
 ## Tài sản tự tạo trong repo
 

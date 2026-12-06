@@ -45,8 +45,72 @@ react {
   jsRootDir = file("../src")
 }
 
+// MediaPipe Pose Landmarker models (docs/adr/0006-pose-detector.md). Not
+// committed: downloaded at build time from Google's model bucket (pinned
+// version "1"), checked against sha256, cached in the Gradle user home and
+// packed as assets gfe_models/pose_landmarker_<name>.task. Which models go
+// into the APK: -PgfePoseModels=lite,full (default both; "none" for ML Kit
+// only). Apache-2.0, see NOTICE and docs/ASSET_LICENSES.md.
+def gfePoseModelSources = [
+  lite: [
+    url: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+    sha256: "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+  ],
+  full: [
+    url: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+    sha256: "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+  ],
+]
+def gfePoseModels = (project.findProperty("gfePoseModels") ?: "lite,full").toString()
+  .split(",").collect { it.trim() }.findAll { it && it != "none" }
+gfePoseModels.each { if (!gfePoseModelSources.containsKey(it)) throw new GradleException("unknown pose model: $it") }
+def gfeModelAssets = layout.buildDirectory.dir("generated/gfe-models/assets").get().asFile
+
+def gfeSha256 = { File f ->
+  def md = java.security.MessageDigest.getInstance("SHA-256")
+  f.withInputStream { is ->
+    byte[] buf = new byte[1 << 16]
+    int n
+    while ((n = is.read(buf)) > 0) md.update(buf, 0, n)
+  }
+  md.digest().encodeHex().toString()
+}
+
+tasks.register("gfeDownloadPoseModels") {
+  inputs.property("models", gfePoseModels.join(","))
+  outputs.dir(gfeModelAssets)
+  doLast {
+    def outDir = new File(gfeModelAssets, "gfe_models")
+    outDir.deleteDir()
+    outDir.mkdirs()
+    gfePoseModels.each { name ->
+      def src = gfePoseModelSources[name]
+      def cached = new File(gradle.gradleUserHomeDir, "gfe-models/${src.sha256}.task")
+      if (!cached.exists() || gfeSha256(cached) != src.sha256) {
+        cached.parentFile.mkdirs()
+        def part = new File(cached.path + ".part")
+        logger.lifecycle("gfe: downloading ${src.url}")
+        URI.create(src.url).toURL().withInputStream { input -> part.withOutputStream { it << input } }
+        def got = gfeSha256(part)
+        if (got != src.sha256) {
+          part.delete()
+          throw new GradleException("sha256 mismatch for ${src.url}: ${got}")
+        }
+        part.renameTo(cached)
+      }
+      java.nio.file.Files.copy(cached.toPath(), new File(outDir, "pose_landmarker_${name}.task").toPath())
+    }
+  }
+}
+
 android {
   namespace "com.margelo.nitro.nitroposeexercises"
+
+  sourceSets {
+    main {
+      assets.srcDir(gfeModelAssets)
+    }
+  }
 
   compileSdkVersion 36
 
@@ -131,9 +195,14 @@ dependencies {
   implementation 'com.google.mlkit:pose-detection:18.0.0-beta5'
   // "Model chính xác cao" toggle (Experiments screen); adds the accurate model to the APK.
   implementation 'com.google.mlkit:pose-detection-accurate:18.0.0-beta5'
+  // MediaPipe Pose Landmarker (ADR-0006). 0.10.32: same MediaPipe release as
+  // the first fixtures; 1.x pulls in an LLM runtime (litertlm-android).
+  implementation 'com.google.mediapipe:tasks-vision:0.10.32'
   implementation project(":react-native-vision-camera")
   implementation "androidx.camera:camera-core:1.3.4"
   // FileProvider for sharing the diagnostic log (MT-6).
   implementation "androidx.core:core:1.13.1"
 }
 
+// Models are assets: download (or reuse the cached copy) before any build.
+tasks.named("preBuild").configure { dependsOn("gfeDownloadPoseModels") }

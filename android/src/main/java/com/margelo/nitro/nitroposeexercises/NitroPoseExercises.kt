@@ -14,16 +14,20 @@ import com.google.mlkit.vision.pose.PoseDetector
 import com.google.mlkit.vision.pose.PoseLandmark
 import com.google.mlkit.vision.pose.accurate.AccuratePoseDetectorOptions
 import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
+import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.margelo.nitro.NitroModules
 import com.margelo.nitro.camera.HybridFrameSpec
 import com.margelo.nitro.camera.public.NativeFrame
 import com.margelo.nitro.core.Promise
 import java.util.concurrent.TimeUnit
 
 /**
- * Pose detection only (docs/adr/0003-ts-core-on-js-thread.md): ML Kit runs on
- * the camera frame and the landmarks are returned in MediaPipe order. Rep
- * counting and form rules live in the TypeScript core (packages/core).
- * Frames are processed in memory and never stored or sent anywhere.
+ * Pose detection only (docs/adr/0003-ts-core-on-js-thread.md): ML Kit or
+ * MediaPipe Pose Landmarker (docs/adr/0006-pose-detector.md, chosen with
+ * [initialize]) runs on the camera frame and the landmarks are returned in
+ * MediaPipe order. Rep counting and form rules live in the TypeScript core
+ * (packages/core). Frames are processed in memory and never stored or sent
+ * anywhere.
  */
 @Keep
 @DoNotStrip
@@ -32,7 +36,11 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   private val lock = Any()
   private val replayLock = Any()
   private var detector: PoseDetector? = null
+  /** MediaPipe in LIVE_STREAM mode for the camera (models mpLite / mpFull). */
+  private var mediaPipe: MediaPipePose? = null
   private var currentModel: PoseModel = PoseModel.FAST
+  /** True while a MediaPipe camera detection runs (same role as [inFlight]). */
+  private var mediaPipeBusy = false
 
   /**
    * The detection ML Kit is still running, if any. A new frame is never sent
@@ -49,16 +57,24 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     return Promise.async {
       synchronized(lock) {
         detector?.close()
-        detector = when (model) {
-          PoseModel.FAST -> PoseDetection.getClient(
+        detector = null
+        mediaPipe?.close()
+        mediaPipe = null
+        when (model) {
+          PoseModel.FAST -> detector = PoseDetection.getClient(
             PoseDetectorOptions.Builder()
               .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
               .build()
           )
-          PoseModel.ACCURATE -> PoseDetection.getClient(
+          PoseModel.ACCURATE -> detector = PoseDetection.getClient(
             AccuratePoseDetectorOptions.Builder()
               .setDetectorMode(AccuratePoseDetectorOptions.STREAM_MODE)
               .build()
+          )
+          PoseModel.MPLITE, PoseModel.MPFULL -> mediaPipe = MediaPipePose(
+            appContext(),
+            variantOf(model)!!,
+            RunningMode.LIVE_STREAM,
           )
         }
         currentModel = model
@@ -70,10 +86,12 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     synchronized(lock) {
       detector?.close()
       detector = null
+      mediaPipe?.close()
+      mediaPipe = null
     }
   }
 
-  override fun isReady(): Boolean = synchronized(lock) { detector != null }
+  override fun isReady(): Boolean = synchronized(lock) { detector != null || mediaPipe != null }
 
   override fun detectPoseIOS(frame: HybridFrameSpec): NativePose? = null
 
@@ -82,6 +100,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     val imageProxy = nativeFrame.image ?: return null
     val mediaImage = imageProxy.image ?: return null
     synchronized(lock) { source = FrameSourceKind.CAMERA }
+    val mp = synchronized(lock) { mediaPipe }
+    if (mp != null) return detectMediaPipeCamera(mp, mediaImage, imageProxy.imageInfo.rotationDegrees, frame.isMirrored)
     return detectImage(
       mediaImage,
       imageProxy.imageInfo.rotationDegrees,
@@ -91,7 +111,42 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   }
 
   /**
-   * The one detection path for every frame source (docs/adr/0005-device-lab.md):
+   * MediaPipe camera path (LIVE_STREAM). Like the ML Kit path, a frame that
+   * arrives while the previous detection still runs is skipped, never queued.
+   */
+  private fun detectMediaPipeCamera(
+    mp: MediaPipePose,
+    mediaImage: Image,
+    rotation: Int,
+    mirrored: Boolean,
+  ): NativePose? {
+    synchronized(lock) {
+      if (mediaPipeBusy) {
+        skippedBusy++
+        return null
+      }
+      mediaPipeBusy = true
+    }
+    return try {
+      mp.detect(mediaImage, rotation, mirrored, 0L, TIMEOUT_MS)
+    } catch (e: Exception) {
+      warnRateLimited("MediaPipe camera detection failed", e)
+      null
+    } finally {
+      synchronized(lock) { mediaPipeBusy = false }
+    }
+  }
+
+  private fun warnRateLimited(what: String, e: Exception) {
+    val now = SystemClock.elapsedRealtime()
+    if (now - lastWarnMs > 5_000) {
+      lastWarnMs = now
+      Log.w(TAG, "$what: ${e.javaClass.simpleName}: ${e.message}", e)
+    }
+  }
+
+  /**
+   * The one ML Kit detection path for every frame source (docs/adr/0005-device-lab.md):
    * a YUV_420_888 [Image] goes to the same ML Kit PoseDetector. Camera frames
    * and decoded replay frames both arrive here. Camera frames use
    * InputImage.fromMediaImage. Decoded frames whose width is not a multiple
@@ -201,6 +256,9 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
 
   private var source: FrameSourceKind = FrameSourceKind.CAMERA
   private var replay: ReplayDecoder? = null
+  /** MediaPipe in VIDEO mode for replay, when the current model is MediaPipe. */
+  private var replayMediaPipe: MediaPipePose? = null
+  private var lastReplayTs = -1L
 
   override val frameSource: FrameSourceKind
     get() = synchronized(lock) { source }
@@ -209,6 +267,14 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     return Promise.async {
       synchronized(replayLock) {
         replay?.close()
+        replayMediaPipe?.close()
+        replayMediaPipe = null
+        val variant = variantOf(synchronized(lock) { currentModel })
+        if (variant != null) {
+          // VIDEO mode: every frame in order, never dropped (ADR-0006).
+          replayMediaPipe = MediaPipePose(appContext(), variant, RunningMode.VIDEO)
+        }
+        lastReplayTs = -1L
         val decoder = ReplayDecoder(path)
         replay = decoder
         replayInput = ReplayInput.MEDIA_IMAGE
@@ -234,6 +300,20 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
                 "crop=${image.cropRect} y=${p[0].rowStride}/${p[0].pixelStride} " +
                 "u=${p[1].rowStride}/${p[1].pixelStride} v=${p[2].rowStride}/${p[2].pixelStride} " +
                 "rotation=${decoder.rotation}",
+            )
+          }
+          val mp = replayMediaPipe
+          if (mp != null) {
+            // Strictly increasing timestamps, from the frame's own time.
+            val ts = maxOf(decoded.ptsUs / 1000, lastReplayTs + 1)
+            lastReplayTs = ts
+            val pose = mp.detect(image, decoder.rotation, false, ts, REPLAY_TIMEOUT_MS)
+            if (decoded.index == 0) Log.i(TAG, "replay input: MediaPipe ${mp.variant} (VIDEO)")
+            return@async ReplayFrame(
+              index = decoded.index.toDouble(),
+              tMs = decoded.ptsUs / 1000.0,
+              decodeMs = decoded.decodeMs,
+              pose = pose,
             )
           }
           if (decoded.index == 0 && YuvPacking.needsPacking(image)) {
@@ -267,8 +347,13 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     synchronized(replayLock) {
       replay?.close()
       replay = null
+      replayMediaPipe?.close()
+      replayMediaPipe = null
     }
   }
+
+  private fun appContext() =
+    NitroModules.applicationContext ?: throw IllegalStateException("no application context")
 
   companion object {
     private const val TAG = "NitroPoseExercises"
@@ -283,6 +368,13 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     /** Replay is offline: wait for slow detections instead of dropping them. */
     private const val REPLAY_TIMEOUT_MS = 10_000L
     private val EMPTY = NativeLandmark(x = 0.0, y = 0.0, z = 0.0, v = 0.0)
+
+    /** MediaPipe model of a [PoseModel], or null for ML Kit. */
+    private fun variantOf(model: PoseModel): MediaPipePose.Variant? = when (model) {
+      PoseModel.MPLITE -> MediaPipePose.Variant.LITE
+      PoseModel.MPFULL -> MediaPipePose.Variant.FULL
+      PoseModel.FAST, PoseModel.ACCURATE -> null
+    }
 
     /** ML Kit landmark type → MediaPipe Pose index (same 33-point layout). */
     private val MLKIT_TO_MEDIAPIPE = mapOf(

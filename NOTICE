@@ -29,5 +29,13 @@ Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P
 and Abhishek Mashetty, are used under CC BY 4.0: only joint coordinates were
 kept (detailed face points dropped); rep counts and form-fault labels are ours.
 
+The Android app includes MediaPipe Tasks Vision (com.google.mediapipe:tasks-vision)
+and the MediaPipe Pose Landmarker models pose_landmarker_lite.task and
+pose_landmarker_full.task (float16, version 1), Copyright Google LLC, licensed
+under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). The models are downloaded from
+Google's official storage at build time and checked against a sha256; they are
+not stored in this repository.
+
 Third-party dependencies, models and data sources, with their licenses, are
 listed in docs/ASSET_LICENSES.md.

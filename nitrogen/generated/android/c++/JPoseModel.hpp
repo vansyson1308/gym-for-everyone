@@ -48,6 +48,12 @@ namespace margelo::nitro::nitroposeexercises {
         case PoseModel::ACCURATE:
           static const auto fieldACCURATE = clazz->getStaticField<JPoseModel>("ACCURATE");
           return clazz->getStaticFieldValue(fieldACCURATE);
+        case PoseModel::MPLITE:
+          static const auto fieldMPLITE = clazz->getStaticField<JPoseModel>("MPLITE");
+          return clazz->getStaticFieldValue(fieldMPLITE);
+        case PoseModel::MPFULL:
+          static const auto fieldMPFULL = clazz->getStaticField<JPoseModel>("MPFULL");
+          return clazz->getStaticFieldValue(fieldMPFULL);
         default:
           std::string stringValue = std::to_string(static_cast<int>(value));
           throw std::invalid_argument("Invalid enum value (" + stringValue + "!");
