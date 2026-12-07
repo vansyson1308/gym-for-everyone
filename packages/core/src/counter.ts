@@ -98,6 +98,8 @@ export type CounterOptions = {
   maxHipDrift?: number;
   /** Noise multiplier (default NOISE_K; evaluation sweeps it). */
   noiseK?: number;
+  /** Counting allowed from the start (default true; ADR-0009). */
+  armed?: boolean;
 };
 
 export class RepCounter {
@@ -147,8 +149,46 @@ export class RepCounter {
    * went half the ROM span from rest): no more noise samples.
    */
   private moved = false;
+  /**
+   * ADR-0009: counting is allowed from this time on (null: disarmed). A
+   * cycle that left rest before it never counts, nor serves as evidence.
+   */
+  private armedAt: number | null;
 
-  constructor(private readonly opts: CounterOptions) {}
+  constructor(private readonly opts: CounterOptions) {
+    this.armedAt = opts.armed === false ? null : -Infinity;
+  }
+
+  /**
+   * Allows counting from time `t` (the coach's "go", ADR-0009). Cycles held
+   * before it are dropped and a new set must open; the noise floor and the
+   * signal stay.
+   */
+  arm(t: number): void {
+    this.armedAt = t;
+    this.closeSet();
+  }
+
+  /** Stops counting (end of the set): the open set and held cycles go. */
+  disarm(): void {
+    this.armedAt = null;
+    this.closeSet();
+  }
+
+  get armed(): boolean {
+    return this.armedAt !== null;
+  }
+
+  /** The cycle that left rest at `startT` may count. */
+  private armedFor(startT: number): boolean {
+    return this.armedAt !== null && startT >= this.armedAt;
+  }
+
+  private closeSet(): void {
+    this.activeSet = false;
+    this.pending = null;
+    this.held = null;
+  }
 
   /** Called every frame by the engine (gate ok for NOISE_SETTLE_MS). */
   setSettled(on: boolean): void {
@@ -471,6 +511,7 @@ export class RepCounter {
   /** `countAt: peak` inside an active set: count when the peak is reached. */
   private countAtPeak(t: number): RepRecord | null {
     if (this.opts.countAt !== 'peak') return null;
+    if (!this.armedFor(this.leaveT)) return null;
     this.refreshActive(this.leaveT);
     if (!this.activeSet) return null;
     // Only part of the cycle has happened: a quarter of minRepMs only
@@ -551,6 +592,11 @@ export class RepCounter {
 
   /** Active-set gate (ADR-0004 §4). */
   private gate(c: Cycle): RepRecord[] {
+    if (!this.armedFor(c.startT)) {
+      // Before the "go" (ADR-0009): not a rep, and no evidence for a set.
+      this.closeSet();
+      return [];
+    }
     this.refreshActive(c.startT);
     if (this.activeSet) return [this.emit(c)];
     // A set starts from the rest posture: a cycle at the far end of the ROM
@@ -714,6 +760,7 @@ export class RepCounter {
     this.count = 0;
     this.floors.clear();
     this.settled = false;
+    this.armedAt = this.opts.armed === false ? null : -Infinity;
   }
 }
 

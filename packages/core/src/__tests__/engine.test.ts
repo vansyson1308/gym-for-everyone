@@ -224,6 +224,20 @@ describe('ExerciseEngine — holds', () => {
     expect(ofType(events, 'HOLD_TARGET')).toHaveLength(1);
   });
 
+  it('times the hold only once armed (ADR-0009)', () => {
+    const frames = renderSequence(() => plankBody(0), 10000, {
+      mirrorFarSide: 0.5,
+    });
+    const engine = new ExerciseEngine(plankDef(), { armed: false });
+    for (const f of frames) {
+      if (!engine.armed && f.t >= 4000) engine.arm();
+      engine.process(f);
+    }
+    const held = engine.summary().hold!.heldMs;
+    expect(held).toBeGreaterThan(5000);
+    expect(held).toBeLessThanOrEqual(6000);
+  });
+
   it('breaks the hold when the position is lost longer than the grace', () => {
     const frames = renderSequence(
       (t) => (t > 3000 && t < 5000 ? plankBody(40) : plankBody(0)),

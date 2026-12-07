@@ -408,3 +408,68 @@ describe('RepCounter: a set starts from the rest posture (R08)', () => {
     expect(reps.every((r) => r.rep.outcome === 'valid')).toBe(true);
   });
 });
+
+describe('RepCounter: armed state (ADR-0009)', () => {
+  function runArmed(
+    values: number[],
+    plan: (c: RepCounter, t: number) => void,
+    armed = false
+  ): RepRecord[] {
+    const counter = new RepCounter({ minRepMs: 400, armed });
+    counter.setSignal(KNEE, 'side:0');
+    const reps: RepRecord[] = [];
+    values.forEach((v, i) => {
+      const t = i * DT;
+      plan(counter, t);
+      reps.push(...counter.update(t, v));
+    });
+    return reps;
+  }
+  const set = (n: number): Seg[] => {
+    const segs = [hold(175, 1000)];
+    for (let i = 0; i < n; i++) segs.push(...rep(85), hold(175, 200));
+    return segs;
+  };
+
+  it('counts nothing while disarmed', () => {
+    const reps = runArmed(signal(175, set(5)), () => {});
+    expect(reps).toHaveLength(0);
+  });
+
+  it('counts only cycles that start after arm(); they open a new set', () => {
+    // Reps start at 1000 + 1600 i ms; arm at 3000 ms, during rep 2: reps
+    // 3-5 count, rep 3 only once rep 4 confirms the new set.
+    const reps = runArmed(signal(175, set(5)), (c, t) => {
+      if (Math.abs(t - 3000) < DT / 2) c.arm(t);
+    });
+    expect(reps.map((r) => r.index)).toEqual([1, 2, 3]);
+    expect(reps.every((r) => r.startT >= 3000)).toBe(true);
+    expect(reps[0]!.startT).toBeGreaterThan(4000);
+  });
+
+  it('disarm() stops counting at once and drops the open set', () => {
+    const reps = runArmed(
+      signal(175, set(5)),
+      (c, t) => {
+        if (Math.abs(t - 5500) < DT / 2) c.disarm();
+      },
+      true
+    );
+    // Reps 1-3 end before 5.5 s (rep 3 counted at 65% of its way back).
+    expect(reps).toHaveLength(3);
+    expect(reps.every((r) => r.endT < 5500)).toBe(true);
+  });
+
+  it('is armed by default, and reset() restores the initial state', () => {
+    const c = new RepCounter({ minRepMs: 400 });
+    expect(c.armed).toBe(true);
+    c.disarm();
+    expect(c.armed).toBe(false);
+    c.reset();
+    expect(c.armed).toBe(true);
+    const d = new RepCounter({ minRepMs: 400, armed: false });
+    d.arm(0);
+    d.reset();
+    expect(d.armed).toBe(false);
+  });
+});

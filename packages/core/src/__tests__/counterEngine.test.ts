@@ -348,3 +348,48 @@ describe('plank hold needs the knees off the floor', () => {
     expect(engine.snapshot().angles.kneeClearance).toBeGreaterThan(0.055);
   });
 });
+
+describe('armed state in the engine (ADR-0009)', () => {
+  const squats = () =>
+    frames(
+      (t) => frontSquat(repProfile(t, 6, 1600, 300, 1500)),
+      1500 + 6 * 1900 + 1500
+    );
+
+  it('built disarmed, counts nothing until arm()', () => {
+    const engine = new ExerciseEngine(squatV2(), { armed: false });
+    const events: EngineEvent[] = [];
+    for (const f of squats()) events.push(...engine.process(f));
+    expect(ofType(events, 'REP_DONE')).toHaveLength(0);
+    expect(engine.snapshot().armed).toBe(false);
+    // Posture and view are still followed while disarmed.
+    expect(ofType(events, 'POSTURE_OK').length).toBeGreaterThan(0);
+  });
+
+  it('counts the reps that start after the "go", numbered from 1', () => {
+    const engine = new ExerciseEngine(squatV2(), { armed: false });
+    const events: EngineEvent[] = [];
+    // Reps start at 1500 + 1900 i ms; "go" at 4500 ms (during rep 2).
+    for (const f of squats()) {
+      if (!engine.armed && f.t >= 4500) engine.arm(f.t);
+      events.push(...engine.process(f));
+    }
+    const reps = ofType(events, 'REP_DONE').map((e) => e.rep);
+    expect(reps.map((r) => r.index)).toEqual([1, 2, 3, 4]);
+    expect(reps.every((r) => r.startT >= 4500)).toBe(true);
+    expect(engine.snapshot().reps.total).toBe(4);
+  });
+
+  it('disarm() keeps counted reps and stops counting', () => {
+    const engine = new ExerciseEngine(squatV2());
+    const events: EngineEvent[] = [];
+    for (const f of squats()) {
+      if (engine.armed && f.t >= 1500 + 3 * 1900) engine.disarm();
+      events.push(...engine.process(f));
+    }
+    expect(ofType(events, 'REP_DONE')).toHaveLength(3);
+    expect(engine.snapshot().reps.total).toBe(3);
+    engine.reset();
+    expect(engine.armed).toBe(true);
+  });
+});

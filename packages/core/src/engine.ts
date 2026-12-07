@@ -108,6 +108,12 @@ export type EngineOptions = {
   source?: PoseSource;
   /** Noise multiplier k of the counter (default NOISE_K; for evaluation). */
   noiseK?: number;
+  /**
+   * Counting allowed from the first frame (default true; ADR-0009). The
+   * workout player builds the engine disarmed and calls `arm()` on the
+   * coach's "go"; tools and the demo count from the start.
+   */
+  armed?: boolean;
 };
 
 export type EngineSnapshot = {
@@ -124,6 +130,8 @@ export type EngineSnapshot = {
   lastRep: RepRecord | null;
   hold: { holding: boolean; heldMs: number; breaks: number };
   activeFaults: string[];
+  /** Counting allowed (ADR-0009). */
+  armed: boolean;
 };
 
 /** Joints whose visibility decides whether a person is in view at all. */
@@ -570,6 +578,9 @@ export class ExerciseEngine {
   private view: CameraView | null = null;
   private angles: AngleValues = {};
   private lastT = 0;
+  /** ADR-0009: reps/holds count from this time on; null while disarmed. */
+  private armedAt: number | null;
+  private readonly initiallyArmed: boolean;
 
   constructor(authored: ExerciseDef, options: EngineOptions = {}) {
     this.source = options.source ?? 'mediapipe';
@@ -620,8 +631,11 @@ export class ExerciseEngine {
             countAt: def.countAt,
             maxHipDrift: def.counter.maxHipDrift,
             noiseK: options.noiseK,
+            armed: options.armed,
           })
         : null;
+    this.initiallyArmed = options.armed !== false;
+    this.armedAt = this.initiallyArmed ? -Infinity : null;
     this.poseLostAfterMs = options.poseLostAfterMs ?? 500;
     this.abandonRepAfterMs = options.abandonRepAfterMs ?? 3000;
     this.peakLimitMs = def.postureGate.okAfterMs ?? 300;
@@ -794,7 +808,9 @@ export class ExerciseEngine {
         lm,
         aspect
       );
-      if (rep) {
+      // ADR-0009: a rep that started before the "go" is not counted.
+      if (rep && this.armedAt !== null && rep.startT >= this.armedAt) {
+        rep.index = this.records.length + 1;
         this.records.push(rep);
         events.push({ type: 'REP_DONE', t, rep });
       }
@@ -805,7 +821,9 @@ export class ExerciseEngine {
       );
       // Raw phase, not the debounced one: "between phases" must count as out
       // of position for holds; the hold grace period absorbs flicker.
-      const inPosition = observed === 'hold' && !danger;
+      // ADR-0009: the hold is timed only once armed.
+      const inPosition =
+        observed === 'hold' && !danger && this.armedAt !== null;
       events.push(...this.hold.update(t, inPosition, lm, aspect));
     }
     return events;
@@ -1022,6 +1040,26 @@ export class ExerciseEngine {
     }
   }
 
+  /**
+   * ADR-0009: allows counting from time `t` (default: the last frame's
+   * time), on the coach's "go". Posture, view and noise measured before stay;
+   * a cycle or hold begun before `t` does not count, and a set opens anew.
+   */
+  arm(t: number = this.lastT): void {
+    this.armedAt = t;
+    this.counter?.arm(t);
+  }
+
+  /** ADR-0009: stops counting (end of a set or rest); counted reps stay. */
+  disarm(): void {
+    this.armedAt = null;
+    this.counter?.disarm();
+  }
+
+  get armed(): boolean {
+    return this.armedAt !== null;
+  }
+
   snapshot(): EngineSnapshot {
     const last = this.records[this.records.length - 1] ?? null;
     return {
@@ -1044,6 +1082,7 @@ export class ExerciseEngine {
         breaks: this.hold.breaks,
       },
       activeFaults: [...this.faults.activeIds],
+      armed: this.armedAt !== null,
     };
   }
 
@@ -1088,5 +1127,6 @@ export class ExerciseEngine {
     this.view = null;
     this.angles = {};
     this.lastT = 0;
+    this.armedAt = this.initiallyArmed ? -Infinity : null;
   }
 }

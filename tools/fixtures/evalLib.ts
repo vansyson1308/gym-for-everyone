@@ -298,7 +298,9 @@ export function predictWithEngine(
       blocked: true,
     };
   }
-  const engine = new ExerciseEngine(def, { source, ...opts });
+  // ADR-0009: armed for the whole clip, so negative clips are scored as if
+  // the coach had said "go" at their first frame (worst case).
+  const engine = new ExerciseEngine(def, { source, ...opts, armed: true });
   const events: EngineEvent[] = [];
   for (const f of clip.frames) events.push(...engine.process(f));
   const summary = engine.summary();
