@@ -145,9 +145,9 @@ export type ClipResult = {
   /** SIGNAL_TOO_NOISY time: rep counting ended (timer mode), R09. */
   timerModeAt?: number;
   /**
-   * R10 (QC-R09 mục 2e): labelled reps finished when the first count shows
-   * (labelled rep ends ≤ the first rep's count time + REP_TOLERANCE_MS).
-   * Absent without labelled rep times; null when nothing was counted.
+   * R10 (QC-R09 mục 2e): reps finished when the first count shows, from the
+   * engine's own records (repsDoneAtFirstCount): the dev labels have no rep
+   * times. Absent for holds; null when nothing was counted.
    */
   repsBeforeFirstCount?: number | null;
 };
@@ -283,6 +283,13 @@ export function scoreFaults(
 export type Prediction = {
   /** When each rep was (or would have been) counted live (`countT`). */
   repEnds: number[];
+  /**
+   * R10: when the first count showed (its REP_DONE event; back-counted reps
+   * of a set come out together when it opens) and how many counted reps had
+   * finished their cycle by then (`repsDoneAtFirstCount`).
+   */
+  firstShownAt?: number;
+  repCycleEnds?: number[];
   faults: Array<{ t: number; ruleId: string }>;
   reps: number;
   validReps: number;
@@ -335,8 +342,11 @@ export function predictWithEngine(
   // mode). Only reps reported before it count.
   const noisy = events.findIndex((e) => e.type === 'SIGNAL_TOO_NOISY');
   const counted = noisy < 0 ? events : events.slice(0, noisy);
-  const reps = counted.flatMap((e) => (e.type === 'REP_DONE' ? [e.rep] : []));
+  const repEvents = counted.flatMap((e) => (e.type === 'REP_DONE' ? [e] : []));
+  const reps = repEvents.map((e) => e.rep);
   return {
+    ...(repEvents.length > 0 ? { firstShownAt: repEvents[0]!.t } : {}),
+    repCycleEnds: reps.map((r) => r.endT),
     // The first rep of a set is only reported once the second confirms it
     // (ADR-0004 §4): score when it would have been counted live.
     repEnds: reps.map((r) => r.countT),
@@ -399,20 +409,28 @@ export function scoreClip(
     ...f,
     ...(p.blocked ? { blocked: true } : {}),
     ...(p.timerModeAt !== undefined ? { timerModeAt: p.timerModeAt } : {}),
-    ...(labelReps !== null && ev.repEndsMs
-      ? { repsBeforeFirstCount: repsBeforeFirstCount(ev.repEndsMs, p.repEnds) }
+    ...(labelReps !== null && p.repCycleEnds
+      ? {
+          repsBeforeFirstCount: repsDoneAtFirstCount(
+            p.repCycleEnds,
+            p.firstShownAt
+          ),
+        }
       : {}),
   };
 }
 
-/** See ClipResult.repsBeforeFirstCount. */
-export function repsBeforeFirstCount(
-  labelled: readonly number[],
-  counted: readonly number[]
+/**
+ * See ClipResult.repsBeforeFirstCount: counted reps whose cycle had ended
+ * when the first count showed; null when nothing was counted. The dev
+ * labels carry rep counts, not rep times, so the reps are the engine's own.
+ */
+export function repsDoneAtFirstCount(
+  cycleEnds: readonly number[],
+  firstShownAt: number | undefined
 ): number | null {
-  if (counted.length === 0) return null;
-  const first = counted[0]!;
-  return labelled.filter((t) => t <= first + REP_TOLERANCE_MS).length;
+  if (firstShownAt === undefined || cycleEnds.length === 0) return null;
+  return cycleEnds.filter((t) => t <= firstShownAt).length;
 }
 
 export function evaluateClip(

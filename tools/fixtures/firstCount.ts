@@ -2,9 +2,11 @@
  * R10 reports of the set opening (QC-R09 "Quyết định PM" mục 2e), dev split
  * only:
  * - reps finished when the first count shows (`repsBeforeFirstCount`), per
- *   positive set (rep exercise on its camera setup, labelled rep times):
- *   median and worst per exercise, at native rate and at 10 fps (G2 cell,
- *   every seed);
+ *   positive set (rep exercise on its camera setup): the engine's counted
+ *   reps whose cycle ended by the first REP_DONE event (the dev labels have
+ *   rep counts, not rep times; a rep the engine never counted is not in
+ *   it); median and worst per exercise, at native rate and at 10 fps (G2
+ *   cell, every seed);
  * - SIGNAL_TOO_NOISY on positive sets (a false alarm: it ends rep counting)
  *   at G1 (native), G2 (15 and 10 fps cells, every seed) and G5 σ 0.002
  *   (15 and 10 fps cells, every seed). Must be 0 everywhere on mp-full.
@@ -128,7 +130,7 @@ export function firstCountReport(
   const out = [
     `### Mở set — ${label} (dev)`,
     '',
-    'Số rep đã tập xong khi số đầu tiên hiện (nhãn kết thúc rep ≤ lúc đếm rep đầu + 0,7 s), mỗi set dương đúng setup có thời điểm rep trong nhãn:',
+    'Số rep đã tập xong khi số đầu tiên hiện: rep do engine đếm có chu kỳ kết thúc trước hoặc đúng lúc sự kiện REP_DONE đầu tiên (nhãn dev chỉ có số rep, không có thời điểm rep), mỗi set dương đúng setup:',
     '',
     '| Bài | Set | Không đếm được rep nào | Tốc độ gốc: trung vị / xấu nhất (clip) | 10 khung/s, mọi seed: trung vị / xấu nhất (clip) |',
     '|---|---|---|---|---|',
