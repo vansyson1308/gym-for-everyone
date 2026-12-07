@@ -149,6 +149,8 @@ export function CameraDemoScreen({
   const perfRef = useRef(new PerfSampler('camera'));
   const fallbackLoggedRef = useRef(false);
   const delegateLoggedRef = useRef(false);
+  /** GFE_DIAG sensor-clock lines logged this session (resolved, unknown). */
+  const clockLoggedRef = useRef({ known: false, unknown: false });
   const formatLoggedRef = useRef(false);
   const countersRef = useRef<(() => PipelineCounters) | null>(null);
   const errorsLoggedRef = useRef(0);
@@ -173,6 +175,7 @@ export function CameraDemoScreen({
     const t0 = Date.now();
     fallbackLoggedRef.current = false;
     delegateLoggedRef.current = false;
+    clockLoggedRef.current = { known: false, unknown: false };
     applyDetector(nitroPoseExercises, detector)
       .then(() => {
         diag.log('detector-init', { model: detector, ms: Date.now() - t0 });
@@ -208,14 +211,30 @@ export function CameraDemoScreen({
       const state = session.handle(frame, tCore);
       const tEvent = Date.now();
       let sensorLagMs: number | null = null;
+      let clocks: { monotonicMs: number; realtimeMs: number } | null = null;
       try {
-        sensorLagMs = sensorAgeMs(
-          r.tSensor,
-          r.sensorClock,
-          gfeDevice.sensorClocksMs()
-        );
+        clocks = gfeDevice.sensorClocksMs();
+        sensorLagMs = sensorAgeMs(r.tSensor, r.sensorClock, clocks);
       } catch {
         sensorLagMs = null;
+      }
+      // GFE_DIAG (R10 Part C): the first result whose sensor clock is
+      // known, and the first whose is not, with both clocks read now, so a
+      // missing sensor → event latency can be explained from the log.
+      const logged = clockLoggedRef.current;
+      const known = r.sensorClock !== null;
+      if (known ? !logged.known : !logged.unknown) {
+        clockLoggedRef.current = {
+          ...logged,
+          [known ? 'known' : 'unknown']: true,
+        };
+        diag.log('sensor-clock', {
+          sensorClock: r.sensorClock,
+          tSensor: r.tSensor,
+          monotonicMs: clocks?.monotonicMs ?? null,
+          realtimeMs: clocks?.realtimeMs ?? null,
+          arriveMs: r.arriveMs,
+        });
       }
       const hadRep = state.events.some((e) => e.type === 'REP_DONE');
       if (r.pose) {

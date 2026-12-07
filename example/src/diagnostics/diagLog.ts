@@ -14,6 +14,7 @@ export type DiagKind =
   | 'detector-error'
   | 'gpu-fallback'
   | 'detector-delegate'
+  | 'sensor-clock'
   | 'js-stall'
   | 'session-start'
   | 'session-stop'
