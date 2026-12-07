@@ -566,13 +566,13 @@ Giới hạn còn lại:
 ### Kết quả vòng 3
 
 Đo ở R09 bước f, sau commit sửa cuối của core và fixture `mp-full` làm mới (bản cắt phát lại đã sửa, R09 mục 4). Số cổng từ
-job `dev-gates` của CI run ⟦CIRUN⟧ trên commit `dce2e17` (`yarn eval:fixtures --gates --detector <id> [--profile
-apple-vision]`; bộ đo tất định theo seed, khớp lần chạy cục bộ). G4 từ `device-replay` của Device run ⟦DEVRUN⟧. Bảng đầy đủ:
+job `dev-gates` của CI run 47733235452 trên commit `dce2e17` (`yarn eval:fixtures --gates --detector <id> [--profile
+apple-vision]`; bộ đo tất định theo seed, khớp lần chạy cục bộ). G4 từ `device-replay` của Device run 47733235497. Bảng đầy đủ:
 `docs/rounds/R09.md` mục 4.
 
 | Mắt xích (hồ sơ) | G1 lõi · sai số · rep ảo · giữ | G2 p10 ở 15 (cam 30 / cam 15) · 10 | f_min | G3 gốc / 10 khung/s | G4 | G5 σ 0,002 | G5 σ 0,004 | Luật vòng 3 |
 |---|---|---|---|---|---|---|---|---|
-| `mp-full` | 46/48 · 2/582 · 0 · 0,3 s ✓ | 46 / 45 · 45 ✓ | **5** | 100% / 100% ✓ | ⟦G4ADR⟧ | ✓ | **✗** rep ảo 2–3 (`neg-mmfit-w16-rest1`, push-up) | chưa đủ điều kiện (G5) |
+| `mp-full` | 46/48 · 2/582 · 0 · 0,3 s ✓ | 46 / 45 · 45 ✓ | **5** | 100% / 100% ✓ | ✓ (46, 46, 46; 0 lượt lệch) | ✓ | **✗** rep ảo 2–3 (`neg-mmfit-w16-rest1`, push-up) | chưa đủ điều kiện (G5) |
 | `mp-full` + hồ sơ `apple-vision` | trùng `mp-full`; plank đo qua `foot_index → ankle`, giữ ≤ 0,5 s | trùng | **5** | ✓ | — (chưa có phát lại iOS) | ✓ | **✗** như trên | chưa đủ điều kiện (G5) |
 | `mp-lite` | 45/48 · 16/582 · 0 · 0,3 s ✓ | 45 / 44 · 44 ✓ | **7,5** | 73% / 70% **✗** | — | **✗** (w16-rest1 push-up 3, w19-rest1 squat 2) | **✗** | không dùng (G5); nếu đạt G5 sau này thì vẫn tắt luật lỗi có giọng (G3) |
 | `mediapipe` (fixture Python, tham chiếu) | 45/48 · 4/582 · 0 · 0,3 s | 44 / 43 · 43 | 7,5 | 94% / 94% | — | ✓ | ✗ | — |
