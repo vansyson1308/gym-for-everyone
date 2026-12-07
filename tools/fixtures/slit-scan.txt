@@ -1,0 +1,7 @@
+# Dev clips to render as slit-scans for QC to count cycles by eye (R10,
+# QC-R09 mục 8): a pixel column through the hips (squat) or the shoulders
+# (push-up), 60 px per second, a tick every second, heads pixelated.
+# Edit this file to run .github/workflows/label-sheets.yml. The labels of
+# these clips are not changed by the builder; QC counts. Artifact kept 3 days.
+squat-mendeley-s003-bad-side
+pushup-mendeley-s016-good-side

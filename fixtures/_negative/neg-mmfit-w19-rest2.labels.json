@@ -1,0 +1,30 @@
+{
+  "id": "neg-mmfit-w19-rest2",
+  "split": "dev",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "pushup",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "lunge",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Rest between sets in an MM-Fit session (20 s from the middle of a gap of 24 s or more between labelled sets); visually checked on sampled source frames (person sitting/resting, no exercise). Not a repetition clip.",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM",
+  "reviewed": false
+}

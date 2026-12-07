@@ -1,0 +1,31 @@
+{
+  "id": "squat-mendeley-s010-bad-side",
+  "split": "dev",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "fault",
+      "reps": 15,
+      "faults": [
+        {
+          "ruleId": "squat.torsoLean",
+          "fromMs": 500,
+          "toMs": 31200,
+          "grade": "clear",
+          "gradeReason": "Contact sheet (24 frames, 0-29.9 s): at the bottoms (1.3, 5.2, 9.1, 11.7, 15.6, 19.5, 22.1, 26.0, 29.9 s) the torso is near horizontal, shoulders far ahead of the toes."
+        },
+        {
+          "ruleId": "squat.headDown",
+          "fromMs": 500,
+          "toMs": 31200,
+          "grade": "clear",
+          "gradeReason": "Same bottoms: the head drops below the shoulder line towards the knees (most visible at 11.7, 22.1, 23.4 s) in most reps."
+        }
+      ],
+      "faultsComplete": true
+    }
+  ],
+  "method": "By eye on the original video frames (temporary, deleted): a slit-scan contact sheet (one 5-px pixel column per frame through the hips for squats or the shoulders for push-ups, 60-120 px per second, 1 s ticks; the fixture was used only to place the column) to count the cycles, checked against frame strips of the person's region (every 0.25-0.5 s) at the clip start, the clip end and any unclear stretch. Counting rule: a rep is one full cycle of the definition's repSequence (up-down-up) that starts inside the clip; partial cycles cut by the clip start or end are not counted. Form judged on enlarged frames at the bottom of several reps, compared with the same person's clip of the other label. The dataset's clip-level good/bad label was the starting point; the fault id and interval are the builder's. Clip notes: Clear contrast with the good clip: torso pitched forward with the head at knee level at every bottom. R06 relabel against docs/FAULT_TAXONOMY.md (good and bad clips of the same person compared at the bottoms, 0.4 s frames): torso leans forward and the head is tucked down to the knees at the bottoms.",
+  "labeledBy": "builder (R03); faults relabelled R06",
+  "reviewed": false
+}

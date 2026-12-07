@@ -1,0 +1,126 @@
+{
+  "id": "extended-side-angle",
+  "name": {
+    "vi": "Tư thế góc nghiêng mở rộng",
+    "en": "Extended Side Angle (Utthita Parsvakonasana)"
+  },
+  "catalog": "hidden",
+  "category": "yoga",
+  "level": "intermediate",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "quadriceps",
+      "obliques"
+    ],
+    "secondary": []
+  },
+  "mode": "hold",
+  "camera": {
+    "view": "front",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait"
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.4,
+    "required": [
+      "left_ankle",
+      "left_hip",
+      "left_knee"
+    ]
+  },
+  "angles": [
+    {
+      "id": "frontKnee",
+      "points": [
+        "left_hip",
+        "left_knee",
+        "left_ankle"
+      ]
+    },
+    {
+      "id": "backLeg",
+      "points": [
+        "right_hip",
+        "right_knee",
+        "right_ankle"
+      ]
+    },
+    {
+      "id": "topArm",
+      "points": [
+        "right_shoulder",
+        "right_elbow",
+        "right_wrist"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "hold",
+      "when": [
+        {
+          "angle": "frontKnee",
+          "min": 80,
+          "max": 110
+        }
+      ]
+    }
+  ],
+  "repSequence": [],
+  "formRules": [
+    {
+      "id": "extended-side-angle.backLegBent",
+      "type": "angleRange",
+      "angle": "backLeg",
+      "min": 160,
+      "severity": "warn",
+      "cueConcept": "back-leg-bent"
+    },
+    {
+      "id": "extended-side-angle.topArmBent",
+      "type": "angleRange",
+      "angle": "topArm",
+      "min": 160,
+      "severity": "info",
+      "cueConcept": "top-arm-bent"
+    }
+  ],
+  "tempo": {
+    "minRepMs": 800
+  },
+  "defaults": {
+    "sets": 3,
+    "holdSec": 30,
+    "restSec": 45
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "left_ankle",
+    "left_hip",
+    "left_knee",
+    "right_ankle",
+    "right_elbow",
+    "right_hip",
+    "right_knee",
+    "right_shoulder",
+    "right_wrist"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/extended-side-angle.ts",
+    "license": "MIT"
+  },
+  "hold": {
+    "graceMs": 700
+  }
+}

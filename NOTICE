@@ -10,9 +10,35 @@ This project is a fork of and includes code from:
   Licensed under the MIT License.
 
   Included parts: the native pose library at the repository root (src/, ios/,
-  android/, nitrogen/, NitroPoseExercises.podspec), the exercise configs in
-  src/config/, and the example app in example/ (camera demo, skeleton overlay,
-  framing helper), which this project modifies and extends.
+  android/, nitrogen/, NitroPoseExercises.podspec), the example app in
+  example/ (camera demo, skeleton overlay, framing helper), which this project
+  modifies and extends, and the 41 exercise configs formerly in src/config/,
+  converted to content/exercises/*.json (round R02).
+
+Fixture landmark data in fixtures/ is derived from videos licensed CC BY 3.0 /
+CC BY 4.0 on Wikimedia Commons (sources, authors and links in each file's meta.source and in
+docs/ASSET_LICENSES.md). No video or image is included.
+
+Pose fixtures derived from the MM-Fit dataset (D. Strömbäck, S. Huang, V. Radu,
+IMWUT 2020; doi:10.5281/zenodo.7672767) are used under CC BY 4.0: sets were
+trimmed and only joint coordinates were kept.
+
+Pose fixtures derived from the Multi-View Fitness Exercise Video Dataset
+(Good/Bad Form), Mendeley Data, doi:10.17632/kgbb3yn47p.2, by Duddela Sai
+Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P
+and Abhishek Mashetty, are used under CC BY 4.0: only joint coordinates were
+kept (detailed face points dropped); rep counts and form-fault labels are ours.
+
+The Android app (default and release APK, docs/adr/0007-slim-apk.md, R10)
+includes MediaPipe Tasks Vision (com.google.mediapipe:tasks-vision) and the
+MediaPipe Pose Landmarker model pose_landmarker_full.task (float16, version 1);
+builds made with -PgfeDetectors=all (device-lab measurements only) also include
+pose_landmarker_lite.task (float16, version 1). Copyright Google LLC, licensed
+under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). The models are downloaded from
+Google's official storage at build time and checked against a sha256; they are
+not stored in this repository. Google ML Kit Pose Detection is only in builds
+made with -PgfeDetectors=all.
 
 Third-party dependencies, models and data sources, with their licenses, are
 listed in docs/ASSET_LICENSES.md.

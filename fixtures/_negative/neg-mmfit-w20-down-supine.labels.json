@@ -1,0 +1,23 @@
+{
+  "id": "neg-mmfit-w20-down-supine",
+  "split": "dev",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "pushup",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "R10 hard negative (QC-R09): 26.0 s between labelled sets of MM-Fit session w20 (1436.0-1462.0 s of the source video). Labelled by eye before any engine run, from 1 s frame strips of the source and the 24-frame contact sheet (heads pixelated), with the rule \"no complete cycle of a scored exercise in the window\". Times below are from the window start. Shows: bends at the chair; stands; sits down on the floor (5-7 s); lies down on the back with knees bent (10-26 s), small arm movements; no sit-up. Scored with the core rep exercises whose camera view fits the session camera (squat, push-up: the same camera recorded this subject's squat and push-up dev sets). Plank is not scored: a negative has no hold cycle to rule out, and the windows next to a push-up set contain seconds in push-up position.",
+  "labeledBy": "builder (R10), eye labels; window times from the MM-Fit set annotations (Strömbäck et al., CC BY 4.0)",
+  "reviewed": false
+}

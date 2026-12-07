@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
 
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.CAMERA" />
@@ -12,6 +13,22 @@
     android:theme="@style/AppTheme"
     android:usesCleartextTraffic="${usesCleartextTraffic}"
     android:supportsRtl="true">
+    <!-- Read by GfeDevice.deviceInfo().testBuild (docs/adr/0005-device-lab.md). -->
+    <meta-data android:name="gfe.testBuild" android:value="${gfeTestBuild}" />
+    <!--
+      No telemetry (CLAUDE.md rule 5, docs/adr/0006-pose-detector.md C4).
+      ML Kit and MediaPipe Tasks log usage through Google's datatransport
+      library, whose only upload backend ("cct") is registered by this
+      meta-data. Removing it leaves the library with no backend, so nothing
+      is sent. tools/device/check-no-telemetry.sh checks every built APK.
+    -->
+    <service
+      android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+      android:exported="false">
+      <meta-data
+        android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
+        tools:node="remove" />
+    </service>
     <activity
       android:name=".MainActivity"
       android:label="@string/app_name"
@@ -24,5 +41,21 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <!--
+      Firebase Test Lab game loop (docs/adr/0005-device-lab.md, MT-5). Enabled
+      only in the device-lab test build (-PgfeTestBuild=true); in builds for
+      users the alias is disabled, so the intent cannot be resolved.
+    -->
+    <activity-alias
+      android:name=".GameLoopActivity"
+      android:targetActivity=".MainActivity"
+      android:enabled="${gfeTestBuild}"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="com.google.intent.action.TEST_LOOP" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/javascript" />
+      </intent-filter>
+    </activity-alias>
   </application>
 </manifest>

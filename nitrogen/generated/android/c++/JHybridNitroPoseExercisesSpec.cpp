@@ -7,90 +7,54 @@
 
 #include "JHybridNitroPoseExercisesSpec.hpp"
 
-// Forward declaration of `SessionStatus` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class SessionStatus; }
-// Forward declaration of `RepData` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct RepData; }
-// Forward declaration of `AngleSnapshot` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct AngleSnapshot; }
-// Forward declaration of `ExercisePhase` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class ExercisePhase; }
-// Forward declaration of `FormFeedback` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct FormFeedback; }
-// Forward declaration of `FormSeverity` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class FormSeverity; }
-// Forward declaration of `HoldProgress` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct HoldProgress; }
-// Forward declaration of `SessionResult` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct SessionResult; }
-// Forward declaration of `Landmark` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct Landmark; }
-// Forward declaration of `ExerciseConfig` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct ExerciseConfig; }
-// Forward declaration of `ExerciseType` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class ExerciseType; }
-// Forward declaration of `AngleDefinition` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct AngleDefinition; }
-// Forward declaration of `PhaseThreshold` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct PhaseThreshold; }
-// Forward declaration of `FormRule` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { struct FormRule; }
-// Forward declaration of `PostureFamily` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class PostureFamily; }
-// Forward declaration of `CameraAngleType` to properly resolve imports.
-namespace margelo::nitro::nitroposeexercises { enum class CameraAngleType; }
+// Forward declaration of `PoseModel` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class PoseModel; }
+// Forward declaration of `FrameSourceKind` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class FrameSourceKind; }
+// Forward declaration of `NativePose` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct NativePose; }
+// Forward declaration of `NativeLandmark` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct NativeLandmark; }
+// Forward declaration of `ReplayInfo` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayInfo; }
+// Forward declaration of `ReplayFrame` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct ReplayFrame; }
 // Forward declaration of `HybridFrameSpec` to properly resolve imports.
 namespace margelo::nitro::camera { class HybridFrameSpec; }
+// Forward declaration of `MediaPipeOptions` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { struct MediaPipeOptions; }
+// Forward declaration of `MediaPipeDelegate` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class MediaPipeDelegate; }
+// Forward declaration of `ImageConverter` to properly resolve imports.
+namespace margelo::nitro::nitroposeexercises { enum class ImageConverter; }
 
-#include "SessionStatus.hpp"
-#include "JSessionStatus.hpp"
-#include "RepData.hpp"
-#include <functional>
-#include <optional>
-#include "JFunc_void_RepData.hpp"
-#include <NitroModules/JNICallable.hpp>
-#include "JRepData.hpp"
-#include "AngleSnapshot.hpp"
-#include <vector>
-#include "JAngleSnapshot.hpp"
-#include <string>
-#include "ExercisePhase.hpp"
-#include "JFunc_void_ExercisePhase.hpp"
-#include "JExercisePhase.hpp"
-#include "FormFeedback.hpp"
-#include "JFunc_void_FormFeedback.hpp"
-#include "JFormFeedback.hpp"
-#include "FormSeverity.hpp"
-#include "JFormSeverity.hpp"
-#include "HoldProgress.hpp"
-#include "JFunc_void_HoldProgress.hpp"
-#include "JHoldProgress.hpp"
-#include "JFunc_void.hpp"
-#include "SessionResult.hpp"
-#include "JFunc_void_SessionResult.hpp"
-#include "JSessionResult.hpp"
-#include "Landmark.hpp"
-#include "JLandmark.hpp"
+#include "PoseModel.hpp"
+#include "JPoseModel.hpp"
+#include "FrameSourceKind.hpp"
+#include "JFrameSourceKind.hpp"
 #include <NitroModules/Promise.hpp>
 #include <NitroModules/JPromise.hpp>
 #include <NitroModules/JUnit.hpp>
-#include "ExerciseConfig.hpp"
-#include "JExerciseConfig.hpp"
-#include "ExerciseType.hpp"
-#include "JExerciseType.hpp"
-#include "AngleDefinition.hpp"
-#include "JAngleDefinition.hpp"
-#include "PhaseThreshold.hpp"
-#include "JPhaseThreshold.hpp"
-#include "FormRule.hpp"
-#include "JFormRule.hpp"
-#include "PostureFamily.hpp"
-#include "JPostureFamily.hpp"
-#include "CameraAngleType.hpp"
-#include "JCameraAngleType.hpp"
+#include <vector>
+#include "NativePose.hpp"
+#include <optional>
+#include "JNativePose.hpp"
+#include "NativeLandmark.hpp"
+#include "JNativeLandmark.hpp"
+#include "ReplayInfo.hpp"
+#include "JReplayInfo.hpp"
+#include <string>
+#include "ReplayFrame.hpp"
+#include "JReplayFrame.hpp"
 #include <memory>
 #include <VisionCamera/HybridFrameSpec.hpp>
 #include <VisionCamera/JHybridFrameSpec.hpp>
+#include "MediaPipeOptions.hpp"
+#include "JMediaPipeOptions.hpp"
+#include "MediaPipeDelegate.hpp"
+#include "JMediaPipeDelegate.hpp"
+#include "ImageConverter.hpp"
+#include "JImageConverter.hpp"
 
 namespace margelo::nitro::nitroposeexercises {
 
@@ -122,193 +86,21 @@ namespace margelo::nitro::nitroposeexercises {
   }
 
   // Properties
-  SessionStatus JHybridNitroPoseExercisesSpec::getStatus() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JSessionStatus>()>("getStatus");
+  PoseModel JHybridNitroPoseExercisesSpec::getModel() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPoseModel>()>("getModel");
     auto __result = method(_javaPart);
     return __result->toCpp();
   }
-  std::optional<std::function<void(const RepData& /* data */)>> JHybridNitroPoseExercisesSpec::getOnRepComplete() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void_RepData::javaobject>()>("getOnRepComplete_cxx");
-    auto __result = method(_javaPart);
-    return __result != nullptr ? std::make_optional([&]() -> std::function<void(const RepData& /* data */)> {
-      if (__result->isInstanceOf(JFunc_void_RepData_cxx::javaClassStatic())) [[likely]] {
-        auto downcast = jni::static_ref_cast<JFunc_void_RepData_cxx::javaobject>(__result);
-        return downcast->cthis()->getFunction();
-      } else {
-        auto __resultRef = jni::make_global(__result);
-        return JNICallable<JFunc_void_RepData, void(RepData)>(std::move(__resultRef));
-      }
-    }()) : std::nullopt;
-  }
-  void JHybridNitroPoseExercisesSpec::setOnRepComplete(const std::optional<std::function<void(const RepData& /* data */)>>& onRepComplete) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JFunc_void_RepData::javaobject> /* onRepComplete */)>("setOnRepComplete_cxx");
-    method(_javaPart, onRepComplete.has_value() ? JFunc_void_RepData_cxx::fromCpp(onRepComplete.value()) : nullptr);
-  }
-  std::optional<std::function<void(ExercisePhase /* phase */)>> JHybridNitroPoseExercisesSpec::getOnPhaseChange() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void_ExercisePhase::javaobject>()>("getOnPhaseChange_cxx");
-    auto __result = method(_javaPart);
-    return __result != nullptr ? std::make_optional([&]() -> std::function<void(ExercisePhase /* phase */)> {
-      if (__result->isInstanceOf(JFunc_void_ExercisePhase_cxx::javaClassStatic())) [[likely]] {
-        auto downcast = jni::static_ref_cast<JFunc_void_ExercisePhase_cxx::javaobject>(__result);
-        return downcast->cthis()->getFunction();
-      } else {
-        auto __resultRef = jni::make_global(__result);
-        return JNICallable<JFunc_void_ExercisePhase, void(ExercisePhase)>(std::move(__resultRef));
-      }
-    }()) : std::nullopt;
-  }
-  void JHybridNitroPoseExercisesSpec::setOnPhaseChange(const std::optional<std::function<void(ExercisePhase /* phase */)>>& onPhaseChange) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JFunc_void_ExercisePhase::javaobject> /* onPhaseChange */)>("setOnPhaseChange_cxx");
-    method(_javaPart, onPhaseChange.has_value() ? JFunc_void_ExercisePhase_cxx::fromCpp(onPhaseChange.value()) : nullptr);
-  }
-  std::optional<std::function<void(const FormFeedback& /* feedback */)>> JHybridNitroPoseExercisesSpec::getOnFormFeedback() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void_FormFeedback::javaobject>()>("getOnFormFeedback_cxx");
-    auto __result = method(_javaPart);
-    return __result != nullptr ? std::make_optional([&]() -> std::function<void(const FormFeedback& /* feedback */)> {
-      if (__result->isInstanceOf(JFunc_void_FormFeedback_cxx::javaClassStatic())) [[likely]] {
-        auto downcast = jni::static_ref_cast<JFunc_void_FormFeedback_cxx::javaobject>(__result);
-        return downcast->cthis()->getFunction();
-      } else {
-        auto __resultRef = jni::make_global(__result);
-        return JNICallable<JFunc_void_FormFeedback, void(FormFeedback)>(std::move(__resultRef));
-      }
-    }()) : std::nullopt;
-  }
-  void JHybridNitroPoseExercisesSpec::setOnFormFeedback(const std::optional<std::function<void(const FormFeedback& /* feedback */)>>& onFormFeedback) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JFunc_void_FormFeedback::javaobject> /* onFormFeedback */)>("setOnFormFeedback_cxx");
-    method(_javaPart, onFormFeedback.has_value() ? JFunc_void_FormFeedback_cxx::fromCpp(onFormFeedback.value()) : nullptr);
-  }
-  std::optional<std::function<void(const HoldProgress& /* progress */)>> JHybridNitroPoseExercisesSpec::getOnHoldProgress() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void_HoldProgress::javaobject>()>("getOnHoldProgress_cxx");
-    auto __result = method(_javaPart);
-    return __result != nullptr ? std::make_optional([&]() -> std::function<void(const HoldProgress& /* progress */)> {
-      if (__result->isInstanceOf(JFunc_void_HoldProgress_cxx::javaClassStatic())) [[likely]] {
-        auto downcast = jni::static_ref_cast<JFunc_void_HoldProgress_cxx::javaobject>(__result);
-        return downcast->cthis()->getFunction();
-      } else {
-        auto __resultRef = jni::make_global(__result);
-        return JNICallable<JFunc_void_HoldProgress, void(HoldProgress)>(std::move(__resultRef));
-      }
-    }()) : std::nullopt;
-  }
-  void JHybridNitroPoseExercisesSpec::setOnHoldProgress(const std::optional<std::function<void(const HoldProgress& /* progress */)>>& onHoldProgress) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JFunc_void_HoldProgress::javaobject> /* onHoldProgress */)>("setOnHoldProgress_cxx");
-    method(_javaPart, onHoldProgress.has_value() ? JFunc_void_HoldProgress_cxx::fromCpp(onHoldProgress.value()) : nullptr);
-  }
-  std::optional<std::function<void()>> JHybridNitroPoseExercisesSpec::getOnPoseLost() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void::javaobject>()>("getOnPoseLost_cxx");
-    auto __result = method(_javaPart);
-    return __result != nullptr ? std::make_optional([&]() -> std::function<void()> {
-      if (__result->isInstanceOf(JFunc_void_cxx::javaClassStatic())) [[likely]] {
-        auto downcast = jni::static_ref_cast<JFunc_void_cxx::javaobject>(__result);
-        return downcast->cthis()->getFunction();
-      } else {
-        auto __resultRef = jni::make_global(__result);
-        return JNICallable<JFunc_void, void()>(std::move(__resultRef));
-      }
-    }()) : std::nullopt;
-  }
-  void JHybridNitroPoseExercisesSpec::setOnPoseLost(const std::optional<std::function<void()>>& onPoseLost) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JFunc_void::javaobject> /* onPoseLost */)>("setOnPoseLost_cxx");
-    method(_javaPart, onPoseLost.has_value() ? JFunc_void_cxx::fromCpp(onPoseLost.value()) : nullptr);
-  }
-  std::optional<std::function<void()>> JHybridNitroPoseExercisesSpec::getOnPoseRegained() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void::javaobject>()>("getOnPoseRegained_cxx");
-    auto __result = method(_javaPart);
-    return __result != nullptr ? std::make_optional([&]() -> std::function<void()> {
-      if (__result->isInstanceOf(JFunc_void_cxx::javaClassStatic())) [[likely]] {
-        auto downcast = jni::static_ref_cast<JFunc_void_cxx::javaobject>(__result);
-        return downcast->cthis()->getFunction();
-      } else {
-        auto __resultRef = jni::make_global(__result);
-        return JNICallable<JFunc_void, void()>(std::move(__resultRef));
-      }
-    }()) : std::nullopt;
-  }
-  void JHybridNitroPoseExercisesSpec::setOnPoseRegained(const std::optional<std::function<void()>>& onPoseRegained) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JFunc_void::javaobject> /* onPoseRegained */)>("setOnPoseRegained_cxx");
-    method(_javaPart, onPoseRegained.has_value() ? JFunc_void_cxx::fromCpp(onPoseRegained.value()) : nullptr);
-  }
-  std::optional<std::function<void(const SessionResult& /* result */)>> JHybridNitroPoseExercisesSpec::getOnSessionComplete() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void_SessionResult::javaobject>()>("getOnSessionComplete_cxx");
-    auto __result = method(_javaPart);
-    return __result != nullptr ? std::make_optional([&]() -> std::function<void(const SessionResult& /* result */)> {
-      if (__result->isInstanceOf(JFunc_void_SessionResult_cxx::javaClassStatic())) [[likely]] {
-        auto downcast = jni::static_ref_cast<JFunc_void_SessionResult_cxx::javaobject>(__result);
-        return downcast->cthis()->getFunction();
-      } else {
-        auto __resultRef = jni::make_global(__result);
-        return JNICallable<JFunc_void_SessionResult, void(SessionResult)>(std::move(__resultRef));
-      }
-    }()) : std::nullopt;
-  }
-  void JHybridNitroPoseExercisesSpec::setOnSessionComplete(const std::optional<std::function<void(const SessionResult& /* result */)>>& onSessionComplete) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JFunc_void_SessionResult::javaobject> /* onSessionComplete */)>("setOnSessionComplete_cxx");
-    method(_javaPart, onSessionComplete.has_value() ? JFunc_void_SessionResult_cxx::fromCpp(onSessionComplete.value()) : nullptr);
-  }
-  std::optional<std::function<void()>> JHybridNitroPoseExercisesSpec::getOnPostureLost() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void::javaobject>()>("getOnPostureLost_cxx");
-    auto __result = method(_javaPart);
-    return __result != nullptr ? std::make_optional([&]() -> std::function<void()> {
-      if (__result->isInstanceOf(JFunc_void_cxx::javaClassStatic())) [[likely]] {
-        auto downcast = jni::static_ref_cast<JFunc_void_cxx::javaobject>(__result);
-        return downcast->cthis()->getFunction();
-      } else {
-        auto __resultRef = jni::make_global(__result);
-        return JNICallable<JFunc_void, void()>(std::move(__resultRef));
-      }
-    }()) : std::nullopt;
-  }
-  void JHybridNitroPoseExercisesSpec::setOnPostureLost(const std::optional<std::function<void()>>& onPostureLost) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JFunc_void::javaobject> /* onPostureLost */)>("setOnPostureLost_cxx");
-    method(_javaPart, onPostureLost.has_value() ? JFunc_void_cxx::fromCpp(onPostureLost.value()) : nullptr);
-  }
-  std::optional<std::function<void()>> JHybridNitroPoseExercisesSpec::getOnPostureRegained() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void::javaobject>()>("getOnPostureRegained_cxx");
-    auto __result = method(_javaPart);
-    return __result != nullptr ? std::make_optional([&]() -> std::function<void()> {
-      if (__result->isInstanceOf(JFunc_void_cxx::javaClassStatic())) [[likely]] {
-        auto downcast = jni::static_ref_cast<JFunc_void_cxx::javaobject>(__result);
-        return downcast->cthis()->getFunction();
-      } else {
-        auto __resultRef = jni::make_global(__result);
-        return JNICallable<JFunc_void, void()>(std::move(__resultRef));
-      }
-    }()) : std::nullopt;
-  }
-  void JHybridNitroPoseExercisesSpec::setOnPostureRegained(const std::optional<std::function<void()>>& onPostureRegained) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JFunc_void::javaobject> /* onPostureRegained */)>("setOnPostureRegained_cxx");
-    method(_javaPart, onPostureRegained.has_value() ? JFunc_void_cxx::fromCpp(onPostureRegained.value()) : nullptr);
-  }
-  ExercisePhase JHybridNitroPoseExercisesSpec::getCurrentPhase() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JExercisePhase>()>("getCurrentPhase");
+  FrameSourceKind JHybridNitroPoseExercisesSpec::getFrameSource() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFrameSourceKind>()>("getFrameSource");
     auto __result = method(_javaPart);
     return __result->toCpp();
-  }
-  double JHybridNitroPoseExercisesSpec::getRepCount() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<double()>("getRepCount");
-    auto __result = method(_javaPart);
-    return __result;
-  }
-  std::vector<Landmark> JHybridNitroPoseExercisesSpec::getLandmarks() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JArrayClass<JLandmark>>()>("getLandmarks");
-    auto __result = method(_javaPart);
-    return [&](auto&& __input) {
-      size_t __size = __input->size();
-      std::vector<Landmark> __vector;
-      __vector.reserve(__size);
-      for (size_t __i = 0; __i < __size; __i++) {
-        auto __element = __input->getElement(__i);
-        __vector.push_back(__element->toCpp());
-      }
-      return __vector;
-    }(__result);
   }
 
   // Methods
-  std::shared_ptr<Promise<void>> JHybridNitroPoseExercisesSpec::initialize(const std::string& modelPath) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<jni::JString> /* modelPath */)>("initialize");
-    auto __result = method(_javaPart, jni::make_jstring(modelPath));
+  std::shared_ptr<Promise<void>> JHybridNitroPoseExercisesSpec::initialize(PoseModel model) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<JPoseModel> /* model */)>("initialize");
+    auto __result = method(_javaPart, JPoseModel::fromCpp(model));
     return [&]() {
       auto __promise = Promise<void>::create();
       __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& /* unit */) {
@@ -321,42 +113,108 @@ namespace margelo::nitro::nitroposeexercises {
       return __promise;
     }();
   }
+  std::vector<PoseModel> JHybridNitroPoseExercisesSpec::availableModels() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JArrayClass<JPoseModel>>()>("availableModels");
+    auto __result = method(_javaPart);
+    return [&](auto&& __input) {
+      size_t __size = __input->size();
+      std::vector<PoseModel> __vector;
+      __vector.reserve(__size);
+      for (size_t __i = 0; __i < __size; __i++) {
+        auto __element = __input->getElement(__i);
+        __vector.push_back(__element->toCpp());
+      }
+      return __vector;
+    }(__result);
+  }
   void JHybridNitroPoseExercisesSpec::release() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("release");
-    method(_javaPart);
-  }
-  void JHybridNitroPoseExercisesSpec::loadExercise(const ExerciseConfig& config) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JExerciseConfig> /* config */)>("loadExercise");
-    method(_javaPart, JExerciseConfig::fromCpp(config));
-  }
-  void JHybridNitroPoseExercisesSpec::processFrameIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<margelo::nitro::camera::JHybridFrameSpec::JavaPart> /* frame */)>("processFrameIOS");
-    method(_javaPart, std::dynamic_pointer_cast<margelo::nitro::camera::JHybridFrameSpec>(frame)->getJavaPart());
-  }
-  void JHybridNitroPoseExercisesSpec::processFrameAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<margelo::nitro::camera::JHybridFrameSpec::JavaPart> /* frame */)>("processFrameAndroid");
-    method(_javaPart, std::dynamic_pointer_cast<margelo::nitro::camera::JHybridFrameSpec>(frame)->getJavaPart());
-  }
-  void JHybridNitroPoseExercisesSpec::startSession(double targetReps, double countdownSeconds) {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void(double /* targetReps */, double /* countdownSeconds */)>("startSession");
-    method(_javaPart, targetReps, countdownSeconds);
-  }
-  void JHybridNitroPoseExercisesSpec::pauseSession() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("pauseSession");
-    method(_javaPart);
-  }
-  void JHybridNitroPoseExercisesSpec::resumeSession() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("resumeSession");
-    method(_javaPart);
-  }
-  void JHybridNitroPoseExercisesSpec::stopSession() {
-    static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("stopSession");
     method(_javaPart);
   }
   bool JHybridNitroPoseExercisesSpec::isReady() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jboolean()>("isReady");
     auto __result = method(_javaPart);
     return static_cast<bool>(__result);
+  }
+  std::optional<NativePose> JHybridNitroPoseExercisesSpec::detectPoseAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JNativePose>(jni::alias_ref<margelo::nitro::camera::JHybridFrameSpec::JavaPart> /* frame */)>("detectPoseAndroid");
+    auto __result = method(_javaPart, std::dynamic_pointer_cast<margelo::nitro::camera::JHybridFrameSpec>(frame)->getJavaPart());
+    return __result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt;
+  }
+  void JHybridNitroPoseExercisesSpec::setCameraPipeline(bool worker, double fakeBusyMs) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jboolean /* worker */, double /* fakeBusyMs */)>("setCameraPipeline");
+    method(_javaPart, worker, fakeBusyMs);
+  }
+  double JHybridNitroPoseExercisesSpec::cameraPoseTimestampNs() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<double()>("cameraPoseTimestampNs");
+    auto __result = method(_javaPart);
+    return __result;
+  }
+  std::optional<NativePose> JHybridNitroPoseExercisesSpec::detectPoseIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JNativePose>(jni::alias_ref<margelo::nitro::camera::JHybridFrameSpec::JavaPart> /* frame */)>("detectPoseIOS");
+    auto __result = method(_javaPart, std::dynamic_pointer_cast<margelo::nitro::camera::JHybridFrameSpec>(frame)->getJavaPart());
+    return __result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt;
+  }
+  std::shared_ptr<Promise<ReplayInfo>> JHybridNitroPoseExercisesSpec::openReplay(const std::string& path) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<jni::JString> /* path */)>("openReplay");
+    auto __result = method(_javaPart, jni::make_jstring(path));
+    return [&]() {
+      auto __promise = Promise<ReplayInfo>::create();
+      __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& __boxedResult) {
+        auto __result = jni::static_ref_cast<JReplayInfo>(__boxedResult);
+        __promise->resolve(__result->toCpp());
+      });
+      __result->cthis()->addOnRejectedListener([=](const jni::alias_ref<jni::JThrowable>& __throwable) {
+        jni::JniException __jniError(__throwable);
+        __promise->reject(std::make_exception_ptr(__jniError));
+      });
+      return __promise;
+    }();
+  }
+  std::shared_ptr<Promise<std::optional<ReplayFrame>>> JHybridNitroPoseExercisesSpec::nextReplayFrame() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>()>("nextReplayFrame");
+    auto __result = method(_javaPart);
+    return [&]() {
+      auto __promise = Promise<std::optional<ReplayFrame>>::create();
+      __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& __boxedResult) {
+        auto __result = jni::static_ref_cast<JReplayFrame>(__boxedResult);
+        __promise->resolve(__result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt);
+      });
+      __result->cthis()->addOnRejectedListener([=](const jni::alias_ref<jni::JThrowable>& __throwable) {
+        jni::JniException __jniError(__throwable);
+        __promise->reject(std::make_exception_ptr(__jniError));
+      });
+      return __promise;
+    }();
+  }
+  std::shared_ptr<Promise<std::optional<ReplayFrame>>> JHybridNitroPoseExercisesSpec::skipReplayFrame() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>()>("skipReplayFrame");
+    auto __result = method(_javaPart);
+    return [&]() {
+      auto __promise = Promise<std::optional<ReplayFrame>>::create();
+      __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& __boxedResult) {
+        auto __result = jni::static_ref_cast<JReplayFrame>(__boxedResult);
+        __promise->resolve(__result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt);
+      });
+      __result->cthis()->addOnRejectedListener([=](const jni::alias_ref<jni::JThrowable>& __throwable) {
+        jni::JniException __jniError(__throwable);
+        __promise->reject(std::make_exception_ptr(__jniError));
+      });
+      return __promise;
+    }();
+  }
+  void JHybridNitroPoseExercisesSpec::closeReplay() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void()>("closeReplay");
+    method(_javaPart);
+  }
+  void JHybridNitroPoseExercisesSpec::setMediaPipeOptions(const MediaPipeOptions& options) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jni::alias_ref<JMediaPipeOptions> /* options */)>("setMediaPipeOptions");
+    method(_javaPart, JMediaPipeOptions::fromCpp(options));
+  }
+  std::string JHybridNitroPoseExercisesSpec::drainTimings() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<jni::JString>()>("drainTimings");
+    auto __result = method(_javaPart);
+    return __result->toStdString();
   }
 
 } // namespace margelo::nitro::nitroposeexercises

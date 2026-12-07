@@ -1,0 +1,21 @@
+{
+  "id": "pushup-mendeley-s004-good-side",
+  "split": "dev",
+  "window": {
+    "fromMs": 1700,
+    "toMs": 18500,
+    "reason": "First frame partway down; the partial first cycle reaches the top at ~1.7 s. At the top 18.0-18.6 s after the last rep; gets up at 19.0 s."
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 6,
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "method": "By eye on the original video frames (temporary, deleted): a slit-scan contact sheet (one 5-px pixel column per frame through the hips for squats or the shoulders for push-ups, 60-120 px per second, 1 s ticks; the fixture was used only to place the column) to count the cycles, checked against frame strips of the person's region (every 0.25-0.5 s) at the clip start, the clip end and any unclear stretch. Counting rule: a rep is one full cycle of the definition's repSequence (up-down-up) that starts inside the clip; partial cycles cut by the clip start or end are not counted (R04 precision: the first cycle counts when the first frame is still at the start position, within about the top quarter of the range; the last counts when the person is back there in the last frames). Form judged on enlarged frames at the bottom of several reps, compared with the same person's clip of the other label. The dataset's clip-level good/bad label was the starting point; the fault id and interval are the builder's. R04 cross-check: the cycle count was compared with a second engine-independent signal, the height of the shirt-colour pixel centroid per video frame (no landmarks). Clip notes: First frame already partway down (first cycle not counted); gets up from 18.4 s. Straight body line.",
+  "labeledBy": "builder (R04); window R06",
+  "reviewed": false
+}

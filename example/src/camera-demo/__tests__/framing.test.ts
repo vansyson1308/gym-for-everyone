@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import type { Landmark } from 'react-native-nitro-pose-exercises';
+import type { Landmark } from '@gfe/core';
 import { getFramingStatus } from '../framing';
 
 function body(overrides: Record<number, Partial<Landmark>> = {}): Landmark[] {
@@ -7,7 +7,7 @@ function body(overrides: Record<number, Partial<Landmark>> = {}): Landmark[] {
     x: 0.5,
     y: 0.5,
     z: 0,
-    visibility: 0.9,
+    v: 0.9,
     ...overrides[i],
   })) as Landmark[];
 }

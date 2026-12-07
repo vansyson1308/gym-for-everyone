@@ -15,13 +15,8 @@
 #include <fbjni/fbjni.h>
 #include <NitroModules/HybridObjectRegistry.hpp>
 
+#include "JHybridGfeDeviceSpec.hpp"
 #include "JHybridNitroPoseExercisesSpec.hpp"
-#include "JFunc_void_RepData.hpp"
-#include "JFunc_void_ExercisePhase.hpp"
-#include "JFunc_void_FormFeedback.hpp"
-#include "JFunc_void_HoldProgress.hpp"
-#include "JFunc_void.hpp"
-#include "JFunc_void_SessionResult.hpp"
 #include <NitroModules/DefaultConstructableObject.hpp>
 
 namespace margelo::nitro::nitroposeexercises {
@@ -40,25 +35,34 @@ struct JHybridNitroPoseExercisesSpecImpl: public jni::JavaClass<JHybridNitroPose
     return javaPart->getJHybridNitroPoseExercisesSpec();
   }
 };
+struct JHybridGfeDeviceSpecImpl: public jni::JavaClass<JHybridGfeDeviceSpecImpl, JHybridGfeDeviceSpec::JavaPart> {
+  static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/nitroposeexercises/GfeDevice;";
+  static std::shared_ptr<JHybridGfeDeviceSpec> create() {
+    static const auto constructorFn = javaClassStatic()->getConstructor<JHybridGfeDeviceSpecImpl::javaobject()>();
+    jni::local_ref<JHybridGfeDeviceSpec::JavaPart> javaPart = javaClassStatic()->newObject(constructorFn);
+    return javaPart->getJHybridGfeDeviceSpec();
+  }
+};
 
 void registerAllNatives() {
   using namespace margelo::nitro;
   using namespace margelo::nitro::nitroposeexercises;
 
   // Register native JNI methods
+  margelo::nitro::nitroposeexercises::JHybridGfeDeviceSpec::CxxPart::registerNatives();
   margelo::nitro::nitroposeexercises::JHybridNitroPoseExercisesSpec::CxxPart::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_RepData_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_ExercisePhase_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_FormFeedback_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_HoldProgress_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_cxx::registerNatives();
-  margelo::nitro::nitroposeexercises::JFunc_void_SessionResult_cxx::registerNatives();
 
   // Register Nitro Hybrid Objects
   HybridObjectRegistry::registerHybridObjectConstructor(
     "NitroPoseExercises",
     []() -> std::shared_ptr<HybridObject> {
       return JHybridNitroPoseExercisesSpecImpl::create();
+    }
+  );
+  HybridObjectRegistry::registerHybridObjectConstructor(
+    "GfeDevice",
+    []() -> std::shared_ptr<HybridObject> {
+      return JHybridGfeDeviceSpecImpl::create();
     }
   );
 }

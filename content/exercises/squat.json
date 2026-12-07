@@ -1,0 +1,240 @@
+{
+  "id": "squat",
+  "name": {
+    "vi": "Squat",
+    "en": "Squat"
+  },
+  "catalog": "v1",
+  "category": "lower",
+  "level": "beginner",
+  "equipment": [
+    "none"
+  ],
+  "muscles": {
+    "primary": [
+      "quadriceps",
+      "glutes"
+    ],
+    "secondary": [
+      "hamstrings",
+      "core"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait",
+    "altViews": [
+      "front"
+    ]
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "ankle",
+      "hip",
+      "knee",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "knee",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ]
+    },
+    {
+      "id": "hip",
+      "points": [
+        "shoulder",
+        "hip",
+        "knee"
+      ]
+    },
+    {
+      "id": "torsoTilt",
+      "kind": "tilt",
+      "points": [
+        "hip",
+        "shoulder"
+      ],
+      "reference": "vertical"
+    },
+    {
+      "id": "hipHeight",
+      "kind": "height",
+      "points": [
+        "mid_ankle",
+        "mid_hip"
+      ]
+    },
+    {
+      "id": "torsoShin",
+      "kind": "tiltDiff",
+      "points": [
+        "hip",
+        "shoulder",
+        "ankle",
+        "knee"
+      ],
+      "reference": "vertical"
+    }
+  ],
+  "phases": [
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "knee",
+          "min": 155
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "knee",
+          "max": 120
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "up",
+    "down",
+    "up"
+  ],
+  "countAt": "cycleEnd",
+  "counter": {
+    "signals": {
+      "side": [
+        {
+          "measure": "knee",
+          "direction": "decrease",
+          "minAmplitude": 22,
+          "rom": {
+            "start": 175,
+            "target": 90,
+            "minPct": 80
+          }
+        }
+      ],
+      "front": [
+        {
+          "measure": "hipHeight",
+          "direction": "decrease",
+          "scale": "rest",
+          "minAmplitude": 0.12,
+          "rom": {
+            "start": 1,
+            "target": 0.5,
+            "minPct": 80
+          }
+        }
+      ]
+    },
+    "maxHipDrift": 0.5,
+    "peakLimits": [
+      {
+        "angle": "torsoTilt",
+        "max": 75
+      }
+    ]
+  },
+  "formRules": [
+    {
+      "id": "squat.torsoLean",
+      "type": "angleRange",
+      "angle": "torsoShin",
+      "max": 35,
+      "view": "side",
+      "severity": "warn",
+      "cueConcept": "chest-up",
+      "phases": [
+        "down"
+      ],
+      "inZone": true,
+      "speak": false
+    },
+    {
+      "id": "squat.kneesCaving",
+      "type": "relativeOffset",
+      "measure": "distanceRatio",
+      "numerator": [
+        "left_knee",
+        "right_knee"
+      ],
+      "denominator": [
+        "left_ankle",
+        "right_ankle"
+      ],
+      "min": 0.8,
+      "view": "front",
+      "phases": [
+        "down"
+      ],
+      "severity": "warn",
+      "cueConcept": "knees-out",
+      "speak": false
+    },
+    {
+      "id": "squat.heelsLifting",
+      "type": "relativeOffset",
+      "from": "foot_index",
+      "to": "heel",
+      "axis": "y",
+      "normalizeBy": "torso",
+      "min": -0.1,
+      "view": "side",
+      "severity": "info",
+      "cueConcept": "heels-down",
+      "baseline": "rest",
+      "speak": false
+    }
+  ],
+  "tempo": {
+    "minRepMs": 400
+  },
+  "defaults": {
+    "sets": 3,
+    "reps": 10,
+    "restSec": 60
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "foot_index",
+    "heel",
+    "hip",
+    "knee",
+    "left_ankle",
+    "left_knee",
+    "right_ankle",
+    "right_knee",
+    "shoulder"
+  ],
+  "source": {
+    "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/squat.ts",
+    "license": "MIT",
+    "notes": "Side view is the primary setup so knee flexion is measured in its plane; knee caving is checked when the person faces the camera. Side view first (depth is measured in the knee plane); best visible side; \"kneesCaving\" is now a knee/ankle width ratio checked when facing the camera; forward lean is torso tilt at the bottom; added heel lift (info). Shallow reps (knee 105-120) count as partial range of motion."
+  },
+  "rom": {
+    "angle": "knee",
+    "start": 175,
+    "target": 90,
+    "minPct": 80
+  }
+}

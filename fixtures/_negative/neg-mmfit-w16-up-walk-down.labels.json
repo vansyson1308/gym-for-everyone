@@ -1,0 +1,23 @@
+{
+  "id": "neg-mmfit-w16-up-walk-down",
+  "split": "dev",
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "pushup",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "R10 hard negative (QC-R09): 35.3 s between labelled sets of MM-Fit session w16 (417.5-452.8 s of the source video). Labelled by eye before any engine run, from 1 s frame strips of the source and the 24-frame contact sheet (heads pixelated), with the rule \"no complete cycle of a scored exercise in the window\". Times below are from the window start. Shows: gets up after a push-up set; walks about the frame, turns front and side, stands, one quad/leg stretch near the chair (about 19 s); walks right; bends towards the floor at the very end, before the next set. Scored with the core rep exercises whose camera view fits the session camera (squat, push-up: the same camera recorded this subject's squat and push-up dev sets). Plank is not scored: a negative has no hold cycle to rule out, and the windows next to a push-up set contain seconds in push-up position.",
+  "labeledBy": "builder (R10), eye labels; window times from the MM-Fit set annotations (Strömbäck et al., CC BY 4.0)",
+  "reviewed": false
+}

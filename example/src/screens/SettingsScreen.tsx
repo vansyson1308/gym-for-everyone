@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { gfeDevice } from 'react-native-nitro-pose-exercises';
 import { APP_VERSION } from '../appInfo';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
@@ -7,6 +9,16 @@ import { colors, radius, spacing } from '../theme';
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const { t, locale, setLocale } = useI18n();
+  const [shareFailed, setShareFailed] = useState(false);
+  // Only ever runs from the user's tap (MT-6): the system share sheet opens
+  // and the user picks where the log goes.
+  const shareLog = () => {
+    let ok = false;
+    try {
+      ok = gfeDevice.shareLog(t('settings.shareLogSubject'));
+    } catch {}
+    setShareFailed(!ok);
+  };
   return (
     <Screen title={t('settings.title')} onBack={onBack}>
       <Text style={styles.section}>{t('settings.language')}</Text>
@@ -19,6 +31,17 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         />
       ))}
       <Text style={styles.note}>{t('settings.languageNote')}</Text>
+
+      <Text style={styles.section}>{t('settings.diagnostics')}</Text>
+      <Text style={styles.note}>{t('settings.diagnosticsBody')}</Text>
+      <Button
+        variant="secondary"
+        label={t('settings.shareLog')}
+        onPress={shareLog}
+      />
+      {shareFailed && (
+        <Text style={styles.note}>{t('settings.shareLogFailed')}</Text>
+      )}
 
       <Text style={styles.section}>{t('settings.about')}</Text>
       <View style={styles.card}>

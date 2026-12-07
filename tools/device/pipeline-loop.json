@@ -1,0 +1,11 @@
+{
+  "//": "camera-pipeline (R10 Part C, device.yml): the Android camera pipeline before (hold: the frame stays held until the detection returns) and after the fix (worker: converted, released, detected on a worker thread with a depth-1 slot), each with no extra load and with the detector kept busy 60 and 120 ms longer per detection (setCameraPipeline fakeBusyMs). Emulator front camera, mp-full on the GPU delegate (CPU fallback on the emulator), squat auto-run. Emulator numbers only: no claim about phones.",
+  "camera": [
+    { "detector": "mp-full-gpu", "seconds": 60, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 60, "worker": false, "fakeBusyMs": 60 },
+    { "detector": "mp-full-gpu", "seconds": 60, "worker": false, "fakeBusyMs": 120 },
+    { "detector": "mp-full-gpu", "seconds": 60, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 60, "worker": true, "fakeBusyMs": 60 },
+    { "detector": "mp-full-gpu", "seconds": 60, "worker": true, "fakeBusyMs": 120 }
+  ]
+}

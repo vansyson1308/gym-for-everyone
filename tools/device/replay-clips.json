@@ -1,0 +1,80 @@
+{
+  "//": "device-replay (MT-3, R06): every clip of this split that has a downloadable source video (all dev clips; sources CC BY 4.0, CC BY 3.0 and US Government public domain, registered in docs/ASSET_LICENSES.md). Sources are downloaded once, cut on the runner to the scored window, cached by sha256, never committed. Clips are spread over `shards` emulator jobs; every clip is replayed `runs` times (ML Kit is not deterministic run to run). R07 (ADR-0006): every clip is replayed on each of `detectors`; the clips and their cache key do not depend on the detectors. R08 (ADR-0006 round 2, ADR-0007): ML Kit fast was the chosen detector. R09 (ADR-0006 round 3): mp-full is the common detector, ML Kit leaves the chain; device-replay measures mp-full (G4: 3 identical runs) and its median runs are the committed mp-full fixtures. R10 (ADR-0006 round 4): the store APK carries MediaPipe full only, so this test APK is built like it, with -PgfeDetectors=mpfull (replay.ts gradle-detectors). R10 G6 (ADR-0006 round 4): every clip marked g6 by replay.ts (core group on its setup, every negative clip) is also replayed once per level of `g6Levels`, handing the detector only the frames a 30 fps camera pipeline busy L ms would (example/src/replay/frameSkip.ts). The cut keeps 0.25 s after the label window (replayLib CUT_END_MARGIN_S).",
+  "split": "dev",
+  "shards": 16,
+  "runs": 3,
+  "detectors": ["mp-full"],
+  "g6Levels": ["15", "10", "7.5"],
+  "testLab": {
+    "//": "R08 (ADR-0006 round 2 C3, MT-5, MT-7, QC-R07): real phones, OPPO A79 5G (OP573DL1, MediaTek Dimensity, Mali-G57) and OPPO A38 (OP5759L1, MediaTek Helio, Mali-G52), Android 14. One execution per phone runs scenario 1 (camera, one segment per detector of `camera`) then scenario 2 (replay of `replay.clips` on `replay.detectors`), so a run costs one Spark quota unit per phone (5 a day). Sources: Mendeley dev clips and DVIDS only (small, stable hosts; no MM-Fit). Stage `screen`: every candidate shortly, to see the step times and drop clear fails. Stage `final`: 5 camera minutes and the whole subset for the candidates still in the running; only `final` can give a C3 pass.",
+    "devices": "model=OP573DL1,version=34 model=OP5759L1,version=34",
+    "clips": [
+      "squat-mendeley-s016-good-side",
+      "squat-mendeley-s004-good-side",
+      "pushup-mendeley-s002-good-side",
+      "pushup-mendeley-s002-bad-side",
+      "plank-dvids-825280-a",
+      "plank-dvids-825280-b"
+    ],
+    "exercises": ["squat", "pushup", "plank"],
+    "stages": {
+      "screen": {
+        "//": "Every ADR-0006 round 2 candidate for 60 s of camera and one push-up clip with a hip fault; the -r07 ids (R07 converter, same pixels) only measure what the R08 converter saves. Needs a -PgfeDetectors=all APK (docs/adr/0007-slim-apk.md); test-lab.yml picks it from the stage.",
+        "camera": [
+          {
+            "detector": "mlkit",
+            "seconds": 60
+          },
+          {
+            "detector": "mp-lite",
+            "seconds": 60
+          },
+          {
+            "detector": "mp-full",
+            "seconds": 60
+          },
+          {
+            "detector": "mp-lite-gpu",
+            "seconds": 60
+          },
+          {
+            "detector": "mp-full-gpu",
+            "seconds": 60
+          },
+          {
+            "detector": "mp-full-r07",
+            "seconds": 60
+          }
+        ],
+        "replay": {
+          "detectors": [
+            "mlkit",
+            "mp-lite",
+            "mp-full",
+            "mp-lite-gpu",
+            "mp-full-gpu",
+            "mp-lite-r07",
+            "mp-full-r07"
+          ],
+          "clips": ["pushup-mendeley-s002-bad-side"]
+        }
+      },
+      "final": {
+        "//": "The detector chain of ADR-0006 round 4 (R10): mp-full on the GPU delegate, then on CPU, 5 camera minutes each, and the whole subset on the first link. Built as the store APK (MediaPipe full only, docs/adr/0007-slim-apk.md). R08 used ML Kit here (screen run 47655269478); ML Kit left the chain in ADR-0006 round 3.",
+        "camera": [
+          {
+            "detector": "mp-full-gpu",
+            "seconds": 300
+          },
+          {
+            "detector": "mp-full",
+            "seconds": 300
+          }
+        ],
+        "replay": {
+          "detectors": ["mp-full-gpu"]
+        }
+      }
+    }
+  }
+}

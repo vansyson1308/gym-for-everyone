@@ -1,48 +1,79 @@
-import { useMemo } from 'react';
+/**
+ * Camera + skeleton overlay. Threading (docs/adr/0003-ts-core-on-js-thread.md,
+ * docs/adr/0005-device-lab.md):
+ *
+ *   camera frame ─▶ frame processor worklet ─▶ async runner: native detector
+ *        │                                        │
+ *        │ (busy → frame dropped, camera fps       └─▶ "latest result" mailbox
+ *        │  is never blocked)                          (string synchronizable)
+ *                                                          │
+ *   JS thread, once per display frame: read the mailbox ◀──┘
+ *        ├─▶ TS core engine (newest result only, nothing queues up)
+ *        └─▶ shared value → Skia skeleton
+ *
+ * The async-runner runtime only writes plain strings and numbers into
+ * synchronizables. R05 device-smoke showed that calling back into JS from that
+ * runtime (scheduleOnRN) failed on every frame with "TypeError: Object is not
+ * a function", so no result ever reached the TS core.
+ *
+ * Frames stay in memory on the device; only landmark numbers leave the worklet.
+ */
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import {
   Camera,
-  useFrameOutput,
+  CommonResolutions,
   useAsyncRunner,
+  useFrameOutput,
   type CameraDevice,
+  type CameraSessionConfig,
 } from 'react-native-vision-camera';
 import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
-import { nitroPoseExercises } from 'react-native-nitro-pose-exercises';
+import { createSynchronizable } from 'react-native-worklets';
+import {
+  gfeDevice,
+  nitroPoseExercises,
+  type NativeLandmark,
+} from 'react-native-nitro-pose-exercises';
+import { frameTimestampMs, pickSensorClock, sensorAgeMs } from './sensorTime';
+import {
+  parseMailbox,
+  smoothForDrawing,
+  type DetectionResult,
+} from './mailbox';
 
-interface NormalCameraViewProps {
-  device: CameraDevice;
-  isActive: boolean;
-  cameraPosition?: 'front' | 'back';
-}
+export type { DetectionResult };
 
-/* ─── Skeleton Topology (MediaPipe indices) ───────────────────── */
+/**
+ * Analysis frames for pose detection (docs/adr/0005-device-lab.md, MT-1).
+ * ML Kit asks for at least 480x360 for pose and recommends small inputs and
+ * dropping frames while the detector runs; 640x480 (4:3, VGA) is enough for
+ * a full body 2–3 m away. The preview keeps its own resolution.
+ */
+export const ANALYSIS_RESOLUTION = CommonResolutions.VGA_4_3;
+/** Camera frame rate requested from the session. */
+export const CAMERA_FPS = 30;
+
+/**
+ * The mailbox is written at most this often. JS reads only the newest result:
+ * while JS is busy, older results are overwritten, never queued.
+ */
+const MIN_JS_INTERVAL_MS = 33;
+
 const SKELETON_CONNECTIONS: [number, number][] = [
-  // Torso
   [11, 12],
   [11, 23],
   [12, 24],
   [23, 24],
-  // Left arm
   [11, 13],
   [13, 15],
-  // Right arm
   [12, 14],
   [14, 16],
-  // Left leg
   [23, 25],
   [25, 27],
-  // Right leg
   [24, 26],
   [26, 28],
-  // Hands
-  [15, 17],
-  [15, 19],
-  [15, 21],
-  [16, 18],
-  [16, 20],
-  [16, 22],
-  // Feet
   [27, 29],
   [27, 31],
   [28, 30],
@@ -50,76 +81,276 @@ const SKELETON_CONNECTIONS: [number, number][] = [
 ];
 
 const KEY_LANDMARKS = new Set([11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]);
-
 const FEET_LANDMARKS = new Set([27, 28, 29, 30, 31, 32]);
 const FEET_VIS_THRESHOLD = 0.5;
+const VIS_THRESHOLD = 0.3;
 
-const VIS_THRESHOLD = 0.1;
+interface SkeletonCameraViewProps {
+  device: CameraDevice;
+  isActive: boolean;
+  cameraPosition?: 'front' | 'back';
+  /** True when the TS core says the person is in the starting posture. */
+  postureOk: boolean;
+  onDetection: (result: DetectionResult) => void;
+  onSessionConfig?: (config: CameraSessionConfig) => void;
+  /** Filled with a function that reads the pipeline counters. */
+  countersRef?: React.MutableRefObject<(() => PipelineCounters) | null>;
+  /**
+   * Android camera pipeline (R10, `setCameraPipeline`): worker mode by
+   * default; `hold` and `fakeBusyMs` only for the device-lab measurement.
+   */
+  pipeline?: CameraPipeline;
+}
+
+/** Android camera pipeline settings (R10 Part C). */
+export type CameraPipeline = { worker: boolean; fakeBusyMs: number };
+export const DEFAULT_PIPELINE: CameraPipeline = { worker: true, fakeBusyMs: 0 };
+
+/** Frame-pipeline counters, readable from JS at any time (MT-4/MT-6). */
+export type PipelineCounters = {
+  frames: number;
+  dropped: number;
+  detections: number;
+  /** Errors thrown inside the worklets (would otherwise be silent). */
+  errors: number;
+  lastError: string;
+  format: string;
+  /**
+   * R10 Part C: gaps between the sensor timestamps of consecutive frames
+   * reaching the frame processor: how many, their sum (ms), and how many
+   * exceeded 50 ms (1.5 frame intervals at 30 fps).
+   */
+  gapN: number;
+  gapSum: number;
+  gapOver50: number;
+};
 
 export function SkeletonCameraView({
   device,
   isActive,
   cameraPosition = 'front',
-}: NormalCameraViewProps) {
+  postureOk,
+  onDetection,
+  onSessionConfig,
+  countersRef,
+  pipeline = DEFAULT_PIPELINE,
+}: SkeletonCameraViewProps) {
   const asyncRunner = useAsyncRunner();
+  // Read inside the worklets; the native module is set before the camera
+  // starts (effects run before the first frame is delivered).
+  const worker = Platform.OS === 'android' && pipeline.worker;
+  const fakeBusyMs = pipeline.fakeBusyMs;
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    try {
+      nitroPoseExercises.setCameraPipeline(worker, fakeBusyMs);
+    } catch {}
+  }, [worker, fakeBusyMs]);
 
-  const landmarksShared = useSharedValue<any[] | null>(null);
+  const landmarksShared = useSharedValue<NativeLandmark[] | null>(null);
   const canvasSize = useSharedValue({ width: 0, height: 0 });
-  const frameSize = useSharedValue({ width: 0, height: 0 });
-  const isInValidPosture = useSharedValue(true);
+  const postureShared = useSharedValue(postureOk);
 
-  /* ─── Frame Processor ──────────────────────────────────────── */
+  // State shared between the frame-processor runtime, the async-runner
+  // runtime and JS. Synchronizables (react-native-worklets) are made for
+  // exactly that; VisionCamera's own AsyncRunner uses one for "busy".
+  const sync = useMemo(
+    () => ({
+      /** JSON of the newest DetectionResult (with seq), '' before the first. */
+      latest: createSynchronizable(''),
+      lastSent: createSynchronizable(0),
+      frames: createSynchronizable(0),
+      dropped: createSynchronizable(0),
+      detections: createSynchronizable(0),
+      errors: createSynchronizable(0),
+      lastError: createSynchronizable(''),
+      format: createSynchronizable(''),
+      /** R10 Part C: sensor time of the previous frame and gap stats. */
+      lastSensor: createSynchronizable(0),
+      gapN: createSynchronizable(0),
+      gapSum: createSynchronizable(0),
+      gapOver50: createSynchronizable(0),
+    }),
+    []
+  );
+
+  useEffect(() => {
+    postureShared.value = postureOk;
+  }, [postureOk, postureShared]);
+
+  // Lets the screen poll the counters once a second, even if no result
+  // ever reaches JS.
+  useEffect(() => {
+    if (!countersRef) return;
+    countersRef.current = () => ({
+      frames: sync.frames.getDirty(),
+      dropped: sync.dropped.getDirty(),
+      detections: sync.detections.getDirty(),
+      errors: sync.errors.getDirty(),
+      lastError: sync.lastError.getDirty(),
+      format: sync.format.getDirty(),
+      gapN: sync.gapN.getDirty(),
+      gapSum: sync.gapSum.getDirty(),
+      gapOver50: sync.gapOver50.getDirty(),
+    });
+    return () => {
+      countersRef.current = null;
+    };
+  }, [countersRef, sync]);
+
+  const handlerRef = useRef(onDetection);
+  handlerRef.current = onDetection;
+
+  // JS side of the mailbox: once per display frame, take the newest result.
+  const deliver = useCallback(
+    (raw: string) => {
+      const result = parseMailbox(raw);
+      landmarksShared.value = smoothForDrawing(
+        landmarksShared.value,
+        result.pose
+      );
+      handlerRef.current(result);
+    },
+    [landmarksShared]
+  );
+
+  useEffect(() => {
+    if (!isActive) return;
+    let lastRaw = '';
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const raw = sync.latest.getDirty();
+      if (raw === '' || raw === lastRaw) return;
+      lastRaw = raw;
+      try {
+        deliver(raw);
+      } catch (e) {
+        sync.errors.setBlocking(sync.errors.getDirty() + 1);
+        sync.lastError.setBlocking(`deliver: ${String(e)}`.slice(0, 300));
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [isActive, sync, deliver]);
+
   const frameOutput = useFrameOutput({
+    targetResolution: ANALYSIS_RESOLUTION,
     pixelFormat: 'yuv',
+    dropFramesWhileBusy: true,
     onFrame(frame) {
       'worklet';
-      frameSize.value = { width: frame.width, height: frame.height };
-
-      const accepted = asyncRunner.runAsync(() => {
-        'worklet';
-        try {
-          if (Platform.OS === 'ios') {
-            nitroPoseExercises.processFrameIOS(frame);
-          } else {
-            nitroPoseExercises.processFrameAndroid(frame);
-          }
-
-          const ready = nitroPoseExercises.isReady();
-
-          const lms = nitroPoseExercises.landmarks;
-
-          isInValidPosture.value = ready;
-
-          if (!lms || lms.length === 0) {
-            landmarksShared.value = null;
-          } else {
-            // Confidence-weighted smoothing — low-confidence joints lean
-            // on previous position to avoid whipping during occlusion.
-            const prev = landmarksShared.value;
-            const next = lms.map((lm: any, i: number) => {
-              const p = prev?.[i];
-              if (!p) return lm;
-              const alpha = Math.max(0.2, Math.min(0.7, lm.visibility));
-              return {
-                x: p.x + (lm.x - p.x) * alpha,
-                y: p.y + (lm.y - p.y) * alpha,
-                z: 0,
-                visibility: lm.visibility,
-              };
-            });
-            landmarksShared.value = next;
-          }
-        } catch {
-          // Swallow — never crash the worklet runtime.
-        } finally {
-          frame.dispose();
+      const tFrame = Date.now();
+      // R09: the engine's time is the frame's own sensor time, not when the
+      // worklet happened to run (camera fps and jitter as the sensor saw
+      // them). Its clock is found by comparing with "now" on each candidate.
+      const tSensor = frameTimestampMs(frame.timestamp, Platform.OS);
+      let sensorClock: 'monotonic' | 'realtime' | null = null;
+      let arriveMs: number | null = null;
+      try {
+        const clocks = gfeDevice.sensorClocksMs();
+        sensorClock = pickSensorClock(tSensor, clocks);
+        arriveMs = sensorAgeMs(tSensor, sensorClock, clocks);
+      } catch {
+        sensorClock = null;
+      }
+      sync.frames.setBlocking(sync.frames.getDirty() + 1);
+      if (Number.isFinite(tSensor)) {
+        const prev = sync.lastSensor.getDirty();
+        if (prev > 0 && tSensor > prev) {
+          const gap = tSensor - prev;
+          sync.gapN.setBlocking(sync.gapN.getDirty() + 1);
+          sync.gapSum.setBlocking(sync.gapSum.getDirty() + gap);
+          if (gap > 50)
+            sync.gapOver50.setBlocking(sync.gapOver50.getDirty() + 1);
         }
-      });
-      if (!accepted) frame.dispose();
+        sync.lastSensor.setBlocking(tSensor);
+      }
+      if (sync.format.getDirty() === '') {
+        sync.format.setBlocking(
+          `${frame.width}x${frame.height} ${frame.pixelFormat}`
+        );
+      }
+      let accepted = false;
+      try {
+        accepted = asyncRunner.runAsync(() => {
+          'worklet';
+          let stage = 'detect';
+          const tStart = Date.now();
+          // R10: never touch the frame after dispose(), not even isValid:
+          // VisionCamera's getters on a disposed frame dereference a released
+          // native pointer (SIGSEGV in async-runner, device-smoke on ce07bc7).
+          let released = false;
+          try {
+            const pose =
+              Platform.OS === 'ios'
+                ? nitroPoseExercises.detectPoseIOS(frame)
+                : nitroPoseExercises.detectPoseAndroid(frame);
+            const tDetected = Date.now();
+            // Worker mode (R10): the frame is no longer needed, and the pose
+            // (if any) belongs to an earlier frame, whose time the native
+            // module keeps. No pose = no new result yet (not "no person").
+            let tPose = tSensor;
+            if (worker) {
+              stage = 'release';
+              released = true;
+              frame.dispose();
+              if (pose === undefined) return;
+              // Android ns → ms inline (frameTimestampMs for Android): this
+              // nested worklet runs on the async runner's runtime, and an
+              // imported worklet captured here arrives there as a plain
+              // object ("Object is not a function", device-smoke 3a5abd4).
+              stage = 'poseTime';
+              const ns = nitroPoseExercises.cameraPoseTimestampNs();
+              tPose = ns > 0 ? ns / 1e6 : Number.NaN;
+            }
+            stage = 'count';
+            const detections = sync.detections.getDirty() + 1;
+            sync.detections.setBlocking(detections);
+
+            if (tFrame - sync.lastSent.getDirty() >= MIN_JS_INTERVAL_MS) {
+              stage = 'mailbox';
+              sync.lastSent.setBlocking(tFrame);
+              sync.latest.setBlocking(
+                JSON.stringify({
+                  seq: detections,
+                  pose: pose ?? null,
+                  tFrame,
+                  tSensor: Number.isFinite(tPose) ? tPose : null,
+                  sensorClock,
+                  tDetected,
+                  arriveMs,
+                  tStart,
+                  detections,
+                  frames: sync.frames.getDirty(),
+                  dropped: sync.dropped.getDirty(),
+                  format: sync.format.getDirty(),
+                })
+              );
+            }
+          } catch (e) {
+            // Never crash the worklet runtime, but never hide the error.
+            sync.errors.setBlocking(sync.errors.getDirty() + 1);
+            sync.lastError.setBlocking(`${stage}: ${String(e)}`.slice(0, 300));
+          } finally {
+            // Hold mode (and a worker-mode error before the early release)
+            // releases here, exactly once.
+            if (!released) frame.dispose();
+          }
+        });
+      } catch (e) {
+        // runAsync itself can throw; the frame must still be released or the
+        // camera runs out of buffers.
+        sync.errors.setBlocking(sync.errors.getDirty() + 1);
+        sync.lastError.setBlocking(`runAsync: ${String(e)}`.slice(0, 300));
+      }
+      if (!accepted) {
+        sync.dropped.setBlocking(sync.dropped.getDirty() + 1);
+        frame.dispose();
+      }
     },
   });
 
-  /* ─── Paints (built once on JS thread) ─────────────────────── */
   const paints = useMemo(() => {
     const make = (color: string, style: 0 | 1, strokeWidth?: number) => {
       const p = Skia.Paint();
@@ -130,132 +361,63 @@ export function SkeletonCameraView({
       return p;
     };
     return {
-      // Green = ready
-      boneGreen: make('#00FF00', 1, 4),
-      jointGreen: make('#00FF00', 0),
-      jointGreenGlow: make('#00FF0055', 0),
-      keyGreen: make('#00FFFF', 0),
-      keyGreenGlow: make('#00FFFF66', 0),
-      // Orange = out of position
-      boneOrange: make('#FF9800', 1, 4),
-      jointOrange: make('#FF9800', 0),
-      jointOrangeGlow: make('#FF980055', 0),
-      keyOrange: make('#FFB74D', 0),
-      keyOrangeGlow: make('#FFB74D66', 0),
+      boneOk: make('#00E676', 1, 4),
+      jointOk: make('#00E676', 0),
+      keyOk: make('#00FFFF', 0),
+      boneOff: make('#FF9800', 1, 4),
+      jointOff: make('#FF9800', 0),
+      keyOff: make('#FFB74D', 0),
     };
   }, []);
 
   const recorder = useMemo(() => Skia.PictureRecorder(), []);
 
-  /* ─── Skeleton Picture ─────────────────────────────────────── */
   const picture = useDerivedValue(() => {
     'worklet';
-    const size = canvasSize.value;
-    const fSize = frameSize.value;
+    const { width: sw, height: sh } = canvasSize.value;
     const lms = landmarksShared.value;
-
-    const valid = isInValidPosture.value;
-
-    const palette = valid
-      ? {
-          bone: paints.boneGreen,
-          joint: paints.jointGreen,
-          jointGlow: paints.jointGreenGlow,
-          jointKey: paints.keyGreen,
-          jointKeyGlow: paints.keyGreenGlow,
-        }
-      : {
-          bone: paints.boneOrange,
-          joint: paints.jointOrange,
-          jointGlow: paints.jointOrangeGlow,
-          jointKey: paints.keyOrange,
-          jointKeyGlow: paints.keyOrangeGlow,
-        };
-
-    const sw = size?.width ?? 0;
-    const sh = size?.height ?? 0;
-    const fw = fSize?.width ?? 0;
+    const ok = postureShared.value;
+    const bone = ok ? paints.boneOk : paints.boneOff;
+    const joint = ok ? paints.jointOk : paints.jointOff;
+    const key = ok ? paints.keyOk : paints.keyOff;
 
     const canvas = recorder.beginRecording(Skia.XYWHRect(0, 0, sw, sh));
+    if (!lms || sw === 0) return recorder.finishRecordingAsPicture();
 
-    if (!lms || lms.length === 0 || sw === 0 || fw === 0) {
-      return recorder.finishRecordingAsPicture();
-    }
-
-    // Front cam preview is mirrored — flip x to match
-    const toScreen = (lx: number, ly: number) => ({
-      x: cameraPosition === 'front' ? (1 - lx) * sw : lx * sw,
-      y: ly * sh,
+    // The front camera preview is mirrored; landmarks are not.
+    const toScreen = (x: number, y: number) => ({
+      x: cameraPosition === 'front' ? (1 - x) * sw : x * sw,
+      y: y * sh,
     });
-
-    /* Layer 1: bones */
-    const bonePath = Skia.Path.Make();
-    let bonePathHasContent = false;
-
-    for (let i = 0; i < SKELETON_CONNECTIONS.length; i++) {
-      const [a, b] = SKELETON_CONNECTIONS[i] as [number, number];
-      if (a >= lms.length || b >= lms.length) continue;
-      const pa = lms[a];
-      const pb = lms[b];
-      if (!pa || !pb) continue;
-      const aThresh = FEET_LANDMARKS.has(a)
-        ? FEET_VIS_THRESHOLD
-        : VIS_THRESHOLD;
-      const bThresh = FEET_LANDMARKS.has(b)
-        ? FEET_VIS_THRESHOLD
-        : VIS_THRESHOLD;
-      if (pa.visibility < aThresh || pb.visibility < bThresh) continue;
-
-      const ptA = toScreen(pa.x, pa.y);
-      const ptB = toScreen(pb.x, pb.y);
-
-      if (
-        !isFinite(ptA.x) ||
-        !isFinite(ptA.y) ||
-        !isFinite(ptB.x) ||
-        !isFinite(ptB.y)
-      )
-        continue;
-
-      bonePath.moveTo(ptA.x, ptA.y);
-      bonePath.lineTo(ptB.x, ptB.y);
-      bonePathHasContent = true;
-    }
-
-    if (bonePathHasContent) {
-      canvas.drawPath(bonePath, palette.bone);
-    }
-
-    /* Layer 2: joints — glow halo + solid dot. Skip face (0-10). */
-    for (let idx = 11; idx < lms.length; idx++) {
-      const lm = lms[idx];
-      if (!lm) continue;
-      const thresh = FEET_LANDMARKS.has(idx)
-        ? FEET_VIS_THRESHOLD
-        : VIS_THRESHOLD;
-      if (lm.visibility < thresh) continue;
-
-      const pt = toScreen(lm.x, lm.y);
-      if (!isFinite(pt.x) || !isFinite(pt.y)) continue;
-
-      const isKey = KEY_LANDMARKS.has(idx);
-      const r = isKey ? 8 : 6;
-      const glowR = r * 2.1;
-
-      canvas.drawCircle(
-        pt.x,
-        pt.y,
-        glowR,
-        isKey ? palette.jointKeyGlow : palette.jointGlow
+    const seen = (i: number) => {
+      const lm = lms[i];
+      if (!lm) return false;
+      return (
+        lm.v >= (FEET_LANDMARKS.has(i) ? FEET_VIS_THRESHOLD : VIS_THRESHOLD)
       );
+    };
+
+    const path = Skia.Path.Make();
+    for (const [a, b] of SKELETON_CONNECTIONS) {
+      if (!seen(a) || !seen(b)) continue;
+      const pa = toScreen(lms[a]!.x, lms[a]!.y);
+      const pb = toScreen(lms[b]!.x, lms[b]!.y);
+      path.moveTo(pa.x, pa.y);
+      path.lineTo(pb.x, pb.y);
+    }
+    canvas.drawPath(path, bone);
+
+    // Joints only from the shoulders down: no face points are drawn.
+    for (let i = 11; i < lms.length; i++) {
+      if (!seen(i)) continue;
+      const p = toScreen(lms[i]!.x, lms[i]!.y);
       canvas.drawCircle(
-        pt.x,
-        pt.y,
-        r,
-        isKey ? palette.jointKey : palette.joint
+        p.x,
+        p.y,
+        KEY_LANDMARKS.has(i) ? 8 : 5,
+        KEY_LANDMARKS.has(i) ? key : joint
       );
     }
-
     return recorder.finishRecordingAsPicture();
   });
 
@@ -266,6 +428,8 @@ export function SkeletonCameraView({
         device={device}
         isActive={isActive}
         outputs={[frameOutput]}
+        constraints={[{ fps: CAMERA_FPS }, { binned: true }]}
+        onSessionConfigSelected={onSessionConfig}
       />
       <Canvas
         style={StyleSheet.absoluteFill}
