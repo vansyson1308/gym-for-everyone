@@ -277,6 +277,10 @@ export function SkeletonCameraView({
           'worklet';
           let stage = 'detect';
           const tStart = Date.now();
+          // R10: never touch the frame after dispose(), not even isValid:
+          // VisionCamera's getters on a disposed frame dereference a released
+          // native pointer (SIGSEGV in async-runner, device-smoke on ce07bc7).
+          let released = false;
           try {
             const pose =
               Platform.OS === 'ios'
@@ -288,6 +292,7 @@ export function SkeletonCameraView({
             // module keeps. No pose = no new result yet (not "no person").
             let tPose = tSensor;
             if (worker) {
+              released = true;
               frame.dispose();
               if (pose === undefined) return;
               tPose = frameTimestampMs(
@@ -324,8 +329,9 @@ export function SkeletonCameraView({
             sync.errors.setBlocking(sync.errors.getDirty() + 1);
             sync.lastError.setBlocking(`${stage}: ${String(e)}`.slice(0, 300));
           } finally {
-            // Hold mode releases here; a second dispose() is a no-op check.
-            if (frame.isValid) frame.dispose();
+            // Hold mode (and a worker-mode error before the early release)
+            // releases here, exactly once.
+            if (!released) frame.dispose();
           }
         });
       } catch (e) {

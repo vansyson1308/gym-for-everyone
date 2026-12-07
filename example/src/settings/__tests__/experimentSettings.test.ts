@@ -8,9 +8,9 @@ import {
 describe('experiment settings', () => {
   afterEach(() => resetExperimentSettings());
 
-  it('defaults to the ADR-0006 detector (ML Kit fast) with the stats panel on', () => {
+  it('defaults to the ADR-0006 detector (mp-full on GPU, R10) with the stats panel on', () => {
     expect(getExperimentSettings()).toEqual({
-      detector: 'mlkit',
+      detector: 'mp-full-gpu',
       showStats: true,
     });
   });

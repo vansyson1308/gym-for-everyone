@@ -55,9 +55,9 @@ describe('Apple Vision mapping (ios/NitroPoseExercises.swift)', () => {
   });
 });
 
-describe('ML Kit mapping (android NitroPoseExercises.kt)', () => {
+describe('ML Kit mapping (android MlKitPose.kt, -PgfeDetectors=all)', () => {
   const kt = read(
-    'android/src/main/java/com/margelo/nitro/nitroposeexercises/NitroPoseExercises.kt'
+    'android/src/allDetectors/java/com/margelo/nitro/nitroposeexercises/MlKitPose.kt'
   );
   const entries = [...kt.matchAll(/PoseLandmark\.(\w+) to (\d+)/g)].map(
     (m) => [m[1]!, Number(m[2])] as const
