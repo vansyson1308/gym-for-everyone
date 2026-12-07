@@ -1,5 +1,6 @@
 # Contact sheets of dev clips for labelling by eye (R07: fault severity,
-# docs/FAULT_TAXONOMY.md). Runs only when the request list changes. Frames
+# docs/FAULT_TAXONOMY.md) and slit-scans for counting cycles (R10, QC-R09
+# mục 8). Runs only when a request list changes. Frames
 # come from the cut dev clips of the device-replay cache (no download; the
 # clips are deleted with the runner, never committed); heads are pixelated.
 # Dev clips only.
@@ -10,6 +11,7 @@ on:
       - main
     paths:
       - tools/fixtures/label-sheets.txt
+      - tools/fixtures/slit-scan.txt
       - tools/fixtures/contact_sheet.py
   workflow_dispatch:
 
@@ -48,6 +50,9 @@ jobs:
           ids=$(grep -v '^#' label-sheets.txt | grep -v '^\s*$' | tr '\n' ' ')
           python3 contact_sheet.py "$GITHUB_WORKSPACE/.cache/sheets" \
             --plan "$GITHUB_WORKSPACE/.cache/replay/plan.json" --clips "$GITHUB_WORKSPACE/.cache/replay-clips" $ids
+          slit=$(grep -v '^#' slit-scan.txt | grep -v '^\s*$' | tr '\n' ' ')
+          python3 contact_sheet.py "$GITHUB_WORKSPACE/.cache/slit-scans" \
+            --plan "$GITHUB_WORKSPACE/.cache/replay/plan.json" --clips "$GITHUB_WORKSPACE/.cache/replay-clips" --slit $slit
           rm -rf "$GITHUB_WORKSPACE/.cache/replay-clips"
 
       - name: Upload sheets
@@ -56,3 +61,10 @@ jobs:
           name: label-sheets-${{ github.sha }}
           path: .cache/sheets/
           retention-days: 1
+
+      - name: Upload slit-scans
+        uses: actions/upload-artifact@v4
+        with:
+          name: slit-scans-${{ github.sha }}
+          path: .cache/slit-scans/
+          retention-days: 3
