@@ -565,20 +565,23 @@ Giới hạn còn lại:
 
 ### Kết quả vòng 3
 
-Đo ở R09 bước f, sau commit sửa cuối của core. Số cổng từ job `dev-gates` của CI run 47717716917 trên commit `1f04bd9`
-(`yarn eval:fixtures --gates --detector <id> [--profile apple-vision]`; bộ đo tất định theo seed, khớp lần chạy cục bộ).
-G4 từ `device-replay` run Device ⟦DEV⟧. Bảng đầy đủ: `docs/rounds/R09.md` mục 4.
+Đo ở R09 bước f, sau commit sửa cuối của core và fixture `mp-full` làm mới (bản cắt phát lại đã sửa, R09 mục 4). Số cổng từ
+job `dev-gates` của CI run ⟦CIRUN⟧ trên commit `dce2e17` (`yarn eval:fixtures --gates --detector <id> [--profile
+apple-vision]`; bộ đo tất định theo seed, khớp lần chạy cục bộ). G4 từ `device-replay` của Device run ⟦DEVRUN⟧. Bảng đầy đủ:
+`docs/rounds/R09.md` mục 4.
 
-| Mắt xích (hồ sơ) | G1 lõi · sai số · rep ảo · giữ | G2 p10 ở 15 (cam 30 / cam 15) · 10 | f_min | G3 gốc / 10 khung/s | G5 σ 0,002 | G5 σ 0,004 | Luật vòng 3 |
-|---|---|---|---|---|---|---|---|
-| `mp-full` | 45/48 · 3/582 · 0 · 0,3 s ✓ | 45 / 44 · 44 ✓ | **7,5** | 100% / 100% ✓ | ✓ | **✗** rep ảo 2–4 (`neg-mmfit-w16-rest1`, push-up) | chưa đủ điều kiện (G5) |
-| `mp-full` + hồ sơ `apple-vision` | trùng `mp-full`; plank đo qua `foot_index → ankle`, giữ ≤ 0,5 s | trùng | **7,5** | ✓ | ✓ | **✗** như trên | chưa đủ điều kiện (G5) |
-| `mp-lite` | 45/48 · 16/582 · 0 · 0,3 s ✓ | 45 / 44 · 44 ✓ | **7,5** | 73% / 70% **✗** | **✗** (w19-rest1 squat 2, w16-rest1 push-up 3) | **✗** | không dùng (G5); nếu đạt G5 sau này thì vẫn tắt luật lỗi có giọng (G3) |
-| `mediapipe` (fixture Python, tham chiếu) | 46/48 · 2/582 · 0 · 0,3 s | 45 / 44 · 43 | 7,5 | 94% / 94% | ✓ | ✗ | — |
+| Mắt xích (hồ sơ) | G1 lõi · sai số · rep ảo · giữ | G2 p10 ở 15 (cam 30 / cam 15) · 10 | f_min | G3 gốc / 10 khung/s | G4 | G5 σ 0,002 | G5 σ 0,004 | Luật vòng 3 |
+|---|---|---|---|---|---|---|---|---|
+| `mp-full` | 46/48 · 2/582 · 0 · 0,3 s ✓ | 46 / 45 · 45 ✓ | **5** | 100% / 100% ✓ | ⟦G4ADR⟧ | ✓ | **✗** rep ảo 2–3 (`neg-mmfit-w16-rest1`, push-up) | chưa đủ điều kiện (G5) |
+| `mp-full` + hồ sơ `apple-vision` | trùng `mp-full`; plank đo qua `foot_index → ankle`, giữ ≤ 0,5 s | trùng | **5** | ✓ | — (chưa có phát lại iOS) | ✓ | **✗** như trên | chưa đủ điều kiện (G5) |
+| `mp-lite` | 45/48 · 16/582 · 0 · 0,3 s ✓ | 45 / 44 · 44 ✓ | **7,5** | 73% / 70% **✗** | — | **✗** (w16-rest1 push-up 3, w19-rest1 squat 2) | **✗** | không dùng (G5); nếu đạt G5 sau này thì vẫn tắt luật lỗi có giọng (G3) |
+| `mediapipe` (fixture Python, tham chiếu) | 45/48 · 4/582 · 0 · 0,3 s | 44 / 43 · 43 | 7,5 | 94% / 94% | — | ✓ | ✗ | — |
 
-- **f_min = 7,5 khung/s** cho `mp-full` (và `mp-lite`): mức 5 trượt ở cặp camera 15 / L 142 ms (`mp-full` p10 42 < 43).
+- **f_min = 5 khung/s** cho `mp-full` (mức thấp nhất của lưới; p10 43 ở cả hai cặp, sát ngưỡng); **7,5** cho `mp-lite`
+  (mức 5 trượt ở cặp camera 30 / L 187, p10 42). Trên fixture cũ (CI run 47717716917, `1f04bd9`) `mp-full` có f_min 7,5;
+  thay đổi đến từ fixture làm mới sau khi đã thấy số cũ (ghi rõ ở R09 mục 4).
 - **G5 chưa đạt** ở mọi mắt xích MediaPipe, cùng một nguyên nhân: trên `neg-mmfit-w16-rest1` (người nằm sấp đung đưa rồi hạ
-  thấp thật), nhiễu σ = 0,004 làm hai lần đung đưa nông thành cặp chu kỳ xác nhận hiệp. Lõi p10 đạt ở mọi ô (44 ≥ 42).
+  thấp thật), nhiễu σ = 0,004 làm hai lần đung đưa nông thành cặp chu kỳ xác nhận hiệp. Lõi p10 đạt ở mọi ô (44–45 ≥ 42).
   Theo luật vòng 3 mục 4, **chưa mắt xích nào đủ điều kiện**; app giữ nguyên như ADR-0007 tới khi sửa (R10, đề xuất trong
   round log R09 mục 10) và đo lại G5.
 - Sàn nhiễu trong phiên (k = 1) không đổi G5: ô σ = 0,004 với k = 0 cho cùng kết quả (chẩn đoán, không commit).
