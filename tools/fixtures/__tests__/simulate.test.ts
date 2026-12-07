@@ -20,6 +20,8 @@ import {
 import {
   fMin,
   g1Verdict,
+  g2MinCoreP10,
+  g6MinCore,
   leaveOneSubjectOut,
   scoreRun,
   seedVerdict,
@@ -322,6 +324,18 @@ describe('scoreRun and verdicts', () => {
     );
     expect(bad.phantomMax).toBe(1);
     expect(seedVerdict(bad, 43).pass).toBe(false);
+  });
+
+  it('G2 threshold is max(43, G1 - 2) and G6 is G1 - 2 (QC-R09)', () => {
+    expect(g2MinCoreP10(44)).toBe(43);
+    expect(g2MinCoreP10(45)).toBe(43);
+    expect(g2MinCoreP10(46)).toBe(44);
+    expect(g2MinCoreP10(48)).toBe(46);
+    expect(g6MinCore(46)).toBe(44);
+    const s = summarizeSeeds(seeds([43, 44, 44, 44, 44, 44, 44, 44, 44, 44]));
+    expect(s.coreP10).toBe(44);
+    expect(seedVerdict(s, g2MinCoreP10(46)).pass).toBe(true);
+    expect(seedVerdict(s, g2MinCoreP10(47)).pass).toBe(false);
   });
 
   it('f_min is the lowest level with every higher level passing', () => {

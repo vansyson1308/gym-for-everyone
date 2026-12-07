@@ -159,12 +159,30 @@ export function scoreRun(results: readonly ClipResult[]): RunScore {
 /** Thresholds of ADR-0006 round 3 (QC-R08 "Bổ sung" mục 6). */
 export const GATES = {
   g1CoreExact: 44,
+  /** G2 floor: core p10 ≥ max(g2CoreP10, G1 − g2BelowG1) (QC-R09 mục 5). */
   g2CoreP10: 43,
+  g2BelowG1: 2,
   g5CoreP10: 42,
+  /** G6 (QC-R09): real frame-skip replay at 10 fps, core ≥ G1 − g6BelowG1. */
+  g6BelowG1: 2,
   maxHoldErrorMs: 1500,
   maxAbsErrorRatio: 0.05,
   g3Precision: 0.8,
 } as const;
+
+/**
+ * G2 threshold since QC-R09 (mục 5): the core p10 may lose at most
+ * `g2BelowG1` clips against the native-rate G1 result, and never go below
+ * the R08 floor of 43.
+ */
+export function g2MinCoreP10(g1CoreExact: number): number {
+  return Math.max(GATES.g2CoreP10, g1CoreExact - GATES.g2BelowG1);
+}
+
+/** G6 threshold (QC-R09): core exact on the real frame-skip replay. */
+export function g6MinCore(g1CoreExact: number): number {
+  return g1CoreExact - GATES.g6BelowG1;
+}
 
 /** Summary over seeds of one condition. */
 export type SeedSummary = {
@@ -242,7 +260,7 @@ export function g1Verdict(r: RunScore): GateVerdict {
   return { pass: why.length === 0, why };
 }
 
-/** G2 (minCore 43) or G5 (minCore 42) on a seed summary. */
+/** G2 (minCore g2MinCoreP10(G1)) or G5 (minCore 42) on a seed summary. */
 export function seedVerdict(
   s: SeedSummary,
   minCoreP10: number,

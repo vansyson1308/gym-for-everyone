@@ -8,6 +8,7 @@ import {
   bySubject,
   fMin,
   g1Verdict,
+  g2MinCoreP10,
   GATES,
   runCondition,
   runLevel,
@@ -96,9 +97,10 @@ export function gateReport(
     out.push(`| ${s} | ${v.exact}/${v.runs} |`);
   }
 
-  // G2: fps levels, high to low, then f_min.
+  // G2: fps levels, high to low, then f_min. Threshold from G1 (QC-R09).
+  const g2Min = g2MinCoreP10(g1.coreExact);
   out.push(
-    `\n**G2** (mô phỏng nhịp, ${seeds.length} seed, dao động ±20%; lõi p10 ≥ ${GATES.g2CoreP10}, rep ảo và giữ theo seed xấu nhất):\n`
+    `\n**G2** (mô phỏng nhịp, ${seeds.length} seed, dao động ±20%; lõi p10 ≥ max(${GATES.g2CoreP10}; G1 − ${GATES.g2BelowG1}) = ${g2Min}, rep ảo và giữ theo seed xấu nhất):\n`
   );
   out.push(
     '| Mức | Cặp camera/L | Lõi từng seed | p10 | min | Rep ảo (xấu nhất) | Giữ lệch (xấu nhất) | Sai số lõi (p90) | Precision push-up | Đạt | Clip lõi sai (số seed) |'
@@ -106,7 +108,7 @@ export function gateReport(
   out.push(`|${'---|'.repeat(11)}`);
   const levels: LevelResult[] = [];
   for (const level of FPS_LEVELS) {
-    const r = runLevel(clips, defs, views, level, base, GATES.g2CoreP10, seeds);
+    const r = runLevel(clips, defs, views, level, base, g2Min, seeds);
     levels.push(r);
     for (const c of r.cells) {
       const s = c.summary;

@@ -2,10 +2,12 @@
 
 - Trạng thái: **Vòng 1 (R07)**: tiêu chí commit trước khi đo; chọn **tạm** `mp-full`. QC-R07 mở lại ADR vì số máy
   thật: `mp-full` trượt MT-7 (6,9–8 khung/s, p95 187–263 ms). **Vòng 2 (R08)**: tiêu chí ở mục "Vòng 2", viết và commit
-  trước khi đo; vòng 2 chốt `mlkit`. **Vòng 3 (R09, mục "Vòng 3" cuối file) thay quyết định vòng 2**: QC-R08 cho thấy
+  trước khi đo; vòng 2 chốt `mlkit`. **Vòng 3 (R09, mục "Vòng 3") thay quyết định vòng 2**: QC-R08 cho thấy
   `mlkit` sinh rep ảo và lệch giữ 13,8 s ở đúng tốc độ khung máy thật đưa ra, và ngưỡng C3 cũ không gắn với độ chính
   xác. Vòng 3 chọn **`mp-full`** cho cả hai nền tảng, kèm chuỗi dự phòng; **chốt có điều kiện, xác nhận ở lần chạy máy
-  thật cuối** (trước M6-6). Tiêu chí vòng 3 viết và commit ở R09 bước a, **trước mọi số đo của R09**.
+  thật cuối** (trước M6-6). Tiêu chí vòng 3 viết và commit ở R09 bước a, **trước mọi số đo của R09**. **Vòng 4 (R10,
+  mục "Vòng 4")**: G2 siết, cổng G6 (phát lại bỏ khung thật), chuỗi dự phòng rút gọn `mp-full` GPU → CPU → hẹn giờ;
+  viết trước mọi số đo của R10.
 - Liên quan: MILESTONES M1-6, M1-7, M1-9 (sửa ở QC-R06), mục "Đóng M1", MT-7; QC-R06 ("Phân tích của QC" 1–3,
   "Quyết định PM" 1–2); ADR-0003 (TS core trên JS thread), ADR-0005 (phòng thử, phát lại); CLAUDE.md luật 5 (riêng tư),
   luật 7 (một nguồn sự thật).
@@ -587,6 +589,43 @@ apple-vision]`; bộ đo tất định theo seed, khớp lần chạy cục bộ
 - Sàn nhiễu trong phiên (k = 1) không đổi G5: ô σ = 0,004 với k = 0 cho cùng kết quả (chẩn đoán, không commit).
 - G5 lần 2 không mù (xem "Chọn k").
 - Quyết định 1–3 và 5 của vòng 3 giữ nguyên; xác nhận ở lần chạy máy thật cuối.
+
+## Vòng 4 (R10) — G2 siết, G6 phát lại bỏ khung thật, chuỗi dự phòng rút gọn
+
+Viết và commit ở R10 **trước mọi số đo G1–G6 của R10** (QC-R09 "Quyết định PM" mục 5–7). Lưới mô phỏng, giá trị L,
+seed, hồ sơ nhiễu và mọi điều kiện của vòng 3 không nêu dưới đây giữ nguyên.
+
+### Quyết định vòng 4
+
+1. **G2 siết.** Lõi đúng p10 ≥ **max(43; G1 − 2)**, với G1 là số lõi đúng ở tốc độ gốc **trên cùng commit và cùng
+   hồ sơ**. Các điều kiện khác của G2 (rep ảo và giữ theo seed xấu nhất, sai số ≤ 5% ở seed thứ 2 xấu nhất) không đổi.
+   Code: `tools/fixtures/gates.ts` `g2MinCoreP10`, test trong `tools/fixtures/__tests__/simulate.test.ts`. Với G1 = 46 của
+   R09 ngưỡng là 44, nên f_min của R09 tính lại là 7,5 (QC-R09).
+2. **G6 — phát lại bỏ khung thật.** `device-replay` có chế độ chỉ đưa cho bộ nhận dạng các khung mà đường ống camera
+   sẽ đưa:
+   - camera ảo 30 khung/s chạy trên thời gian video: nhịp k lấy khung video gần nhất với t_0 + k·33,3 ms, không dao
+     động; nhịp trùng khung vừa lấy thì bỏ;
+   - bộ nhận dạng nhận một khung thì **bận L ms theo thời gian video**; khung đến lúc bận bị bỏ; hết bận thì nhận khung
+     đến tiếp theo (khung mới nhất thắng, không hàng đợi);
+   - mức 15 / 10 / 7,5 khung/s dùng L = 59 / 78 / 113 ms, đúng các cặp camera 30 của lưới vòng 3;
+   - timestamp đưa vào bộ nhận dạng (MediaPipe VIDEO) và vào core là thời điểm của khung trong video.
+   Việc chọn khung chỉ phụ thuộc thời gian video, nên G6 tất định; chứng minh bằng 3 lần chạy ở một mức. Khác mô phỏng
+   landmark ở chỗ bộ nhận dạng thật chỉ thấy các khung được chọn (bộ theo dấu và bộ lọc của MediaPipe chạy trên chuỗi
+   thưa), thay vì lấy mẫu thưa landmark đã tính trên mọi khung.
+   - Chạy trên `mp-full`, nhóm lõi (squat, push-up đúng setup; plank) và **mọi clip âm**, 1 lần mỗi mức.
+   - **Đạt ở 10 khung/s:** lõi đúng ≥ **G1 − 2**; **0 rep ảo** trên mọi lượt chấm của clip âm; lệch giữ plank ≤ 1,5 s.
+     Mức 15 và 7,5 báo cáo cùng bảng.
+   - Kèm bảng so với mô phỏng landmark cùng cặp (camera 30, L, không dao động, không nhiễu), liệt kê từng clip có số rep
+     khác nhau.
+3. **f_min chính thức** = mức thấp nhất sao cho mức đó và mọi mức cao hơn **đạt cả G2 lẫn G6**. G6 chỉ có các mức
+   15, 10, 7,5, nên f_min chính thức không thấp hơn 7,5.
+4. **Chuỗi dự phòng Android rút gọn:** `mp-full-gpu` → `mp-full` (CPU) → **chế độ hẹn giờ**. `mp-lite` và `mlkit` ra
+   khỏi chuỗi; code giữ sau cờ build (`-PgfeDetectors=all`), không có trong bản phát hành. Job `dev-gates` của `mp-lite`
+   bỏ; `mediapipe` (fixture Python) giữ làm tham chiếu; hồ sơ `apple-vision` giữ. Luật mắt xích của vòng 3 mục 4 áp
+   cho hai mắt xích còn lại.
+5. G5 trên dev từ nay là kiểm tra hồi quy; phép đo quyết định là holdout v3 có nhiễu (QC-R09 mục 3). Tham số mới của bộ
+   đếm chọn ở nhiễu thiết kế σ ∈ {0,003; 0,005} và commit cùng bảng leave-one-subject-out trước khi chạy G5 và G6
+   (ADR-0010).
 
 ## Nguồn (tài liệu chính thức)
 
