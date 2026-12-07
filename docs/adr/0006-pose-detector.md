@@ -744,8 +744,11 @@ commit; G1 = 46 nên ngưỡng lõi ≥ 44):
   ≈ 36 ms trung vị ở bận 0.
 - **Crash:** run 47808200372 (`6e4239a`, chỉ thêm log so với `857dcf3`) app chết ở đoạn 3 (hold, bận 120 ms) sau 173 s:
   SIGSEGV trên luồng JS (`mqt_v_js`), PC nằm trong vùng heap (`scudo:primary`), khung kế là `libworklets.so` rồi Hermes.
-  Hai run trọn vẹn trước không crash. Chưa có symbol nên chưa xác định nguyên nhân; hai run sau trên `79e8264` là mẫu tiếp
-  theo (ghi trong round log R10).
+  Hai run trọn vẹn trước không crash. Run trên `79e8264` (Device 47812503640) chết sau 185 s, lúc chuyển từ đoạn 3 sang đoạn 4
+  (worker), với dấu khác: JS exception `[Worklets] Failed to deserialize CustomSerializable … HybridObject
+  "WorkletQueueFactory" was cached, but the reference got destroyed!` khi màn camera gắn lại và `useAsyncRunner` tạo worklet
+  runtime mới (lần thứ 4 trong phiên). Kể từ `2c648b4`: 2/4 run chết, hai dấu khác nhau, cả hai có `react-native-worklets`
+  trên luồng JS. Nguyên nhân gốc chưa xác định; không sửa đoán khi chưa tái hiện ổn định (round log R10 mục 4.10, 8, 10).
 - GPU: emulator không tạo được delegate GPU (`MediaPipeException … Calculator::Open() …`), chuỗi dự phòng chuyển sang CPU
   đúng thiết kế (GFE_DIAG `gpu-fallback`, rồi `detector-delegate` `cpu`).
 
