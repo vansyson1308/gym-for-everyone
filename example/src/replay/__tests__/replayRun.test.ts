@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { squatFrames } from '../../../../packages/core/src/__tests__/helpers';
 import { CUES, findExercise } from '../../content/exercises';
+import { pipelineFrames } from '../frameSkip';
 import { LandmarkRecorder } from '../landmarkExport';
 import {
   parseManifest,
@@ -283,5 +284,142 @@ describe('one replay run per manifest (R07)', () => {
     expect(starts).toBe(1);
     singleFlight('replay:other.json', start);
     expect(starts).toBe(2);
+  });
+});
+
+describe('G6 frame-skip replay (R10)', () => {
+  /** A source that restarts on open and can decode without detecting. */
+  function skipSource(frames: ReturnType<typeof squatFrames>, drift = false) {
+    let i = 0;
+    let opens = 0;
+    const detected: number[] = [];
+    const frame = (detect: boolean): ReplayVideoFrame | undefined => {
+      const f = frames[i];
+      if (!f) return undefined;
+      const index = i++;
+      // `drift`: the second decode pass gives other times (must be caught).
+      const tMs = drift && opens > 1 ? f.t + 7 : f.t;
+      if (!detect) return { index, tMs, decodeMs: 3 };
+      detected.push(index);
+      return {
+        index,
+        tMs,
+        decodeMs: 3,
+        pose: {
+          landmarks: f.lm.map((p) => ({ x: p.x, y: p.y, z: 0, v: p.v ?? 1 })),
+          width: 720,
+          height: 1280,
+          mirrored: false,
+          inferenceMs: 20,
+        },
+      };
+    };
+    const source: ReplayFrameSource = {
+      async open(path) {
+        i = 0;
+        opens++;
+        return {
+          path,
+          durationMs: 5000,
+          width: 720,
+          height: 1280,
+          rotation: 0,
+          fps: 30,
+        };
+      },
+      next: async () => frame(true),
+      skip: async () => frame(false),
+      close() {},
+    };
+    return { source, detected };
+  }
+
+  it('detects only the frames the pipeline takes, at their video times', async () => {
+    const frames = squatFrames({ reps: 3 });
+    const { source, detected } = skipSource(frames);
+    const recorder = new LandmarkRecorder('mediapipe');
+    const report = await runReplayClip(
+      {
+        id: 'g6',
+        exercise: 'squat',
+        file: 'a.mp4',
+        detector: 'mp-full',
+        g6: '10',
+      },
+      '/lab/a.mp4',
+      findExercise('squat')!,
+      CUES,
+      source,
+      { now: clock(), detector: 'mediapipe', recorder }
+    );
+    const expected = pipelineFrames(
+      frames.map((f) => Math.round(f.t)),
+      30,
+      78
+    );
+    expect(detected).toEqual(expected);
+    expect(report.frames).toBe(expected.length);
+    expect(report.g6).toEqual({
+      level: '10',
+      decoded: frames.length,
+      detected: expected.length,
+    });
+    const doc = recorder.build({
+      id: 'g6',
+      exercise: 'squat',
+      detector: 'mp-full',
+      extractor: { tool: 'test', model: 'test' },
+      video: { width: 720, height: 1280, rotation: 0, fps: 30 },
+    });
+    expect(doc.frames.map((f) => f.t)).toEqual(
+      expected.map((i) => Math.round(frames[i]!.t))
+    );
+    // About a third of the frames at 30 fps; the reps are still counted.
+    expect(expected.length).toBeLessThan(frames.length / 2.5);
+    expect(report.reps.total).toBe(3);
+  });
+
+  it('fails when the two decode passes disagree', async () => {
+    const { source } = skipSource(squatFrames({ reps: 1 }), true);
+    await expect(
+      runReplayClip(
+        {
+          id: 'g6',
+          exercise: 'squat',
+          file: 'a.mp4',
+          detector: 'mp-full',
+          g6: '15',
+        },
+        '/lab/a.mp4',
+        findExercise('squat')!,
+        CUES,
+        source,
+        { now: clock(), detector: 'mediapipe' }
+      )
+    ).rejects.toThrow(/G6 decode differs/);
+  });
+
+  it('parses the g6 level of a manifest clip', () => {
+    const m = parseManifest(
+      JSON.stringify({
+        clips: [
+          {
+            id: 'a',
+            exercise: 'squat',
+            file: 'a.mp4',
+            detector: 'mp-full',
+            g6: '7.5',
+          },
+        ],
+      })
+    );
+    expect(m.clips[0]!.g6).toBe('7.5');
+    expect(() =>
+      parseManifest(
+        JSON.stringify({
+          clips: [{ id: 'a', exercise: 'squat', file: 'a.mp4', g6: '5' }],
+        })
+      )
+    ).toThrow(/g6/);
   });
 });

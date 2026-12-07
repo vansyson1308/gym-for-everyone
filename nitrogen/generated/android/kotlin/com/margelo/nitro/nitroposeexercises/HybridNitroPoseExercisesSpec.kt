@@ -58,6 +58,14 @@ abstract class HybridNitroPoseExercisesSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun setCameraPipeline(worker: Boolean, fakeBusyMs: Double): Unit
+  
+  @DoNotStrip
+  @Keep
+  abstract fun cameraPoseTimestampNs(): Double
+  
+  @DoNotStrip
+  @Keep
   abstract fun detectPoseIOS(frame: com.margelo.nitro.camera.HybridFrameSpec): NativePose?
   
   @DoNotStrip
@@ -67,6 +75,10 @@ abstract class HybridNitroPoseExercisesSpec: HybridObject() {
   @DoNotStrip
   @Keep
   abstract fun nextReplayFrame(): Promise<ReplayFrame?>
+  
+  @DoNotStrip
+  @Keep
+  abstract fun skipReplayFrame(): Promise<ReplayFrame?>
   
   @DoNotStrip
   @Keep

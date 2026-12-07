@@ -44,7 +44,25 @@ export type PlannedClip = {
   /** Clip file name on the device and in the cache. */
   file: string;
   shard: number;
+  /**
+   * G6 frame-skip level (R10, ADR-0006 round 4): only the frames a phone
+   * pipeline at this rate would take reach the detector
+   * (example/src/replay/frameSkip.ts).
+   */
+  g6?: string;
 };
+
+/**
+ * Detector id of a run's landmark fixture: the app's detector, with
+ * `-g6-<level>` for a G6 frame-skip run (`yarn eval:fixtures --detector
+ * mp-full-g6-10`).
+ */
+export function fixtureDetector(
+  p: Pick<PlannedClip, 'detector' | 'g6'>
+): string {
+  const d = p.detector ?? 'mlkit';
+  return p.g6 ? `${d}-g6-${p.g6}` : d;
+}
 
 /** What the planner needs from a fixture: its id, window and length. */
 export type ClipInfo = {
@@ -54,6 +72,11 @@ export type ClipInfo = {
   durationMs: number;
   /** Exercises it is scored as (one app run each). */
   exercises: string[];
+  /**
+   * G6 (R10): the clip is in the core group on its camera setup or is a
+   * negative clip, so it is also replayed with frame skipping.
+   */
+  g6?: boolean;
 };
 
 /** Licences allowed for CI replay (CLAUDE.md rule 3: CC0, CC BY, PD). */
@@ -117,7 +140,8 @@ export function planClips(
   manifestYaml: string,
   clips: ClipInfo[],
   shards = 1,
-  detectors: readonly string[] = ['mlkit']
+  detectors: readonly string[] = ['mlkit'],
+  g6Levels: readonly string[] = []
 ): PlannedClip[] {
   const manifest = readManifest(manifestYaml);
   const plan: PlannedClip[] = [];
@@ -160,6 +184,28 @@ export function planClips(
           shard: 0,
         });
       }
+    // G6: landmarks do not depend on the exercise, so one run per level
+    // (scored offline as every exercise of the clip).
+    if (c.g6 && c.exercises.length > 0)
+      for (const detector of detectors)
+        for (const level of g6Levels) {
+          const base = `${c.id}--g6-${level}`;
+          plan.push({
+            id: detectors.length > 1 ? `${base}--${detector}` : base,
+            clipId: c.id,
+            exercise: c.exercises[0]!,
+            detector,
+            view: m.view,
+            url: m.url,
+            sha256: m.sha256,
+            cut,
+            offsetMs: c.window?.fromMs ?? 0,
+            durationS: round(c.durationMs / 1000),
+            file: `${c.id}.mp4`,
+            shard: 0,
+            g6: level,
+          });
+        }
   }
   return assignShards(plan, shards);
 }
@@ -187,11 +233,16 @@ export function assignShards(
 
 /**
  * Gradle -PgfeDetectors value an APK needs to run `detectors`
- * (docs/adr/0007-slim-apk.md): `mlkit` (the store APK, ML Kit fast only)
- * when every id is `mlkit`, else `all` (every ADR-0006 candidate).
+ * (docs/adr/0007-slim-apk.md): `mpfull` (the store APK, MediaPipe full only,
+ * R10) when every id is a MediaPipe full candidate (`mp-full`, `-gpu`,
+ * `-r07`), else `all` (every ADR-0006 candidate).
  */
-export function gradleDetectors(detectors: readonly string[]): 'mlkit' | 'all' {
-  return detectors.every((d) => d === 'mlkit') ? 'mlkit' : 'all';
+export function gradleDetectors(
+  detectors: readonly string[]
+): 'mpfull' | 'all' {
+  return detectors.every((d) => /^mp-full(-gpu|-r07)?$/.test(d))
+    ? 'mpfull'
+    : 'all';
 }
 
 /**
@@ -231,6 +282,8 @@ export type AppReplayReport = {
   repCountMs?: number[];
   faultEvents?: { tMs: number; ruleId: string; announce: boolean }[];
   heldMs?: number;
+  /** G6 frame-skip run (R10): decoded and detected frames. */
+  g6?: { level: string; decoded: number; detected: number };
   perf: {
     detectFps: number;
     inferP50: number | null;
@@ -438,6 +491,97 @@ export function pipelineProblems(rows: ReplayRow[], runs: number): string[] {
     }
   }
   return out;
+}
+
+/**
+ * G6 runs (R10): every run present, the whole video decoded, the detector
+ * fed the pipeline's share of it, and the runs identical frame for frame
+ * (sha256 of the kept landmarks of each run).
+ */
+export function g6Problems(
+  plan: readonly PlannedClip[],
+  reports: ReadonlyMap<string, AppReplayReport[]>,
+  hashes: ReadonlyMap<string, string[]>,
+  runs: number
+): string[] {
+  const out: string[] = [];
+  for (const p of plan) {
+    const rs = reports.get(p.id) ?? [];
+    if (rs.length < runs) {
+      out.push(`${p.id}: ${rs.length}/${runs} lần chạy có báo cáo`);
+      continue;
+    }
+    const exp = expectedFrames(rs[0]!);
+    for (const r of rs) {
+      if (!r.g6 || r.g6.level !== p.g6) {
+        out.push(`${p.id}: báo cáo không có mức G6 ${p.g6}`);
+        break;
+      }
+      if (exp !== null && r.g6.decoded < 0.9 * exp) {
+        out.push(`${p.id}: giải mã thiếu khung (${r.g6.decoded} / ${exp})`);
+        break;
+      }
+      if (r.g6.detected === 0 || r.framesWithPose === 0) {
+        out.push(`${p.id}: không có khung nào thấy người`);
+        break;
+      }
+    }
+    const h = hashes.get(p.id);
+    if (!h || h.length < runs) {
+      out.push(
+        `${p.id}: thiếu landmark của ${runs - (h?.length ?? 0)} lần chạy`
+      );
+    } else if (new Set(h).size !== 1) {
+      out.push(`${p.id}: các lần chạy cho landmark khác nhau`);
+    }
+  }
+  return out;
+}
+
+/** G6 run table of device-replay (no scores: G6 is scored offline). */
+export function g6Markdown(
+  plan: readonly PlannedClip[],
+  reports: ReadonlyMap<string, AppReplayReport[]>,
+  hashes: ReadonlyMap<string, string[]>,
+  runs: number
+): string {
+  const levels = [...new Set(plan.map((p) => p.g6!))];
+  const lines = [
+    '',
+    '### G6 — phát lại bỏ khung thật (R10)',
+    '',
+    'Camera ảo 30 khung/s trên thời gian video, bộ nhận dạng bận L ms, khung mới nhất thắng (example/src/replay/frameSkip.ts). Điểm số chấm ngoài máy trên fixture đã commit (`eval.ts --g6`).',
+    '',
+    '| mức | clip | đủ lần chạy | landmark giống hệt qua các lần | khung giải mã | khung đưa bộ nhận dạng | tỉ lệ |',
+    '|---|---|---|---|---|---|---|',
+  ];
+  for (const level of levels) {
+    const ps = plan.filter((p) => p.g6 === level);
+    let complete = 0;
+    let identical = 0;
+    let decoded = 0;
+    let detected = 0;
+    for (const p of ps) {
+      const rs = reports.get(p.id) ?? [];
+      if (rs.length >= runs) complete++;
+      const h = hashes.get(p.id);
+      if (h && h.length >= runs && new Set(h).size === 1) identical++;
+      decoded += rs[0]?.g6?.decoded ?? 0;
+      detected += rs[0]?.g6?.detected ?? 0;
+    }
+    lines.push(
+      `| ${level} | ${ps.length} | ${complete}/${ps.length} | ${identical}/${ps.length} | ${decoded} | ${detected} | ${decoded ? (detected / decoded).toFixed(3) : '—'} |`
+    );
+  }
+  const problems = g6Problems(plan, reports, hashes, runs);
+  lines.push(
+    '',
+    problems.length
+      ? `Lỗi G6: ${problems.join('; ')}`
+      : 'Không có lỗi đường ống G6.',
+    ''
+  );
+  return lines.join('\n');
 }
 
 function gateRows(
@@ -878,6 +1022,7 @@ export type AppLandmarkExport = {
     video: { width: number; height: number; rotation: number; fps: number };
     replayRun?: number;
     runsWithExport?: number;
+    runHashes?: string[];
   };
   frames: Array<{ t: number; [k: string]: unknown }>;
 };
@@ -904,11 +1049,14 @@ export function buildDetectorFixture(
       extractor: {
         tool: exp.meta.extractor.tool,
         model: exp.meta.extractor.model,
-        detector: p.detector ?? 'mlkit',
+        detector: fixtureDetector(p),
         via: 'app replay on the Android emulator (device-replay, R07)',
         replayId: p.id,
         replayRun: exp.meta.replayRun ?? null,
         runs: exp.meta.runsWithExport ?? null,
+        // R10: sha256 of each run's frames (G4 / G6 determinism).
+        runHashes: exp.meta.runHashes ?? null,
+        g6: p.g6 ?? null,
         commit: commit ?? null,
         cut: p.cut,
         offsetMs: p.offsetMs,

@@ -40,12 +40,16 @@ export type DetectorConfig = {
 };
 
 /**
- * Detector of the app: ML Kit fast, chosen by ADR-0006 round 2 (R08) on real
- * phones: no MediaPipe candidate reached 15 fps / p95 80 ms on the OPPO A38.
- * The store APK carries only this one (docs/adr/0007-slim-apk.md); a
- * -PgfeDetectors=all build makes the others selectable in Experiments.
+ * Detector of the app (ADR-0006 round 4, R10): MediaPipe Pose Landmarker
+ * full on the GPU delegate. The native module falls back to CPU for the rest
+ * of the session when the GPU landmarker cannot be created or fails (logged
+ * as GFE_DIAG), which is the second link of the chain `mp-full-gpu` →
+ * `mp-full` → timer mode. The store APK carries only MediaPipe full
+ * (docs/adr/0007-slim-apk.md); a -PgfeDetectors=all build makes the other
+ * candidates selectable in Experiments. Timer mode and the runtime
+ * controller that picks a link from f_op are not built yet (ADR-0006).
  */
-export const DEFAULT_DETECTOR: DetectorId = 'mlkit';
+export const DEFAULT_DETECTOR: DetectorId = 'mp-full-gpu';
 
 const cpu: NativeMediaPipeOptions = { delegate: 'cpu', converter: 'bulk' };
 const gpu: NativeMediaPipeOptions = { delegate: 'gpu', converter: 'bulk' };

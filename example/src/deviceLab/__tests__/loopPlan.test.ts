@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import {
   DEFAULT_SEGMENT_SECONDS,
+  MAX_FAKE_BUSY_MS,
   MAX_SEGMENT_SECONDS,
   parseLoopPlan,
   segmentFileName,
@@ -33,6 +34,28 @@ describe('Test Lab camera loop plan (R08)', () => {
       { detector: 'mp-lite-gpu', seconds: 300 },
       { detector: 'mlkit', seconds: MAX_SEGMENT_SECONDS },
       { detector: 'mp-full', seconds: DEFAULT_SEGMENT_SECONDS },
+    ]);
+  });
+
+  it('reads the camera pipeline of a segment (R10 Part C)', () => {
+    const plan = parseLoopPlan(
+      JSON.stringify({
+        camera: [
+          { detector: 'mp-full', seconds: 60, worker: false, fakeBusyMs: 60 },
+          { detector: 'mp-full', seconds: 60, worker: true, fakeBusyMs: 120.4 },
+          { detector: 'mp-full', seconds: 60, fakeBusyMs: 5000 },
+          { detector: 'mp-full', seconds: 60, worker: false },
+          { detector: 'mp-full', seconds: 60, fakeBusyMs: -3 },
+        ],
+      }),
+      'mp-full'
+    );
+    expect(plan.map((p) => p.pipeline)).toEqual([
+      { worker: false, fakeBusyMs: 60 },
+      { worker: true, fakeBusyMs: 120 },
+      { worker: true, fakeBusyMs: MAX_FAKE_BUSY_MS },
+      { worker: false, fakeBusyMs: 0 },
+      undefined,
     ]);
   });
 

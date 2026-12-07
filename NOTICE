@@ -29,15 +29,16 @@ Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P
 and Abhishek Mashetty, are used under CC BY 4.0: only joint coordinates were
 kept (detailed face points dropped); rep counts and form-fault labels are ours.
 
-Android builds made with -PgfeDetectors=all (device-lab measurements only, not
-the default or release APK, docs/adr/0007-slim-apk.md) include MediaPipe Tasks
-Vision (com.google.mediapipe:tasks-vision) and the MediaPipe Pose Landmarker
-models pose_landmarker_lite.task and
-pose_landmarker_full.task (float16, version 1), Copyright Google LLC, licensed
+The Android app (default and release APK, docs/adr/0007-slim-apk.md, R10)
+includes MediaPipe Tasks Vision (com.google.mediapipe:tasks-vision) and the
+MediaPipe Pose Landmarker model pose_landmarker_full.task (float16, version 1);
+builds made with -PgfeDetectors=all (device-lab measurements only) also include
+pose_landmarker_lite.task (float16, version 1). Copyright Google LLC, licensed
 under the Apache License, Version 2.0
 (https://www.apache.org/licenses/LICENSE-2.0). The models are downloaded from
 Google's official storage at build time and checked against a sha256; they are
-not stored in this repository.
+not stored in this repository. Google ML Kit Pose Detection is only in builds
+made with -PgfeDetectors=all.
 
 Third-party dependencies, models and data sources, with their licenses, are
 listed in docs/ASSET_LICENSES.md.

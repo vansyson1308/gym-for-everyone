@@ -20,9 +20,12 @@ public protocol HybridNitroPoseExercisesSpec_protocol: HybridObject {
   func release() throws -> Void
   func isReady() throws -> Bool
   func detectPoseAndroid(frame: (any HybridFrameSpec)) throws -> NativePose?
+  func setCameraPipeline(worker: Bool, fakeBusyMs: Double) throws -> Void
+  func cameraPoseTimestampNs() throws -> Double
   func detectPoseIOS(frame: (any HybridFrameSpec)) throws -> NativePose?
   func openReplay(path: String) throws -> Promise<ReplayInfo>
   func nextReplayFrame() throws -> Promise<ReplayFrame?>
+  func skipReplayFrame() throws -> Promise<ReplayFrame?>
   func closeReplay() throws -> Void
   func setMediaPipeOptions(options: MediaPipeOptions) throws -> Void
   func drainTimings() throws -> String

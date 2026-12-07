@@ -31,6 +31,13 @@ export type DetectionResult = {
   sensorClock: 'monotonic' | 'realtime' | null;
   /** Date.now() when the detector returned. */
   tDetected: number;
+  /**
+   * R10 Part C: age of the frame that carried this result when it reached
+   * the frame processor (sensor clock, ms); null when the clock is unknown.
+   */
+  arriveMs: number | null;
+  /** R10 Part C: Date.now() when the async runner started on that frame. */
+  tStart: number | null;
   /** Detector runs since mount (for detection fps). */
   detections: number;
   /** Frames that reached the frame processor since mount. */
@@ -47,6 +54,9 @@ const num = (v: unknown, name: string): number => {
   }
   return v;
 };
+
+const optNum = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
 
 function parsePose(v: unknown): NativePose | null {
   if (v === null || v === undefined) return null;
@@ -97,6 +107,8 @@ export function parseMailbox(raw: string): DetectionResult {
         ? o.sensorClock
         : null,
     tDetected: num(o.tDetected, 'tDetected'),
+    arriveMs: optNum(o.arriveMs),
+    tStart: optNum(o.tStart),
     detections: num(o.detections, 'detections'),
     frames: num(o.frames, 'frames'),
     dropped: num(o.dropped, 'dropped'),

@@ -144,6 +144,20 @@ namespace margelo::nitro::nitroposeexercises {
       auto __value = std::move(__result.value());
       return __value;
     }
+    inline void setCameraPipeline(bool worker, double fakeBusyMs) override {
+      auto __result = _swiftPart.setCameraPipeline(std::forward<decltype(worker)>(worker), std::forward<decltype(fakeBusyMs)>(fakeBusyMs));
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+    }
+    inline double cameraPoseTimestampNs() override {
+      auto __result = _swiftPart.cameraPoseTimestampNs();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
     inline std::optional<NativePose> detectPoseIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override {
       auto __result = _swiftPart.detectPoseIOS(frame);
       if (__result.hasError()) [[unlikely]] {
@@ -162,6 +176,14 @@ namespace margelo::nitro::nitroposeexercises {
     }
     inline std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() override {
       auto __result = _swiftPart.nextReplayFrame();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::shared_ptr<Promise<std::optional<ReplayFrame>>> skipReplayFrame() override {
+      auto __result = _swiftPart.skipReplayFrame();
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

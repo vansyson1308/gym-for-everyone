@@ -46,12 +46,13 @@ react {
 }
 
 // Which pose detectors the APK carries (docs/adr/0007-slim-apk.md):
-//   -PgfeDetectors=mlkit (default): ML Kit fast only, the detector chosen by
-//     ADR-0006. No MediaPipe, no ML Kit accurate model, no .task models.
+//   -PgfeDetectors=mpfull (default, the store APK, R10): MediaPipe Pose
+//     Landmarker full only, the detector chain of ADR-0006 round 4 (GPU,
+//     then CPU). No ML Kit, no lite model.
 //   -PgfeDetectors=all: every ADR-0006 candidate (ML Kit fast + accurate,
 //     MediaPipe lite + full), to measure them again on the device lab.
-def gfeDetectors = (project.findProperty("gfeDetectors") ?: "mlkit").toString().trim()
-if (!(gfeDetectors in ["mlkit", "all"])) throw new GradleException("gfeDetectors must be mlkit or all, got: $gfeDetectors")
+def gfeDetectors = (project.findProperty("gfeDetectors") ?: "mpfull").toString().trim()
+if (!(gfeDetectors in ["mpfull", "all"])) throw new GradleException("gfeDetectors must be mpfull or all, got: $gfeDetectors")
 def gfeAllDetectors = gfeDetectors == "all"
 
 // MediaPipe Pose Landmarker models (docs/adr/0006-pose-detector.md). Not
@@ -59,7 +60,7 @@ def gfeAllDetectors = gfeDetectors == "all"
 // version "1"), checked against sha256, cached in the Gradle user home and
 // packed as assets gfe_models/pose_landmarker_<name>.task. Which models go
 // into an all-detectors APK: -PgfePoseModels=lite,full (default both). The
-// ML Kit-only build carries none. Apache-2.0, see NOTICE and
+// store build carries the full model only. Apache-2.0, see NOTICE and
 // docs/ASSET_LICENSES.md.
 def gfePoseModelSources = [
   lite: [
@@ -71,7 +72,7 @@ def gfePoseModelSources = [
     sha256: "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
   ],
 ]
-def gfePoseModels = (gfeAllDetectors ? (project.findProperty("gfePoseModels") ?: "lite,full") : "none").toString()
+def gfePoseModels = (gfeAllDetectors ? (project.findProperty("gfePoseModels") ?: "lite,full") : "full").toString()
   .split(",").collect { it.trim() }.findAll { it && it != "none" }
 gfePoseModels.each { if (!gfePoseModelSources.containsKey(it)) throw new GradleException("unknown pose model: $it") }
 def gfeModelAssets = layout.buildDirectory.dir("generated/gfe-models/assets").get().asFile
@@ -120,7 +121,7 @@ android {
     main {
       assets.srcDir(gfeModelAssets)
       // MediaPipePose and ExtraDetectors: real ones or stand-ins (ADR-0007).
-      java.srcDirs += [gfeAllDetectors ? "src/allDetectors/java" : "src/mlkitOnly/java"]
+      java.srcDirs += [gfeAllDetectors ? "src/allDetectors/java" : "src/mpFullOnly/java"]
     }
   }
 
@@ -204,13 +205,14 @@ repositories {
 dependencies {
   implementation "com.facebook.react:react-android"
   implementation project(":react-native-nitro-modules")
-  implementation 'com.google.mlkit:pose-detection:18.0.0-beta5'
+  // MediaPipe 0.10.32 (ADR-0006): same release as the first fixtures; 1.x
+  // pulls in an LLM runtime (litertlm-android).
+  implementation 'com.google.mediapipe:tasks-vision:0.10.32'
   if (gfeAllDetectors) {
-    // The other ADR-0006 candidates, only in the -PgfeDetectors=all build
-    // (docs/adr/0007-slim-apk.md). MediaPipe 0.10.32: same release as the
-    // first fixtures; 1.x pulls in an LLM runtime (litertlm-android).
+    // ML Kit left the detector chain (ADR-0006 round 3/4): only in the
+    // -PgfeDetectors=all build (docs/adr/0007-slim-apk.md).
+    implementation 'com.google.mlkit:pose-detection:18.0.0-beta5'
     implementation 'com.google.mlkit:pose-detection-accurate:18.0.0-beta5'
-    implementation 'com.google.mediapipe:tasks-vision:0.10.32'
   }
   implementation project(":react-native-vision-camera")
   implementation "androidx.camera:camera-core:1.3.4"

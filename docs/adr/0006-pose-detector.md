@@ -627,6 +627,44 @@ seed, hồ sơ nhiễu và mọi điều kiện của vòng 3 không nêu dướ
    đếm chọn ở nhiễu thiết kế σ ∈ {0,003; 0,005} và commit cùng bảng leave-one-subject-out trước khi chạy G5 và G6
    (ADR-0010).
 
+### Đường ống camera Android (R10 phần C)
+
+**Bối cảnh.** R09 đo trên emulator: cảm biến → sự kiện p95 195 ms trong khi suy luận p95 36 ms và JS 17 ms; khoảng
+~140 ms chưa giải thích. Cách cũ (`hold`): frame processor gọi `detectPoseAndroid`, hàm này giữ `ImageProxy` tới khi
+nhận dạng xong (chuyển ảnh + LIVE_STREAM + chờ kết quả). Tài liệu chính thức:
+- CameraX `ImageAnalysis`, `STRATEGY_KEEP_ONLY_LATEST`: "Caches only the latest image in a single-frame buffer. New
+  frames overwrite unprocessed ones."; "Close the ImageProxy … so CameraX can deliver subsequent frames."
+  (https://developer.android.com/media/camera/camerax/analyze).
+- VisionCamera v5 `Frame`: "Frames have to be disposed (see dispose()) to free up the memory, otherwise the producing
+  pipeline might stall."; "if that pool is full, the pipeline stalls and subsequent frames will be dropped."; nên
+  dispose "ideally as quickly as possible" (https://visioncamera.margelo.com/docs/frame-output ,
+  https://visioncamera.margelo.com/docs/a-frame ,
+  https://visioncamera.margelo.com/api/react-native-vision-camera/hybrid-objects/Frame).
+
+Giả thuyết: giữ khung suốt lúc nhận dạng làm camera giao khung thưa hơn (khoảng cách timestamp cảm biến giữa hai khung
+tới frame processor dài ra), và khung tới JS đã cũ một phần thời gian chờ.
+
+**Quyết định (cách mới `worker`, mặc định từ R10):**
+1. Frame processor chuyển YUV → bitmap thẳng đứng trên luồng camera, rồi **trả khung ngay** (`frame.dispose()` ngay
+   sau lời gọi native).
+2. Bitmap vào **ô chờ sâu 1**; luồng nhận dạng riêng lấy từ ô. Khung đến khi ô còn khung chưa lấy thì **thay** khung
+   cũ (đếm `replaced` trong GFE_PERF). Không có hàng đợi.
+3. **Hai bitmap luân phiên**: luồng camera không bao giờ ghi vào bitmap đang được nhận dạng.
+4. Lời gọi trả kết quả mới nhất đã xong (nếu có) cùng timestamp cảm biến của **khung tạo ra nó**
+   (`cameraPoseTimestampNs`), nên độ trễ cảm biến → sự kiện tính đúng khung.
+5. `hold` giữ lại sau `setCameraPipeline(false, …)` chỉ để đo so sánh; `fakeBusyMs` làm bộ nhận dạng bận thêm (chỉ đo).
+
+**Cách đo.** Job `camera-pipeline` (docs/TESTING.md): hold và worker, mỗi cách bận thêm 0 / 60 / 120 ms, 60 s mỗi đoạn
+trên emulator. Bảng: khung tới frame processor mỗi giây, khoảng cách timestamp cảm biến trung bình, f_op, khung bị từ
+chối và bị thay, tách độ trễ: cảm biến → frame processor, chờ runner, lời gọi native, trả về → JS, JS → sự kiện, cộng
+bước native chuyển ảnh / chờ trong ô / suy luận. Chỉ là số emulator; không suy ra máy thật. Máy thật đo ở lần Test Lab
+cuối (luật 13).
+
+**Khác:** manifest khai báo `<uses-native-library android:name="libOpenCL.so" android:required="false"/>` trong
+`<application>` (từ API 31 thư viện native của nhà sản xuất không mở mặc định; `required="false"`: dùng nếu có, chạy được
+nếu không; https://developer.android.com/guide/topics/manifest/uses-native-library-element). GFE_DIAG
+`detector-delegate` ghi delegate thật đang chạy và SoC (`Build.SOC_MODEL` từ API 31, nếu không có thì `Build.HARDWARE`).
+
 ## Nguồn (tài liệu chính thức)
 
 - MediaPipe Pose Landmarker — tổng quan, Android, iOS:

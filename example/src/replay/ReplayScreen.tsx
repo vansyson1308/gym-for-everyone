@@ -28,6 +28,7 @@ import {
 const nativeSource: ReplayFrameSource = {
   open: (path) => nitroPoseExercises.openReplay(path),
   next: () => nitroPoseExercises.nextReplayFrame(),
+  skip: () => nitroPoseExercises.skipReplayFrame(),
   close: () => nitroPoseExercises.closeReplay(),
   timings: () => nitroPoseExercises.drainTimings(),
 };

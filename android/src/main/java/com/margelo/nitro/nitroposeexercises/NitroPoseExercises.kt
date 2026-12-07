@@ -5,23 +5,15 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
-import com.google.android.gms.tasks.Task
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.pose.Pose
-import com.google.mlkit.vision.pose.PoseDetection
-import com.google.mlkit.vision.pose.PoseDetector
-import com.google.mlkit.vision.pose.PoseLandmark
-import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
 import com.margelo.nitro.NitroModules
 import com.margelo.nitro.camera.HybridFrameSpec
 import com.margelo.nitro.camera.public.NativeFrame
 import com.margelo.nitro.core.Promise
-import java.util.concurrent.TimeUnit
 
 /**
- * Pose detection only (docs/adr/0003-ts-core-on-js-thread.md): ML Kit or
- * MediaPipe Pose Landmarker (docs/adr/0006-pose-detector.md, chosen with
+ * Pose detection only (docs/adr/0003-ts-core-on-js-thread.md): MediaPipe
+ * Pose Landmarker, or ML Kit in the -PgfeDetectors=all build
+ * (docs/adr/0006-pose-detector.md, docs/adr/0007-slim-apk.md; chosen with
  * [initialize]) runs on the camera frame and the landmarks are returned in
  * MediaPipe order. Rep counting and form rules live in the TypeScript core
  * (packages/core). Frames are processed in memory and never stored or sent
@@ -33,25 +25,24 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
 
   private val lock = Any()
   private val replayLock = Any()
-  private var detector: PoseDetector? = null
+  /** ML Kit (models fast / accurate), -PgfeDetectors=all build only. */
+  private var mlKit: MlKitPose? = null
   /** MediaPipe in LIVE_STREAM mode for the camera (models mpLite / mpFull). */
   private var mediaPipe: MediaPipePose? = null
-  private var currentModel: PoseModel = PoseModel.FAST
-  /** True while a MediaPipe camera detection runs (same role as [inFlight]). */
+  private var currentModel: PoseModel = PoseModel.MPFULL
+  /** True while a MediaPipe camera detection runs (ML Kit has its own guard). */
   private var mediaPipeBusy = false
+  /** Camera pipeline (R10, see setCameraPipeline): worker mode by default. */
+  @Volatile private var cameraWorker = true
+  /** Device-lab measurement only: extra busy time after each detection. */
+  @Volatile private var fakeBusyMs = 0L
+  /** Frame time (ns) of the pose last returned in worker mode, or -1. */
+  @Volatile private var returnedTsNs = -1L
   /** MediaPipe options for the next initialize() / openReplay() (R08). */
   @Volatile private var mpOptions = MediaPipeOptions(MediaPipeDelegate.CPU, ImageConverter.BULK)
   /** Step times per frame source, drained by JS (R08, ADR-0006 round 2). */
   private val cameraTimings = StepTimings()
   private val replayTimings = StepTimings()
-
-  /**
-   * The detection ML Kit is still running, if any. A new frame is never sent
-   * while one is in flight (ML Kit: "throttle calls to the detector"), so
-   * work cannot pile up inside the detector when it is slower than the
-   * camera. Guarded by [lock].
-   */
-  private var inFlight: Task<Pose>? = null
 
   override val model: PoseModel
     get() = currentModel
@@ -59,18 +50,14 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   override fun initialize(model: PoseModel): Promise<Unit> {
     return Promise.async {
       synchronized(lock) {
-        detector?.close()
-        detector = null
+        mlKit?.close()
+        mlKit = null
         mediaPipe?.close()
         mediaPipe = null
         when (model) {
-          PoseModel.FAST -> detector = PoseDetection.getClient(
-            PoseDetectorOptions.Builder()
-              .setDetectorMode(PoseDetectorOptions.STREAM_MODE)
-              .build()
-          )
-          // Only in the -PgfeDetectors=all build (docs/adr/0007-slim-apk.md).
-          PoseModel.ACCURATE -> detector = ExtraDetectors.accurateMlKit()
+          // ML Kit and MediaPipe lite: only in the -PgfeDetectors=all build
+          // (docs/adr/0007-slim-apk.md); the store build rejects them here.
+          PoseModel.FAST, PoseModel.ACCURATE -> mlKit = MlKitPose(model)
           PoseModel.MPLITE, PoseModel.MPFULL -> mediaPipe = MediaPipePose(
             appContext(),
             variantOf(model)!!,
@@ -86,8 +73,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
 
   override fun release() {
     synchronized(lock) {
-      detector?.close()
-      detector = null
+      mlKit?.close()
+      mlKit = null
       mediaPipe?.close()
       mediaPipe = null
     }
@@ -96,7 +83,7 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   /** Models this APK carries (docs/adr/0007-slim-apk.md). */
   override fun availableModels(): Array<PoseModel> = ExtraDetectors.models.copyOf()
 
-  override fun isReady(): Boolean = synchronized(lock) { detector != null || mediaPipe != null }
+  override fun isReady(): Boolean = synchronized(lock) { mlKit != null || mediaPipe != null }
 
   override fun detectPoseIOS(frame: HybridFrameSpec): NativePose? = null
 
@@ -106,7 +93,20 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     val mediaImage = imageProxy.image ?: return null
     synchronized(lock) { source = FrameSourceKind.CAMERA }
     val mp = synchronized(lock) { mediaPipe }
-    if (mp != null) return detectMediaPipeCamera(mp, mediaImage, imageProxy.imageInfo.rotationDegrees, frame.isMirrored)
+    if (mp != null) {
+      val rotation = imageProxy.imageInfo.rotationDegrees
+      if (!cameraWorker) return detectMediaPipeCamera(mp, mediaImage, rotation, frame.isMirrored)
+      // Worker mode (R10): convert, leave for the detector thread, return the
+      // newest finished pose; the caller disposes the frame right after.
+      try {
+        mp.submitCamera(mediaImage, rotation, frame.isMirrored, imageProxy.imageInfo.timestamp, fakeBusyMs)
+      } catch (e: Exception) {
+        warnRateLimited("MediaPipe camera conversion failed", e)
+      }
+      val r = mp.takeCameraResult() ?: return null
+      returnedTsNs = r.frameTsNs
+      return r.pose
+    }
     return detectImage(
       mediaImage,
       imageProxy.imageInfo.rotationDegrees,
@@ -133,7 +133,11 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
       mediaPipeBusy = true
     }
     return try {
-      mp.detect(mediaImage, rotation, mirrored, 0L, TIMEOUT_MS)
+      val pose = mp.detect(mediaImage, rotation, mirrored, 0L, TIMEOUT_MS)
+      // Device-lab measurement: busy longer while the frame is still held.
+      val busy = fakeBusyMs
+      if (busy > 0) Thread.sleep(busy)
+      pose
     } catch (e: Exception) {
       warnRateLimited("MediaPipe camera detection failed", e)
       null
@@ -152,13 +156,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
 
   /**
    * The one ML Kit detection path for every frame source (docs/adr/0005-device-lab.md):
-   * a YUV_420_888 [Image] goes to the same ML Kit PoseDetector. Camera frames
-   * and decoded replay frames both arrive here. Camera frames use
-   * InputImage.fromMediaImage. Decoded frames whose width is not a multiple
-   * of 4 (the 810x1440 squat clips) make ML Kit fail with "Internal error"
-   * (see YuvPacking.needsPacking), so replay hands the pixels over as packed NV21
-   * (InputImage.fromByteArray) or, as a last resort, as a bitmap; see
-   * [ReplayInput].
+   * camera frames and decoded replay frames both go to the same [MlKitPose]
+   * (see MlKitPose.detect for the input kinds).
    */
   private fun detectImage(
     mediaImage: Image,
@@ -167,72 +166,24 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     timeoutMs: Long,
     input: ReplayInput = ReplayInput.MEDIA_IMAGE,
   ): NativePose? {
-    val poseDetector = synchronized(lock) { detector } ?: return null
+    val ml = synchronized(lock) { mlKit } ?: return null
     lastError = null
     return try {
-      val crop = mediaImage.cropRect
-      // Packed size, as in YuvPacking.toNv21: width a multiple of 4, height even.
-      val packedW = YuvPacking.packedWidth(crop.width())
-      val packedH = crop.height() and 1.inv()
-      val inputImage = when (input) {
-        ReplayInput.MEDIA_IMAGE -> InputImage.fromMediaImage(mediaImage, rotation)
-        ReplayInput.NV21 -> InputImage.fromByteArray(
-          YuvPacking.toNv21(mediaImage),
-          packedW,
-          packedH,
-          rotation,
-          InputImage.IMAGE_FORMAT_NV21,
-        )
-        ReplayInput.BITMAP -> InputImage.fromBitmap(YuvPacking.toBitmap(mediaImage), rotation)
+      val result = ml.detect(mediaImage, rotation, input, timeoutMs)
+      if (result == null) {
+        // The previous detection still runs: skip this frame.
+        synchronized(lock) { skippedBusy++ }
+        return null
       }
-      val packed = input != ReplayInput.MEDIA_IMAGE
-      val srcW = if (packed) packedW else mediaImage.width
-      val srcH = if (packed) packedH else mediaImage.height
-      val rotated = rotation == 90 || rotation == 270
-      val width = (if (rotated) srcH else srcW).toDouble()
-      val height = (if (rotated) srcW else srcH).toDouble()
-
-      // Synchronous on the calling thread: the Image is only valid until the
-      // caller releases it after this returns. If the previous detection is
-      // still running (it outlived its timeout), skip this frame instead of
-      // queueing another one behind it.
-      val task = synchronized(lock) {
-        val busy = inFlight
-        if (busy != null && !busy.isComplete) {
-          skippedBusy++
-          return null
-        }
-        poseDetector.process(inputImage).also { inFlight = it }
-      }
-      val start = SystemClock.elapsedRealtimeNanos()
-      val pose = Tasks.await(task, timeoutMs, TimeUnit.MILLISECONDS)
-      val inferenceMs = (SystemClock.elapsedRealtimeNanos() - start) / 1_000_000.0
       val timings = if (synchronized(lock) { source } == FrameSourceKind.REPLAY) replayTimings else cameraTimings
       timings.delegate = null
-      timings.record("infer", inferenceMs)
-
-      val detected = pose.allPoseLandmarks
-      // No person: still a pose (every landmark v = 0) so the caller gets
-      // inferenceMs for frames without a person too (MT-4). JS treats a pose
-      // with no visible landmark as "no person".
-      val landmarks = Array(LANDMARK_COUNT) { EMPTY }
-      for (lm in detected) {
-        val index = MLKIT_TO_MEDIAPIPE[lm.landmarkType] ?: continue
-        // Not clamped: joints slightly outside the image keep their position,
-        // and the TS core decides using visibility (v).
-        landmarks[index] = NativeLandmark(
-          x = lm.position3D.x / width,
-          y = lm.position3D.y / height,
-          z = lm.position3D.z.toDouble(),
-          v = lm.inFrameLikelihood.toDouble(),
-        )
-      }
+      timings.record("infer", result.inferenceMs)
       NativePose(
-        landmarks = landmarks,
-        width = width,
-        height = height,
+        landmarks = result.landmarks,
+        width = result.width,
+        height = result.height,
         mirrored = mirrored,
-        inferenceMs = inferenceMs,
+        inferenceMs = result.inferenceMs,
       )
     } catch (e: Exception) {
       // Timeout or detector failure: skip this frame. Rate-limited so a slow
@@ -351,6 +302,30 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     }
   }
 
+  /**
+   * G6 frame-skip replay (R10): decodes the next frame and releases it
+   * without detection, so the decoder stays in step with the frames the
+   * phone pipeline would drop. Same frame index and time as nextReplayFrame.
+   */
+  override fun skipReplayFrame(): Promise<ReplayFrame?> {
+    return Promise.async {
+      synchronized(replayLock) {
+        val decoder = replay ?: return@async null
+        val decoded = decoder.next() ?: return@async null
+        try {
+          ReplayFrame(
+            index = decoded.index.toDouble(),
+            tMs = decoded.ptsUs / 1000.0,
+            decodeMs = decoded.decodeMs,
+            pose = null,
+          )
+        } finally {
+          decoder.release(decoded)
+        }
+      }
+    }
+  }
+
   override fun closeReplay() {
     synchronized(replayLock) {
       replay?.close()
@@ -359,6 +334,14 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
       replayMediaPipe = null
     }
   }
+
+  override fun setCameraPipeline(worker: Boolean, fakeBusyMs: Double) {
+    cameraWorker = worker
+    this.fakeBusyMs = if (fakeBusyMs > 0) fakeBusyMs.toLong() else 0L
+    returnedTsNs = -1L
+  }
+
+  override fun cameraPoseTimestampNs(): Double = returnedTsNs.toDouble()
 
   override fun setMediaPipeOptions(options: MediaPipeOptions) {
     mpOptions = options
@@ -372,7 +355,6 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
 
   companion object {
     private const val TAG = "NitroPoseExercises"
-    private const val LANDMARK_COUNT = 33
     /**
      * Upper bound for one camera detection. The async runner drops camera
      * frames while it waits, so a long wait never blocks the camera; a short
@@ -382,7 +364,6 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     private const val TIMEOUT_MS = 1_000L
     /** Replay is offline: wait for slow detections instead of dropping them. */
     private const val REPLAY_TIMEOUT_MS = 10_000L
-    private val EMPTY = NativeLandmark(x = 0.0, y = 0.0, z = 0.0, v = 0.0)
 
     /** MediaPipe model of a [PoseModel], or null for ML Kit. */
     private fun variantOf(model: PoseModel): MediaPipePose.Variant? = when (model) {
@@ -390,43 +371,6 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
       PoseModel.MPFULL -> MediaPipePose.Variant.FULL
       PoseModel.FAST, PoseModel.ACCURATE -> null
     }
-
-    /** ML Kit landmark type → MediaPipe Pose index (same 33-point layout). */
-    private val MLKIT_TO_MEDIAPIPE = mapOf(
-      PoseLandmark.NOSE to 0,
-      PoseLandmark.LEFT_EYE_INNER to 1,
-      PoseLandmark.LEFT_EYE to 2,
-      PoseLandmark.LEFT_EYE_OUTER to 3,
-      PoseLandmark.RIGHT_EYE_INNER to 4,
-      PoseLandmark.RIGHT_EYE to 5,
-      PoseLandmark.RIGHT_EYE_OUTER to 6,
-      PoseLandmark.LEFT_EAR to 7,
-      PoseLandmark.RIGHT_EAR to 8,
-      PoseLandmark.LEFT_MOUTH to 9,
-      PoseLandmark.RIGHT_MOUTH to 10,
-      PoseLandmark.LEFT_SHOULDER to 11,
-      PoseLandmark.RIGHT_SHOULDER to 12,
-      PoseLandmark.LEFT_ELBOW to 13,
-      PoseLandmark.RIGHT_ELBOW to 14,
-      PoseLandmark.LEFT_WRIST to 15,
-      PoseLandmark.RIGHT_WRIST to 16,
-      PoseLandmark.LEFT_PINKY to 17,
-      PoseLandmark.RIGHT_PINKY to 18,
-      PoseLandmark.LEFT_INDEX to 19,
-      PoseLandmark.RIGHT_INDEX to 20,
-      PoseLandmark.LEFT_THUMB to 21,
-      PoseLandmark.RIGHT_THUMB to 22,
-      PoseLandmark.LEFT_HIP to 23,
-      PoseLandmark.RIGHT_HIP to 24,
-      PoseLandmark.LEFT_KNEE to 25,
-      PoseLandmark.RIGHT_KNEE to 26,
-      PoseLandmark.LEFT_ANKLE to 27,
-      PoseLandmark.RIGHT_ANKLE to 28,
-      PoseLandmark.LEFT_HEEL to 29,
-      PoseLandmark.RIGHT_HEEL to 30,
-      PoseLandmark.LEFT_FOOT_INDEX to 31,
-      PoseLandmark.RIGHT_FOOT_INDEX to 32,
-    )
   }
 }
 

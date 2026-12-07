@@ -60,9 +60,12 @@ namespace margelo::nitro::nitroposeexercises {
     void release() override;
     bool isReady() override;
     std::optional<NativePose> detectPoseAndroid(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override;
+    void setCameraPipeline(bool worker, double fakeBusyMs) override;
+    double cameraPoseTimestampNs() override;
     std::optional<NativePose> detectPoseIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) override;
     std::shared_ptr<Promise<ReplayInfo>> openReplay(const std::string& path) override;
     std::shared_ptr<Promise<std::optional<ReplayFrame>>> nextReplayFrame() override;
+    std::shared_ptr<Promise<std::optional<ReplayFrame>>> skipReplayFrame() override;
     void closeReplay() override;
     void setMediaPipeOptions(const MediaPipeOptions& options) override;
     std::string drainTimings() override;

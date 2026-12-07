@@ -21,9 +21,12 @@ namespace margelo::nitro::nitroposeexercises {
       prototype.registerHybridMethod("release", &HybridNitroPoseExercisesSpec::release);
       prototype.registerHybridMethod("isReady", &HybridNitroPoseExercisesSpec::isReady);
       prototype.registerHybridMethod("detectPoseAndroid", &HybridNitroPoseExercisesSpec::detectPoseAndroid);
+      prototype.registerHybridMethod("setCameraPipeline", &HybridNitroPoseExercisesSpec::setCameraPipeline);
+      prototype.registerHybridMethod("cameraPoseTimestampNs", &HybridNitroPoseExercisesSpec::cameraPoseTimestampNs);
       prototype.registerHybridMethod("detectPoseIOS", &HybridNitroPoseExercisesSpec::detectPoseIOS);
       prototype.registerHybridMethod("openReplay", &HybridNitroPoseExercisesSpec::openReplay);
       prototype.registerHybridMethod("nextReplayFrame", &HybridNitroPoseExercisesSpec::nextReplayFrame);
+      prototype.registerHybridMethod("skipReplayFrame", &HybridNitroPoseExercisesSpec::skipReplayFrame);
       prototype.registerHybridMethod("closeReplay", &HybridNitroPoseExercisesSpec::closeReplay);
       prototype.registerHybridMethod("setMediaPipeOptions", &HybridNitroPoseExercisesSpec::setMediaPipeOptions);
       prototype.registerHybridMethod("drainTimings", &HybridNitroPoseExercisesSpec::drainTimings);

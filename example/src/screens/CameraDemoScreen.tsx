@@ -32,7 +32,9 @@ import {
   type SetSummary,
 } from '@gfe/core';
 import {
+  DEFAULT_PIPELINE,
   SkeletonCameraView,
+  type CameraPipeline,
   type DetectionResult,
   type PipelineCounters,
 } from '../camera-demo/SkeletonCameraView';
@@ -53,7 +55,7 @@ import {
   usableDetector,
 } from '../detectors';
 import { buildDetectors } from '../buildDetectors';
-import { diag, logPerf } from '../diagnostics';
+import { diag, logPerf, safeDeviceInfo } from '../diagnostics';
 import {
   parseTimings,
   PerfSampler,
@@ -106,6 +108,8 @@ export type AutoRun = {
   detector?: DetectorId;
   /** Every GFE_PERF sample of the run (R08: written to the device-lab folder). */
   onSample?: (sample: PerfSample) => void;
+  /** Android camera pipeline for this run (R10 Part C); default: worker. */
+  pipeline?: CameraPipeline;
 };
 
 export function CameraDemoScreen({
@@ -144,6 +148,7 @@ export function CameraDemoScreen({
   const detectRef = useRef<{ t: number; n: number } | null>(null);
   const perfRef = useRef(new PerfSampler('camera'));
   const fallbackLoggedRef = useRef(false);
+  const delegateLoggedRef = useRef(false);
   const formatLoggedRef = useRef(false);
   const countersRef = useRef<(() => PipelineCounters) | null>(null);
   const errorsLoggedRef = useRef(0);
@@ -155,6 +160,7 @@ export function CameraDemoScreen({
   const detector: DetectorId =
     auto?.detector ?? usableDetector(settings.detector, buildDetectors());
   const src = poseSourceOf(detector, Platform.OS === 'ios' ? 'ios' : 'android');
+  const pipeline: CameraPipeline = auto?.pipeline ?? DEFAULT_PIPELINE;
 
   useEffect(() => {
     if (!hasPermission) requestPermission();
@@ -166,6 +172,7 @@ export function CameraDemoScreen({
     setReady(false);
     const t0 = Date.now();
     fallbackLoggedRef.current = false;
+    delegateLoggedRef.current = false;
     applyDetector(nitroPoseExercises, detector)
       .then(() => {
         diag.log('detector-init', { model: detector, ms: Date.now() - t0 });
@@ -232,12 +239,20 @@ export function CameraDemoScreen({
       }
       lastLmRef.current = frame?.lm ?? null;
 
-      // MT-4: one GFE_PERF sample per second (numbers only).
+      // MT-4: one GFE_PERF sample per second (numbers only), with the
+      // latency split of R10 Part C.
       perfRef.current.result(
         tEvent,
         r.inferenceMs,
         tEvent - r.tDetected,
-        sensorLagMs
+        sensorLagMs,
+        {
+          arrive: r.arriveMs,
+          wait: r.tStart === null ? null : r.tStart - r.tFrame,
+          call: r.tStart === null ? null : r.tDetected - r.tStart,
+          toJs: tJs - r.tDetected,
+          core: tEvent - tJs,
+        }
       );
 
       const snap = state.snapshot;
@@ -298,6 +313,16 @@ export function CameraDemoScreen({
       }
       const timings = parseTimings(nitroPoseExercises.drainTimings()).camera;
       perf.addTimings(timings);
+      if (timings?.delegate && !delegateLoggedRef.current) {
+        // GFE_DIAG (R10): the MediaPipe delegate that really runs, with the
+        // phone's SoC (Build.SOC_MODEL, else Build.HARDWARE).
+        delegateLoggedRef.current = true;
+        diag.log('detector-delegate', {
+          detector,
+          delegate: timings.delegate,
+          soc: safeDeviceInfo()?.hardware ?? null,
+        });
+      }
       if (timings?.fallback && !fallbackLoggedRef.current) {
         // GFE_DIAG: a GPU candidate runs on CPU on this phone (R08).
         fallbackLoggedRef.current = true;
@@ -342,6 +367,7 @@ export function CameraDemoScreen({
     detectRef.current = null;
     viewKeyRef.current = '';
     perfRef.current = new PerfSampler('camera', undefined, detector);
+    if (Platform.OS === 'android') perfRef.current.setPipeline(pipeline);
     formatLoggedRef.current = false;
     diag.log('session-start', { exercise: exercise.id, model: detector });
     setView(EMPTY_VIEW);
@@ -349,7 +375,7 @@ export function CameraDemoScreen({
     setFaults([]);
     setStats(null);
     setAppPhase('active');
-  }, [exercise, locale, detector, src, support]);
+  }, [exercise, locale, detector, src, support, pipeline]);
 
   const stop = useCallback(() => {
     const session = sessionRef.current;
@@ -439,6 +465,7 @@ export function CameraDemoScreen({
         onDetection={onDetection}
         onSessionConfig={onSessionConfig}
         countersRef={countersRef}
+        pipeline={pipeline}
       />
 
       <View style={styles.overlay}>

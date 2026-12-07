@@ -38,7 +38,11 @@ internal class YuvToArgb {
   fun outputSize(w: Int, h: Int, rotation: Int): Pair<Int, Int> =
     if (rotation == 90 || rotation == 270) Pair(h, w) else Pair(w, h)
 
-  fun convertBulk(image: Image, rotation: Int, timings: StepTimings?): Bitmap {
+  /**
+   * [avoid]: a bitmap of this converter still in use elsewhere (the camera
+   * worker's current detection, R10); the other one of the pair is written.
+   */
+  fun convertBulk(image: Image, rotation: Int, timings: StepTimings?, avoid: Bitmap? = null): Bitmap {
     val crop = image.cropRect
     val w = crop.width()
     val h = crop.height()
@@ -69,6 +73,7 @@ internal class YuvToArgb {
     }
     t = lap(timings, "rotate", t)
 
+    if (avoid != null && bitmaps[next] === avoid) next = 1 - next
     var bmp = bitmaps[next]
     if (bmp == null || bmp.width != outW || bmp.height != outH) {
       bmp?.recycle()

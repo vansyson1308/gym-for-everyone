@@ -25,9 +25,16 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import * as path from 'node:path';
-import { evaluateClip, loadClips, loadDefs } from '../fixtures/evalLib';
+import {
+  evaluateClip,
+  isOnSetup,
+  loadClips,
+  loadDefs,
+  readManifestViews,
+} from '../fixtures/evalLib';
 import {
   buildDetectorFixture,
   clipsCacheKey,
@@ -35,6 +42,9 @@ import {
   median,
   medianKey,
   compareReplay,
+  fixtureDetector,
+  g6Markdown,
+  g6Problems,
   pipelineProblems,
   planClips,
   replayMarkdown,
@@ -68,6 +78,8 @@ type Config = {
   runs: number;
   /** ADR-0006 candidates replayed (R07); default ML Kit only. */
   detectors?: string[];
+  /** G6 frame-skip levels (R10, ADR-0006 round 4), e.g. ["15", "10", "7.5"]. */
+  g6Levels?: string[];
   /** Real phones (test-lab.yml, R08): devices, replay subset, stages. */
   testLab?: TestLabConfig;
 };
@@ -101,6 +113,10 @@ export function readConfig(): Config {
 
 /** Every scored, real clip of the split, with its windowed length. */
 export function clipInfos(split: string): ClipInfo[] {
+  const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+  const views = readManifestViews(
+    path.join(ROOT, 'tools/fixtures/manifest.yaml')
+  );
   return loadClips(path.join(ROOT, 'fixtures'))
     .filter((c) => !c.synthetic && c.labels.split === split)
     .map((c) => ({
@@ -110,7 +126,25 @@ export function clipInfos(split: string): ClipInfo[] {
         ? c.frames[c.frames.length - 1]!.t - c.frames[0]!.t
         : 0,
       exercises: c.labels.evaluate.map((e) => e.exercise),
+      // G6 (R10): the core group on its setup and every negative clip.
+      g6: c.labels.evaluate.some((e) => {
+        if (e.kind === 'negative') return true;
+        const def = defs.get(e.exercise);
+        return (
+          def !== undefined &&
+          (G6_EXERCISES as readonly string[]).includes(e.exercise) &&
+          isOnSetup(def, views.get(c.id) ?? null)
+        );
+      }),
     }));
+}
+
+/** Core group of the gates (tools/fixtures/gates.ts): rep and hold exercises. */
+const G6_EXERCISES = ['squat', 'pushup', 'plank'] as const;
+
+/** sha256 of a landmark export's frames (determinism of a replay). */
+export function framesHash(doc: { frames: unknown }): string {
+  return createHash('sha256').update(JSON.stringify(doc.frames)).digest('hex');
 }
 
 /** Reports of every run: `run-<n>` folders anywhere under `dir`. */
@@ -191,6 +225,10 @@ export function keepMedianLandmarks(dir: string): void {
       ...doc.meta,
       replayRun: runs[m]!.n,
       runsWithExport: runs.length,
+      // R10: one hash per run, in run order (identical = deterministic).
+      runHashes: runs.map((r) =>
+        framesHash(JSON.parse(readFileSync(r.lm, 'utf8')))
+      ),
     };
     writeFileSync(path.join(outDir, `${p.id}.json`), JSON.stringify(doc));
   }
@@ -199,6 +237,27 @@ export function keepMedianLandmarks(dir: string): void {
       if (/^landmarks-.+\.json$/.test(f)) rmSync(path.join(r.dir, f));
     }
   }
+}
+
+/** Run id → per-run frame hashes of the kept landmarks (any depth). */
+export function readKeptHashes(dir: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (path.basename(d) === 'landmarks' && e.name.endsWith('.json')) {
+        const doc = JSON.parse(readFileSync(full, 'utf8')) as {
+          meta?: { runHashes?: string[] };
+        };
+        if (doc.meta?.runHashes) {
+          out.set(e.name.replace(/\.json$/, ''), doc.meta.runHashes);
+        }
+      }
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out;
 }
 
 /** Fixture files larger than this are gzipped (CLAUDE.md: no file > 5 MB). */
@@ -241,7 +300,7 @@ export function writeDetectorFixtures(
   const written: string[] = [];
   const done = new Set<string>();
   for (const p of plan) {
-    const detector = p.detector ?? 'mlkit';
+    const detector = fixtureDetector(p);
     const key = `${p.clipId}\u0000${detector}`;
     if (done.has(key)) continue;
     const file = kept.get(p.id);
@@ -284,7 +343,8 @@ function main() {
       readFileSync(path.join(ROOT, 'tools/fixtures/manifest.yaml'), 'utf8'),
       clipInfos(cfg.split),
       cfg.shards,
-      cfg.detectors
+      cfg.detectors,
+      cfg.g6Levels
     );
     writeFileSync(a, JSON.stringify(plan, null, 2));
     process.stdout.write(clipsCacheKey(plan) + '\n');
@@ -305,7 +365,7 @@ function main() {
   if (cmd === 'gradle-detectors') {
     // No stage: device-replay (`detectors`); a stage: that Test Lab stage.
     const cfg = readConfig();
-    let ids: string[] = cfg.detectors ?? ['mlkit'];
+    let ids: string[] = cfg.detectors ?? ['mp-full'];
     if (a) {
       if (!cfg.testLab) throw new Error('replay-clips.json has no testLab');
       const stage = stageOf(cfg.testLab, a);
@@ -411,11 +471,12 @@ function main() {
     // Grouped by detector, so the app creates each detector once.
     const order = [...new Set(plan.map((p) => p.detector ?? 'mlkit'))];
     const clips = plan
-      .map(({ id, exercise, file, detector }) => ({
+      .map(({ id, exercise, file, detector, g6 }) => ({
         id,
         exercise,
         file,
         detector: detector ?? 'mlkit',
+        ...(g6 ? { g6 } : {}),
       }))
       .sort((x, y) => order.indexOf(x.detector) - order.indexOf(y.detector));
     writeFileSync(b, JSON.stringify({ clips }));
@@ -444,9 +505,13 @@ function main() {
     return;
   }
   if (cmd === 'table' && a) {
-    const plan = JSON.parse(
+    const all = JSON.parse(
       readFileSync(path.join(a, 'plan.json'), 'utf8')
     ) as PlannedClip[];
+    // G6 runs (R10) skip frames on purpose: their own table, no scores here
+    // (G6 is scored offline on the committed fixtures, eval.ts --g6).
+    const plan = all.filter((p) => !p.g6);
+    const g6 = all.filter((p) => p.g6);
     // Test Lab replays once per phone: `table <dir> <commit> 1 <where>`.
     const runs = c ? Number(c) : readConfig().runs;
     const where = process.argv[6];
@@ -481,6 +546,13 @@ function main() {
         1
       )
     );
+    if (g6.length > 0) {
+      const reports = readRuns(a);
+      const hashes = readKeptHashes(a);
+      process.stdout.write(g6Markdown(g6, reports, hashes, runs));
+      if (g6Problems(g6, reports, hashes, runs).length > 0)
+        process.exitCode = 1;
+    }
     if (pipelineProblems(rows, runs).length > 0) process.exitCode = 1;
     return;
   }

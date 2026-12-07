@@ -112,6 +112,7 @@ function LoopSmoke() {
           JSON.stringify({
             detector: segment.detector,
             seconds: segment.seconds,
+            ...(segment.pipeline ? { pipeline: segment.pipeline } : {}),
             reps,
             samples: samples.current,
           })
@@ -141,6 +142,7 @@ function LoopSmoke() {
             exerciseId: 'squat',
             seconds: segment.seconds,
             detector: segment.detector,
+            pipeline: segment.pipeline,
             onSample: (s: PerfSample) => samples.current.push(s),
             onDone,
           }

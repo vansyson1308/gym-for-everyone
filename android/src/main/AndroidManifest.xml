@@ -1,5 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application>
+    <!-- MediaPipe GPU delegate (R10, ADR-0006 round 4): from Android 12 (API
+         31) an app sees a vendor's public native library only if it asks for
+         it here. Not required: a phone without OpenCL falls back to CPU. -->
+    <uses-native-library
+      android:name="libOpenCL.so"
+      android:required="false" />
     <!-- Shares the diagnostic log when the user taps "Chia sẻ nhật ký" (MT-6). -->
     <provider
       android:name="com.margelo.nitro.nitroposeexercises.GfeFileProvider"

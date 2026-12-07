@@ -141,6 +141,15 @@ namespace margelo::nitro::nitroposeexercises {
     auto __result = method(_javaPart, std::dynamic_pointer_cast<margelo::nitro::camera::JHybridFrameSpec>(frame)->getJavaPart());
     return __result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt;
   }
+  void JHybridNitroPoseExercisesSpec::setCameraPipeline(bool worker, double fakeBusyMs) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<void(jboolean /* worker */, double /* fakeBusyMs */)>("setCameraPipeline");
+    method(_javaPart, worker, fakeBusyMs);
+  }
+  double JHybridNitroPoseExercisesSpec::cameraPoseTimestampNs() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<double()>("cameraPoseTimestampNs");
+    auto __result = method(_javaPart);
+    return __result;
+  }
   std::optional<NativePose> JHybridNitroPoseExercisesSpec::detectPoseIOS(const std::shared_ptr<margelo::nitro::camera::HybridFrameSpec>& frame) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JNativePose>(jni::alias_ref<margelo::nitro::camera::JHybridFrameSpec::JavaPart> /* frame */)>("detectPoseIOS");
     auto __result = method(_javaPart, std::dynamic_pointer_cast<margelo::nitro::camera::JHybridFrameSpec>(frame)->getJavaPart());
@@ -164,6 +173,22 @@ namespace margelo::nitro::nitroposeexercises {
   }
   std::shared_ptr<Promise<std::optional<ReplayFrame>>> JHybridNitroPoseExercisesSpec::nextReplayFrame() {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>()>("nextReplayFrame");
+    auto __result = method(_javaPart);
+    return [&]() {
+      auto __promise = Promise<std::optional<ReplayFrame>>::create();
+      __result->cthis()->addOnResolvedListener([=](const jni::alias_ref<jni::JObject>& __boxedResult) {
+        auto __result = jni::static_ref_cast<JReplayFrame>(__boxedResult);
+        __promise->resolve(__result != nullptr ? std::make_optional(__result->toCpp()) : std::nullopt);
+      });
+      __result->cthis()->addOnRejectedListener([=](const jni::alias_ref<jni::JThrowable>& __throwable) {
+        jni::JniException __jniError(__throwable);
+        __promise->reject(std::make_exception_ptr(__jniError));
+      });
+      return __promise;
+    }();
+  }
+  std::shared_ptr<Promise<std::optional<ReplayFrame>>> JHybridNitroPoseExercisesSpec::skipReplayFrame() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>()>("skipReplayFrame");
     auto __result = method(_javaPart);
     return [&]() {
       auto __promise = Promise<std::optional<ReplayFrame>>::create();

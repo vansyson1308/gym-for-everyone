@@ -70,7 +70,10 @@ jobs:
   # Dev gates G1-G5 of ADR-0006 round 3 (R09): every dev clip through the TS
   # core under the simulated phone pipeline (fps grid x 10 seeds, noise),
   # per landmark source. Prints the tables; the gates are a report for the
-  # round log and QC, so a gate that does not pass does not fail CI.
+  # round log and QC, so a gate that does not pass does not fail CI. R10
+  # (ADR-0006 round 4): the chain is mp-full GPU -> CPU -> timer, so mp-lite
+  # has no job; mediapipe (Python fixtures) stays as the reference and the
+  # apple-vision profile stays for iOS.
   dev-gates:
     runs-on: ubuntu-latest
     strategy:
@@ -81,8 +84,6 @@ jobs:
             args: --detector mediapipe
           - source: mp-full
             args: --detector mp-full
-          - source: mp-lite
-            args: --detector mp-lite
           - source: mp-full-apple-vision
             args: --detector mp-full --profile apple-vision
     steps:
@@ -186,7 +187,7 @@ jobs:
           test -f "$APK_PATH"
           sha256sum "$APK_PATH"
           bash tools/device/check-no-telemetry.sh "$APK_PATH"
-          # ML Kit fast only (docs/adr/0007-slim-apk.md); prints the size.
+          # MediaPipe full only (docs/adr/0007-slim-apk.md, R10); prints the size.
           # pipefail: tee must not hide a failed check (R08).
           set -o pipefail
           bash tools/device/check-slim-apk.sh "$APK_PATH" | tee -a "$GITHUB_STEP_SUMMARY"

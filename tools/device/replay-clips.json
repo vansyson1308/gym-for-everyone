@@ -1,5 +1,5 @@
 {
-  "//": "device-replay (MT-3, R06): every clip of this split that has a downloadable source video (all dev clips; sources CC BY 4.0, CC BY 3.0 and US Government public domain, registered in docs/ASSET_LICENSES.md). Sources are downloaded once, cut on the runner to the scored window, cached by sha256, never committed. Clips are spread over `shards` emulator jobs; every clip is replayed `runs` times (ML Kit is not deterministic run to run). R07 (ADR-0006): every clip is replayed on each of `detectors`; the clips and their cache key do not depend on the detectors. R08 (ADR-0006 round 2, ADR-0007): ML Kit fast was the chosen detector. R09 (ADR-0006 round 3): mp-full is the common detector, ML Kit leaves the chain; device-replay measures mp-full (G4: 3 identical runs) and its median runs are the committed mp-full fixtures. The release APK keeps its detectors until R10, so this test APK is built with -PgfeDetectors=all (replay.ts gradle-detectors). The cut keeps 0.25 s after the label window (replayLib CUT_END_MARGIN_S).",
+  "//": "device-replay (MT-3, R06): every clip of this split that has a downloadable source video (all dev clips; sources CC BY 4.0, CC BY 3.0 and US Government public domain, registered in docs/ASSET_LICENSES.md). Sources are downloaded once, cut on the runner to the scored window, cached by sha256, never committed. Clips are spread over `shards` emulator jobs; every clip is replayed `runs` times (ML Kit is not deterministic run to run). R07 (ADR-0006): every clip is replayed on each of `detectors`; the clips and their cache key do not depend on the detectors. R08 (ADR-0006 round 2, ADR-0007): ML Kit fast was the chosen detector. R09 (ADR-0006 round 3): mp-full is the common detector, ML Kit leaves the chain; device-replay measures mp-full (G4: 3 identical runs) and its median runs are the committed mp-full fixtures. R10 (ADR-0006 round 4): the store APK carries MediaPipe full only, so this test APK is built like it, with -PgfeDetectors=mpfull (replay.ts gradle-detectors). R10 G6 (ADR-0006 round 4): every clip marked g6 by replay.ts (core group on its setup, every negative clip) is also replayed once per level of `g6Levels`, handing the detector only the frames a 30 fps camera pipeline busy L ms would (example/src/replay/frameSkip.ts). The cut keeps 0.25 s after the label window (replayLib CUT_END_MARGIN_S).",
   "split": "dev",
   "shards": 16,
   "runs": 3,
@@ -59,15 +59,19 @@
         }
       },
       "final": {
-        "//": "Candidates without a clear fail in `screen`. R08: every MediaPipe candidate failed clearly on the OPPO A38 (screen run 47655269478), so only ML Kit, the choice of rule 3 of docs/adr/0006-pose-detector.md round 2, is measured for C3 / MT-7. Built as the store APK (ML Kit only, docs/adr/0007-slim-apk.md).",
+        "//": "The detector chain of ADR-0006 round 4 (R10): mp-full on the GPU delegate, then on CPU, 5 camera minutes each, and the whole subset on the first link. Built as the store APK (MediaPipe full only, docs/adr/0007-slim-apk.md). R08 used ML Kit here (screen run 47655269478); ML Kit left the chain in ADR-0006 round 3.",
         "camera": [
           {
-            "detector": "mlkit",
+            "detector": "mp-full-gpu",
+            "seconds": 300
+          },
+          {
+            "detector": "mp-full",
             "seconds": 300
           }
         ],
         "replay": {
-          "detectors": ["mlkit"]
+          "detectors": ["mp-full-gpu"]
         }
       }
     }

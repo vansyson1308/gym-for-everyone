@@ -36,7 +36,7 @@ import {
   nitroPoseExercises,
   type NativeLandmark,
 } from 'react-native-nitro-pose-exercises';
-import { frameTimestampMs, pickSensorClock } from './sensorTime';
+import { frameTimestampMs, pickSensorClock, sensorAgeMs } from './sensorTime';
 import {
   parseMailbox,
   smoothForDrawing,
@@ -95,7 +95,16 @@ interface SkeletonCameraViewProps {
   onSessionConfig?: (config: CameraSessionConfig) => void;
   /** Filled with a function that reads the pipeline counters. */
   countersRef?: React.MutableRefObject<(() => PipelineCounters) | null>;
+  /**
+   * Android camera pipeline (R10, `setCameraPipeline`): worker mode by
+   * default; `hold` and `fakeBusyMs` only for the device-lab measurement.
+   */
+  pipeline?: CameraPipeline;
 }
+
+/** Android camera pipeline settings (R10 Part C). */
+export type CameraPipeline = { worker: boolean; fakeBusyMs: number };
+export const DEFAULT_PIPELINE: CameraPipeline = { worker: true, fakeBusyMs: 0 };
 
 /** Frame-pipeline counters, readable from JS at any time (MT-4/MT-6). */
 export type PipelineCounters = {
@@ -106,6 +115,14 @@ export type PipelineCounters = {
   errors: number;
   lastError: string;
   format: string;
+  /**
+   * R10 Part C: gaps between the sensor timestamps of consecutive frames
+   * reaching the frame processor: how many, their sum (ms), and how many
+   * exceeded 50 ms (1.5 frame intervals at 30 fps).
+   */
+  gapN: number;
+  gapSum: number;
+  gapOver50: number;
 };
 
 export function SkeletonCameraView({
@@ -116,8 +133,19 @@ export function SkeletonCameraView({
   onDetection,
   onSessionConfig,
   countersRef,
+  pipeline = DEFAULT_PIPELINE,
 }: SkeletonCameraViewProps) {
   const asyncRunner = useAsyncRunner();
+  // Read inside the worklets; the native module is set before the camera
+  // starts (effects run before the first frame is delivered).
+  const worker = Platform.OS === 'android' && pipeline.worker;
+  const fakeBusyMs = pipeline.fakeBusyMs;
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    try {
+      nitroPoseExercises.setCameraPipeline(worker, fakeBusyMs);
+    } catch {}
+  }, [worker, fakeBusyMs]);
 
   const landmarksShared = useSharedValue<NativeLandmark[] | null>(null);
   const canvasSize = useSharedValue({ width: 0, height: 0 });
@@ -137,6 +165,11 @@ export function SkeletonCameraView({
       errors: createSynchronizable(0),
       lastError: createSynchronizable(''),
       format: createSynchronizable(''),
+      /** R10 Part C: sensor time of the previous frame and gap stats. */
+      lastSensor: createSynchronizable(0),
+      gapN: createSynchronizable(0),
+      gapSum: createSynchronizable(0),
+      gapOver50: createSynchronizable(0),
     }),
     []
   );
@@ -156,6 +189,9 @@ export function SkeletonCameraView({
       errors: sync.errors.getDirty(),
       lastError: sync.lastError.getDirty(),
       format: sync.format.getDirty(),
+      gapN: sync.gapN.getDirty(),
+      gapSum: sync.gapSum.getDirty(),
+      gapOver50: sync.gapOver50.getDirty(),
     });
     return () => {
       countersRef.current = null;
@@ -210,12 +246,26 @@ export function SkeletonCameraView({
       // them). Its clock is found by comparing with "now" on each candidate.
       const tSensor = frameTimestampMs(frame.timestamp, Platform.OS);
       let sensorClock: 'monotonic' | 'realtime' | null = null;
+      let arriveMs: number | null = null;
       try {
-        sensorClock = pickSensorClock(tSensor, gfeDevice.sensorClocksMs());
+        const clocks = gfeDevice.sensorClocksMs();
+        sensorClock = pickSensorClock(tSensor, clocks);
+        arriveMs = sensorAgeMs(tSensor, sensorClock, clocks);
       } catch {
         sensorClock = null;
       }
       sync.frames.setBlocking(sync.frames.getDirty() + 1);
+      if (Number.isFinite(tSensor)) {
+        const prev = sync.lastSensor.getDirty();
+        if (prev > 0 && tSensor > prev) {
+          const gap = tSensor - prev;
+          sync.gapN.setBlocking(sync.gapN.getDirty() + 1);
+          sync.gapSum.setBlocking(sync.gapSum.getDirty() + gap);
+          if (gap > 50)
+            sync.gapOver50.setBlocking(sync.gapOver50.getDirty() + 1);
+        }
+        sync.lastSensor.setBlocking(tSensor);
+      }
       if (sync.format.getDirty() === '') {
         sync.format.setBlocking(
           `${frame.width}x${frame.height} ${frame.pixelFormat}`
@@ -226,12 +276,25 @@ export function SkeletonCameraView({
         accepted = asyncRunner.runAsync(() => {
           'worklet';
           let stage = 'detect';
+          const tStart = Date.now();
           try {
             const pose =
               Platform.OS === 'ios'
                 ? nitroPoseExercises.detectPoseIOS(frame)
                 : nitroPoseExercises.detectPoseAndroid(frame);
             const tDetected = Date.now();
+            // Worker mode (R10): the frame is no longer needed, and the pose
+            // (if any) belongs to an earlier frame, whose time the native
+            // module keeps. No pose = no new result yet (not "no person").
+            let tPose = tSensor;
+            if (worker) {
+              frame.dispose();
+              if (pose === undefined) return;
+              tPose = frameTimestampMs(
+                nitroPoseExercises.cameraPoseTimestampNs(),
+                Platform.OS
+              );
+            }
             stage = 'count';
             const detections = sync.detections.getDirty() + 1;
             sync.detections.setBlocking(detections);
@@ -244,9 +307,11 @@ export function SkeletonCameraView({
                   seq: detections,
                   pose: pose ?? null,
                   tFrame,
-                  tSensor: Number.isFinite(tSensor) ? tSensor : null,
+                  tSensor: Number.isFinite(tPose) ? tPose : null,
                   sensorClock,
                   tDetected,
+                  arriveMs,
+                  tStart,
                   detections,
                   frames: sync.frames.getDirty(),
                   dropped: sync.dropped.getDirty(),
@@ -259,7 +324,8 @@ export function SkeletonCameraView({
             sync.errors.setBlocking(sync.errors.getDirty() + 1);
             sync.lastError.setBlocking(`${stage}: ${String(e)}`.slice(0, 300));
           } finally {
-            frame.dispose();
+            // Hold mode releases here; a second dispose() is a no-op check.
+            if (frame.isValid) frame.dispose();
           }
         });
       } catch (e) {

@@ -20,6 +20,11 @@
  *   --profile apple-vision     hide joints Apple Vision lacks, drop z
  *   --gates                    G1-G5 tables, leave-one-subject-out, f_min
  *   --downsample N             QC-R08's plain downsampling (comparison only)
+ *
+ * G6 (R10, ADR-0006 round 4): the real frame-skip replay fixtures
+ * (`<id>.mp-full-g6-<level>.landmarks.json`) next to the landmark
+ * simulation of each level, with f_min over G2 and G6:
+ *   yarn eval:fixtures --g6 [--seeds 1-10]
  */
 import * as path from 'node:path';
 import {
@@ -34,10 +39,12 @@ import {
   readManifestViews,
   SPLITS,
   toMarkdown,
+  type Clip,
   type ClipResult,
   type Split,
 } from './evalLib';
 import { syntheticClips } from './synthetic';
+import { g6Detector, g6Report, G6_DETECTOR } from './g6';
 import { bySubject, runCondition, runSeeds, type Condition } from './gates';
 import { cellName, gateReport } from './gatesReport';
 import {
@@ -264,7 +271,25 @@ function simulate(argv: string[], sim: SimArgs): void {
   }
 }
 
+function g6(argv: string[]): void {
+  const fixtures = path.join(ROOT, 'fixtures');
+  const dev = (c: Clip) => c.labels.split === 'dev';
+  const seedsText = flag(argv, '--seeds');
+  const r = g6Report(
+    loadClips(fixtures, G6_DETECTOR).filter(dev),
+    (level) => loadClips(fixtures, g6Detector(level)).filter(dev),
+    loadDefs(path.join(ROOT, 'content/exercises')),
+    readManifestViews(path.join(ROOT, 'tools/fixtures/manifest.yaml')),
+    seedsText === undefined ? undefined : parseSeeds(seedsText)
+  );
+  console.log(r.markdown);
+}
+
 function main(argv: string[]): void {
+  if (argv.includes('--g6')) {
+    g6(argv);
+    return;
+  }
   const sim = parseSimArgs(argv);
   if (sim) {
     simulate(argv, sim);

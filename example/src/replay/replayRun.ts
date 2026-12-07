@@ -23,6 +23,7 @@ import {
   type PerfSample,
 } from '../diagnostics/perf';
 import type { LandmarkRecorder } from './landmarkExport';
+import { G6_LEVELS, pipelineFrames } from './frameSkip';
 
 /** Mirrors NativePose / ReplayInfo / ReplayFrame of the native module. */
 export type ReplayPose = {
@@ -50,6 +51,8 @@ export type ReplayVideoFrame = {
 export interface ReplayFrameSource {
   open(path: string): Promise<ReplayVideoInfo>;
   next(): Promise<ReplayVideoFrame | undefined>;
+  /** Decodes the next frame without detection (G6, R10). */
+  skip?(): Promise<ReplayVideoFrame | undefined>;
   close(): void;
   /** NitroPoseExercises.drainTimings() (R08); optional in tests. */
   timings?(): string;
@@ -64,6 +67,11 @@ export type ReplayClip = {
   exercise: string;
   file: string;
   detector: DetectorId;
+  /**
+   * G6 frame-skip level (R10, frameSkip.ts): only the frames a phone
+   * pipeline at this detector-limited rate would take reach the detector.
+   */
+  g6?: string;
 };
 export type ReplayManifest = { clips: ReplayClip[] };
 
@@ -77,12 +85,15 @@ export function parseManifest(text: string): ReplayManifest {
     throw new Error('manifest: "clips" must be an array');
   return {
     clips: clips.map((c, i) => {
-      const { id, exercise, file, detector } = (c ?? {}) as Record<
+      const { id, exercise, file, detector, g6 } = (c ?? {}) as Record<
         string,
         unknown
       >;
       if (detector !== undefined && !isDetectorId(detector)) {
         throw new Error(`manifest: clip ${i} has unknown detector`);
+      }
+      if (g6 !== undefined && !(typeof g6 === 'string' && g6 in G6_LEVELS)) {
+        throw new Error(`manifest: clip ${i} has unknown g6 level`);
       }
       if (
         typeof id !== 'string' ||
@@ -98,6 +109,7 @@ export function parseManifest(text: string): ReplayManifest {
         file,
         // Manifests before R07 had no detector field and meant ML Kit.
         detector: detector ?? LEGACY_MANIFEST_DETECTOR,
+        ...(typeof g6 === 'string' ? { g6 } : {}),
       };
     }),
   };
@@ -131,7 +143,10 @@ export type ReplayReport = {
   /** ADR-0006 candidate that ran. */
   detectorId: DetectorId;
   video: ReplayVideoInfo;
+  /** Frames handed to the detector (G6: the pipeline's frames only). */
   frames: number;
+  /** G6 frame-skip run: level and the decoded / detected frame counts. */
+  g6?: { level: string; decoded: number; detected: number };
   /** Frames where the detector found a person. */
   framesWithPose: number;
   reps: { total: number; valid: number; partial: number; rejected: number };
@@ -248,14 +263,46 @@ export async function runReplayClip(
   let lastDrain = 0;
 
   const t0 = now();
+  // G6 (R10): a decode-only pass gives the frame times, the pipeline picks
+  // its frames from them, and the second pass detects only those. Decoding
+  // is deterministic, so both passes see the same frames in the same order.
+  let take: Set<number> | null = null;
+  let times: number[] = [];
+  if (clip.g6) {
+    const level = G6_LEVELS[clip.g6];
+    const skip = source.skip?.bind(source);
+    if (!level || !skip) throw new Error(`${clip.id}: G6 replay unavailable`);
+    await source.open(path);
+    try {
+      for (let f = await skip(); f; f = await skip()) {
+        times.push(Math.round(f.tMs));
+      }
+    } finally {
+      source.close();
+    }
+    take = new Set(pipelineFrames(times, level.cameraFps, level.busyMs));
+  }
   const video = await source.open(path);
   source.timings?.(); // drop values left from before this clip
+  let index = -1;
   try {
     for (;;) {
+      index++;
+      if (take && !take.has(index)) {
+        const s = await source.skip!();
+        if (!s) break;
+        if (s.index !== index || Math.round(s.tMs) !== times[index]) {
+          throw new Error(`${clip.id}: G6 decode differs at frame ${index}`);
+        }
+        continue;
+      }
       const tReq = now();
       const f = await source.next();
       const tGot = now();
       if (!f) break;
+      if (take && (f.index !== index || Math.round(f.tMs) !== times[index])) {
+        throw new Error(`${clip.id}: G6 decode differs at frame ${index}`);
+      }
       frames++;
       decode.push(f.decodeMs);
       opts.recorder?.add(f.tMs, f.pose, video);
@@ -320,6 +367,9 @@ export async function runReplayClip(
     detectorId: clip.detector,
     video,
     frames,
+    ...(clip.g6
+      ? { g6: { level: clip.g6, decoded: times.length, detected: frames } }
+      : {}),
     framesWithPose: withPose,
     reps: {
       total: summary.reps.total,

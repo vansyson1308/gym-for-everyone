@@ -122,6 +122,26 @@ interface NitroPoseExercises extends HybridObject<{
    * `detectPoseIOS`; the other one returns undefined.
    */
   detectPoseAndroid(frame: Frame): NativePose | undefined;
+  /**
+   * Android camera pipeline (R10, docs/adr/0006-pose-detector.md round 4).
+   * `worker = false` ("hold", R05–R09): detectPoseAndroid runs the detector
+   * on the calling thread and the frame stays held until it returns.
+   * `worker = true`: detectPoseAndroid only converts the frame into one of
+   * two buffers and hands it to a detector thread (a depth-1 slot, the newest
+   * frame replaces one still waiting); the frame can be disposed right after
+   * the call. It then returns the newest finished pose not returned before,
+   * or undefined when there is none: in this mode undefined means "no new
+   * result", and the frame time of the returned pose is
+   * cameraPoseTimestampNs(). MediaPipe only; ML Kit always holds.
+   * `fakeBusyMs` > 0 (device-lab measurement only) keeps the detector busy
+   * that much longer after each detection, in either mode.
+   */
+  setCameraPipeline(worker: boolean, fakeBusyMs: number): void;
+  /**
+   * Frame timestamp (CameraX ImageInfo, ns) of the pose last returned by
+   * detectPoseAndroid in worker mode; -1 when none. iOS: -1.
+   */
+  cameraPoseTimestampNs(): number;
   detectPoseIOS(frame: Frame): NativePose | undefined;
 
   /** The source the detector was last fed from. */
@@ -138,6 +158,12 @@ interface NitroPoseExercises extends HybridObject<{
    * Resolves undefined at the end of the video.
    */
   nextReplayFrame(): Promise<ReplayFrame | undefined>;
+  /**
+   * Decodes the next frame without running the detector (G6 frame-skip
+   * replay, R10: frames a phone pipeline would drop). `pose` stays empty.
+   * Resolves undefined at the end of the video.
+   */
+  skipReplayFrame(): Promise<ReplayFrame | undefined>;
   closeReplay(): void;
 
   /**

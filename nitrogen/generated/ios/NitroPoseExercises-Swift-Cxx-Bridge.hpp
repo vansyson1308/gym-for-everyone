@@ -372,6 +372,15 @@ namespace margelo::nitro::nitroposeexercises::bridge::swift {
     return Result<std::optional<NativePose>>::withError(error);
   }
   
+  // pragma MARK: Result<double>
+  using Result_double_ = Result<double>;
+  inline Result_double_ create_Result_double_(double value) noexcept {
+    return Result<double>::withValue(std::move(value));
+  }
+  inline Result_double_ create_Result_double_(const std::exception_ptr& error) noexcept {
+    return Result<double>::withError(error);
+  }
+  
   // pragma MARK: Result<std::shared_ptr<Promise<ReplayInfo>>>
   using Result_std__shared_ptr_Promise_ReplayInfo___ = Result<std::shared_ptr<Promise<ReplayInfo>>>;
   inline Result_std__shared_ptr_Promise_ReplayInfo___ create_Result_std__shared_ptr_Promise_ReplayInfo___(const std::shared_ptr<Promise<ReplayInfo>>& value) noexcept {

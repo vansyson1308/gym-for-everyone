@@ -45,8 +45,12 @@ class GfeDevice : HybridGfeDeviceSpec() {
     )
 
   override fun deviceInfo(): DeviceInfo {
+    // SoC from Build.SOC_* (API 31+); a field the vendor left unset reads
+    // Build.UNKNOWN. Older phones, or none set: Build.HARDWARE (R10).
     val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}".trim()
+      listOf(Build.SOC_MANUFACTURER, Build.SOC_MODEL)
+        .filter { it.isNotBlank() && it != Build.UNKNOWN }
+        .joinToString(" ")
     } else {
       ""
     }

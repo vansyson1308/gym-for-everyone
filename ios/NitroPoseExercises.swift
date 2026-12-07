@@ -72,6 +72,13 @@ class NitroPoseExercises: HybridNitroPoseExercisesSpec {
     return nil
   }
 
+  // Android camera pipeline (R10); iOS keeps its own path.
+  func setCameraPipeline(worker: Bool, fakeBusyMs: Double) throws {}
+
+  func cameraPoseTimestampNs() throws -> Double {
+    return -1
+  }
+
   // Frame source (docs/adr/0005-device-lab.md). Replay of an MP4 through the
   // same detector is Android-only for now; the contract is shared so iOS can
   // add an AVAssetReader-based source later.
@@ -82,6 +89,10 @@ class NitroPoseExercises: HybridNitroPoseExercisesSpec {
   }
 
   func nextReplayFrame() throws -> Promise<ReplayFrame?> {
+    return Promise.resolved(withResult: nil)
+  }
+
+  func skipReplayFrame() throws -> Promise<ReplayFrame?> {
     return Promise.resolved(withResult: nil)
   }
 

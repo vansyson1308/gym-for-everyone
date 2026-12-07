@@ -13,6 +13,7 @@ export type DiagKind =
   | 'source-support'
   | 'detector-error'
   | 'gpu-fallback'
+  | 'detector-delegate'
   | 'js-stall'
   | 'session-start'
   | 'session-stop'

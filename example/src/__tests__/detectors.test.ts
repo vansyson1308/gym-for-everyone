@@ -77,18 +77,23 @@ describe('detector candidates (ADR-0006)', () => {
     expect(calls).toEqual(['opts gpu bulk', 'init mpFull', 'init fast']);
   });
 
-  it('defaults to the ADR-0006 round 2 choice (ML Kit fast)', () => {
-    expect(DEFAULT_DETECTOR).toBe('mlkit');
-    expect(poseModelOf(DEFAULT_DETECTOR)).toBe('fast');
-    expect(poseSourceOf(DEFAULT_DETECTOR)).toBe('mlkit');
+  it('defaults to the first link of the ADR-0006 round 4 chain (mp-full GPU)', () => {
+    expect(DEFAULT_DETECTOR).toBe('mp-full-gpu');
+    expect(poseModelOf(DEFAULT_DETECTOR)).toBe('mpFull');
+    expect(detectorConfig(DEFAULT_DETECTOR).mediaPipe).toEqual({
+      delegate: 'gpu',
+      converter: 'bulk',
+    });
+    expect(poseSourceOf(DEFAULT_DETECTOR)).toBe('mediapipe');
   });
 });
 
 describe('detectors of the running build (ADR-0007)', () => {
-  it('offers ML Kit fast alone in the store APK', () => {
-    const slim = availableDetectors(['fast']);
-    expect(slim).toEqual(['mlkit']);
-    expect(nextDetector('mlkit', slim)).toBe('mlkit');
+  it('offers MediaPipe full alone in the store APK (R10)', () => {
+    const slim = availableDetectors(['mpFull']);
+    expect(slim).toEqual(['mp-full', 'mp-full-gpu', 'mp-full-r07']);
+    expect(slim).toContain(DEFAULT_DETECTOR);
+    expect(nextDetector('mp-full-r07', slim)).toBe('mp-full');
   });
 
   it('offers every candidate in a -PgfeDetectors=all build', () => {
@@ -102,9 +107,11 @@ describe('detectors of the running build (ADR-0007)', () => {
   });
 
   it('runs the default when a setting names a candidate the build lacks', () => {
-    const slim = availableDetectors(['fast']);
-    expect(usableDetector('mp-full', slim)).toBe('mlkit');
-    expect(usableDetector('mlkit', slim)).toBe('mlkit');
-    expect(usableDetector('mp-full', DETECTOR_IDS)).toBe('mp-full');
+    const slim = availableDetectors(['mpFull']);
+    // A setting saved by an earlier build that carried ML Kit or lite.
+    expect(usableDetector('mlkit', slim)).toBe('mp-full-gpu');
+    expect(usableDetector('mp-lite', slim)).toBe('mp-full-gpu');
+    expect(usableDetector('mp-full', slim)).toBe('mp-full');
+    expect(usableDetector('mlkit', DETECTOR_IDS)).toBe('mlkit');
   });
 });

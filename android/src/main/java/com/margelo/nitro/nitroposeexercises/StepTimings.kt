@@ -11,6 +11,8 @@ internal class StepTimings {
   private val lock = Any()
   private val steps = LinkedHashMap<String, FloatArray>()
   private val counts = HashMap<String, Int>()
+  /** Event counters, e.g. "replaced" camera frames (R10). */
+  private val events = LinkedHashMap<String, Long>()
 
   /** Delegate that ran ("cpu", "gpu") or null before the first detection. */
   @Volatile var delegate: String? = null
@@ -25,6 +27,11 @@ internal class StepTimings {
       arr[n] = ms.toFloat()
       counts[step] = n + 1
     }
+  }
+
+  /** Counts one [event] (drained with the step times). */
+  fun count(event: String) {
+    synchronized(lock) { events[event] = (events[event] ?: 0L) + 1 }
   }
 
   /** Clears the values and returns them as a JSON object (rounded to 0.1 ms). */
@@ -46,9 +53,17 @@ internal class StepTimings {
         }
         sb.append(']')
       }
+      sb.append("},\"counts\":{")
+      first = true
+      for ((name, n) in events) {
+        if (!first) sb.append(',')
+        first = false
+        sb.append('"').append(name).append("\":").append(n)
+      }
       sb.append("}}")
       steps.clear()
       counts.clear()
+      events.clear()
     }
     return sb.toString()
   }

@@ -44,9 +44,17 @@ internal class MediaPipePose(
   private val timings: StepTimings,
 ) : Closeable {
 
-  enum class Variant(val asset: String) {
-    LITE("gfe_models/pose_landmarker_lite.task"),
-    FULL("gfe_models/pose_landmarker_full.task"),
+  enum class Variant(val asset: String, val model: PoseModel) {
+    LITE("gfe_models/pose_landmarker_lite.task", PoseModel.MPLITE),
+    FULL("gfe_models/pose_landmarker_full.task", PoseModel.MPFULL),
+  }
+
+  init {
+    // First, before any resource: the store build carries the full model
+    // only (docs/adr/0007-slim-apk.md).
+    if (variant.model !in ExtraDetectors.models) {
+      throw UnsupportedOperationException(notInThisBuild(variant.model))
+    }
   }
 
   private val converter = YuvToArgb()
@@ -153,11 +161,7 @@ internal class MediaPipePose(
     timeoutMs: Long,
   ): NativePose? {
     val start = SystemClock.elapsedRealtimeNanos()
-    val bitmap = if (options.converter == ImageConverter.PERPIXEL) {
-      converter.convertPerPixel(image, rotation, timings)
-    } else {
-      converter.convertBulk(image, rotation, timings)
-    }
+    val bitmap = convert(image, rotation, null)
     var t = SystemClock.elapsedRealtimeNanos()
     val mpImage = BitmapImageBuilder(bitmap).build()
     t = YuvToArgb.lap(timings, "mpimage", t)
@@ -178,6 +182,137 @@ internal class MediaPipePose(
     val pose = toNativePose(result, bitmap.width.toDouble(), bitmap.height.toDouble(), mirrored, inferenceMs)
     YuvToArgb.lap(timings, "post", t)
     return pose
+  }
+
+  /** YUV → upright ARGB bitmap, never into [avoid]. */
+  private fun convert(image: android.media.Image, rotation: Int, avoid: Bitmap?): Bitmap =
+    if (options.converter == ImageConverter.PERPIXEL) {
+      converter.convertPerPixel(image, rotation, timings) // a new bitmap each time
+    } else {
+      converter.convertBulk(image, rotation, timings, avoid)
+    }
+
+  // ---- Camera worker mode (R10, docs/adr/0006-pose-detector.md round 4) ----
+  //
+  // The camera thread only converts (into one of the converter's two
+  // bitmaps, never the one being detected) and leaves the frame in a slot of
+  // depth 1; [worker] takes it from there. A frame still waiting when the
+  // next one arrives is replaced (counted in [replaced]). The camera Image
+  // is released by the caller as soon as [submitCamera] returns.
+
+  /** A converted camera frame waiting in the slot. */
+  private class Pending(
+    val bitmap: Bitmap,
+    val frameTsNs: Long,
+    val mirrored: Boolean,
+    val convertMs: Double,
+    val readyNs: Long,
+  )
+
+  /** A finished camera detection and the time of its frame. */
+  class CameraResult(val pose: NativePose, val frameTsNs: Long)
+
+  private val slotLock = Any()
+  // Guarded by [slotLock].
+  private var pending: Pending? = null
+  private var inUse: Bitmap? = null
+  private var draining = false
+  private var latest: CameraResult? = null
+  private var replacedCount = 0L
+  @Volatile private var closed = false
+  @Volatile private var lastWorkerWarnMs = 0L
+
+  /** Frames replaced in the slot before a detection took them. */
+  val replaced: Long
+    get() = synchronized(slotLock) { replacedCount }
+
+  /**
+   * Converts [image] and leaves it for the worker. [fakeBusyMs] > 0 keeps
+   * the worker busy that much longer after each detection (device-lab
+   * measurement of the pipeline, R10 Part C).
+   */
+  fun submitCamera(
+    image: android.media.Image,
+    rotation: Int,
+    mirrored: Boolean,
+    frameTsNs: Long,
+    fakeBusyMs: Long,
+  ) {
+    val start = SystemClock.elapsedRealtimeNanos()
+    val avoid = synchronized(slotLock) {
+      if (pending != null) {
+        pending = null
+        replacedCount++
+        timings.count("replaced")
+      }
+      inUse
+    }
+    val bitmap = convert(image, rotation, avoid)
+    val ready = SystemClock.elapsedRealtimeNanos()
+    timings.record("convert", (ready - start) / 1_000_000.0)
+    synchronized(slotLock) {
+      if (closed) return
+      pending = Pending(bitmap, frameTsNs, mirrored, (ready - start) / 1_000_000.0, ready)
+      if (!draining) {
+        draining = true
+        worker.execute { drain(fakeBusyMs) }
+      }
+    }
+  }
+
+  /** The newest finished camera detection not taken before, if any. */
+  fun takeCameraResult(): CameraResult? = synchronized(slotLock) {
+    val r = latest
+    latest = null
+    r
+  }
+
+  /** On [worker]: detects the slot's frame until the slot stays empty. */
+  private fun drain(fakeBusyMs: Long) {
+    while (true) {
+      val p = synchronized(slotLock) {
+        val next = pending
+        if (next == null || closed) {
+          inUse = null
+          draining = false
+          return
+        }
+        pending = null
+        inUse = next.bitmap
+        next
+      }
+      try {
+        val t = SystemClock.elapsedRealtimeNanos()
+        timings.record("queue", (t - p.readyNs) / 1_000_000.0)
+        val result = detectOnWorker(BitmapImageBuilder(p.bitmap).build(), p.bitmap, 0L, CAMERA_TIMEOUT_MS)
+        val inferMs = (SystemClock.elapsedRealtimeNanos() - t) / 1_000_000.0
+        timings.record("infer", inferMs)
+        if (fakeBusyMs > 0) Thread.sleep(fakeBusyMs)
+        if (result != null) {
+          // Conversion included, as in [detect].
+          val pose = toNativePose(
+            result,
+            p.bitmap.width.toDouble(),
+            p.bitmap.height.toDouble(),
+            p.mirrored,
+            p.convertMs + inferMs,
+          )
+          synchronized(slotLock) { latest = CameraResult(pose, p.frameTsNs) }
+        }
+      } catch (e: InterruptedException) {
+        synchronized(slotLock) {
+          inUse = null
+          draining = false
+        }
+        return
+      } catch (e: Exception) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastWorkerWarnMs > 5_000) {
+          lastWorkerWarnMs = now
+          Log.w(TAG, "camera worker detection failed: ${e.javaClass.simpleName}: ${e.message}", e)
+        }
+      }
+    }
   }
 
   /** On [worker]: one detection, with one retry on CPU if the GPU fails. */
@@ -229,6 +364,7 @@ internal class MediaPipePose(
   }
 
   override fun close() {
+    closed = true
     try {
       worker.submit {
         landmarker?.close()
@@ -246,6 +382,8 @@ internal class MediaPipePose(
     private const val LANDMARK_COUNT = 33
     /** Extra wait for the worker beyond the detection timeout (create, GPU init). */
     private const val WORKER_SLACK_MS = 10_000L
+    /** Camera worker mode: upper bound for one detection. */
+    private const val CAMERA_TIMEOUT_MS = 1_000L
     private val EMPTY = NativeLandmark(x = 0.0, y = 0.0, z = 0.0, v = 0.0)
 
     /**

@@ -67,9 +67,27 @@ không bị khởi động lại, bước Maestro cuối chạy được (UI cò
   người) và hiệu năng. Đỏ khi thiếu báo cáo, không thấy người, crash hoặc ANR. Chi tiết: ADR-0005 mục "Phát lại toàn
   bộ dev (R06)".
 - Chạy lại cục bộ phần chấm: tải artifact `device-replay-<sha>` rồi `yarn tsx tools/device/replay.ts table <thư mục>`.
-- Từ R08 (ADR-0006 vòng 2 chốt `mlkit`, ADR-0007): `detectors` chỉ còn `mlkit` và APK phòng thử là bản ML Kit như bản
-  phát hành. Muốn đo lại ứng viên khác: thêm id vào `detectors` (hoặc vào stage Test Lab); `replay.ts gradle-detectors`
-  khi đó trả `all` và workflow build với `-PgfeDetectors=all` (MediaPipe + ML Kit accurate).
+- R08 (ADR-0006 vòng 2 chốt `mlkit`, ADR-0007): `detectors` chỉ còn `mlkit`. R09: `detectors` là `mp-full`, APK phòng thử
+  build `all`. **Từ R10** (ADR-0006 vòng 4, ADR-0007 mục "R10"): bản phát hành chỉ mang MediaPipe full, nên khi
+  `detectors` chỉ có `mp-full`/`mp-full-gpu`/`mp-full-r07` thì `replay.ts gradle-detectors` trả `mpfull` và APK phòng thử
+  build giống bản phát hành. Muốn đo lại ứng viên khác (`mlkit`, `mp-lite`…): thêm id vào `detectors` (hoặc vào stage
+  Test Lab); lệnh khi đó trả `all` và workflow build với `-PgfeDetectors=all`.
+- G6 (R10, ADR-0006 vòng 4): `replay-clips.json` `g6Levels` thêm cho mỗi clip G6 (nhóm lõi đúng setup, mọi clip âm) một
+  lượt mỗi mức 15/10/7,5 khung/s; app giải mã mọi khung nhưng chỉ đưa cho bộ nhận dạng các khung `pipelineFrames` chọn
+  (`example/src/replay/frameSkip.ts`). Fixture `<clip>.mp-full-g6-<mức>.landmarks.json.gz` chỉ dùng cho bảng G6
+  (`eval:fixtures --g6`), kèm sha256 landmark từng lần chạy để chứng minh tất định.
+
+## camera-pipeline (R10)
+
+Job `camera-pipeline` trong `device.yml` (ADR-0006 vòng 4, phần C của R10) đo đường ống camera Android trên cùng
+emulator với phần `measure` của device-smoke (camera trước `emulated`, không camera sau). Kịch bản game loop 1 đọc
+`tools/device/pipeline-loop.json`: sáu đoạn 60 s mp-full GPU (emulator rơi về CPU), ba đoạn cách cũ `hold` (khung
+CameraX bị giữ tới khi nhận dạng xong) và ba đoạn cách mới `worker` (chuyển ảnh, trả khung ngay, nhận dạng ở luồng
+riêng với ô chờ sâu 1), mỗi cách với bộ nhận dạng bận thêm 0, 60, 120 ms (`setCameraPipeline`, chỉ dùng để đo).
+`tools/device/pipeline.sh` chạy, `tools/device/pipeline.ts` in bảng: khung tới frame processor mỗi giây, khoảng cách
+timestamp cảm biến giữa hai khung liên tiếp, f_op, khung bị từ chối và bị thay, tách độ trễ cảm biến → sự kiện. Bỏ 5 s
+đầu mỗi đoạn. Đỏ khi thiếu đoạn hoặc một đoạn không có kết quả nào tới JS. Đây là số emulator: cho biết đường ống cư xử
+thế nào, không suy ra tốc độ máy thật. Artifact `camera-pipeline-<sha>`.
 
 ## Nhật ký chẩn đoán trong app
 

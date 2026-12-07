@@ -16,6 +16,8 @@ const base = {
   tSensor: 123456.5,
   sensorClock: 'monotonic' as const,
   tDetected: 1030,
+  arriveMs: 41.5,
+  tStart: 1002,
   detections: 7,
   frames: 9,
   dropped: 2,
@@ -27,6 +29,15 @@ describe('parseMailbox', () => {
     const raw = JSON.stringify({ ...base, pose: pose(0.2) });
     const r = parseMailbox(raw);
     expect(r).toEqual({ ...base, pose: pose(0.2), inferenceMs: 21.5 });
+  });
+
+  it('reads the latency split fields as null when absent (R10)', () => {
+    const old: Record<string, unknown> = { ...base };
+    delete old.arriveMs;
+    delete old.tStart;
+    const r = parseMailbox(JSON.stringify({ ...old, pose: null }));
+    expect(r.arriveMs).toBeNull();
+    expect(r.tStart).toBeNull();
   });
 
   it('reads a missing sensor time or an unknown clock as null (R09)', () => {
