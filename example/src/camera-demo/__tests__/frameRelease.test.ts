@@ -22,4 +22,16 @@ describe('camera frame worklet releases each frame once (R10)', () => {
     expect(src).toMatch(/released = true;\s*\n\s*frame\.dispose\(\);/);
     expect(src).toMatch(/if \(!released\) frame\.dispose\(\);/);
   });
+
+  it('calls no imported helper inside the async-runner worklet (R10)', () => {
+    // Nested worklet = from `runAsync(() => {` to the end of onFrame.
+    const start = src.indexOf('asyncRunner.runAsync(() => {');
+    const end = src.indexOf('if (!accepted)', start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const inner = src.slice(start, end);
+    for (const fn of ['frameTimestampMs', 'pickSensorClock', 'sensorAgeMs']) {
+      expect(inner).not.toContain(`${fn}(`);
+    }
+  });
 });

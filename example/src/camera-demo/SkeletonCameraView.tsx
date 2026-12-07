@@ -292,13 +292,17 @@ export function SkeletonCameraView({
             // module keeps. No pose = no new result yet (not "no person").
             let tPose = tSensor;
             if (worker) {
+              stage = 'release';
               released = true;
               frame.dispose();
               if (pose === undefined) return;
-              tPose = frameTimestampMs(
-                nitroPoseExercises.cameraPoseTimestampNs(),
-                Platform.OS
-              );
+              // Android ns → ms inline (frameTimestampMs for Android): this
+              // nested worklet runs on the async runner's runtime, and an
+              // imported worklet captured here arrives there as a plain
+              // object ("Object is not a function", device-smoke 3a5abd4).
+              stage = 'poseTime';
+              const ns = nitroPoseExercises.cameraPoseTimestampNs();
+              tPose = ns > 0 ? ns / 1e6 : Number.NaN;
             }
             stage = 'count';
             const detections = sync.detections.getDirty() + 1;
