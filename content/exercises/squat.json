@@ -131,7 +131,7 @@
           "measure": "hipHeight",
           "direction": "decrease",
           "scale": "rest",
-          "minAmplitude": 0.11,
+          "minAmplitude": 0.12,
           "rom": {
             "start": 1,
             "target": 0.5,
