@@ -3,11 +3,14 @@
  * counter's `minAmplitude` is a noise threshold, ADR-0004 §2).
  *
  * For every dev clip scored for an exercise in a view the exercise supports
- * (rep clips and negative clips), the engine runs as in the app and the
+ * (rep clips and rest clips), the engine runs as in the app and the
  * smoothed signal is read from `snapshot().angles` on frames where the
  * posture gate is ok and the camera view has that signal, at rest: whole
- * negative clips, and before the first and after the last rep of rep clips
- * (the R06 windows make every dev clip start and end at rest). The signal is split
+ * rest clips, and before the first and after the last rep of rep clips
+ * (the R06 windows make every dev clip start and end at rest). R10: the hard
+ * negatives (`isHardNegative`: getting up, walking, chairs, the floor) are
+ * activity, not rest, and are left out; with them the 1 s jitter of their
+ * fast movements would be read as detector noise. The signal is split
  * into a slow part (centred 0.5 s running median: the person's movement) and
  * the rest (detector jitter after smoothing). Only 1 s windows where the
  * person is still count: the slow part moves by less than `STILL_FRAC` of the
@@ -28,7 +31,13 @@ import {
   type ExerciseDef,
 } from '@gfe/core';
 import { parseDetector } from './eval';
-import { isOnSetup, loadClips, loadDefs, readManifestViews } from './evalLib';
+import {
+  isHardNegative,
+  isOnSetup,
+  loadClips,
+  loadDefs,
+  readManifestViews,
+} from './evalLib';
 
 const ROOT = path.resolve(__dirname, '../..');
 const MEDIAN_HALF_MS = 250;
@@ -151,7 +160,7 @@ export function measureNoise(factor: number, detector?: string): NoiseRow[] {
     path.join(ROOT, 'tools/fixtures/manifest.yaml')
   );
   const clips = loadClips(path.join(ROOT, 'fixtures'), detector).filter(
-    (c) => c.labels.split === 'dev'
+    (c) => c.labels.split === 'dev' && !isHardNegative(c.labels)
   );
   const acc = new Map<
     string,
@@ -170,7 +179,7 @@ export function measureNoise(factor: number, detector?: string): NoiseRow[] {
       if (!def?.counter) continue;
       const view = views.get(clip.id) ?? null;
       if (!isOnSetup(def, view)) continue;
-      // Rest: whole negative clips; before the first and after the last rep
+      // Rest: whole rest clips; before the first and after the last rep
       // of rep clips (an alternating lunge set leaves no still frame between
       // reps, and the median cannot separate 1 s reps from jitter).
       const probe = new ExerciseEngine(probeDef(def));

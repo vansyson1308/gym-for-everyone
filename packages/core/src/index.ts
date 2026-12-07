@@ -58,10 +58,13 @@ export {
 } from './appleVision';
 export { ViewMonitor, type ViewChange, type ViewMonitorOptions } from './view';
 export {
+  EVIDENCE,
   NOISE_K,
   NOISE_ROM_LIMIT,
   RepCounter,
   type CounterNoise,
+  type CycleTrace,
+  type EvidenceParams,
 } from './counter';
 export {
   NoiseFloor,

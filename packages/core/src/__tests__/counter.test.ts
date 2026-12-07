@@ -1,5 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
-import { RepCounter } from '../counter';
+import {
+  EVIDENCE,
+  RepCounter,
+  type CycleTrace,
+  type EvidenceParams,
+} from '../counter';
 import type { CounterSignal } from '../exercise';
 import type { RepRecord } from '../metrics';
 
@@ -165,13 +170,15 @@ describe('RepCounter: no double counting', () => {
     for (let i = 0; i < 5; i++) segs.push(...rep(95, 15, 600, 600));
     const { reps } = run(signal(15, segs), RAISE, { countAt: 'peak' });
     expect(reps.map((r) => r.rep.index)).toEqual([1, 2, 3, 4, 5]);
-    // From rep 3 on the set is active: counted on the way up, at the peak.
-    const third = reps[2]!;
-    expect(third.t).toBe(third.rep.countT);
-    const start3 = 500 + 2 * 1200;
-    expect(third.t).toBeLessThan(start3 + 600 + DT);
+    // The third rep opens the set (ADR-0010: 0.8 evidence per cycle before
+    // the noise is known); from rep 4 on the set is active: counted on the
+    // way up, at the peak.
+    const fourth = reps[3]!;
+    expect(fourth.t).toBe(fourth.rep.countT);
+    const start4 = 500 + 3 * 1200;
+    expect(fourth.t).toBeLessThan(start4 + 600 + DT);
     // The record is completed with the way down afterwards.
-    expect(third.rep.endT).toBeGreaterThan(third.t);
+    expect(fourth.rep.endT).toBeGreaterThan(fourth.t);
   });
 });
 
@@ -221,8 +228,10 @@ describe('RepCounter: grading', () => {
   it('collects faults seen during the peak of a rep', () => {
     const counter = new RepCounter({ minRepMs: 400 });
     counter.setSignal(KNEE, 'side:0');
+    // Three reps: the set opens on the third (ADR-0010) and counts all.
     const values = signal(175, [
       hold(175, 300),
+      ...rep(85),
       ...rep(85),
       ...rep(85),
       hold(175, 100),
@@ -239,6 +248,7 @@ describe('RepCounter: grading', () => {
     ]);
     expect(reps[0]!.outcome).toBe('rejected');
     expect(reps[1]!.faults).toEqual([]);
+    expect(reps[2]!.faults).toEqual([]);
   });
 });
 
@@ -246,10 +256,15 @@ describe('RepCounter: signal and state', () => {
   it('a signal switch abandons the cycle in progress, keeps the set', () => {
     const counter = new RepCounter({ minRepMs: 400 });
     counter.setSignal(KNEE, 'side:0');
-    const values = signal(175, [hold(175, 300), ...rep(85), ...rep(85)]);
+    const values = signal(175, [
+      hold(175, 300),
+      ...rep(85),
+      ...rep(85),
+      ...rep(85),
+    ]);
     let n = 0;
     values.forEach((v, i) => (n += counter.update(i * DT, v).length));
-    expect(n).toBe(2);
+    expect(n).toBe(3);
     expect(counter.active).toBe(true);
     // Half a rep, then the view changes: that rep is lost.
     let t = values.length * DT;
@@ -262,7 +277,7 @@ describe('RepCounter: signal and state', () => {
       n += counter.update((t += DT), v).length;
     }
     expect(counter.active).toBe(true);
-    expect(n).toBe(3);
+    expect(n).toBe(4);
     // The same key again is not a switch.
     counter.setSignal(KNEE, 'front:0');
     expect(counter.signalKey).toBe('front:0');
@@ -306,7 +321,7 @@ describe('RepCounter: signal and state', () => {
 
   it('abandon() and reset() clear the set', () => {
     const { counter } = run(
-      signal(175, [hold(175, 300), ...rep(85), ...rep(85)])
+      signal(175, [hold(175, 300), ...rep(85), ...rep(85), ...rep(85)])
     );
     expect(counter.active).toBe(true);
     counter.abandon();
@@ -471,5 +486,129 @@ describe('RepCounter: armed state (ADR-0009)', () => {
     d.arm(0);
     d.reset();
     expect(d.armed).toBe(false);
+  });
+});
+
+describe('RepCounter: set opening by evidence (ADR-0010)', () => {
+  /** Explicit evidence: these tests do not depend on the LOSO choice. */
+  function runEv(
+    values: number[],
+    evidence: Partial<EvidenceParams>,
+    sig: CounterSignal = KNEE
+  ) {
+    const traces: CycleTrace[] = [];
+    const counter = new RepCounter({
+      minRepMs: 400,
+      evidence,
+      onCycle: (c) => traces.push(c),
+    });
+    counter.setSignal(sig, 'side:0');
+    const reps: Array<{ t: number; rep: RepRecord }> = [];
+    values.forEach((v, i) => {
+      const t = i * DT;
+      for (const r of counter.update(t, v)) reps.push({ t, rep: r });
+    });
+    return { reps, traces };
+  }
+  const reps = (n: number, bottom: number, downMs = 700, upMs = 700) => [
+    hold(175, 1000),
+    ...Array.from({ length: n }, () => [
+      ...rep(bottom, 175, downMs, upMs),
+      hold(175, 300),
+    ]).flat(),
+  ];
+  const EQUAL = [1, 1, 1, 1] as const;
+  const sure = { threshold: 2, clarityUnknown: 1, weights: EQUAL } as const;
+
+  it('opens on the second of two deep, clear reps and counts both', () => {
+    const { reps: r, traces } = runEv(signal(175, reps(2, 90)), sure);
+    expect(r.map((x) => x.rep.index)).toEqual([1, 2]);
+    expect(traces.map((c) => c.opened)).toEqual([false, true]);
+    // A lone cycle is no chain (evidence 0); two deep, clear cycles are 1
+    // each (all terms full), traced on the cycle before the one that opens.
+    expect(traces[0]!.evidence).toBe(0);
+    const two = runEv(signal(175, reps(2, 90)), { ...sure, threshold: 3 });
+    expect(two.traces[1]!.evidence).toBeCloseTo(2, 6);
+  });
+
+  it('needs a third shallow rep, then counts all three (rule f)', () => {
+    // 50° of an 85° span: depth (0.59 − 0.3) / 0.5 ≈ 0.58 per cycle.
+    const { reps: r, traces } = runEv(signal(175, reps(4, 125)), sure);
+    expect(traces.map((c) => c.opened)).toEqual([false, false, true, false]);
+    expect(traces[1]!.evidence).toBeLessThan(2);
+    expect(r.map((x) => x.rep.index)).toEqual([1, 2, 3, 4]);
+    // Reps 1-3 come out together when the third ends.
+    expect(new Set(r.slice(0, 3).map((x) => x.t)).size).toBe(1);
+  });
+
+  it('a higher threshold needs more cycles of the same reps', () => {
+    const at = (threshold: number) =>
+      runEv(signal(175, reps(5, 90)), {
+        threshold,
+        clarityUnknown: 1,
+        weights: EQUAL,
+      }).traces.findIndex((c) => c.opened) + 1;
+    expect(at(2)).toBe(2);
+    expect(at(3)).toBe(3);
+    expect(at(4)).toBe(4);
+  });
+
+  it('gives less evidence to unclear cycles before the noise is known', () => {
+    const half = runEv(signal(175, reps(3, 90)), {
+      threshold: 2,
+      clarityUnknown: 0.5,
+      weights: EQUAL,
+    });
+    // (1 + 0.5 + 1 + 1) / 4 = 0.875 per cycle: 2 cycles are not enough.
+    expect(half.traces[1]!.evidence).toBeCloseTo(1.75, 6);
+    expect(half.traces.map((c) => c.opened)).toEqual([false, false, true]);
+    expect(half.reps).toHaveLength(3);
+  });
+
+  it('gives no evidence to slow cycles (8 s and longer)', () => {
+    const slow = runEv(signal(175, reps(3, 90, 6000, 6000)), sure);
+    // Cycles over 8 s (leaving rest to coming back): duration term 0,
+    // (1 + 1 + 0 + 1) / 4 = 0.75 per cycle.
+    expect(slow.traces[1]!.evidence).toBeCloseTo(1.5, 6);
+    expect(slow.traces.map((c) => c.opened)).toEqual([false, false, true]);
+  });
+
+  it('defaults to the LOSO choice: clarity doubled, 0.5 before the noise', () => {
+    expect(EVIDENCE.threshold).toBe(2);
+    expect(EVIDENCE.weights).toEqual([1, 2, 1, 1]);
+    expect(EVIDENCE.clarityUnknown).toBe(0.5);
+    const def = runEv(signal(175, reps(3, 90)), {});
+    // No jitter yet: (1 + 2 × 0.5 + 1 + 1) / 5 = 0.8 per cycle, so two deep
+    // reps give 1.6 and the third opens the set; all three count.
+    expect(def.traces[1]!.evidence).toBeCloseTo(1.6, 6);
+    expect(def.traces.map((c) => c.opened)).toEqual([false, false, true]);
+    expect(def.reps).toHaveLength(3);
+  });
+
+  it('gives no evidence to a cycle far beyond the ROM (lying down)', () => {
+    // ROM span 15°; cycles of 75° are 5 spans: not the exercise.
+    const small: CounterSignal = {
+      ...KNEE,
+      minAmplitude: 10,
+      rom: { start: 175, target: 160, minPct: 80 },
+    };
+    const { reps: r, traces } = runEv(signal(175, reps(4, 100)), sure, small);
+    expect(traces.length).toBeGreaterThanOrEqual(3);
+    expect(traces.every((c) => c.evidence === 0 && !c.opened)).toBe(true);
+    expect(r).toHaveLength(0);
+  });
+
+  it('constants are ROM fractions, ratios or ms, never frame counts', () => {
+    // The same reps at 15 fps open on the same cycle as at 30 fps.
+    const at15 = signal(175, reps(4, 125)).filter((_, i) => i % 2 === 0);
+    const traces: CycleTrace[] = [];
+    const c = new RepCounter({
+      minRepMs: 400,
+      evidence: sure,
+      onCycle: (x) => traces.push(x),
+    });
+    c.setSignal(KNEE, 'side:0');
+    at15.forEach((v, i) => c.update(i * 2 * DT, v));
+    expect(traces.map((x) => x.opened)).toEqual([false, false, true, false]);
   });
 });

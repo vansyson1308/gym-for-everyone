@@ -11,7 +11,7 @@ import type {
   RomDef,
   Severity,
 } from './exercise';
-import { RepCounter } from './counter';
+import { RepCounter, type CycleTrace, type EvidenceParams } from './counter';
 import { NOISE_SETTLE_MS } from './noise';
 import { FaultTracker, RuleEvaluator } from './formRules';
 import { distance } from './geometry';
@@ -70,9 +70,10 @@ export type EngineEvent =
     }
   | { type: 'VIEW_OK'; t: number }
   /**
-   * R09 (QC-R08 "Bổ sung" mục 4): the counter signal's noise, measured in
-   * the start posture, puts k × its jitter above half the ROM span, so reps cannot be
-   * told from noise on this phone. Counting goes on at that limit; the app
+   * R09 (QC-R08 "Bổ sung" mục 4): the counter signal's jitter, measured
+   * in the start posture, is above half the ROM span (R10: the jitter
+   * itself, whatever k; ADR-0010), so reps cannot be told from noise on
+   * this phone. Counting goes on at that limit; the app
    * switches to timer mode (runtime controller, R10). Once per signal.
    */
   | {
@@ -114,6 +115,10 @@ export type EngineOptions = {
    * coach's "go"; tools and the demo count from the start.
    */
   armed?: boolean;
+  /** Set opening evidence of the counter (default EVIDENCE; evaluation). */
+  evidence?: Partial<EvidenceParams>;
+  /** Diagnosis only (tools): every cycle the counter's set gate sees. */
+  onCycle?: (c: CycleTrace) => void;
 };
 
 export type EngineSnapshot = {
@@ -632,6 +637,8 @@ export class ExerciseEngine {
             maxHipDrift: def.counter.maxHipDrift,
             noiseK: options.noiseK,
             armed: options.armed,
+            evidence: options.evidence,
+            onCycle: options.onCycle,
           })
         : null;
     this.initiallyArmed = options.armed !== false;

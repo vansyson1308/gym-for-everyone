@@ -26,10 +26,81 @@ export const REST_ZONE_FRACTION = 0.35;
 export const REST_START_MAX_PCT = 75;
 /** Excursion below this share of the minimum amplitude is "at rest". */
 const REST_BAND = 0.25;
-/** Two cycles are alike when amplitude and duration ratios are in [½, 2]. */
+/**
+ * Two consecutive held cycles are alike when amplitude and duration ratios
+ * are in [½, 2] (ADR-0004 §4, unchanged in R10: tightening it does not help,
+ * QC-R09). Alike cycles form a chain; how alike they are is evidence.
+ */
 const SIMILAR_RATIO = 2;
-/** Longest pause between the two cycles that start a set (or 1 cycle). */
+/** Longest pause between two cycles of a chain (or 1 cycle's duration). */
 const PAIR_GAP_MS = 2000;
+
+/**
+ * Set opening by accumulated evidence (R10, docs/adr/0010-set-evidence.md,
+ * QC-R09 "Quyết định PM" mục 2). Every held cycle gets evidence in [0, 1],
+ * the weighted mean of four terms; the held chain opens a set once the sum
+ * reaches `threshold`. Constants are ROM fractions, ratios or ms, never
+ * frame counts.
+ */
+export type EvidenceParams = {
+  /** Depth = amplitude / ROM span: none at `depthFrom`, full at `depthFull`. */
+  depthFrom: number;
+  depthFull: number;
+  /** A cycle beyond this many ROM spans is not the exercise: no evidence. */
+  depthMax: number;
+  /** Clarity = amplitude / in-session jitter (noise.ts): none → full. */
+  snrFrom: number;
+  snrFull: number;
+  /** Clarity before the jitter is measured. */
+  clarityUnknown: number;
+  /** Duration: full up to `durFullMs`, none from `durZeroMs`. */
+  durFullMs: number;
+  durZeroMs: number;
+  /**
+   * Rhythm = the larger of the amplitude and duration ratios to the
+   * previous cycle of the chain (≥ 1): full up to `rhythmFull`, none at
+   * SIMILAR_RATIO. The first cycle of a chain takes the second's.
+   */
+  rhythmFull: number;
+  /** Weights of depth, clarity, duration and rhythm. */
+  weights: readonly [number, number, number, number];
+  /** Evidence of the held chain that opens a set. */
+  threshold: number;
+};
+
+/**
+ * Values of ADR-0010. The ramps are set from the cycle diagnosis
+ * (tools/fixtures/cycles.ts, mp-full, dev, σ 0 / 0.003 / 0.005), not per
+ * clip:
+ * - depth 0.3 → 0.8 ROM spans: the first 3 reps of the core sets have p10
+ *   0.84 (p5 0.74); negative squat cycles have median 0.35;
+ * - at most 3 ROM spans: positive reps reach at most 1.68, while lying down
+ *   moves the shoulders 7.9-22 push-up spans;
+ * - clarity 3 → 12: negative cycles at σ 0.005 have median 5.1 (squat) and
+ *   6.2 (push-up); the first reps at σ 0 have p10 9.0;
+ * - duration 4 s → 8 s: positive reps last at most 3.9 s, negative cycles up
+ *   to 6.5 s;
+ * - rhythm 1.25: reps 2 and 3 have amplitude ratio p90 1.24 to the rep
+ *   before.
+ * Weights [1, 2, 1, 1] (clarity doubled), threshold 2 and clarity 0.5
+ * before the jitter is measured: chosen by the rule of tools/fixtures/
+ * evidence.ts on every dev subject (mp-full + mediapipe, native rate, σ 0 /
+ * 0.003 / 0.005); 13 of 14 leave-one-subject-out folds pick the same set
+ * (ADR-0010 "Kết quả LOSO").
+ */
+export const EVIDENCE: EvidenceParams = {
+  depthFrom: 0.3,
+  depthFull: 0.8,
+  depthMax: 3,
+  snrFrom: 3,
+  snrFull: 12,
+  clarityUnknown: 0.5,
+  durFullMs: 4000,
+  durZeroMs: 8000,
+  rhythmFull: 1.25,
+  weights: [1, 2, 1, 1],
+  threshold: 2,
+};
 /** A set ends after no rep for max(IDLE_MS, IDLE_FACTOR × last duration). */
 const IDLE_MS = 4000;
 const IDLE_FACTOR = 2.5;
@@ -54,7 +125,9 @@ export const REANCHOR_FRACTION = 0.5;
  * exports; 1.5 and above lose clips. Leave-one-subject-out picks 1 for 11 of
  * 12 subjects and 1.5 for one (tools/fixtures/noiseK.ts, docs/adr/0006:
  * "Chọn k"). The threshold is the content value or the jitter measured in
- * session, whichever is larger.
+ * session, whichever is larger. R10 (ADR-0010) swept k ∈ {1, 0} with the
+ * evidence gate: every score was the same for both, so k stays 1 (the
+ * earlier, safer candidate).
  */
 export const NOISE_K = 1;
 /** The noise threshold may take at most this share of the ROM span. */
@@ -71,7 +144,7 @@ export type CounterNoise = {
   minAmplitude: number;
   /** NOISE_ROM_LIMIT × ROM span (Infinity without a ROM). */
   limit: number;
-  /** k × jitter is above the limit: reps cannot be told from noise. */
+  /** The jitter is above the limit: reps cannot be told from noise. */
   tooNoisy: boolean;
 };
 
@@ -82,10 +155,39 @@ type Sample = { t: number; v: number };
 type Cycle = {
   record: RepRecord;
   amplitude: number;
+  /** In-session jitter when the cycle ended (NaN before measured). */
+  jitter: number;
   startT: number;
   endT: number;
   /** Rest-side value the cycle left from (in the signal's units). */
   restV: number;
+  /** Signal key the cycle was measured on. */
+  key: string | null;
+};
+
+/**
+ * One completed cycle as the set gate saw it (diagnosis, R10): what the
+ * counter knew when it decided. Tools only; the app passes no observer.
+ */
+export type CycleTrace = {
+  startT: number;
+  endT: number;
+  durationMs: number;
+  /** Excursion reached, in the signal's units. */
+  amplitude: number;
+  /** |rom.target − rom.start| of the signal, null without a ROM. */
+  romSpan: number | null;
+  /** In-session jitter (noise.ts), NaN before it is measured. */
+  jitter: number;
+  /** Minimum amplitude in use. */
+  minAmplitude: number;
+  /** A set was open when the cycle ended (after the idle check). */
+  setOpen: boolean;
+  /** Held cycles and their evidence after this cycle (0 once open). */
+  chainLength: number;
+  evidence: number;
+  /** This cycle opened the set. */
+  opened: boolean;
   /** Signal key the cycle was measured on. */
   key: string | null;
 };
@@ -100,6 +202,10 @@ export type CounterOptions = {
   noiseK?: number;
   /** Counting allowed from the start (default true; ADR-0009). */
   armed?: boolean;
+  /** Set opening evidence (default EVIDENCE; evaluation sweeps it). */
+  evidence?: Partial<EvidenceParams>;
+  /** Diagnosis only: called for every cycle the set gate decides on. */
+  onCycle?: (c: CycleTrace) => void;
 };
 
 export class RepCounter {
@@ -127,12 +233,17 @@ export class RepCounter {
   private back: Sample | null = null;
 
   private activeSet = false;
-  private pending: Cycle | null = null;
   /**
-   * The cycle the pending one replaced (not alike it). When the set is then
-   * confirmed it may still count as the set's first rep (QC-R07 rule a).
+   * Held chain (R10): consecutive alike cycles since the last break, not
+   * counted yet. When their evidence opens the set they all count (rule f).
+   */
+  private chain: Cycle[] = [];
+  /**
+   * The last cycle of the chain a new cycle broke (not alike it). When the
+   * set then opens it may still count as the set's first rep (QC-R07 rule a).
    */
   private held: Cycle | null = null;
+  private readonly ev: EvidenceParams;
   /** Hip x and torso length now and when the cycle left rest. */
   private pos: { x: number; torso: number } | null = null;
   private posAtLeave: { x: number; torso: number } | null = null;
@@ -157,6 +268,7 @@ export class RepCounter {
 
   constructor(private readonly opts: CounterOptions) {
     this.armedAt = opts.armed === false ? null : -Infinity;
+    this.ev = { ...EVIDENCE, ...opts.evidence };
   }
 
   /**
@@ -186,7 +298,7 @@ export class RepCounter {
 
   private closeSet(): void {
     this.activeSet = false;
-    this.pending = null;
+    this.chain = [];
     this.held = null;
   }
 
@@ -220,7 +332,10 @@ export class RepCounter {
       jitter,
       minAmplitude: Math.min(Math.max(sig.minAmplitude, kJitter), limit),
       limit,
-      tooNoisy: kJitter > limit,
+      // R10: the jitter itself, not k × jitter. Whether k raises the
+      // minimum amplitude is a separate choice (ADR-0010); k = 0 must not
+      // turn the timer-mode switch off.
+      tooNoisy: Number.isFinite(jitter) && jitter > limit,
     };
   }
 
@@ -501,11 +616,7 @@ export class RepCounter {
   private refreshActive(startT: number): void {
     if (!this.activeSet || this.lastEnd === null) return;
     const idle = Math.max(IDLE_MS, IDLE_FACTOR * this.lastDur);
-    if (startT - this.lastEnd > idle) {
-      this.activeSet = false;
-      this.pending = null;
-      this.held = null;
-    }
+    if (startT - this.lastEnd > idle) this.closeSet();
   }
 
   /** `countAt: peak` inside an active set: count when the peak is reached. */
@@ -540,14 +651,15 @@ export class RepCounter {
       );
       this.noteCycle(t, dur, amplitude);
     } else if (this.drifted()) {
-      // A step, not a rep: it also breaks a pending pair (ADR-0004 §8).
-      this.pending = null;
+      // A step, not a rep: it also breaks the held chain (ADR-0004 §8).
+      this.chain = [];
       this.held = null;
     } else if (dur >= this.opts.minRepMs) {
       const countT = this.opts.countAt === 'peak' ? (this.crossT ?? t) : t;
       const cycle: Cycle = {
         record: this.buildRecord(0, start, t, countT),
         amplitude,
+        jitter: this.floor()?.jitter ?? Number.NaN,
         startT: start,
         endT: t,
         restV: anchor ?? this.rStart,
@@ -590,7 +702,7 @@ export class RepCounter {
     if (this.amplitudes.length > 3) this.amplitudes.shift();
   }
 
-  /** Active-set gate (ADR-0004 §4). */
+  /** Active-set gate (ADR-0004 §4; R10: accumulated evidence, ADR-0010). */
   private gate(c: Cycle): RepRecord[] {
     if (!this.armedFor(c.startT)) {
       // Before the "go" (ADR-0009): not a rep, and no evidence for a set.
@@ -598,38 +710,106 @@ export class RepCounter {
       return [];
     }
     this.refreshActive(c.startT);
-    if (this.activeSet) return [this.emit(c)];
+    if (this.activeSet) {
+      this.trace(c, false);
+      return [this.emit(c)];
+    }
     // A set starts from the rest posture: a cycle at the far end of the ROM
-    // can neither start nor confirm one (R08). Inside a set, re-anchored
+    // can neither start nor join a chain (R08). Inside a set, re-anchored
     // cycles may rest part-way (arms not fully down between raises).
     if (!this.startsAtRest(c.restV)) {
-      this.pending = null;
+      this.chain = [];
       this.held = null;
+      this.trace(c, false);
       return [];
     }
-    const p = this.pending;
+    const p = this.chain.at(-1);
     if (
       p &&
       alike(p, c) &&
       this.leftFromRest(p, c) &&
       c.startT - p.endT <= Math.max(PAIR_GAP_MS, p.endT - p.startT)
     ) {
-      this.activeSet = true;
-      this.pending = null;
-      const first = this.held && this.countsAsFirst(this.held, p);
-      this.held = null;
-      return first
-        ? [this.emit(first), this.emit(p), this.emit(c)]
-        : [this.emit(p), this.emit(c)];
+      this.chain.push(c);
+    } else {
+      this.held = p ?? null;
+      this.chain = [c];
     }
-    this.held = p;
-    this.pending = c;
-    return [];
+    if (this.chain.length < 2 || this.chainEvidence() < this.ev.threshold) {
+      this.trace(c, false);
+      return [];
+    }
+    this.trace(c, true);
+    const chain = this.chain;
+    this.activeSet = true;
+    const first = this.held && this.countsAsFirst(this.held, chain[0]!);
+    this.chain = [];
+    this.held = null;
+    return [...(first ? [first] : []), ...chain].map((x) => this.emit(x));
+  }
+
+  /** Evidence of one held cycle (ADR-0010), in [0, 1]. */
+  private cycleEvidence(c: Cycle, rhythm: number): number {
+    const e = this.ev;
+    const rom = this.signal?.rom;
+    const span = rom ? Math.abs(rom.target - rom.start) : 0;
+    let depth = 1;
+    if (span > 0) {
+      const frac = c.amplitude / span;
+      if (frac > e.depthMax) return 0;
+      depth = ramp(frac, e.depthFrom, e.depthFull);
+    }
+    const clarity =
+      Number.isFinite(c.jitter) && c.jitter > 0
+        ? ramp(c.amplitude / c.jitter, e.snrFrom, e.snrFull)
+        : e.clarityUnknown;
+    const dur = 1 - ramp(c.endT - c.startT, e.durFullMs, e.durZeroMs);
+    const [wd, wc, wt, wr] = e.weights;
+    const w = wd + wc + wt + wr;
+    return w > 0 ? (wd * depth + wc * clarity + wt * dur + wr * rhythm) / w : 0;
   }
 
   /**
-   * QC-R07 rule (a): once two alike cycles confirm the set, the cycle held
-   * just before them still counts, even if it is not alike them (the first
+   * Sum of the held chain's evidence. Rhythm compares each cycle with the
+   * one before it; the first cycle takes the second's.
+   */
+  private chainEvidence(): number {
+    const ch = this.chain;
+    if (ch.length < 2) return 0;
+    let sum = 0;
+    for (let i = 0; i < ch.length; i++) {
+      const a = ch[Math.max(0, i - 1)]!;
+      const b = ch[Math.max(1, i)]!;
+      const rhythm =
+        1 - ramp(likeness(a, b), this.ev.rhythmFull, SIMILAR_RATIO);
+      sum += this.cycleEvidence(ch[i]!, rhythm);
+    }
+    return sum;
+  }
+
+  private trace(c: Cycle, opened: boolean): void {
+    const cb = this.opts.onCycle;
+    if (!cb) return;
+    const rom = this.signal?.rom;
+    cb({
+      startT: c.startT,
+      endT: c.endT,
+      durationMs: c.endT - c.startT,
+      amplitude: c.amplitude,
+      romSpan: rom ? Math.abs(rom.target - rom.start) : null,
+      jitter: c.jitter,
+      minAmplitude: this.minAmp,
+      setOpen: this.activeSet && !opened,
+      chainLength: opened ? 0 : this.chain.length,
+      evidence: opened ? 0 : this.chainEvidence(),
+      opened,
+      key: c.key,
+    });
+  }
+
+  /**
+   * QC-R07 rule (a): once the held chain opens the set, the cycle held
+   * just before it still counts, even if it is not alike them (the first
    * rep after the countdown is often shallower), when it
    * - left from the rest level of the set: its rest value is no further
    *   towards the peak than REST_ZONE_FRACTION of the set's amplitude from
@@ -737,7 +917,7 @@ export class RepCounter {
     this.back = null;
   }
 
-  /** Posture lost for long: drop the cycle, the pending cycle and the set. */
+  /** Posture lost for long: drop the cycle, the held chain and the set. */
   abandon(): void {
     this.restartCycle();
     // The person takes the start posture again: it may be measured again.
@@ -746,7 +926,7 @@ export class RepCounter {
     this.r = null;
     this.lastValue = null;
     this.activeSet = false;
-    this.pending = null;
+    this.chain = [];
     this.held = null;
   }
 
@@ -766,6 +946,22 @@ export class RepCounter {
 
 function within(ratio: number): boolean {
   return ratio >= 1 / SIMILAR_RATIO && ratio <= SIMILAR_RATIO;
+}
+
+/** Larger of the amplitude and duration ratios of two cycles (≥ 1). */
+function likeness(a: Cycle, b: Cycle): number {
+  const r = (x: number, y: number) =>
+    x > 0 && y > 0 ? Math.max(x / y, y / x) : Infinity;
+  return Math.max(
+    r(a.amplitude, b.amplitude),
+    r(a.endT - a.startT, b.endT - b.startT)
+  );
+}
+
+/** 0 at or below `from`, 1 at or above `full`, linear between. */
+function ramp(x: number, from: number, full: number): number {
+  if (!(full > from)) return x >= full ? 1 : 0;
+  return Math.min(1, Math.max(0, (x - from) / (full - from)));
 }
 
 function alike(a: Cycle, b: Cycle): boolean {

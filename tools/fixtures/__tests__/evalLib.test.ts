@@ -476,10 +476,24 @@ describe('timer mode in the evaluation (R09)', () => {
   });
 
   it('counts no rep after SIGNAL_TOO_NOISY (the app leaves rep mode)', () => {
-    // An absurd k makes any noise too much: timer mode before the first rep.
-    const p = predictWithEngine(noisy, def, { noiseK: 100000 });
+    // R10: the switch depends on the jitter alone (not k × jitter), so an
+    // absurd k no longer forces it. A real case: mp-lite mistracks the first
+    // rep of this dev clip and the start-posture window reads 51° of knee
+    // jitter, above half the 85° ROM span, at 1.8 s (R10 round log).
+    const lite = loadClips(path.join(ROOT, 'fixtures/squat'), 'mp-lite').find(
+      (c) => c.id === 'squat-mendeley-s002-good-side'
+    )!;
+    const p = predictWithEngine(lite, def);
     expect(p.timerModeAt).toBeDefined();
+    expect(p.timerModeAt!).toBeLessThan(2000);
     expect(p.reps).toBe(0);
     expect(p.repEnds).toEqual([]);
+    // The same clip on mp-full stays in rep mode and counts its 14 reps.
+    const full = loadClips(path.join(ROOT, 'fixtures/squat'), 'mp-full').find(
+      (c) => c.id === 'squat-mendeley-s002-good-side'
+    )!;
+    const q = predictWithEngine(full, def);
+    expect(q.timerModeAt).toBeUndefined();
+    expect(q.reps).toBe(14);
   });
 });

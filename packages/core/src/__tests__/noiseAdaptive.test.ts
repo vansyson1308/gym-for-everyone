@@ -160,13 +160,25 @@ describe('RepCounter: noise threshold', () => {
     expect(n.minAmplitude).toBeGreaterThan(22);
   });
 
-  it('caps it at half the ROM span and says the signal is too noisy', () => {
+  it('caps it at half the ROM span', () => {
     // ±8 at k = 4: 64° asked for, above half the 85° span.
     const { c } = counterWithNoise(KNEE, 8, 4);
     const n = c.noise!;
     expect(n.limit).toBe(NOISE_ROM_LIMIT * 85);
     expect(n.minAmplitude).toBe(n.limit);
-    expect(n.tooNoisy).toBe(true);
+    // The jitter itself (about 16°) is below the limit: still countable.
+    expect(n.tooNoisy).toBe(false);
+  });
+
+  it('says the signal is too noisy from the jitter alone, whatever k (R10)', () => {
+    // ±24: a range of 48°, above half the 85° span (42.5°).
+    for (const k of [0, 1, 4]) {
+      const n = counterWithNoise(KNEE, 24, k).c.noise!;
+      expect(n.jitter).toBeGreaterThan(n.limit);
+      expect(n.tooNoisy).toBe(true);
+    }
+    // k = 0 keeps the content value as the minimum.
+    expect(counterWithNoise(KNEE, 24, 0).c.noise!.minAmplitude).toBe(22);
   });
 
   it('ignores swings below k × jitter that the content value would count', () => {

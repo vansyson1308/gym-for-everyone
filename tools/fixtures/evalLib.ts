@@ -9,7 +9,9 @@ import * as path from 'node:path';
 import {
   ExerciseEngine,
   sourceSupport,
+  type CycleTrace,
   type EngineEvent,
+  type EvidenceParams,
   type ExerciseDef,
   type PoseFrame,
 } from '@gfe/core';
@@ -93,6 +95,17 @@ export type Clip = {
   labels: ClipLabels;
 };
 
+/**
+ * The R10 hard negatives (QC-R09): activity between sets (getting up, walking,
+ * chairs, the floor), picked to look like the start of a set. Their labels'
+ * `method` starts with this mark. They are not rest: the noise floor
+ * (noise.ts) leaves them out.
+ */
+export const HARD_NEGATIVE_MARK = 'R10 hard negative';
+
+export const isHardNegative = (labels: ClipLabels): boolean =>
+  labels.method.startsWith(HARD_NEGATIVE_MARK);
+
 export type ClipResult = {
   clipId: string;
   /** null for synthetic clips. */
@@ -129,6 +142,14 @@ export type ClipResult = {
   faultFalsePos: number;
   /** The exercise is blocked on the clip's pose source (R09). */
   blocked?: boolean;
+  /** SIGNAL_TOO_NOISY time: rep counting ended (timer mode), R09. */
+  timerModeAt?: number;
+  /**
+   * R10 (QC-R09 mục 2e): labelled reps finished when the first count shows
+   * (labelled rep ends ≤ the first rep's count time + REP_TOLERANCE_MS).
+   * Absent without labelled rep times; null when nothing was counted.
+   */
+  repsBeforeFirstCount?: number | null;
 };
 
 /** A detected rep counts as matching a labelled rep within this window. */
@@ -277,7 +298,13 @@ export type Prediction = {
 };
 
 /** Engine settings an evaluation may override (R09: k selection). */
-export type EvalEngineOptions = { noiseK?: number };
+export type EvalEngineOptions = {
+  noiseK?: number;
+  /** Set opening evidence (R10 selection, evidence.ts). */
+  evidence?: Partial<EvidenceParams>;
+  /** Diagnosis (R10, cycles.ts): every cycle the set gate sees. */
+  onCycle?: (c: CycleTrace) => void;
+};
 
 export function predictWithEngine(
   clip: Clip,
@@ -371,7 +398,21 @@ export function scoreClip(
     predHoldMs: def.mode === 'hold' ? p.heldMs : null,
     ...f,
     ...(p.blocked ? { blocked: true } : {}),
+    ...(p.timerModeAt !== undefined ? { timerModeAt: p.timerModeAt } : {}),
+    ...(labelReps !== null && ev.repEndsMs
+      ? { repsBeforeFirstCount: repsBeforeFirstCount(ev.repEndsMs, p.repEnds) }
+      : {}),
   };
+}
+
+/** See ClipResult.repsBeforeFirstCount. */
+export function repsBeforeFirstCount(
+  labelled: readonly number[],
+  counted: readonly number[]
+): number | null {
+  if (counted.length === 0) return null;
+  const first = counted[0]!;
+  return labelled.filter((t) => t <= first + REP_TOLERANCE_MS).length;
 }
 
 export function evaluateClip(

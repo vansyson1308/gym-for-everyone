@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { ExerciseEngine } from '@gfe/core';
 import {
   APP_DETECTOR,
+  isHardNegative,
   isOnSetup,
   loadClips,
   loadDefs,
@@ -157,6 +158,39 @@ describe('minAmplitude = 3 × noise floor of mp-full on dev (R06, R07, R09)', ()
     for (const k of Object.keys(MIN_AMPLITUDE_EXCEPTIONS)) {
       expect(keys.has(k)).toBe(true);
     }
+  });
+});
+
+describe('rest clips of the noise floor (R10)', () => {
+  const clips = loadClips(path.join(ROOT, 'fixtures')).filter(
+    (c) => c.labels.split === 'dev'
+  );
+
+  it('leaves out exactly the 16 R10 hard negatives (activity, not rest)', () => {
+    const hard = clips.filter((c) => isHardNegative(c.labels));
+    expect(hard).toHaveLength(16);
+    for (const c of hard) {
+      expect(c.id).toMatch(/^neg-mmfit-w(05|16|19|20)-/);
+      expect(c.id).not.toMatch(/-rest\d$/);
+      expect(c.labels.evaluate.every((e) => e.kind === 'negative')).toBe(true);
+    }
+  });
+
+  it('keeps every rest clip and every rep clip', () => {
+    for (const id of [
+      'neg-mmfit-w05-rest1',
+      'neg-mmfit-w16-rest2',
+      'neg-mmfit-w19-rest1',
+      'neg-mmfit-w20-rest2',
+    ]) {
+      const c = clips.find((x) => x.id === id)!;
+      expect(isHardNegative(c.labels)).toBe(false);
+    }
+    const reps = clips.filter((c) =>
+      c.labels.evaluate.some((e) => e.kind !== 'negative')
+    );
+    expect(reps.length).toBeGreaterThan(0);
+    expect(reps.some((c) => isHardNegative(c.labels))).toBe(false);
   });
 });
 
