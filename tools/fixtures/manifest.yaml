@@ -1571,3 +1571,211 @@ videos:
     trim: [74.2, 156.4]
     sha256: fd9faaca3b52db86f15a4e0de0456eca693239a5173a54a33f916dcf464ac5f7
     split: dev  # was sealed holdout v2; measured once in R04, moved to dev (QC-R04)
+
+  - id: neg-mmfit-w16-bend-stretch-down
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: _negative
+    view: side
+    trim: [286.0, 314.5]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w16-up-stretch
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: _negative
+    view: side
+    trim: [333.7, 357.5]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w16-up-walk-down
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: _negative
+    view: side
+    trim: [417.5, 452.8]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w16-floor-up-bends
+    url: https://zenodo.org/records/7672767/files/w16_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w16
+    exercise: _negative
+    view: side
+    trim: [1742.0, 1776.5]
+    sha256: 4fcd63e9d4b0a0758841224b9c45391c4ba02d9093aafc65232ab67975191966
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w19-enter-floor
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: _negative
+    view: side
+    trim: [155.0, 177.0]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w19-exit-stretch
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: _negative
+    view: side
+    trim: [205.0, 236.0]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w19-floor-stretch
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: _negative
+    view: side
+    trim: [293.0, 315.0]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w19-prone-kneel
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: _negative
+    view: side
+    trim: [354.1, 393.5]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w19-up-walk
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: _negative
+    view: front
+    trim: [423.8, 450.0]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w19-up-chair
+    url: https://zenodo.org/records/7672767/files/w19_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w19
+    exercise: _negative
+    view: front
+    trim: [1712.0, 1734.5]
+    sha256: 8f387910a830757ce91df0301ed4d8b607c589d355ba3158917185823635fd36
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w20-up-walk-down
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: _negative
+    view: front
+    trim: [313.0, 331.0]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w20-down-supine
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: _negative
+    view: side
+    trim: [1436.0, 1462.0]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w20-up-from-floor
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: _negative
+    view: side
+    trim: [1795.0, 1815.0]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w20-chair-bends
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: _negative
+    view: side
+    trim: [1829.0, 1866.5]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w05-kneel-rest
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: _negative
+    view: front
+    trim: [228.0, 259.5]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  - id: neg-mmfit-w05-up-chair
+    url: https://zenodo.org/records/7672767/files/w05_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w05
+    exercise: _negative
+    view: front
+    trim: [327.4, 356.0]
+    sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
+    split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session

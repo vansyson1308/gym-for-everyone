@@ -19,3 +19,20 @@ squat-mendeley-s004-bad-side
 squat-mendeley-s007-bad-side
 squat-mendeley-s010-bad-side
 squat-mendeley-s016-bad-side
+# R10 hard negatives (QC-R09): eye labels, no complete cycle of squat or push-up.
+neg-mmfit-w05-kneel-rest
+neg-mmfit-w05-up-chair
+neg-mmfit-w16-bend-stretch-down
+neg-mmfit-w16-floor-up-bends
+neg-mmfit-w16-up-stretch
+neg-mmfit-w16-up-walk-down
+neg-mmfit-w19-enter-floor
+neg-mmfit-w19-exit-stretch
+neg-mmfit-w19-floor-stretch
+neg-mmfit-w19-prone-kneel
+neg-mmfit-w19-up-chair
+neg-mmfit-w19-up-walk
+neg-mmfit-w20-chair-bends
+neg-mmfit-w20-down-supine
+neg-mmfit-w20-up-from-floor
+neg-mmfit-w20-up-walk-down
