@@ -63,7 +63,7 @@ describe('fixtures', () => {
       if (f.includes(`${path.sep}__tests__${path.sep}`)) continue;
       if (rel(f) === 'README.md') continue;
       expect(rel(f)).toMatch(
-        /\.(landmarks|labels)\.json$|\.(mlkit|mp-lite|mp-full)\.landmarks\.json\.gz$/
+        /\.(landmarks|labels)\.json$|\.(mlkit|mp-lite|mp-full(-g6-(15|10|7\.5))?)\.landmarks\.json\.gz$/
       );
       expect(fs.statSync(f).size).toBeLessThan(5 * 1024 * 1024);
     }
@@ -71,8 +71,9 @@ describe('fixtures', () => {
 
   // R07 (ADR-0006): the landmarks each app detector saw in device-replay,
   // gzipped, next to the MediaPipe (Python) fixture of the same clip.
+  // R10: `mp-full-g6-<level>` = the G6 frame-skip replay at that level.
   const DETECTOR_FIXTURE =
-    /^(.+)\.(mlkit|mp-lite|mp-full)\.landmarks\.json\.gz$/;
+    /^(.+)\.(mlkit|mp-lite|mp-full(?:-g6-(15|10|7\.5))?)\.landmarks\.json\.gz$/;
   const detectorFiles = listFiles(FIXTURES_DIR, '.landmarks.json.gz');
 
   it('has detector fixtures only for clips with a MediaPipe fixture', () => {
@@ -86,9 +87,11 @@ describe('fixtures', () => {
 
   it('keeps detector fixtures to joint coordinates (face detail zeroed, valid frames)', () => {
     for (const f of detectorFiles) {
-      const [, stem, detector] = rel(f).match(DETECTOR_FIXTURE)!;
+      const [, stem, detector, g6Level] = rel(f).match(DETECTOR_FIXTURE)!;
       const doc = JSON.parse(gunzipSync(fs.readFileSync(f)).toString('utf8'));
       expect(doc.meta.extractor.detector).toBe(detector);
+      // A G6 file says its level; a full-rate file has none.
+      expect(doc.meta.extractor.g6 ?? null).toBe(g6Level ?? null);
       expect(doc.meta.id).toBe(path.basename(stem!));
       expect(doc.frames.length).toBeGreaterThan(0);
       let lastT = -Infinity;
