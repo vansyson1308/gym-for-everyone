@@ -665,6 +665,90 @@ cuối (luật 13).
 nếu không; https://developer.android.com/guide/topics/manifest/uses-native-library-element). GFE_DIAG
 `detector-delegate` ghi delegate thật đang chạy và SoC (`Build.SOC_MODEL` từ API 31, nếu không có thì `Build.HARDWARE`).
 
+### Kết quả vòng 4 (R10)
+
+Đo sau commit tham số `271effa` (ADR-0010). Số mô phỏng: CI run 47798925675 trên `857dcf3` (job `dev-gates` mp-full
+146559670085, apple-vision 146559670103, mediapipe 146559670052), chạy lại tại máy trên code hiện tại cho số giống hệt.
+Số phát lại thật: Device run 47798925368 trên `857dcf3` (commit hợp nhất PR `19ccc88`).
+
+**G6** (`yarn eval:fixtures --g6`, fixture `mp-full-g6-<mức>` commit ở `79e8264`; gốc mô phỏng = fixture `mp-full` đã
+commit; G1 = 46 nên ngưỡng lõi ≥ 44):
+
+| Mức | Camera / L | Clip | Phát lại thật (lõi · rep ảo · giữ) | Mô phỏng landmark | G6 | G2 | Clip đếm khác nhau (nhãn: thật / mô phỏng) |
+|---|---|---|---|---|---|---|---|
+| 15 | 30 / 59 ms | 76 | 44/48 · 0 · 0,4 s | 46/48 · 0 · 0,4 s | đạt | đạt | squat-mendeley-s001-good (18: 19 / 18); squat-mendeley-s002-good (14: 13 / 14) |
+| 10 | 30 / 78 ms | 76 | 44/48 · 0 · 0,3 s | 46/48 · 0 · 0,3 s | đạt | đạt | pushup-mendeley-s016-bad (17: 15 / 17); squat-mendeley-s016-bad (12: 11 / 12) |
+| 7,5 | 30 / 113 ms | 76 | 44/48 · 0 · 0,5 s | 46/48 · 0 · 0,5 s | đạt | đạt | pushup-mendeley-s016-bad (17: 15 / 17); squat-mendeley-s002-good (14: 13 / 14) |
+
+- **G6 đạt ở 10 khung/s, sát ngưỡng** (44 = ngưỡng 44). **f_min chính thức = 7,5** (7,5; 10; 15 đạt cả G2 lẫn G6; G6
+  không có mức 5).
+- Tất định: mỗi mức chạy 3 lần mỗi clip; 76/76 clip có 3 mã băm landmark giống nhau ở cả ba mức (báo cáo
+  `device-replay`, artifact 16053195377).
+- Khung đưa bộ nhận dạng / khung giải mã: 0,630 (15), 0,421 (10), 0,315 (7,5).
+
+**Phát lại tốc độ gốc không giống nhau giữa các lần chạy CI** (phát hiện khi so G6 với mô phỏng):
+- Fixture `mp-full` đã commit (`d7ee306`) lấy từ Device run 47717716919 (`1f04bd9`). Run 47733235497 (`dce2e17`) cho
+  landmark giống hệt trên 98/98 clip so được.
+- Run 47761454385 (`b92d143`, so với `dce2e17` chỉ đổi tài liệu; cùng kế hoạch phát lại, cùng sha256 video) khác 21/98
+  clip. Run 47771187046 (`e890c8a`) và 47798925368 (`857dcf3`) giống nhau 114/114 và khác fixture đã commit 68/114.
+- Mỗi clip chỉ có **hai phiên bản**: ở run `b92d143` mọi clip trùng một trong hai (77 trùng bản đã commit, 51 trùng bản
+  sau, 30 trùng cả hai vì hai bản giống nhau), không có bản thứ ba. Hai bản xuất hiện **trong cùng một shard** (cùng một
+  emulator), nên không phải do máy chủ runner khác nhau. Cùng bộ giải mã `c2.goldfish.h264.decoder` (kiểm tra ở shard 9)
+  và cùng delegate `cpu`. Trong một lần chạy, 3 lần lặp mỗi clip luôn giống hệt nhau.
+- Hai bản lệch nhau từ 1 đơn vị ở chữ số thập phân thứ 4 (khung đầu tiên lệch), rồi lớn dần theo bộ theo dấu của chế độ
+  VIDEO (`squat-mendeley-s003-good`: trung vị 0,034, p90 0,14, lớn nhất 0,58, đơn vị toạ độ chuẩn hoá, |dx| + |dy| lớn
+  nhất mỗi khung). **Nguyên nhân chưa tìm ra.**
+- Ảnh hưởng tới số đếm: chỉ 2 clip lõi. Bản sau đếm `squat-mendeley-s001-good` 19 (nhãn 18) và `squat-mendeley-s002-good`
+  13 (nhãn 14), nên **G1 trên bản sau là 44/48** (sai số lõi 4/582), so với 46/48 trên bản đã commit. Báo cáo
+  `device-replay` cùng run cũng cho app 44/48.
+- G6 chấm lại với gốc mô phỏng là bản `mp-full` của **cùng run** (ngưỡng 44 − 2 = 42): thật 44/48 ở cả ba mức, mô phỏng
+  44 / 44 / 44; khác nhau ở 10 khung/s: `pushup-mendeley-s016-bad` (thật 15 / mô phỏng 17), `squat-mendeley-s002-good`
+  (14 / 13); ở 15: không clip nào; ở 7,5: `pushup-mendeley-s016-bad` (15 / 17), `squat-mendeley-s016-bad` (12 / 11).
+  Fixture đã commit **không bị thay**; cổng vẫn chấm trên bản đã commit.
+
+**Đường ống camera Android** (job `camera-pipeline`, emulator, delegate thật `cpu` sau khi tạo GPU lỗi; SoC
+"AOSP ranchu"; bỏ 5 s đầu mỗi đoạn; hai run trọn vẹn: A = 47785248283 trên `2c648b4`, B = 47798925368 trên `857dcf3`):
+
+| Cách, bận giả | Khung tới frame processor / s (A; B) | Khoảng timestamp cảm biến TB (ms) | Khoảng > 50 ms | f_op (A; B) |
+|---|---|---|---|---|
+| hold, 0 ms | 18,9; 15,4 | 53,0; 64,9 | 37%; 44% | 17,2; 13,7 |
+| hold, 60 ms | 10,8; 7,3 | 92,6; 137,7 | 96%; 92% | 10,4; 6,6 |
+| hold, 120 ms | 6,8; 6,8 | 147,3; 147,5 | 97%; 96% | 6,6; 6,5 |
+| worker, 0 ms | 29,9; 29,8 | 33,5; 33,5 | 0%; 0% | 28,9; 28,1 |
+| worker, 60 ms | 29,8; 29,8 | 33,5; 33,6 | 0%; 0% | 11,8; 11,6 |
+| worker, 120 ms | 29,8; 29,9 | 33,6; 33,5 | 0%; 0% | 6,8; 6,8 |
+
+- **Trần khung/s (giả thuyết đúng trên emulator):** khi giữ khung (`hold`), camera giao khung thưa theo thời gian bận
+  (khoảng cách timestamp cảm biến 53–65 → 93–138 → 147 ms); khi trả khung ngay (`worker`), camera giao đủ ~30 khung/s,
+  khoảng 33,5 ms, không khoảng nào > 50 ms, bất kể bận. Khung worker thay trong ô mỗi đoạn (A; B): 0; 8 ở bận 0,
+  970; 977 ở 60 ms, 1239; 1239 ở 120 ms.
+- **f_op trước → sau:** bận 60 ms 10,4 / 6,6 → 11,8 / 11,6; bận 120 ms 6,6 / 6,5 → 6,8 / 6,8; bận 0 ms 17,2 / 13,7 →
+  28,9 / 28,1. Với worker ở bận 60 và 120 ms, f_op ≈ 1000 / (suy luận + bận) (B: 1000 / 83,8 = 11,9; 1000 / 144,6 =
+  6,9): giới hạn là bộ nhận dạng, không còn là camera; ở bận 0, f_op 28–29 sát 30 khung/s của camera. Hold dao động
+  nhiều giữa hai run (17,2 và 13,7 ở bận 0); worker ổn định. Chỉ là số emulator, không suy ra máy thật.
+- **Tách độ trễ, hold bận 0** (trung vị / p95, ms; A; B): `arrive` 0,0 / 7,8; 0,0 / 10,9 · `wait` 1 / 6; 1 / 9 · `call`
+  47 / 119; 55 / 167 · `toJs` 9 / 20; 9 / 20 · `core` 0 / 0 · `sensorLag` 68,9 / 152,5; 81,6 / 226,8 · trong `call`:
+  `infer` 38,1 / 100,9; 43,5 / 139,2. Cộng p95 các phần (`arrive` + `wait` + `call` + `toJs`) được 153–207 ms, khớp
+  `sensorLag` p95 152,5–226,8 ms: không còn khoảng trống chưa giải thích, và phần lớn nằm trong lời gọi nhận dạng (suy luận
+  dưới tải camera p95 101–139 ms, so với 20–26 ms (trung vị theo bài) khi phát lại cùng `mp-full` trong `device-replay` R10; phần còn lại của
+  `call` là chuyển ảnh và chờ kết quả LIVE_STREAM), rồi giao cho JS (p95 20 ms). Số 195 ms của R09 đo trên ML Kit (bản
+  phát hành lúc đó); ML Kit không còn trong bản build R10 nên không đo lại được trên cùng bộ nhận dạng.
+- **Giới hạn của `arrive` trên emulator:** log GFE_DIAG `sensor-clock` (`5fff620`, run 47808200372 trên `6e4239a`): các
+  kết quả biết đồng hồ có tuổi khung lúc tới frame processor −3,1; −1,3; +12,6 ms, và đồng hồ monotonic ≈ realtime (lệch
+  < 0,001 ms, emulator chưa ngủ). Timestamp "cảm biến" của camera emulator gần như trùng lúc giao khung, nên emulator
+  **không đo được** độ trễ chụp → frame processor; máy thật đo ở lần Test Lab cuối.
+- **Worker chưa có `sensorLag`:** ở cả hai run, không kết quả worker nào xác định được đồng hồ (luật chọn đồng hồ yêu cầu
+  tuổi khung trong [−5 ms; 5 s]). Kết quả đầu tiên của mỗi phiên cũng không xác định được (log: tSensor sớm hơn lúc JS đọc
+  2,4–3,8 s). Log chỉ có tuổi lúc JS đọc, chưa có tuổi lúc tới frame processor, nên chưa kết luận được vì sao. Ước tính
+  bằng tổng các phần đo riêng (không phải số đo đầu–cuối): chuyển ảnh 3,7 + chờ trong ô 0,1 + suy luận 22,6 + giao JS 10
+  ≈ 36 ms trung vị ở bận 0.
+- **Crash:** run 47808200372 (`6e4239a`, chỉ thêm log so với `857dcf3`) app chết ở đoạn 3 (hold, bận 120 ms) sau 173 s:
+  SIGSEGV trên luồng JS (`mqt_v_js`), PC nằm trong vùng heap (`scudo:primary`), khung kế là `libworklets.so` rồi Hermes.
+  Hai run trọn vẹn trước không crash. Chưa có symbol nên chưa xác định nguyên nhân; hai run sau trên `79e8264` là mẫu tiếp
+  theo (ghi trong round log R10).
+- GPU: emulator không tạo được delegate GPU (`MediaPipeException … Calculator::Open() …`), chuỗi dự phòng chuyển sang CPU
+  đúng thiết kế (GFE_DIAG `gpu-fallback`, rồi `detector-delegate` `cpu`).
+
 ## Nguồn (tài liệu chính thức)
 
 - MediaPipe Pose Landmarker — tổng quan, Android, iOS:
