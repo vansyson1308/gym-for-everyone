@@ -14,7 +14,9 @@
  *   x and y in normalized image units like G5's σ; per joint group the
  *   root mean of those variances; p50 / p90 over clips. Frames with a
  *   left/right swap are left out of the noise and counted apart;
- * - person lost: clean frames with a person whose degraded frame has none.
+ * - person lost: clean frames with a person whose degraded frame has none
+ *   (no landmark with v > 0: the replay records such frames with every
+ *   landmark at v = 0, like the app's hasPerson).
  *   Frames are paired by the nearest timestamp within MATCH_TOL_MS: the
  *   degraded clip is a second encode, so a frame's millisecond can differ by
  *   one from the clean replay's. A clean frame with no degraded frame that
@@ -67,6 +69,10 @@ const SWAP_PAIRS: ReadonlyArray<[number, number]> = [
   [11, 12],
   [23, 24],
 ];
+
+/** The frame has a person: some landmark is visible (app hasPerson). */
+export const seesPerson = (f: PoseFrame): boolean =>
+  f.lm.some((l) => !!l && l.v > 0);
 
 const dist = (
   a: { x: number; y: number },
@@ -133,14 +139,14 @@ export function clipNoise(
   let lost = 0;
   let swaps = 0;
   for (const c of clean) {
-    if (!c.lm.length) continue;
+    if (!seesPerson(c)) continue;
     frames++;
     const d = nearest(c.t);
     if (!d) {
       unmatched++;
       continue;
     }
-    if (!d.lm.length) {
+    if (!seesPerson(d)) {
       lost++;
       continue;
     }

@@ -41,8 +41,11 @@ describe('degraded video noise (R11 part D)', () => {
       .map((f, i) => (i === 3 ? { ...f, lm: [] } : f))
       .map((f, i) => (i === 6 ? frame(f.t, 0, true) : f));
     deg.push({ ...frame(9999), lm: [] });
+    // The replay records a frame without a person as landmarks at v = 0.
+    const blank = deg[8]!;
+    deg[8] = { ...blank, lm: blank.lm.map((l) => ({ ...l, v: 0 })) };
     const n = clipNoise(deg, clean);
-    expect(n.lost).toBe(1);
+    expect(n.lost).toBe(2);
     expect(n.swaps).toBe(1);
     expect(n.unmatched).toBe(0);
     expect(isSwap(frame(0, 0, true), frame(0))).toBe(true);
