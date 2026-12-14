@@ -146,7 +146,7 @@ export type RatioRow = {
   ratio: number;
 };
 
-function loadDev(detector: string): Clip[] {
+export function loadDev(detector: string): Clip[] {
   return loadClips(
     path.join(ROOT, 'fixtures'),
     detector === 'mediapipe' ? undefined : detector

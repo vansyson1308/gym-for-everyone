@@ -128,3 +128,42 @@ trên clip âm, mọi lượt):
 - Bài mới dùng `scale: rest` phải khai báo `start` có lý do vật lý; rà soát lại bảng trên khi thêm bài.
 - Số tạm chỉ để hiển thị; số chính thức vẫn là `REP_DONE`. Màn hình demo camera hiện một dòng tạm (sẽ bỏ khi có UI
   thật).
+
+## Phần B (R11): tỉ lệ hạ hông cho `neg-mmfit-w20-chair-bends` — dừng, không đổi engine
+
+Bối cảnh: R10 G5 σ 0,004 có 3 rep squat ảo (1/10 seed) trên người **ngồi ghế cúi gập người**. Tư thế bắt đầu không chặn
+được (hông ở 0,87–0,98 chiều dài chân, bảng trên).
+
+- **Ứng viên** (chốt trước khi đo, mỗi cái đứng riêng, không chồng): `hipShoulder` = hông hạ ÷ vai hạ trong chu kỳ (squat
+  hạ hông cùng vai; ngồi cúi chỉ hạ vai); `hipLeg` = hông hạ ÷ chiều dài chân đứng (đơn vị cơ thể, dùng được ở góc
+  trước). Pha đồng bộ tín hiệu chính/phụ (soft evidence) **không thử**: số QC-R10 cho thấy hiệp thật xuống 0,25
+  (`pushup-mendeley-s016-bad-side`) và 0,55 (squat `mmfit-w20`), và thêm thành phần bằng chứng là chọn lại ADR-0010.
+- **Luật** như tư thế bắt đầu: ngưỡng = 0,7 × p1 trên rep squat đã đếm (hiệp dương đúng setup), làm tròn xuống 0,05;
+  LOSO bảo thủ (lượt đúng bị mất nếu có rep dưới ngưỡng của phần còn lại). **Luật dừng:** chỉ đưa vào engine nếu LOSO mất
+  0 lượt **và** ngưỡng chặn mọi chu kỳ squat được giữ làm bằng chứng trên `neg-mmfit-w20-chair-bends` ở các điều kiện
+  chọn.
+- **Dữ liệu chọn không có rep ảo:** với content đã có tư thế bắt đầu, squat trên mọi clip âm dev ở σ 0 / 0,003 / 0,005
+  (cả hai bộ nhận dạng) đếm **0 rep ảo**. Rep ảo chỉ xuất hiện ở ô G5 (σ 0,004 và 15/10 khung/s), không được dùng để chọn.
+
+Kết quả (`yarn tsx tools/fixtures/chairBends.ts`, dev, `mp-full` + `mediapipe`, 21 lượt mỗi bộ):
+
+| Đặc trưng | Nhóm | n | min / p1 / p10 / p50 / p90 / max |
+|---|---|---|---|
+| hipShoulder | rep đã đếm, squat side | 9698 | 0,44 / 0,54 / 0,60 / 0,68 / 0,77 / 0,86 |
+| hipShoulder | rep đã đếm, squat front | 5964 | 0,44 / 0,48 / 0,55 / 0,65 / 0,87 / 0,95 |
+| hipShoulder | chu kỳ trên ghế (đều được giữ) | 243 (18 NaN) | 0,00 / 0,06 / 0,20 / 0,71 / 0,94 / 32,9 |
+| hipLeg | rep đã đếm, squat side | 9698 | 0,06 / 0,28 / 0,33 / 0,52 / 0,62 / 0,78 |
+| hipLeg | rep đã đếm, squat front | 5964 | 0,34 / 0,35 / 0,38 / 0,50 / 0,59 / 0,74 |
+| hipLeg | chu kỳ trên ghế (đều được giữ) | 243 | 0,00 / 0,00 / 0,01 / 0,14 / 0,31 / 0,35 |
+
+| Ứng viên | Ngưỡng | LOSO: lượt mất | Chu kỳ trên ghế bị chặn | Luật dừng |
+|---|---|---|---|---|
+| hipShoulder | 0,30 | 0 | 26/243 | **không đạt** |
+| hipLeg | 0,15 | 37 (bỏ `mendeley-s002`, ngưỡng 0,15) | 123/243 | **không đạt** |
+
+- **Kết luận: dừng theo luật dừng.** Không ứng viên nào chặn được các chu kỳ ngồi cúi mà không mất lượt dương:
+  nửa số chu kỳ trên ghế hạ hông 0,14–0,35 chiều dài chân và hạ hông ≈ hạ vai (người nhổm lên/ngồi xuống), giống squat
+  nông. Không đổi engine, không đổi content. Ý "độ rõ tính ít hơn trước khi đo nhiễu" (R10) cũng không quét: dữ liệu
+  chọn không có rep ảo squat nào để chọn theo.
+- Hệ quả: G5 σ 0,004 có thể vẫn có rep squat ảo trên clip này; được phép nếu ghi rõ (QC-R10 "Quyết định PM" mục 5).
+  Hướng sau: dữ liệu âm ngồi ghế nhiều hơn (để có rep ảo trong dữ liệu chọn), hoặc phân loại tư thế cả người (R11 4e).
