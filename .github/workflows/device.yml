@@ -179,7 +179,7 @@ jobs:
           mkdir -p .cache/device-smoke
           code=0
           yarn tsx tools/device/report.ts smoke .cache/device-smoke "${{ github.sha }}" > .cache/device-smoke/device-report.md || code=$?
-          cat .cache/device-smoke/device-report.md >> "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/device-smoke/device-report.md
           exit $code
 
       - name: Upload smoke artifacts
@@ -260,7 +260,7 @@ jobs:
           mkdir -p .cache/camera-pipeline
           code=0
           yarn tsx tools/device/pipeline.ts .cache/camera-pipeline "${{ github.sha }}" > .cache/camera-pipeline/pipeline.md || code=$?
-          cat .cache/camera-pipeline/pipeline.md >> "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/camera-pipeline/pipeline.md
           exit $code
 
       - name: Upload pipeline artifacts
@@ -495,7 +495,7 @@ jobs:
         run: |
           code=0
           yarn tsx tools/device/replay.ts table .cache/device-replay "${{ github.sha }}" > .cache/device-replay/device-report.md || code=$?
-          cat .cache/device-replay/device-report.md >> "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/device-replay/device-report.md
           exit $code
 
       # R07 (ADR-0006): fixture files per detector from the median runs, to
@@ -513,7 +513,7 @@ jobs:
         continue-on-error: true
         run: |
           yarn tsx tools/fixtures/degrade.ts .cache/replay-fixtures > .cache/device-replay/degrade-report.md
-          cat .cache/device-replay/degrade-report.md >> "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/device-replay/degrade-report.md
 
       - name: Upload detector fixtures
         if: always()
