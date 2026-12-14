@@ -136,6 +136,12 @@
             "start": 1,
             "target": 0.5,
             "minPct": 80
+          },
+          "start": {
+            "unit": "leg",
+            "min": 0.6,
+            "reason": "Top of a squat: standing on straight legs, so the hips rest about one leg length (thigh + shin) above the ankles. Sitting or kneeling puts them a shin length or less above.",
+            "chosen": "R11 (ADR-0011): 0.7 x p1 of the start ratio of counted reps on dev positive sets (mp-full + mediapipe, sigma 0/0.003/0.005), rounded down to 0.05; leave-one-subject-out lost no exact run."
           }
         }
       ]

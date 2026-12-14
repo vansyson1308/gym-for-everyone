@@ -94,6 +94,12 @@
             "start": 1,
             "target": 0.5,
             "minPct": 75
+          },
+          "start": {
+            "unit": "arm",
+            "min": 0.6,
+            "reason": "Top of a push-up: hands under the shoulders and arms straight, so the shoulders rest about one arm length above the wrists. Lying on the back or front puts them a fraction of an arm up.",
+            "chosen": "R11 (ADR-0011): 0.7 x p1 of the start ratio of counted reps on dev positive sets (mp-full + mediapipe, sigma 0/0.003/0.005), rounded down to 0.05; leave-one-subject-out lost no exact run."
           }
         }
       ]
