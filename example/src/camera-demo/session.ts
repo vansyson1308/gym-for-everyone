@@ -32,6 +32,11 @@ export type DemoState = {
   message: DemoMessage | null;
   /** Events produced by the last frame (for logging/tests). */
   events: EngineEvent[];
+  /**
+   * R11 (ADR-0011, temporary): the provisional count while the engine holds
+   * cycles that have not opened a set yet (REP_PENDING), null otherwise.
+   */
+  pending: number | null;
 };
 
 export const CUE_SHOW_MS = 3000;
@@ -60,6 +65,7 @@ export type FaultCount = {
 export class DemoSession {
   readonly engine: ExerciseEngine;
   private message: DemoMessage | null = null;
+  private pending: number | null = null;
 
   constructor(
     readonly def: ExerciseDef,
@@ -87,7 +93,12 @@ export class DemoSession {
     const now = frame ? frame.t : t;
     for (const e of events) this.apply(e, now);
     if (this.message && now >= this.message.until) this.message = null;
-    return { snapshot: this.engine.snapshot(), message: this.message, events };
+    return {
+      snapshot: this.engine.snapshot(),
+      message: this.message,
+      events,
+      pending: this.pending,
+    };
   }
 
   private offer(next: DemoMessage, now: number): void {
@@ -104,6 +115,13 @@ export class DemoSession {
 
   private apply(e: EngineEvent, now: number): void {
     switch (e.type) {
+      case 'REP_PENDING':
+        this.pending = e.shown;
+        return;
+      case 'REP_CANCELLED':
+      case 'REP_DONE':
+        this.pending = null;
+        return;
       case 'FORM_FAULT':
         if (!e.announce) return;
         this.offer(
@@ -194,5 +212,6 @@ export class DemoSession {
   reset(): void {
     this.engine.reset();
     this.message = null;
+    this.pending = null;
   }
 }

@@ -14,17 +14,33 @@
  * Measurement only: run after the parameters are committed.
  *
  *   yarn tsx tools/fixtures/firstCount.ts [--detector mp-full] [--seeds 1-10]
+ *
+ * R11 (ADR-0011, QC-R10 mục 3), `--provisional`: the same count with the
+ * provisional events (REP_PENDING shows a number before the set opens),
+ * without and with a 1 s hold of the start posture before the coach's "go"
+ * (the first frame repeated for HOLD_MS with white noise HOLD_SIGMA, the
+ * engine armed at its end, so the noise is measured before arm()). Also
+ * the provisional numbers shown and cancelled on positive sets and on
+ * negative clips. Report only.
  */
 import * as path from 'node:path';
-import type { ExerciseDef } from '@gfe/core';
 import {
+  ExerciseEngine,
+  sourceSupport,
+  type EngineEvent,
+  type ExerciseDef,
+  type PoseFrame,
+} from '@gfe/core';
+import {
+  isOnSetup,
   loadClips,
   loadDefs,
   readManifestViews,
+  repsDoneAtFirstCount,
   type Clip,
   type ClipResult,
 } from './evalLib';
-import { runCondition, type Condition } from './gates';
+import { runCondition, transformFrames, type Condition } from './gates';
 import { cellName } from './gatesReport';
 import { DEFAULT_SEEDS, FPS_GRID, parseSeeds } from './simulate';
 
@@ -163,6 +179,167 @@ export function firstCountReport(
   return { markdown: out.join('\n'), noisy };
 }
 
+/** R11 hold of the start posture before "go" (report only). */
+export const HOLD_MS = 1000;
+export const HOLD_SIGMA = 0.002;
+
+/** `clip`'s frames with `holdMs` of its first frame, noisy, before them. */
+export function withHold(
+  frames: readonly PoseFrame[],
+  holdMs: number,
+  sigma: number,
+  seed: number
+): PoseFrame[] {
+  if (holdMs <= 0 || frames.length < 2) return [...frames];
+  const f0 = frames[0]!;
+  const dt = Math.max(1, frames[1]!.t - f0.t);
+  const hold: PoseFrame[] = [];
+  for (let t = f0.t - holdMs; t < f0.t - dt / 2; t += dt) {
+    hold.push({ ...f0, t });
+  }
+  return [...transformFrames(hold, { noise: { sigma } }, seed), ...frames];
+}
+
+export type ProvisionalRun = {
+  /** Counted reps whose cycle ended by the first REP_DONE (R10). */
+  beforeDone: number | null;
+  /** … by the first number shown (REP_PENDING or REP_DONE). */
+  beforeShown: number | null;
+  pendings: number;
+  cancels: number;
+  reps: number;
+};
+
+/** One clip through the engine, armed at `armAt` (or from the start). */
+export function provisionalRun(
+  frames: readonly PoseFrame[],
+  def: ExerciseDef,
+  armAt: number | null
+): ProvisionalRun | null {
+  const source = frames[0]?.src ?? 'mediapipe';
+  if (!sourceSupport(def, source).def) return null;
+  const engine = new ExerciseEngine(def, { source, armed: armAt === null });
+  const events: EngineEvent[] = [];
+  for (const f of frames) {
+    if (armAt !== null && !engine.armed && f.t >= armAt) engine.arm(f.t);
+    events.push(...engine.process(f));
+  }
+  const noisy = events.findIndex((e) => e.type === 'SIGNAL_TOO_NOISY');
+  const counted = noisy < 0 ? events : events.slice(0, noisy);
+  const ends = counted.flatMap((e) =>
+    e.type === 'REP_DONE' ? [e.rep.endT] : []
+  );
+  const firstDone = counted.find((e) => e.type === 'REP_DONE')?.t;
+  const firstShown = counted.find(
+    (e) => e.type === 'REP_DONE' || e.type === 'REP_PENDING'
+  )?.t;
+  return {
+    beforeDone: repsDoneAtFirstCount(ends, firstDone),
+    beforeShown: repsDoneAtFirstCount(ends, firstShown),
+    pendings: counted.filter((e) => e.type === 'REP_PENDING').length,
+    cancels: counted.filter((e) => e.type === 'REP_CANCELLED').length,
+    reps: ends.length,
+  };
+}
+
+const stat = (xs: readonly number[]) =>
+  xs.length ? `${median(xs)} / ${Math.max(...xs)}` : '—';
+
+export function provisionalReport(
+  label: string,
+  clips: readonly Clip[],
+  defs: ReadonlyMap<string, ExerciseDef>,
+  views: ReadonlyMap<string, string>,
+  seeds: readonly number[] = DEFAULT_SEEDS
+): string {
+  const conds: Array<{ name: string; cond: Condition; seeds: number[] }> = [
+    { name: 'tốc độ gốc', cond: {}, seeds: [0] },
+    {
+      name: '10 khung/s, mọi seed',
+      cond: { cell: FPS_GRID['10']![0]! },
+      seeds: [...seeds],
+    },
+  ];
+  const out = [
+    `### Số tạm — ${label} (dev, R11)`,
+    '',
+    `Số rep đã tập xong khi số đầu tiên hiện, mỗi set dương đúng setup: "chính thức" = sự kiện REP_DONE đầu tiên (như R10); "tạm" = sự kiện REP_PENDING hoặc REP_DONE đầu tiên. "Giữ ${HOLD_MS / 1000} s" = khung đầu lặp ${HOLD_MS} ms với nhiễu trắng σ ${HOLD_SIGMA}, engine arm ở cuối (đo nhiễu trước arm()). Trung vị / xấu nhất.`,
+    '',
+    '| Bài | Điều kiện | Giữ | Lượt | Chính thức | Tạm | Số tạm bị huỷ (tổng) |',
+    '|---|---|---|---|---|---|---|',
+  ];
+  const neg = new Map<string, { pend: number; canc: number; reps: number }>();
+  for (const c of conds) {
+    for (const holdMs of [0, HOLD_MS]) {
+      const by = new Map<
+        string,
+        { done: number[]; shown: number[]; canc: number; runs: number }
+      >();
+      for (const clip of clips) {
+        if (clip.synthetic) continue;
+        const view = views.get(clip.id) ?? null;
+        for (const seed of c.seeds) {
+          const raw = withHold(clip.frames, holdMs, HOLD_SIGMA, seed + 100);
+          const frames =
+            c.cond.cell === undefined
+              ? raw
+              : transformFrames(raw, c.cond, seed);
+          const armAt = holdMs > 0 ? clip.frames[0]!.t : null;
+          for (const ev of clip.labels.evaluate) {
+            const def = defs.get(ev.exercise);
+            if (!def || def.mode !== 'rep') continue;
+            const r = provisionalRun(frames, def, armAt);
+            if (!r) continue;
+            if (ev.kind === 'negative') {
+              if (c.cond.cell !== undefined) continue;
+              const k = `${clip.id} (${ev.exercise}) giữ ${holdMs / 1000} s`;
+              const v = neg.get(k) ?? { pend: 0, canc: 0, reps: 0 };
+              neg.set(k, {
+                pend: v.pend + r.pendings,
+                canc: v.canc + r.cancels,
+                reps: v.reps + r.reps,
+              });
+              continue;
+            }
+            if (!isOnSetup(def, view)) continue;
+            const a = by.get(ev.exercise) ?? {
+              done: [],
+              shown: [],
+              canc: 0,
+              runs: 0,
+            };
+            a.runs++;
+            if (r.beforeDone !== null) a.done.push(r.beforeDone);
+            if (r.beforeShown !== null) a.shown.push(r.beforeShown);
+            a.canc += r.cancels;
+            by.set(ev.exercise, a);
+          }
+        }
+      }
+      for (const [ex, a] of [...by].sort((x, y) => x[0].localeCompare(y[0]))) {
+        out.push(
+          `| ${ex} | ${c.name} | ${holdMs ? `${holdMs / 1000} s` : 'không'} | ${a.runs} | ${stat(a.done)} | ${stat(a.shown)} | ${a.canc} |`
+        );
+      }
+    }
+  }
+  out.push(
+    '',
+    'Clip âm, tốc độ gốc: số tạm đã hiện (REP_PENDING), bị huỷ, rep chính thức:',
+    '',
+    '| Clip (bài) | Số tạm hiện | Huỷ | Rep chính thức |',
+    '|---|---|---|---|'
+  );
+  for (const [k, v] of [...neg].sort((x, y) => x[0].localeCompare(y[0]))) {
+    if (v.pend || v.reps) {
+      out.push(`| ${k} | ${v.pend} | ${v.canc} | ${v.reps} |`);
+    }
+  }
+  const quiet = [...neg.values()].filter((v) => !v.pend && !v.reps).length;
+  out.push('', `${quiet} cặp clip âm × bài khác: không hiện số nào.`, '');
+  return out.join('\n');
+}
+
 function main(argv: string[]): void {
   const i = argv.indexOf('--detector');
   const detector = i >= 0 ? argv[i + 1]! : 'mp-full';
@@ -172,6 +349,18 @@ function main(argv: string[]): void {
     path.join(ROOT, 'fixtures'),
     detector === 'mediapipe' ? undefined : detector
   ).filter((c) => c.labels.split === 'dev');
+  if (argv.includes('--provisional')) {
+    process.stdout.write(
+      provisionalReport(
+        detector,
+        clips,
+        loadDefs(path.join(ROOT, 'content/exercises')),
+        readManifestViews(path.join(ROOT, 'tools/fixtures/manifest.yaml')),
+        seeds
+      )
+    );
+    return;
+  }
   const r = firstCountReport(
     detector,
     clips,

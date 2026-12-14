@@ -100,6 +100,7 @@ export const en: Messages = {
   'camera.validReps': 'Good reps',
   'camera.partialReps': 'Partial range reps',
   'camera.partialLive': 'Partial range: {{count}}',
+  'camera.pendingLive': 'Provisional: {{count}}',
   'camera.rejectedReps': 'Rejected reps (unsafe form)',
   'camera.avgRom': 'Average range of motion',
   'camera.percent': '{{value}}%',

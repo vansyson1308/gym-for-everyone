@@ -72,6 +72,8 @@ type ActiveView = {
   reps: number;
   /** Counted reps short of the target range (counter v2, ADR-0004). */
   partial: number;
+  /** R11 temporary line: provisional count before a set opens (ADR-0011). */
+  pending: number | null;
   heldSec: number;
   message: DemoMessage | null;
   framingHint: MessageKey | null;
@@ -82,6 +84,7 @@ const EMPTY_VIEW: ActiveView = {
   phase: null,
   reps: 0,
   partial: 0,
+  pending: null,
   heldSec: 0,
   message: null,
   framingHint: 'framing.noPerson',
@@ -286,6 +289,7 @@ export function CameraDemoScreen({
         phase: snap.phase,
         reps: snap.reps.total,
         partial: snap.reps.partial,
+        pending: state.pending,
         heldSec: Math.floor(snap.hold.heldMs / 1000),
         message: state.message,
         framingHint,
@@ -576,6 +580,11 @@ export function CameraDemoScreen({
               {!isHold && (
                 <Text style={styles.partialLabel}>
                   {t('camera.partialLive', { count: view.partial })}
+                </Text>
+              )}
+              {!isHold && view.pending !== null && (
+                <Text style={styles.partialLabel}>
+                  {t('camera.pendingLive', { count: view.pending })}
                 </Text>
               )}
             </View>

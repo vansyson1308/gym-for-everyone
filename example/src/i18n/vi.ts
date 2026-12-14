@@ -98,6 +98,7 @@ export const vi = {
   'camera.validReps': 'Rep đạt',
   'camera.partialReps': 'Rep thiếu biên độ',
   'camera.partialLive': 'Rep thiếu biên độ: {{count}}',
+  'camera.pendingLive': 'Số tạm: {{count}}',
   'camera.rejectedReps': 'Rep bị loại (lỗi nguy hiểm)',
   'camera.avgRom': 'Biên độ trung bình',
   'camera.percent': '{{value}}%',

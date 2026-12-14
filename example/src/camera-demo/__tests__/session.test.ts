@@ -32,6 +32,19 @@ describe('DemoSession', () => {
     expect(s.summary().reps.valid).toBe(3);
   });
 
+  it('shows the provisional count until the set opens (R11)', () => {
+    const s = new DemoSession(findExercise('squat')!, CUES);
+    const states = drive(s, squatFrames({ reps: 3 }));
+    const first = states.findIndex((x) => x.pending !== null);
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(states[first]!.pending).toBe(1);
+    // Shown before the confirmed count moves, then replaced by it.
+    expect(states[first]!.snapshot.reps.total).toBe(0);
+    expect(states[states.length - 1]!.pending).toBeNull();
+    s.reset();
+    expect(s.handle(null, 0).pending).toBeNull();
+  });
+
   it('shows the Vietnamese cue of a form fault, then clears it', () => {
     const s = new DemoSession(findExercise('plank')!, CUES, 'vi');
     // Hips sag 18° (plank.hipSag, warn, > 12°) between 2 s and 4 s.

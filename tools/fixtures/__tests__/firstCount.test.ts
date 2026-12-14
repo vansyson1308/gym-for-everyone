@@ -6,7 +6,14 @@ import {
   repsDoneAtFirstCount,
   type ClipResult,
 } from '../evalLib';
-import { firstCountRows, median, noisyPositives } from '../firstCount';
+import {
+  firstCountRows,
+  HOLD_MS,
+  median,
+  noisyPositives,
+  provisionalRun,
+  withHold,
+} from '../firstCount';
 import { syntheticClips } from '../synthetic';
 
 const ROOT = path.resolve(__dirname, '../../..');
@@ -95,5 +102,38 @@ describe('set opening reports (R10, QC-R09 mục 2e)', () => {
       [res({ clipId: 'a', timerModeAt: 7 }), res({ clipId: 'b' })],
     ]);
     expect([...m]).toEqual([['a squat', 2]]);
+  });
+
+  it('prepends a noisy hold of the first frame (R11)', () => {
+    const clip = syntheticClips().find(
+      (c) => c.labels.evaluate[0]?.exercise === 'squat'
+    )!;
+    const out = withHold(clip.frames, HOLD_MS, 0.002, 1);
+    const added = out.length - clip.frames.length;
+    expect(added).toBeGreaterThan(0);
+    expect(out[added]).toBe(clip.frames[0]);
+    expect(clip.frames[0]!.t - out[0]!.t).toBeLessThanOrEqual(HOLD_MS);
+    expect(out[0]!.lm[0]!.x).not.toBe(clip.frames[0]!.lm[0]!.x);
+    expect(withHold(clip.frames, 0, 0.002, 1)).toEqual(clip.frames);
+  });
+
+  it('shows a provisional number at the first rep, before the set opens', () => {
+    const def = loadDefs(path.join(ROOT, 'content/exercises')).get('squat')!;
+    const clip = syntheticClips().find(
+      (c) =>
+        c.labels.evaluate[0]?.exercise === 'squat' &&
+        (c.labels.evaluate[0]?.reps ?? 0) >= 3
+    )!;
+    const cold = provisionalRun(clip.frames, def, null)!;
+    expect(cold.beforeShown).toBe(1);
+    expect(cold.beforeDone!).toBeGreaterThanOrEqual(2);
+    expect(cold.pendings).toBeGreaterThanOrEqual(1);
+    const held = provisionalRun(
+      withHold(clip.frames, HOLD_MS, 0.002, 1),
+      def,
+      clip.frames[0]!.t
+    )!;
+    expect(held.reps).toBe(cold.reps);
+    expect(held.beforeShown).toBe(1);
   });
 });
