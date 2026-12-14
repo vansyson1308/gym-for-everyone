@@ -38,14 +38,38 @@ describe('degraded video noise (R11 part D)', () => {
   it('counts frames where the person is lost and left/right swaps', () => {
     const clean = Array.from({ length: 10 }, (_, i) => frame(i * 33));
     const deg = clean
-      .filter((_, i) => i !== 3)
-      .map((f, i) => (i === 5 ? frame(f.t, 0, true) : f));
+      .map((f, i) => (i === 3 ? { ...f, lm: [] } : f))
+      .map((f, i) => (i === 6 ? frame(f.t, 0, true) : f));
     deg.push({ ...frame(9999), lm: [] });
     const n = clipNoise(deg, clean);
     expect(n.lost).toBe(1);
     expect(n.swaps).toBe(1);
+    expect(n.unmatched).toBe(0);
     expect(isSwap(frame(0, 0, true), frame(0))).toBe(true);
     expect(isSwap(frame(0), frame(0))).toBe(false);
+  });
+
+  it('pairs frames whose timestamps differ by a millisecond', () => {
+    const clean = Array.from({ length: 30 }, (_, i) => frame(i * 33));
+    // A second encode: some frames land 1 ms later, one frame is missing.
+    const deg = clean
+      .filter((_, i) => i !== 7)
+      .map((f, i) =>
+        frame(f.t + (i % 3 === 0 ? 1 : 0), i % 2 ? 0.003 : -0.003)
+      );
+    const n = clipNoise(deg, clean);
+    expect(n.frames).toBe(30);
+    expect(n.unmatched).toBe(1);
+    expect(n.lost).toBe(0);
+    expect(n.all).toBeGreaterThan(0.001);
+    // Nothing within MATCH_TOL_MS: every frame is unmatched, none lost.
+    const far = clipNoise(
+      clean.map((f) => frame(f.t + 16)),
+      clean
+    );
+    expect(far.unmatched).toBe(30);
+    expect(far.lost).toBe(0);
+    expect(far.all).toBeNaN();
   });
 
   it('takes quantiles of the finite values', () => {

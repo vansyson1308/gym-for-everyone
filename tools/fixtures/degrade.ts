@@ -14,7 +14,11 @@
  *   x and y in normalized image units like G5's σ; per joint group the
  *   root mean of those variances; p50 / p90 over clips. Frames with a
  *   left/right swap are left out of the noise and counted apart;
- * - person lost: clean frames with a person whose degraded frame has none;
+ * - person lost: clean frames with a person whose degraded frame has none.
+ *   Frames are paired by the nearest timestamp within MATCH_TOL_MS: the
+ *   degraded clip is a second encode, so a frame's millisecond can differ by
+ *   one from the clean replay's. A clean frame with no degraded frame that
+ *   close is counted apart as unmatched (not as lost);
  * - left/right swaps (shoulders, hips): the degraded pair matches the clean
  *   pair crossed better than straight, with the clean pair ≥ 0.02 apart;
  * - reps (core group on setup) and phantom reps (negative clips), scored
@@ -42,6 +46,11 @@ import { CORE_REP_EXERCISES } from './gates';
 const ROOT = path.resolve(__dirname, '../..');
 const DETECTOR = 'mp-full';
 const MIN_VIS = 0.5;
+/**
+ * A degraded frame pairs with the clean frame nearest in time when they are
+ * at most this far apart (ms); frames are ≥ 33 ms apart.
+ */
+export const MATCH_TOL_MS = 5;
 /** Clean left/right pair closer than this: side view, no swap is counted. */
 export const SWAP_MIN_GAP = 0.02;
 
@@ -81,6 +90,8 @@ export function isSwap(deg: PoseFrame, clean: PoseFrame): boolean {
 export type ClipNoise = {
   /** Clean frames with a person. */
   frames: number;
+  /** Clean frames with no degraded frame within MATCH_TOL_MS. */
+  unmatched: number;
   lost: number;
   swaps: number;
   /** Joint group → noise (std of degraded − clean), NaN without samples. */
@@ -100,16 +111,36 @@ export function clipNoise(
   deg: readonly PoseFrame[],
   clean: readonly PoseFrame[]
 ): ClipNoise {
-  const byT = new Map(deg.map((f) => [f.t, f]));
+  const sorted = [...deg].sort((a, b) => a.t - b.t);
+  const nearest = (t: number): PoseFrame | undefined => {
+    let lo = 0;
+    let hi = sorted.length;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (sorted[mid]!.t < t) lo = mid + 1;
+      else hi = mid;
+    }
+    let best: PoseFrame | undefined;
+    for (const f of [sorted[lo - 1], sorted[lo]]) {
+      if (!f || Math.abs(f.t - t) > MATCH_TOL_MS) continue;
+      if (!best || Math.abs(f.t - t) < Math.abs(best.t - t)) best = f;
+    }
+    return best;
+  };
   const series = new Map<number, { x: number[]; y: number[] }>();
   let frames = 0;
+  let unmatched = 0;
   let lost = 0;
   let swaps = 0;
   for (const c of clean) {
     if (!c.lm.length) continue;
     frames++;
-    const d = byT.get(c.t);
-    if (!d || !d.lm.length) {
+    const d = nearest(c.t);
+    if (!d) {
+      unmatched++;
+      continue;
+    }
+    if (!d.lm.length) {
       lost++;
       continue;
     }
@@ -144,6 +175,7 @@ export function clipNoise(
   for (const [g, ids] of Object.entries(JOINT_GROUPS)) groups[g] = pooled(ids);
   return {
     frames,
+    unmatched,
     lost,
     swaps,
     groups,
@@ -234,7 +266,7 @@ export function degradeReport(dir: string): string {
   const out: string[] = [
     '### Video xuống cấp — nhiễu landmark (R11 phần D, chỉ báo cáo)',
     '',
-    `Bộ nhận dạng \`${DETECTOR}\` (device-replay), so với lần phát lại sạch đã commit. Nhiễu = độ lệch chuẩn của (xuống cấp − sạch) theo thời gian, x và y, đơn vị ảnh chuẩn hoá (như σ của G5); khớp thấy ≥ ${MIN_VIS} ở cả hai; khung đổi trái/phải bị loại khỏi nhiễu. p50 / p90 trên các clip.`,
+    `Bộ nhận dạng \`${DETECTOR}\` (device-replay), so với lần phát lại sạch đã commit. Nhiễu = độ lệch chuẩn của (xuống cấp − sạch) theo thời gian, x và y, đơn vị ảnh chuẩn hoá (như σ của G5); khớp thấy ≥ ${MIN_VIS} ở cả hai; khung đổi trái/phải bị loại khỏi nhiễu. p50 / p90 trên các clip. Khung xuống cấp ghép với khung sạch có mốc thời gian gần nhất, lệch ≤ ${MATCH_TOL_MS} ms (bản mã hoá lại có thể lệch 1 ms); khung sạch không ghép được đếm riêng (cột cuối, trong ngoặc: số clip không ghép được khung nào), không tính là mất người.`,
     '',
   ];
   if (found.size === 0) {
@@ -243,8 +275,8 @@ export function degradeReport(dir: string): string {
   }
   const groups = Object.keys(JOINT_GROUPS);
   out.push(
-    `| Profile | Clip | ${groups.join(' | ')} | Tất cả | Mất người | Đổi trái/phải |`,
-    `|---|---|${groups.map(() => '---').join('|')}|---|---|---|`
+    `| Profile | Clip | ${groups.join(' | ')} | Tất cả | Mất người | Đổi trái/phải | Khung không ghép được |`,
+    `|---|---|${groups.map(() => '---').join('|')}|---|---|---|---|`
   );
   const evalRows: string[] = [];
   let proposal = '';
@@ -263,14 +295,14 @@ export function degradeReport(dir: string): string {
       degClips.push({ ...c, frames });
       cleanClips.push(c);
     }
-    const sum = (k: 'frames' | 'lost' | 'swaps') =>
+    const sum = (k: 'frames' | 'unmatched' | 'lost' | 'swaps') =>
       noises.reduce((a, n) => a + n[k], 0);
     const q = (pick: (n: ClipNoise) => number) => {
       const xs = noises.map(pick);
       return `${f4(quantileOf(xs, 0.5))} / ${f4(quantileOf(xs, 0.9))}`;
     };
     out.push(
-      `| ${profile} | ${noises.length} | ${groups.map((g) => q((n) => n.groups[g]!)).join(' | ')} | ${q((n) => n.all)} | ${pct(sum('lost'), sum('frames'))} (${sum('lost')}/${sum('frames')}) | ${pct(sum('swaps'), sum('frames'))} (${sum('swaps')}) |`
+      `| ${profile} | ${noises.length} | ${groups.map((g) => q((n) => n.groups[g]!)).join(' | ')} | ${q((n) => n.all)} | ${pct(sum('lost'), sum('frames'))} (${sum('lost')}/${sum('frames')}) | ${pct(sum('swaps'), sum('frames'))} (${sum('swaps')}) | ${sum('unmatched')} (${noises.filter((n) => n.frames > 0 && n.unmatched === n.frames).length} clip) |`
     );
     if (profile === 'dark') {
       const xs = noises.map((n) => n.all);
