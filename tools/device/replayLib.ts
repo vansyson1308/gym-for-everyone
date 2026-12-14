@@ -50,6 +50,35 @@ export type PlannedClip = {
    * (example/src/replay/frameSkip.ts).
    */
   g6?: string;
+  /**
+   * R11 part D (QC-R10 mục 4, report only): the clip degraded on the runner
+   * (DEGRADE_PROFILES) before the replay; its own file `<clip>.<profile>.mp4`.
+   */
+  degrade?: { profile: string; vf: string };
+};
+
+/**
+ * R11 part D: degraded versions of a cut clip, made with ffmpeg from the cut
+ * clip itself (same frames and times, re-encoded with the cut's H.264 CRF
+ * 18 settings). `vf` is the ffmpeg -vf chain; it is part of the clip cache
+ * record, so changing it re-makes the files. No spaces in `vf`.
+ * - dark: luma × 0.3 (about 1.7 stops less light), chroma halved towards
+ *   grey, then the sensor noise a phone adds when it raises the gain:
+ *   temporal uniform noise of strength 14 on luma, 6 on chroma (ffmpeg
+ *   `noise`, fixed default seed);
+ * - blur: motion blur of a ~100 ms exposure at 30 fps, the mean of 3
+ *   consecutive frames (`tmix`);
+ * - lowres: the detail of a frame half as wide and high (bilinear down,
+ *   then up to the clip size, so the detector input size is unchanged).
+ *   A literal 480p source gives the same frame as the clean cut, which is
+ *   already fitted to 640 px (CUT_SPEC), so the profile halves the detail
+ *   instead: the person as a 480p camera would see them twice as far.
+ */
+export const DEGRADE_PROFILES: Readonly<Record<string, string>> = {
+  dark: 'lutyuv=y=val*0.3:u=128+(val-128)*0.5:v=128+(val-128)*0.5,noise=c0s=14:c0f=t+u:c1s=6:c1f=t+u:c2s=6:c2f=t+u',
+  blur: 'tmix=frames=3',
+  lowres:
+    'scale=trunc(iw/4)*2:trunc(ih/4)*2:flags=bilinear,scale=iw*2:ih*2:flags=bilinear',
 };
 
 /**
@@ -58,9 +87,10 @@ export type PlannedClip = {
  * mp-full-g6-10`).
  */
 export function fixtureDetector(
-  p: Pick<PlannedClip, 'detector' | 'g6'>
+  p: Pick<PlannedClip, 'detector' | 'g6' | 'degrade'>
 ): string {
   const d = p.detector ?? 'mlkit';
+  if (p.degrade) return `${d}-deg-${p.degrade.profile}`;
   return p.g6 ? `${d}-g6-${p.g6}` : d;
 }
 
@@ -141,7 +171,8 @@ export function planClips(
   clips: ClipInfo[],
   shards = 1,
   detectors: readonly string[] = ['mlkit'],
-  g6Levels: readonly string[] = []
+  g6Levels: readonly string[] = [],
+  degradeProfiles: readonly string[] = []
 ): PlannedClip[] {
   const manifest = readManifest(manifestYaml);
   const plan: PlannedClip[] = [];
@@ -206,6 +237,30 @@ export function planClips(
             g6: level,
           });
         }
+    // R11 part D: the same clips (core group on setup, every negative),
+    // degraded; every frame reaches the detector, scored offline.
+    if (c.g6 && c.exercises.length > 0)
+      for (const detector of detectors)
+        for (const profile of degradeProfiles) {
+          const vf = DEGRADE_PROFILES[profile];
+          if (!vf) throw new Error(`unknown degrade profile ${profile}`);
+          const base = `${c.id}--deg-${profile}`;
+          plan.push({
+            id: detectors.length > 1 ? `${base}--${detector}` : base,
+            clipId: c.id,
+            exercise: c.exercises[0]!,
+            detector,
+            view: m.view,
+            url: m.url,
+            sha256: m.sha256,
+            cut,
+            offsetMs: c.window?.fromMs ?? 0,
+            durationS: round(c.durationMs / 1000),
+            file: `${c.id}.${profile}.mp4`,
+            shard: 0,
+            degrade: { profile, vf },
+          });
+        }
   }
   return assignShards(plan, shards);
 }
@@ -261,7 +316,7 @@ export function clipsCacheKey(plan: PlannedClip[]): string {
     if (seen.has(p.file)) continue;
     seen.add(p.file);
     h.update(
-      `${p.file}:${p.sha256}:${p.cut ? `${p.cut.startS}-${p.cut.endS}` : 'all'}\n`
+      `${p.file}:${p.sha256}:${p.cut ? `${p.cut.startS}-${p.cut.endS}` : 'all'}${p.degrade ? `:${p.degrade.vf}` : ''}\n`
     );
   }
   return `replay-clips-${h.digest('hex').slice(0, 16)}`;
@@ -536,6 +591,43 @@ export function g6Problems(
     }
   }
   return out;
+}
+
+/**
+ * Degraded runs of device-replay (R11 part D, report only): reports present
+ * and frames with a person per profile; scored offline (degrade.ts). Never
+ * fails the job.
+ */
+export function degradeRunsMarkdown(
+  plan: readonly PlannedClip[],
+  reports: ReadonlyMap<string, AppReplayReport[]>,
+  runs: number
+): string {
+  const profiles = [...new Set(plan.map((p) => p.degrade!.profile))].sort();
+  const out = [
+    '',
+    '### Video xuống cấp (R11 phần D, chỉ báo cáo)',
+    '',
+    'Clip lõi đúng setup và mọi clip âm, làm xấu trên runner bằng ffmpeg (replayLib DEGRADE_PROFILES), phát lại như clip sạch. Nhiễu landmark, mất người, rep: `tools/fixtures/degrade.ts`.',
+    '',
+    '| Profile | Lượt | Lượt có đủ báo cáo | Khung thấy người / khung (lần 1) |',
+    '|---|---|---|---|',
+  ];
+  for (const profile of profiles) {
+    const ps = plan.filter((p) => p.degrade!.profile === profile);
+    let full = 0;
+    let pose = 0;
+    let frames = 0;
+    for (const p of ps) {
+      const rs = reports.get(p.id) ?? [];
+      if (rs.length >= runs) full++;
+      pose += rs[0]?.framesWithPose ?? 0;
+      frames += rs[0]?.frames ?? 0;
+    }
+    out.push(`| ${profile} | ${ps.length} | ${full} | ${pose} / ${frames} |`);
+  }
+  out.push('');
+  return out.join('\n');
 }
 
 /** G6 run table of device-replay (no scores: G6 is scored offline). */
@@ -1057,6 +1149,7 @@ export function buildDetectorFixture(
         // R10: sha256 of each run's frames (G4 / G6 determinism).
         runHashes: exp.meta.runHashes ?? null,
         g6: p.g6 ?? null,
+        degrade: p.degrade ?? null,
         commit: commit ?? null,
         cut: p.cut,
         offsetMs: p.offsetMs,

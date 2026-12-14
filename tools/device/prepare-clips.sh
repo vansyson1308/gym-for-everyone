@@ -14,6 +14,11 @@
 # clips are all present and cut the same way is not downloaded again, and
 # clips no longer in the plan are deleted. Changing one window then needs
 # one download, not all of them (Mendeley 502 for 6+ minutes, R08).
+# R11 part D (report only): plan entries with `degrade` are made after the
+# cuts from the cut clip <clipId>.mp4 with the entry's ffmpeg -vf chain
+# (replayLib DEGRADE_PROFILES), same H.264 settings, no download; recorded
+# in cuts.txt with spec "<cut spec>+<profile>:<vf>" and re-made when the
+# clean clip is cut again.
 # Licences are checked by the planner (CC0, CC BY, public domain only).
 # Videos are never committed nor uploaded as artifacts.
 #
@@ -48,7 +53,7 @@ rm -f "$DIR/missing-sources.txt"
 # What a clip of the plan must be: "file sha start end spec".
 want() {
   jq -r --arg u "$1" --arg s "$SPEC" \
-    '[.[] | select(.url == $u)] | unique_by(.file)[]
+    '[.[] | select(.url == $u and .degrade == null)] | unique_by(.file)[]
      | "\(.file) \(.sha256) \(.cut.startS // "null") \(.cut.endS // "null") \($s)"' "$PLAN"
 }
 # Drop clips (and their records) that the plan no longer has.
@@ -75,7 +80,7 @@ for f in "$DIR"/*.mp4; do
 done
 [ "$unrecorded" = 1 ] && need_ffmpeg
 if command -v ffprobe > /dev/null; then
-  jq -r --arg s "$SPEC" 'unique_by(.file)[]
+  jq -r --arg s "$SPEC" '[.[] | select(.degrade == null)] | unique_by(.file)[]
     | "\(.file) \(.sha256) \(.cut.startS // "null") \(.cut.endS // "null") \($s)"' "$PLAN" |
     while read -r file sha start end spec; do
       [ -s "$DIR/$file" ] || continue
@@ -103,12 +108,16 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
     reused=$((reused + 1))
     continue
   fi
-  # Cut again from scratch: a stale clip must not survive a failed download.
+  # Cut again from scratch: a stale clip must not survive a failed download,
+  # nor a degraded version of it (R11).
   while read -r line; do
     file=${line%% *}
-    rm -f "$DIR/$file"
-    grep -v "^$file " "$CUTS" > "$CUTS.tmp" || true
-    mv "$CUTS.tmp" "$CUTS"
+    for f in "$file" $(jq -r --arg c "${file%.mp4}" \
+      '[.[] | select(.degrade != null and .clipId == $c)] | unique_by(.file)[] | .file' "$PLAN"); do
+      rm -f "$DIR/$f"
+      grep -v "^$f " "$CUTS" > "$CUTS.tmp" || true
+      mv "$CUTS.tmp" "$CUTS"
+    done
   done < <(want "$url")
   need_ffmpeg
   if [ "$downloaded" -gt 0 ]; then sleep 30; fi
@@ -144,7 +153,7 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
   fi
   # One line per clip file of this source: file start end ("null" = whole).
   jq -r --arg u "$url" \
-    '[.[] | select(.url == $u)] | unique_by(.file)[]
+    '[.[] | select(.url == $u and .degrade == null)] | unique_by(.file)[]
      | "\(.file) \(.cut.startS // "null") \(.cut.endS // "null")"' "$PLAN" |
     while read -r file start end; do
       args=()
@@ -162,6 +171,30 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
     done
   rm -f "$src"
 done
+
+# R11 part D: degraded versions from the cut clips (no download).
+degraded=0
+while IFS=$'\t' read -r file clip sha start end profile vf; do
+  line="$file $sha $start $end $SPEC+$profile:$vf"
+  if [ -s "$DIR/$file" ] && grep -qxF "$line" "$CUTS"; then continue; fi
+  if [ ! -s "$DIR/$clip.mp4" ]; then
+    if [ "${ALLOW_MISSING_SOURCES:-}" = "1" ]; then continue; fi
+    echo "no clean clip $clip.mp4 for $file"
+    exit 1
+  fi
+  need_ffmpeg
+  ffmpeg -nostdin -loglevel error -y -i "$DIR/$clip.mp4" -an -vf "$vf" \
+    -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
+    "$DIR/$file"
+  grep -v "^$file " "$CUTS" > "$CUTS.tmp" || true
+  echo "$line" >> "$CUTS.tmp"
+  mv "$CUTS.tmp" "$CUTS"
+  degraded=$((degraded + 1))
+  echo "degrade $file ($profile)"
+done < <(jq -r '[.[] | select(.degrade != null)] | unique_by(.file)[]
+  | [.file, .clipId, .sha256, (.cut.startS // "null" | tostring), (.cut.endS // "null" | tostring), .degrade.profile, .degrade.vf] | @tsv' "$PLAN")
+[ "$degraded" -gt 0 ] && echo "degraded clips made: $degraded"
+
 ls "$DIR"/*.mp4 > /dev/null 2>&1 || { echo "no clip was prepared"; exit 1; }
 (cd "$DIR" && sha256sum -- *.mp4 > clips.sha256)
 echo "clips ready: $(ls "$DIR"/*.mp4 | wc -l) from $downloaded sources downloaded, $reused reused"

@@ -16,6 +16,8 @@ import {
 } from '../replay';
 import {
   clipsCacheKey,
+  DEGRADE_PROFILES,
+  degradeRunsMarkdown,
   fixtureDetector,
   g6Markdown,
   g6Problems,
@@ -181,5 +183,78 @@ describe('G6 table (R10)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('degraded replays (R11 part D)', () => {
+  const clips = [
+    info('a-side', { g6: true }),
+    info('n-side', { exercises: ['squat', 'pushup'], g6: true }),
+  ];
+
+  it('adds one run per profile for G6 clips, with its own file', () => {
+    const plain = planClips(YAML, clips, 2, ['mp-full'], ['10']);
+    const plan = planClips(
+      YAML,
+      clips,
+      2,
+      ['mp-full'],
+      ['10'],
+      ['dark', 'blur']
+    );
+    const deg = plan.filter((p) => p.degrade);
+    expect(deg.map((p) => p.id).sort()).toEqual([
+      'a-side--deg-blur',
+      'a-side--deg-dark',
+      'n-side--deg-blur',
+      'n-side--deg-dark',
+    ]);
+    expect(deg.find((p) => p.id === 'a-side--deg-dark')).toMatchObject({
+      file: 'a-side.dark.mp4',
+      clipId: 'a-side',
+      degrade: { profile: 'dark', vf: DEGRADE_PROFILES.dark },
+    });
+    expect(deg.every((p) => p.g6 === undefined)).toBe(true);
+    expect(plan.filter((p) => !p.degrade)).toHaveLength(plain.length);
+    // New files, so a new clip cache key; the clean clips keep theirs.
+    expect(clipsCacheKey(plan)).not.toBe(clipsCacheKey(plain));
+    expect(
+      planClips(YAML, [info('a-side')], 1, ['mp-full'], [], ['dark'])
+    ).toHaveLength(1);
+    expect(() => planClips(YAML, clips, 1, ['mp-full'], [], ['fog'])).toThrow(
+      /unknown degrade profile fog/
+    );
+  });
+
+  it('names degraded fixtures after the detector and profile', () => {
+    expect(
+      fixtureDetector({
+        detector: 'mp-full',
+        degrade: { profile: 'dark', vf: 'x' },
+      })
+    ).toBe('mp-full-deg-dark');
+  });
+
+  it('keeps every filter chain free of spaces (cuts.txt records)', () => {
+    for (const vf of Object.values(DEGRADE_PROFILES)) {
+      expect(vf).not.toMatch(/\s/);
+    }
+  });
+
+  it('tables reports and frames with a person, never as a failure', () => {
+    const plan = planClips(YAML, clips, 1, ['mp-full'], [], ['dark']).filter(
+      (p) => p.degrade
+    );
+    const rep = (id: string, framesWithPose: number) =>
+      ({ id, frames: 100, framesWithPose }) as AppReplayReport;
+    const md = degradeRunsMarkdown(
+      plan,
+      new Map([
+        ['a-side--deg-dark', [rep('a-side--deg-dark', 90), rep('a', 90)]],
+        ['n-side--deg-dark', [rep('n-side--deg-dark', 40)]],
+      ]),
+      2
+    );
+    expect(md).toContain('| dark | 2 | 1 | 130 / 200 |');
   });
 });

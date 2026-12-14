@@ -1,0 +1,312 @@
+/**
+ * R11 part D (QC-R10 "Quyết định PM" mục 4), report only: landmark noise of
+ * degraded videos against the clean replay of the same clip, on the same
+ * detector (`mp-full` in device-replay).
+ *
+ * device-replay replays the core group on its setup and every negative dev
+ * clip a second time per degrade profile (tools/device/replayLib.ts
+ * DEGRADE_PROFILES: dark room, motion blur, low resolution); the device
+ * job writes their landmarks as `<clip>.mp-full-deg-<profile>.landmarks.json`
+ * (replay.ts fixtures). This tool reads them from <dir> and the clean
+ * `mp-full` fixtures committed in fixtures/, and reports per profile:
+ * - landmark noise: per clip and joint, the standard deviation of
+ *   (degraded − clean) over the frames where both see the joint (v ≥ 0.5),
+ *   x and y in normalized image units like G5's σ; per joint group the
+ *   root mean of those variances; p50 / p90 over clips. Frames with a
+ *   left/right swap are left out of the noise and counted apart;
+ * - person lost: clean frames with a person whose degraded frame has none;
+ * - left/right swaps (shoulders, hips): the degraded pair matches the clean
+ *   pair crossed better than straight, with the clean pair ≥ 0.02 apart;
+ * - reps (core group on setup) and phantom reps (negative clips), scored
+ *   by the engine like `eval:fixtures`.
+ * It also proposes a G5 σ: p50 and p90 over clips of the dark profile's
+ * noise, all body joint groups pooled. The proposal is not applied (R11).
+ *
+ *   yarn tsx tools/fixtures/degrade.ts <dir>
+ */
+import { existsSync, readdirSync } from 'node:fs';
+import * as path from 'node:path';
+import type { PoseFrame } from '@gfe/core';
+import {
+  applyWindow,
+  evaluateAll,
+  loadClips,
+  loadDefs,
+  readJsonMaybeGz,
+  readManifestViews,
+  type Clip,
+  type ClipResult,
+} from './evalLib';
+import { CORE_REP_EXERCISES } from './gates';
+
+const ROOT = path.resolve(__dirname, '../..');
+const DETECTOR = 'mp-full';
+const MIN_VIS = 0.5;
+/** Clean left/right pair closer than this: side view, no swap is counted. */
+export const SWAP_MIN_GAP = 0.02;
+
+/** MediaPipe indices of the body joint groups (left, right). */
+export const JOINT_GROUPS: Readonly<Record<string, readonly number[]>> = {
+  shoulders: [11, 12],
+  elbows: [13, 14],
+  wrists: [15, 16],
+  hips: [23, 24],
+  knees: [25, 26],
+  ankles: [27, 28],
+};
+const SWAP_PAIRS: ReadonlyArray<[number, number]> = [
+  [11, 12],
+  [23, 24],
+];
+
+const dist = (
+  a: { x: number; y: number },
+  b: { x: number; y: number }
+): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** The frame swaps left and right against the clean frame. */
+export function isSwap(deg: PoseFrame, clean: PoseFrame): boolean {
+  for (const [l, r] of SWAP_PAIRS) {
+    const dl = deg.lm[l];
+    const dr = deg.lm[r];
+    const cl = clean.lm[l];
+    const cr = clean.lm[r];
+    if (!dl || !dr || !cl || !cr) continue;
+    if (dist(cl, cr) < SWAP_MIN_GAP) continue;
+    if (dist(dl, cr) + dist(dr, cl) < dist(dl, cl) + dist(dr, cr)) return true;
+  }
+  return false;
+}
+
+export type ClipNoise = {
+  /** Clean frames with a person. */
+  frames: number;
+  lost: number;
+  swaps: number;
+  /** Joint group → noise (std of degraded − clean), NaN without samples. */
+  groups: Record<string, number>;
+  /** All groups pooled. */
+  all: number;
+};
+
+function variance(xs: readonly number[]): number {
+  if (xs.length < 2) return Number.NaN;
+  const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+  return xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1);
+}
+
+/** Noise, person lost and swaps of one degraded clip against its clean one. */
+export function clipNoise(
+  deg: readonly PoseFrame[],
+  clean: readonly PoseFrame[]
+): ClipNoise {
+  const byT = new Map(deg.map((f) => [f.t, f]));
+  const series = new Map<number, { x: number[]; y: number[] }>();
+  let frames = 0;
+  let lost = 0;
+  let swaps = 0;
+  for (const c of clean) {
+    if (!c.lm.length) continue;
+    frames++;
+    const d = byT.get(c.t);
+    if (!d || !d.lm.length) {
+      lost++;
+      continue;
+    }
+    if (isSwap(d, c)) {
+      swaps++;
+      continue;
+    }
+    for (const idx of Object.values(JOINT_GROUPS).flat()) {
+      const a = d.lm[idx];
+      const b = c.lm[idx];
+      if (!a || !b || a.v < MIN_VIS || b.v < MIN_VIS) continue;
+      const s = series.get(idx) ?? { x: [], y: [] };
+      s.x.push(a.x - b.x);
+      s.y.push(a.y - b.y);
+      series.set(idx, s);
+    }
+  }
+  const pooled = (ids: readonly number[]) => {
+    const vs: number[] = [];
+    for (const i of ids) {
+      const s = series.get(i);
+      if (!s) continue;
+      for (const v of [variance(s.x), variance(s.y)]) {
+        if (Number.isFinite(v)) vs.push(v);
+      }
+    }
+    return vs.length
+      ? Math.sqrt(vs.reduce((a, b) => a + b, 0) / vs.length)
+      : Number.NaN;
+  };
+  const groups: Record<string, number> = {};
+  for (const [g, ids] of Object.entries(JOINT_GROUPS)) groups[g] = pooled(ids);
+  return {
+    frames,
+    lost,
+    swaps,
+    groups,
+    all: pooled(Object.values(JOINT_GROUPS).flat()),
+  };
+}
+
+export function quantileOf(xs: readonly number[], q: number): number {
+  const s = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
+  if (!s.length) return Number.NaN;
+  const i = (s.length - 1) * q;
+  const lo = Math.floor(i);
+  const hi = Math.ceil(i);
+  return s[lo]! + (s[hi]! - s[lo]!) * (i - lo);
+}
+
+/** Degraded landmark files under `dir`: profile → clip id → file. */
+export function findDegraded(dir: string): Map<string, Map<string, string>> {
+  const out = new Map<string, Map<string, string>>();
+  const re = new RegExp(
+    `^(.+)\\.${DETECTOR}-deg-([a-z0-9]+)\\.landmarks\\.json(\\.gz)?$`
+  );
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full);
+      else {
+        const m = e.name.match(re);
+        if (!m) continue;
+        const byClip = out.get(m[2]!) ?? new Map<string, string>();
+        byClip.set(m[1]!, full);
+        out.set(m[2]!, byClip);
+      }
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out;
+}
+
+const f4 = (x: number) => (Number.isFinite(x) ? x.toFixed(4) : '—');
+const pct = (a: number, b: number) =>
+  b ? `${((100 * a) / b).toFixed(1)}%` : '—';
+
+type Scores = {
+  coreExact: number;
+  coreRuns: number;
+  reps: number;
+  phantoms: Map<string, number>;
+};
+
+function scores(results: readonly ClipResult[]): Scores {
+  const phantoms = new Map<string, number>();
+  let coreExact = 0;
+  let coreRuns = 0;
+  let reps = 0;
+  for (const r of results) {
+    if (r.mode !== 'rep') continue;
+    if (r.kind === 'negative') {
+      if (r.predReps) {
+        const k = `${r.clipId} (${r.exercise})`;
+        phantoms.set(k, (phantoms.get(k) ?? 0) + r.predReps);
+      }
+      continue;
+    }
+    if (
+      r.onSetup !== true ||
+      !(CORE_REP_EXERCISES as readonly string[]).includes(r.exercise)
+    )
+      continue;
+    coreRuns++;
+    reps += r.predReps ?? 0;
+    if (r.predReps === r.labelReps) coreExact++;
+  }
+  return { coreExact, coreRuns, reps, phantoms };
+}
+
+export function degradeReport(dir: string): string {
+  const found = findDegraded(dir);
+  const clean = new Map(
+    loadClips(path.join(ROOT, 'fixtures'), DETECTOR)
+      .filter((c) => !c.synthetic && c.labels.split === 'dev')
+      .map((c) => [c.id, c])
+  );
+  const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+  const views = readManifestViews(
+    path.join(ROOT, 'tools/fixtures/manifest.yaml')
+  );
+  const out: string[] = [
+    '### Video xuống cấp — nhiễu landmark (R11 phần D, chỉ báo cáo)',
+    '',
+    `Bộ nhận dạng \`${DETECTOR}\` (device-replay), so với lần phát lại sạch đã commit. Nhiễu = độ lệch chuẩn của (xuống cấp − sạch) theo thời gian, x và y, đơn vị ảnh chuẩn hoá (như σ của G5); khớp thấy ≥ ${MIN_VIS} ở cả hai; khung đổi trái/phải bị loại khỏi nhiễu. p50 / p90 trên các clip.`,
+    '',
+  ];
+  if (found.size === 0) {
+    out.push(`Không tìm thấy landmark xuống cấp nào trong \`${dir}\`.`, '');
+    return out.join('\n');
+  }
+  const groups = Object.keys(JOINT_GROUPS);
+  out.push(
+    `| Profile | Clip | ${groups.join(' | ')} | Tất cả | Mất người | Đổi trái/phải |`,
+    `|---|---|${groups.map(() => '---').join('|')}|---|---|---|`
+  );
+  const evalRows: string[] = [];
+  let proposal = '';
+  const cleanScore = new Map<string, Scores>();
+  for (const profile of [...found.keys()].sort()) {
+    const files = found.get(profile)!;
+    const noises: ClipNoise[] = [];
+    const degClips: Clip[] = [];
+    const cleanClips: Clip[] = [];
+    for (const [id, file] of [...files].sort()) {
+      const c = clean.get(id);
+      if (!c) continue;
+      const doc = readJsonMaybeGz(file) as { frames: PoseFrame[] };
+      const frames = applyWindow(doc.frames, c.labels.window);
+      noises.push(clipNoise(frames, c.frames));
+      degClips.push({ ...c, frames });
+      cleanClips.push(c);
+    }
+    const sum = (k: 'frames' | 'lost' | 'swaps') =>
+      noises.reduce((a, n) => a + n[k], 0);
+    const q = (pick: (n: ClipNoise) => number) => {
+      const xs = noises.map(pick);
+      return `${f4(quantileOf(xs, 0.5))} / ${f4(quantileOf(xs, 0.9))}`;
+    };
+    out.push(
+      `| ${profile} | ${noises.length} | ${groups.map((g) => q((n) => n.groups[g]!)).join(' | ')} | ${q((n) => n.all)} | ${pct(sum('lost'), sum('frames'))} (${sum('lost')}/${sum('frames')}) | ${pct(sum('swaps'), sum('frames'))} (${sum('swaps')}) |`
+    );
+    if (profile === 'dark') {
+      const xs = noises.map((n) => n.all);
+      proposal = `Đề xuất σ G5 từ profile dark (mọi nhóm khớp gộp, ${noises.length} clip): p50 ${f4(quantileOf(xs, 0.5))}, p90 ${f4(quantileOf(xs, 0.9))}. G5 hiện dùng σ 0,002 và 0,004; **không đổi ở R11**.`;
+    }
+    const key = cleanClips.map((c) => c.id).join(',');
+    if (!cleanScore.has(key)) {
+      cleanScore.set(key, scores(evaluateAll(cleanClips, defs, views)));
+    }
+    const s0 = cleanScore.get(key)!;
+    const s1 = scores(evaluateAll(degClips, defs, views));
+    const ph = (s: Scores) =>
+      [...s.phantoms].map(([k, v]) => `${k} ${v}`).join('; ') || '0';
+    evalRows.push(
+      `| ${profile} | ${s0.coreExact}/${s0.coreRuns} → ${s1.coreExact}/${s1.coreRuns} | ${s0.reps} → ${s1.reps} | ${ph(s0)} → ${ph(s1)} |`
+    );
+  }
+  out.push(
+    '',
+    'Rep và rep ảo, engine chấm trên landmark (như `eval:fixtures`, dev, tốc độ gốc), sạch → xuống cấp:',
+    '',
+    '| Profile | Lượt lõi đếm đúng | Tổng rep lõi | Rep ảo trên clip âm |',
+    '|---|---|---|---|',
+    ...evalRows,
+    '',
+    proposal,
+    ''
+  );
+  return out.join('\n');
+}
+
+if (require.main === module) {
+  const dir = process.argv[2];
+  if (!dir) {
+    console.error('usage: degrade.ts <dir with degraded landmark fixtures>');
+    process.exit(2);
+  }
+  process.stdout.write(degradeReport(dir));
+}

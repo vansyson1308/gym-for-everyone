@@ -37,6 +37,7 @@ import {
 } from '../fixtures/evalLib';
 import {
   buildDetectorFixture,
+  degradeRunsMarkdown,
   clipsCacheKey,
   gradleDetectors,
   median,
@@ -80,6 +81,8 @@ type Config = {
   detectors?: string[];
   /** G6 frame-skip levels (R10, ADR-0006 round 4), e.g. ["15", "10", "7.5"]. */
   g6Levels?: string[];
+  /** R11 part D (report only): degraded video profiles, replayLib DEGRADE_PROFILES. */
+  degradeProfiles?: string[];
   /** Real phones (test-lab.yml, R08): devices, replay subset, stages. */
   testLab?: TestLabConfig;
 };
@@ -344,7 +347,8 @@ function main() {
       clipInfos(cfg.split),
       cfg.shards,
       cfg.detectors,
-      cfg.g6Levels
+      cfg.g6Levels,
+      cfg.degradeProfiles
     );
     writeFileSync(a, JSON.stringify(plan, null, 2));
     process.stdout.write(clipsCacheKey(plan) + '\n');
@@ -510,8 +514,10 @@ function main() {
     ) as PlannedClip[];
     // G6 runs (R10) skip frames on purpose: their own table, no scores here
     // (G6 is scored offline on the committed fixtures, eval.ts --g6).
-    const plan = all.filter((p) => !p.g6);
+    // Degraded runs (R11 part D) are report only (tools/fixtures/degrade.ts).
+    const plan = all.filter((p) => !p.g6 && !p.degrade);
     const g6 = all.filter((p) => p.g6);
+    const degraded = all.filter((p) => p.degrade);
     // Test Lab replays once per phone: `table <dir> <commit> 1 <where>`.
     const runs = c ? Number(c) : readConfig().runs;
     const where = process.argv[6];
@@ -552,6 +558,9 @@ function main() {
       process.stdout.write(g6Markdown(g6, reports, hashes, runs));
       if (g6Problems(g6, reports, hashes, runs).length > 0)
         process.exitCode = 1;
+    }
+    if (degraded.length > 0) {
+      process.stdout.write(degradeRunsMarkdown(degraded, readRuns(a), runs));
     }
     if (pipelineProblems(rows, runs).length > 0) process.exitCode = 1;
     return;

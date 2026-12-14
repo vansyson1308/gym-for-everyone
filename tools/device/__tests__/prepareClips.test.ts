@@ -9,7 +9,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { CUT_SPEC } from '../replayLib';
+import { chmodSync } from 'node:fs';
+import { CUT_SPEC, DEGRADE_PROFILES } from '../replayLib';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const SCRIPT = path.join(ROOT, 'tools/device/prepare-clips.sh');
@@ -205,5 +206,137 @@ describe('replay-clips job keeps a cold download alive (R09)', () => {
   it('saves the clips cut so far on failure and on cancel', () => {
     const save = job.slice(job.indexOf('Save clips cut so far'));
     expect(save).toMatch(/if: \(failure\(\) \|\| cancelled\(\)\)/);
+  });
+});
+
+describe('prepare-clips.sh degraded clips (R11 part D)', () => {
+  /** An ffmpeg stand-in: copies -i to the output and logs the -vf chain. */
+  function fakeFfmpeg(bin: string, log: string): void {
+    execFileSync('mkdir', ['-p', bin]);
+    const f = path.join(bin, 'ffmpeg');
+    writeFileSync(
+      f,
+      [
+        '#!/usr/bin/env bash',
+        'in=""; vf=""; prev=""',
+        'for a in "$@"; do',
+        '  [ "$prev" = "-i" ] && in=$a',
+        '  [ "$prev" = "-vf" ] && vf=$a',
+        '  prev=$a; out=$a',
+        'done',
+        `echo "$vf" >> "${log}"`,
+        'cp "$in" "$out"',
+        '',
+      ].join('\n')
+    );
+    chmodSync(f, 0o755);
+  }
+
+  it('makes each degraded clip from the cut clip, once, without downloading', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'gfe-clips-'));
+    try {
+      const clips = path.join(dir, 'clips');
+      const bin = path.join(dir, 'bin');
+      const log = path.join(dir, 'ffmpeg.log');
+      execFileSync('mkdir', ['-p', clips]);
+      fakeFfmpeg(bin, log);
+      const url = 'http://127.0.0.1:9/never';
+      const cut = { startS: 1, endS: 5 };
+      const deg = (profile: string) => ({
+        file: `a.${profile}.mp4`,
+        clipId: 'a',
+        url,
+        sha256: 'aa',
+        cut,
+        degrade: { profile, vf: DEGRADE_PROFILES[profile]! },
+      });
+      const plan = [
+        { file: 'a.mp4', clipId: 'a', url, sha256: 'aa', cut },
+        deg('dark'),
+        deg('blur'),
+        deg('blur'),
+      ];
+      writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+      writeFileSync(path.join(clips, 'a.mp4'), 'clean');
+      writeFileSync(path.join(clips, 'cuts.txt'), `a.mp4 aa 1 5 ${CUT_SPEC}\n`);
+      const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+      const run = () =>
+        execFileSync(
+          'bash',
+          [SCRIPT, path.join(dir, 'plan.json'), clips, path.join(dir, 'work')],
+          { encoding: 'utf8', env }
+        );
+      let out = run();
+      expect(out).toContain('0 sources downloaded, 1 reused');
+      expect(out).toContain('degrade a.dark.mp4 (dark)');
+      expect(out).toContain('degrade a.blur.mp4 (blur)');
+      expect(readFileSync(path.join(clips, 'a.dark.mp4'), 'utf8')).toBe(
+        'clean'
+      );
+      // One encode per degraded file (in file name order).
+      expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual([
+        DEGRADE_PROFILES.blur,
+        DEGRADE_PROFILES.dark,
+      ]);
+      const cuts = readFileSync(path.join(clips, 'cuts.txt'), 'utf8');
+      expect(cuts).toContain(
+        `a.dark.mp4 aa 1 5 ${CUT_SPEC}+dark:${DEGRADE_PROFILES.dark}`
+      );
+      expect(readFileSync(path.join(clips, 'clips.sha256'), 'utf8')).toMatch(
+        /a\.blur\.mp4[\s\S]*a\.dark\.mp4[\s\S]*a\.mp4/
+      );
+      // Second run: nothing to make.
+      out = run();
+      expect(out).not.toContain('degrade ');
+      // A changed filter chain makes that clip again.
+      plan[1] = { ...deg('dark'), degrade: { profile: 'dark', vf: 'null' } };
+      writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+      out = run();
+      expect(out).toContain('degrade a.dark.mp4 (dark)');
+      expect(out).not.toContain('degrade a.blur.mp4');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('fails when the clean clip is missing', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'gfe-clips-'));
+    try {
+      const clips = path.join(dir, 'clips');
+      const bin = path.join(dir, 'bin');
+      execFileSync('mkdir', ['-p', clips]);
+      fakeFfmpeg(bin, path.join(dir, 'ffmpeg.log'));
+      const plan = [
+        {
+          file: 'z.dark.mp4',
+          clipId: 'z',
+          url: 'http://127.0.0.1:9/never',
+          sha256: 'zz',
+          cut: null,
+          degrade: { profile: 'dark', vf: 'null' },
+        },
+      ];
+      writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+      let failed = false;
+      try {
+        execFileSync(
+          'bash',
+          [SCRIPT, path.join(dir, 'plan.json'), clips, path.join(dir, 'work')],
+          {
+            encoding: 'utf8',
+            env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+            stdio: 'pipe',
+          }
+        );
+      } catch (e) {
+        failed = true;
+        expect(String((e as { stdout?: string }).stdout)).toContain(
+          'no clean clip z.mp4'
+        );
+      }
+      expect(failed).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -506,6 +506,15 @@ jobs:
           yarn tsx tools/device/replay.ts fixtures .cache/device-replay .cache/replay-fixtures "${{ github.sha }}"
           find .cache/replay-fixtures -type f | wc -l
 
+      # R11 part D (report only, never fails the gate): landmark noise,
+      # person lost, left/right swaps and reps of the degraded replays.
+      - name: Degraded video report
+        if: always()
+        continue-on-error: true
+        run: |
+          yarn tsx tools/fixtures/degrade.ts .cache/replay-fixtures > .cache/device-replay/degrade-report.md
+          cat .cache/device-replay/degrade-report.md >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload detector fixtures
         if: always()
         uses: actions/upload-artifact@v4
