@@ -62,10 +62,22 @@ export {
   NOISE_K,
   NOISE_ROM_LIMIT,
   RepCounter,
+  type BodyPosition,
   type CounterNoise,
   type CycleTrace,
+  type PendingChange,
   type EvidenceParams,
 } from './counter';
+export {
+  BodyUnits,
+  BODY_UNITS,
+  BODY_UNIT_MIN_SAMPLES,
+  BODY_UNIT_MIN_SPAN_MS,
+  BODY_UNIT_QUANTILE,
+  BODY_UNIT_WINDOW_MS,
+  bodyUnitJoints,
+  type BodyUnit,
+} from './bodyUnits';
 export {
   NoiseFloor,
   NOISE_MIN_SAMPLES,

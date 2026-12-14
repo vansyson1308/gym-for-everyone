@@ -198,6 +198,18 @@
               "target": { "type": "number" },
               "minPct": { "type": "number", "minimum": 0, "maximum": 100 }
             }
+          },
+          "start": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["unit", "reason"],
+            "properties": {
+              "unit": { "enum": ["arm", "torso", "thigh", "shin", "leg"] },
+              "min": { "type": "number", "exclusiveMinimum": 0 },
+              "max": { "type": "number", "exclusiveMinimum": 0 },
+              "reason": { "type": "string", "minLength": 20 },
+              "chosen": { "type": "string" }
+            }
           }
         }
       }

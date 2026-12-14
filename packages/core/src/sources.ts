@@ -7,6 +7,7 @@
  * reason) that keeps it measurable. Never run silently wrong.
  */
 import { APPLE_VISION_TO_MEDIAPIPE } from './appleVision';
+import { bodyUnitJoints } from './bodyUnits';
 import type { AngleDef, CameraView, ExerciseDef, FormRule } from './exercise';
 import { JOINT_INDEX, SIDED_JOINTS, type JointRef } from './joints';
 import { LANDMARK_COUNT, type PoseSource } from './pose';
@@ -170,9 +171,19 @@ export function sourceSupport(
       [CameraView, NonNullable<(typeof counter.signals)[CameraView]>]
     >) {
       const keep = list.filter((s) => {
-        const miss = angleMiss(s.measure);
+        // R11 (ADR-0011): a start posture in body units needs the unit's
+        // joints too; without them the signal would count from any rest
+        // (lying down), so it is dropped like an unmeasurable one.
+        const unitMiss = s.start
+          ? missingOf(bodyUnitJoints(s.start.unit), source)
+          : [];
+        const miss = [...angleMiss(s.measure), ...unitMiss];
         if (miss.length) {
-          droppedSignals.push(`${view}:${s.measure}`);
+          droppedSignals.push(
+            unitMiss.length
+              ? `${view}:${s.measure} (start ${s.start!.unit})`
+              : `${view}:${s.measure}`
+          );
           miss.forEach((m) => missing.add(m));
         }
         return !miss.length;

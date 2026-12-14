@@ -11,7 +11,13 @@ import type {
   RomDef,
   Severity,
 } from './exercise';
-import { RepCounter, type CycleTrace, type EvidenceParams } from './counter';
+import { BodyUnits } from './bodyUnits';
+import {
+  RepCounter,
+  type BodyPosition,
+  type CycleTrace,
+  type EvidenceParams,
+} from './counter';
 import { NOISE_SETTLE_MS } from './noise';
 import { FaultTracker, RuleEvaluator } from './formRules';
 import { distance } from './geometry';
@@ -51,6 +57,22 @@ export type EngineEvent =
   | { type: 'POSTURE_LOST'; t: number }
   | { type: 'PHASE'; t: number; phase: string }
   | { type: 'REP_DONE'; t: number; rep: RepRecord }
+  /**
+   * R11 (QC-R10 "Quyết định PM" mục 3): a cycle was held as a possible
+   * rep of a set that is not open yet. `shown` = counted reps + held
+   * cycles, the number a screen may show provisionally; the held cycles
+   * come out as REP_DONE when the set opens, or REP_CANCELLED.
+   */
+  | {
+      type: 'REP_PENDING';
+      t: number;
+      held: number;
+      shown: number;
+      startT: number;
+      endT: number;
+    }
+  /** R11: held cycles were dropped without counting (`shown` drops back). */
+  | { type: 'REP_CANCELLED'; t: number; dropped: number; shown: number }
   | {
       type: 'FORM_FAULT';
       t: number;
@@ -171,11 +193,14 @@ type CounterFrame = {
 /** Angles within this many degrees of the deepest point count as "bottom". */
 const BOTTOM_BAND_DEG = 5;
 
-/** Mid-hip x and torso length, aspect-correct (for `counter.maxHipDrift`). */
+/**
+ * Mid-hip x, torso length and mid-hip / mid-shoulder y, aspect-correct (for
+ * `counter.maxHipDrift` and the cycle drops).
+ */
 function hipPosition(
   lm: readonly Landmark[],
   aspect: number
-): { x: number; torso: number } | null {
+): BodyPosition | null {
   const ls = lm[11];
   const rs = lm[12];
   const lh = lm[23];
@@ -187,7 +212,9 @@ function hipPosition(
     ((ls.x + rs.x) / 2) * aspect - x,
     (ls.y + rs.y) / 2 - hy
   );
-  return torso > 0 ? { x, torso } : null;
+  return torso > 0
+    ? { x, torso, hipY: hy, shoulderY: (ls.y + rs.y) / 2 }
+    : null;
 }
 
 /** Appends `f`, keeping REPLAY_MS of frames. */
@@ -555,6 +582,8 @@ export class ExerciseEngine {
   private readonly faults: FaultTracker;
   private readonly reps: RepTracker;
   private readonly counter: RepCounter | null;
+  /** The person's segment lengths (R11, ADR-0011). */
+  private readonly body: BodyUnits;
   /** Counter v2 signal switch hysteresis (ADR-0004 §1). */
   private signalCandidate: { key: string; since: number } | null = null;
   private counterPhase: string | null = null;
@@ -641,6 +670,8 @@ export class ExerciseEngine {
             onCycle: options.onCycle,
           })
         : null;
+    this.body = new BodyUnits(minVis);
+    this.counter?.setBody(this.body);
     this.initiallyArmed = options.armed !== false;
     this.armedAt = this.initiallyArmed ? -Infinity : null;
     this.poseLostAfterMs = options.poseLostAfterMs ?? 500;
@@ -695,6 +726,7 @@ export class ExerciseEngine {
       frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 1;
     const lm = this.smoother ? this.smoother.smooth(frame.lm, t) : frame.lm;
     const minVis = this.def.postureGate.minVisibility;
+    if (this.counter) this.body.add(t, lm, aspect);
     this.angles = this.meter.measure(lm, aspect);
     const rawView = estimateView(lm, aspect, minVis);
     this.view = rawView ?? this.view;
@@ -733,7 +765,7 @@ export class ExerciseEngine {
     // Walking ends the set at once (no posture-loss delay): a pending first
     // rep or a cycle in progress was a step, not a rep (ADR-0004 §8).
     if (travelling) {
-      this.abandonCounter();
+      this.abandonCounter(events);
       return events;
     }
     // ADR-0004 §8 (R06): filmed from a view the exercise does not support,
@@ -969,7 +1001,7 @@ export class ExerciseEngine {
       this.outsideSince !== null &&
       f.t - this.outsideSince >= this.peakLimitMs
     ) {
-      this.abandonCounter();
+      this.abandonCounter(events);
       return;
     }
     counter.setSettled(
@@ -983,6 +1015,7 @@ export class ExerciseEngine {
       this.counterPhase = phase;
       events.push({ type: 'PHASE', t: emitT, phase });
     }
+    this.drainPending(events, emitT);
     for (const rep of reps) {
       this.records.push(rep);
       events.push({ type: 'REP_DONE', t: emitT, rep });
@@ -1001,9 +1034,40 @@ export class ExerciseEngine {
     }
   }
 
+  /**
+   * Held-chain changes of the counter as REP_PENDING / REP_CANCELLED
+   * (R11). Without `events` (arm/disarm reset the screen) they are dropped.
+   */
+  private drainPending(events: EngineEvent[] | null, t: number): void {
+    const changes = this.counter?.drainPending() ?? [];
+    if (!events) return;
+    const counted = this.records.length;
+    for (const c of changes) {
+      if (c.kind === 'pending') {
+        events.push({
+          type: 'REP_PENDING',
+          t,
+          held: c.held,
+          shown: counted + c.held,
+          startT: c.startT,
+          endT: c.endT,
+        });
+      } else {
+        events.push({
+          type: 'REP_CANCELLED',
+          t,
+          dropped: c.dropped,
+          // A drop empties the held chain.
+          shown: counted,
+        });
+      }
+    }
+  }
+
   /** Drops the cycle, the pending cycle and the frames kept for replay. */
-  private abandonCounter(): void {
+  private abandonCounter(events: EngineEvent[] | null = null): void {
     this.counter?.abandon();
+    this.drainPending(events, this.lastT);
     this.recent = [];
     this.pendingGate = [];
   }
@@ -1032,7 +1096,7 @@ export class ExerciseEngine {
       return;
     }
     this.reps.abandon();
-    this.abandonCounter();
+    this.abandonCounter(events);
     this.debouncer.reset();
   }
 
@@ -1042,7 +1106,7 @@ export class ExerciseEngine {
       events.push(...this.hold.update(t, false, [], 1));
     } else if (this.gate.failingFor(t) >= this.abandonRepAfterMs) {
       this.reps.abandon();
-      this.abandonCounter();
+      this.abandonCounter(events);
       this.debouncer.reset();
     }
   }
@@ -1055,12 +1119,15 @@ export class ExerciseEngine {
   arm(t: number = this.lastT): void {
     this.armedAt = t;
     this.counter?.arm(t);
+    // Held cycles from before the "go" are dropped; the screen starts anew.
+    this.drainPending(null, t);
   }
 
   /** ADR-0009: stops counting (end of a set or rest); counted reps stay. */
   disarm(): void {
     this.armedAt = null;
     this.counter?.disarm();
+    this.drainPending(null, this.lastT);
   }
 
   get armed(): boolean {
@@ -1123,6 +1190,7 @@ export class ExerciseEngine {
     this.faults.reset();
     this.reps.reset();
     this.counter?.reset();
+    this.body.reset();
     this.signalCandidate = null;
     this.counterPhase = null;
     this.hold.reset();

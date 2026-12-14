@@ -4,7 +4,9 @@ import {
   RepCounter,
   type CycleTrace,
   type EvidenceParams,
+  type PendingChange,
 } from '../counter';
+import type { BodyUnits } from '../bodyUnits';
 import type { CounterSignal } from '../exercise';
 import type { RepRecord } from '../metrics';
 
@@ -610,5 +612,188 @@ describe('RepCounter: set opening by evidence (ADR-0010)', () => {
     c.setSignal(KNEE, 'side:0');
     at15.forEach((v, i) => c.update(i * 2 * DT, v));
     expect(traces.map((x) => x.opened)).toEqual([false, false, true, false]);
+  });
+});
+
+describe('RepCounter: start posture in body units (R11, ADR-0011)', () => {
+  /** Push-up style: shoulders above the wrists, a fraction of rest. */
+  const LIFT: CounterSignal = {
+    measure: 'shoulderLift',
+    direction: 'decrease',
+    scale: 'rest',
+    minAmplitude: 0.12,
+    rom: { start: 1, target: 0.5, minPct: 75 },
+    start: { unit: 'arm', min: 0.6, reason: 'test: hands under shoulders' },
+  };
+  const EQUAL = [1, 1, 1, 1] as const;
+  const sure = { threshold: 2, clarityUnknown: 1, weights: EQUAL } as const;
+
+  /** A fake body whose arm length the test sets (image units). */
+  function body(arm: () => number): BodyUnits {
+    return {
+      length: (u: string) => (u === 'arm' ? arm() : Number.NaN),
+    } as unknown as BodyUnits;
+  }
+
+  function runLift(
+    restV: number,
+    armLen: number | (() => number),
+    n = 3,
+    sig: CounterSignal = LIFT
+  ) {
+    const traces: CycleTrace[] = [];
+    const counter = new RepCounter({
+      minRepMs: 400,
+      evidence: sure,
+      onCycle: (c) => traces.push(c),
+    });
+    counter.setSignal(sig, 'side:0');
+    const len = typeof armLen === 'number' ? () => armLen : armLen;
+    counter.setBody(body(len));
+    const segs: Seg[] = [{ to: restV, ms: 1000 }];
+    for (let i = 0; i < n; i++) {
+      segs.push({ to: restV * 0.45, ms: 700 });
+      segs.push({ to: restV, ms: 700 });
+      segs.push({ to: restV, ms: 300 });
+    }
+    const values = signal(restV, segs);
+    const reps: RepRecord[] = [];
+    const changes: PendingChange[] = [];
+    values.forEach((v, i) => {
+      reps.push(...counter.update(i * DT, v));
+      changes.push(...counter.drainPending());
+    });
+    return { reps, traces, changes, counter };
+  }
+
+  it('counts when the rest is about one arm above the wrists', () => {
+    const r = runLift(0.27, 0.27);
+    expect(r.reps).toHaveLength(3);
+    expect(r.traces[0]!.startRatio).toBeCloseTo(1, 6);
+    expect(r.traces[0]!.startUnit).toBeCloseTo(0.27, 6);
+    expect(r.traces.some((c) => c.startRefused)).toBe(false);
+  });
+
+  it('holds no evidence when the rest is a fifth of an arm (lying down)', () => {
+    // Same relative cycles, but the shoulders rest 0.05 above the wrists
+    // of a 0.27 arm: ratio 0.19, the supine case of QC-R10 mục 1.
+    const r = runLift(0.05, 0.27, 6);
+    expect(r.reps).toHaveLength(0);
+    expect(r.traces.every((c) => c.startRefused && !c.opened)).toBe(true);
+    expect(r.traces[0]!.startRatio).toBeCloseTo(0.05 / 0.27, 6);
+  });
+
+  it('passes while the body unit is not estimated yet (logged as NaN)', () => {
+    const r = runLift(0.05, Number.NaN);
+    expect(r.reps).toHaveLength(3);
+    expect(r.traces[0]!.startRatio).toBeNaN();
+  });
+
+  it('applies max too, and nothing without a declared start', () => {
+    const capped = { ...LIFT, start: { ...LIFT.start!, max: 0.5 } };
+    expect(runLift(0.27, 0.27, 3, capped).reps).toHaveLength(0);
+    const free = { ...LIFT, start: undefined };
+    const r = runLift(0.05, 0.27, 3, free);
+    expect(r.reps).toHaveLength(3);
+    expect(r.traces[0]!.startRatio).toBeNaN();
+  });
+
+  it('a cycle refused by the start posture breaks the held chain', () => {
+    // Arm estimate changes after the first cycle: the second is refused.
+    let calls = 0;
+    const r = runLift(0.27, () => (++calls === 2 ? 1.0 : 0.27), 3);
+    expect(r.traces[1]!.startRefused).toBe(true);
+    // Chain: [1] → dropped by 2 → [3]: no set yet.
+    expect(r.reps).toHaveLength(0);
+    expect(r.changes.map((c) => c.kind)).toEqual([
+      'pending',
+      'cancel',
+      'pending',
+    ]);
+  });
+});
+
+describe('RepCounter: provisional count (R11, QC-R10 mục 3)', () => {
+  function runP(values: number[], evidence: Partial<EvidenceParams> = {}) {
+    const counter = new RepCounter({ minRepMs: 400, evidence });
+    counter.setSignal(KNEE, 'side:0');
+    const log: Array<{ t: number; reps: number; ch: PendingChange[] }> = [];
+    values.forEach((v, i) => {
+      const t = i * DT;
+      const reps = counter.update(t, v).length;
+      const ch = counter.drainPending();
+      if (reps || ch.length) log.push({ t, reps, ch });
+    });
+    return { log, counter };
+  }
+  const sure = {
+    threshold: 2,
+    clarityUnknown: 1,
+    weights: [1, 1, 1, 1] as const,
+  };
+
+  it('shows rep 1 as pending, then confirms it with rep 2 (no cancel)', () => {
+    const { log } = runP(
+      signal(175, [hold(175, 1000), ...rep(90), hold(175, 300), ...rep(90)]),
+      sure
+    );
+    expect(log).toHaveLength(2);
+    expect(log[0]!.ch).toEqual([
+      expect.objectContaining({ kind: 'pending', held: 1 }),
+    ]);
+    expect(log[0]!.reps).toBe(0);
+    // The set opens: both reps come out, nothing is cancelled.
+    expect(log[1]!.reps).toBe(2);
+    expect(log[1]!.ch).toEqual([]);
+  });
+
+  it('cancels a lone cycle once no partner can follow it', () => {
+    const { log, counter } = runP(
+      signal(175, [hold(175, 1000), ...rep(90), hold(175, 5000)]),
+      sure
+    );
+    expect(log.map((x) => x.ch.map((c) => c.kind))).toEqual([
+      ['pending'],
+      ['cancel'],
+    ]);
+    // Cancelled when the pair gap (2 s) has passed, not before.
+    const pendingT = log[0]!.t;
+    expect(log[1]!.t - pendingT).toBeGreaterThan(2000);
+    expect(log[1]!.t - pendingT).toBeLessThan(2200);
+    expect(counter.heldCount).toBe(0);
+  });
+
+  it('a dissimilar cycle cancels the held one and is held itself', () => {
+    const { log } = runP(
+      signal(175, [
+        hold(175, 1000),
+        ...rep(90),
+        hold(175, 300),
+        ...rep(90, 175, 2000, 2000),
+      ]),
+      sure
+    );
+    expect(log[1]!.ch).toEqual([
+      { kind: 'cancel', dropped: 1 },
+      expect.objectContaining({ kind: 'pending', held: 1 }),
+    ]);
+  });
+
+  it('counts the same reps as without the expiry', () => {
+    // A pause longer than the pair gap between two reps: the first is
+    // cancelled at the gap and the second alone never opens a set.
+    const vals = signal(175, [
+      hold(175, 1000),
+      ...rep(90),
+      hold(175, 2600),
+      ...rep(90),
+      hold(175, 300),
+      ...rep(90),
+      hold(175, 300),
+      ...rep(90),
+    ]);
+    const { log } = runP(vals, sure);
+    const reps = log.reduce((n, x) => n + x.reps, 0);
+    expect(reps).toBe(3);
   });
 });

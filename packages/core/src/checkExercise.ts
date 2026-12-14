@@ -149,6 +149,19 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
         if (sig.rom && sig.scale === 'rest' && sig.rom.start !== 1) {
           err(`${where}: rom.start must be 1 with scale "rest"`);
         }
+        if (sig.start) {
+          const a = def.angles.find((x) => x.id === sig.measure);
+          if (a && a.kind !== 'height') {
+            err(`${where}: start needs a "height" measure (image length)`);
+          }
+          const { min, max } = sig.start;
+          if (min === undefined && max === undefined) {
+            err(`${where}: start needs min or max`);
+          }
+          if (min !== undefined && max !== undefined && !(min < max)) {
+            err(`${where}: start.min must be below start.max`);
+          }
+        }
       });
     }
     def.counter.peakLimits?.forEach((c, i) => {

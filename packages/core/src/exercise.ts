@@ -3,6 +3,7 @@
  * The JSON files in content/exercises follow content/schema/exercise.schema.json,
  * which mirrors these types; `checkExerciseDef` adds cross-reference checks.
  */
+import type { BodyUnit } from './bodyUnits';
 import type { JointRef } from './joints';
 
 export type Severity = 'info' | 'warn' | 'danger';
@@ -116,6 +117,25 @@ export type CounterSignal = {
    * `scale: rest` the values are fractions of the rest value (start = 1).
    */
   rom?: { start: number; target: number; minPct: number };
+  /**
+   * Start posture in body units (R11, ADR-0011): the signal's rest value
+   * (its own unit, before `scale`) divided by the person's body unit, as
+   * estimated in session (bodyUnits.ts), must lie in [min, max] for a cycle
+   * to be held as evidence that a set starts. Only for `height` measures,
+   * whose unit is the image length body units are measured in.
+   */
+  start?: StartPose;
+};
+
+/** See CounterSignal.start. */
+export type StartPose = {
+  unit: BodyUnit;
+  min?: number;
+  max?: number;
+  /** The physics of the start posture that the bounds express. */
+  reason: string;
+  /** How the bounds were chosen (rule, data, commit). */
+  chosen?: string;
 };
 
 export type CounterDef = {

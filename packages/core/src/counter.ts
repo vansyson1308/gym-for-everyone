@@ -5,6 +5,7 @@
  * grading are separate: every counted cycle is a rep; its ROM, tempo and
  * faults decide whether it is `valid`, `partial` or `rejected`.
  */
+import type { BodyUnits } from './bodyUnits';
 import type { CounterSignal, RepCountAt, Severity } from './exercise';
 import { repOutcome, romPercent, scoreRep, type RepRecord } from './metrics';
 import { NoiseFloor } from './noise';
@@ -152,6 +153,26 @@ export type CounterState = 'rest' | 'peak';
 
 type Sample = { t: number; v: number };
 
+/** Body position the engine reports every frame (aspect-correct units). */
+export type BodyPosition = {
+  /** Mid-hip x and torso length (for `maxHipDrift`). */
+  x: number;
+  torso: number;
+  /** Mid-hip and mid-shoulder y (image y grows downwards). */
+  hipY?: number;
+  shoulderY?: number;
+};
+
+/**
+ * A change of the held chain, for a provisional count on screen (R11,
+ * QC-R10 "Quyết định PM" mục 3): a cycle was held as a possible first rep
+ * of a set (`pending`), or held cycles were dropped without being counted
+ * (`cancel`). Held cycles that open a set come out as reps (REP_DONE).
+ */
+export type PendingChange =
+  | { kind: 'pending'; startT: number; endT: number; held: number }
+  | { kind: 'cancel'; dropped: number };
+
 type Cycle = {
   record: RepRecord;
   amplitude: number;
@@ -163,6 +184,18 @@ type Cycle = {
   restV: number;
   /** Signal key the cycle was measured on. */
   key: string | null;
+  /**
+   * Rest value ÷ the signal's start body unit (ADR-0011), NaN without a
+   * declared start posture or before the unit is estimated.
+   */
+  startRatio: number;
+  /** Body unit length used (image units), NaN when none. */
+  startUnit: number;
+  /** Largest downward travel of mid-hip / mid-shoulder since leaving rest. */
+  hipDrop: number;
+  shoulderDrop: number;
+  /** Leg length (thigh + shin) estimate when the cycle ended, NaN before. */
+  legUnit: number;
 };
 
 /**
@@ -190,6 +223,17 @@ export type CycleTrace = {
   opened: boolean;
   /** Signal key the cycle was measured on. */
   key: string | null;
+  /** Rest value the cycle left from, in the signal's own unit. */
+  restValue: number;
+  /** See Cycle.startRatio / startUnit (ADR-0011). */
+  startRatio: number;
+  startUnit: number;
+  /** The start posture check refused the cycle as set evidence. */
+  startRefused: boolean;
+  /** See Cycle.hipDrop / shoulderDrop / legUnit (R11 part B diagnosis). */
+  hipDrop: number;
+  shoulderDrop: number;
+  legUnit: number;
 };
 
 export type CounterOptions = {
@@ -245,8 +289,15 @@ export class RepCounter {
   private held: Cycle | null = null;
   private readonly ev: EvidenceParams;
   /** Hip x and torso length now and when the cycle left rest. */
-  private pos: { x: number; torso: number } | null = null;
-  private posAtLeave: { x: number; torso: number } | null = null;
+  private pos: BodyPosition | null = null;
+  private posAtLeave: BodyPosition | null = null;
+  /** Lowest mid-hip / mid-shoulder (largest y) since leaving rest. */
+  private lowHip = Number.NaN;
+  private lowShoulder = Number.NaN;
+  /** Body units of the person (engine), for the start posture. */
+  private body: BodyUnits | null = null;
+  /** Held-chain changes not yet read by the engine (R11). */
+  private pendingChanges: PendingChange[] = [];
   private lastEnd: number | null = null;
   private lastDur = 0;
   private amplitudes: number[] = [];
@@ -298,8 +349,33 @@ export class RepCounter {
 
   private closeSet(): void {
     this.activeSet = false;
-    this.chain = [];
+    this.dropChain();
     this.held = null;
+  }
+
+  /** Drops the held chain; its cycles were not reps (R11 `cancel`). */
+  private dropChain(): void {
+    if (this.chain.length) {
+      this.pendingChanges.push({ kind: 'cancel', dropped: this.chain.length });
+    }
+    this.chain = [];
+  }
+
+  /** Held-chain changes since the last call (R11), oldest first. */
+  drainPending(): PendingChange[] {
+    const out = this.pendingChanges;
+    this.pendingChanges = [];
+    return out;
+  }
+
+  /** Cycles currently held as a possible set start (shown provisionally). */
+  get heldCount(): number {
+    return this.chain.length;
+  }
+
+  /** Body units the start posture is checked in (ADR-0011). */
+  setBody(body: BodyUnits | null): void {
+    this.body = body;
   }
 
   /** Called every frame by the engine (gate ok for NOISE_SETTLE_MS). */
@@ -422,9 +498,25 @@ export class RepCounter {
     return this.stillSince !== null;
   }
 
-  /** Current hip x and torso length, same units (for `maxHipDrift`). */
-  setPosition(p: { x: number; torso: number } | null): void {
+  /** Current body position, same units (for `maxHipDrift`, drops). */
+  setPosition(p: BodyPosition | null): void {
     this.pos = p;
+  }
+
+  /** The cycle starts again from here: lowest points restart. */
+  private markLeave(): void {
+    this.posAtLeave = this.pos;
+    this.lowHip = this.pos?.hipY ?? Number.NaN;
+    this.lowShoulder = this.pos?.shoulderY ?? Number.NaN;
+  }
+
+  private trackLow(): void {
+    const p = this.pos;
+    if (!p) return;
+    if (p.hipY !== undefined && !(p.hipY <= this.lowHip)) this.lowHip = p.hipY;
+    if (p.shoulderY !== undefined && !(p.shoulderY <= this.lowShoulder)) {
+      this.lowShoulder = p.shoulderY;
+    }
   }
 
   addFaults(faults: Iterable<[string, Severity]>): void {
@@ -449,10 +541,11 @@ export class RepCounter {
     if (this.r === null) {
       this.r = v;
       this.leaveT = t;
-      this.posAtLeave = this.pos;
+      this.markLeave();
       this.samples = [{ t, v }];
       return [];
     }
+    this.trackLow();
     const out =
       this.st === 'rest'
         ? this.updateRest(t, v, sides)
@@ -509,8 +602,9 @@ export class RepCounter {
     if (Number.isNaN(e)) return [];
     if (e <= REST_BAND * min) {
       this.leaveT = t;
-      this.posAtLeave = this.pos;
+      this.markLeave();
       this.samples = [{ t, v }];
+      this.expireChain();
     } else {
       this.samples.push({ t, v });
     }
@@ -652,18 +746,28 @@ export class RepCounter {
       this.noteCycle(t, dur, amplitude);
     } else if (this.drifted()) {
       // A step, not a rep: it also breaks the held chain (ADR-0004 §8).
-      this.chain = [];
+      this.dropChain();
       this.held = null;
     } else if (dur >= this.opts.minRepMs) {
       const countT = this.opts.countAt === 'peak' ? (this.crossT ?? t) : t;
+      const restV = anchor ?? this.rStart;
+      const startDef = this.signal!.start;
+      const startUnit =
+        startDef && this.body ? this.body.length(startDef.unit) : Number.NaN;
+      const leave = this.posAtLeave;
       const cycle: Cycle = {
         record: this.buildRecord(0, start, t, countT),
         amplitude,
         jitter: this.floor()?.jitter ?? Number.NaN,
         startT: start,
         endT: t,
-        restV: anchor ?? this.rStart,
+        restV,
         key: this.key,
+        startRatio: startUnit > 0 ? restV / startUnit : Number.NaN,
+        startUnit,
+        hipDrop: this.lowHip - (leave?.hipY ?? Number.NaN),
+        shoulderDrop: this.lowShoulder - (leave?.shoulderY ?? Number.NaN),
+        legUnit: this.body?.length('leg') ?? Number.NaN,
       };
       out.push(...this.gate(cycle));
       this.noteCycle(t, dur, amplitude);
@@ -672,9 +776,37 @@ export class RepCounter {
     this.restartCycle();
     this.r = v;
     this.leaveT = t;
-    this.posAtLeave = this.pos;
+    this.markLeave();
     this.samples = anchor === undefined ? [{ t, v }] : kept;
     return out;
+  }
+
+  /**
+   * Start posture in body units (ADR-0011): the rest value over the
+   * person's body unit lies in the declared bounds. Unknown (no estimate
+   * yet) passes: the signal's own joints are visible, so the unit's joints
+   * almost always are; the case is reported by the tools.
+   */
+  private startOk(c: Cycle): boolean {
+    const s = this.signal!.start;
+    if (!s || !Number.isFinite(c.startRatio)) return true;
+    if (s.min !== undefined && c.startRatio < s.min) return false;
+    if (s.max !== undefined && c.startRatio > s.max) return false;
+    return true;
+  }
+
+  /**
+   * The held chain can no longer grow: the next cycle cannot start before
+   * `leaveT`, already further from the chain's last cycle than a pair may
+   * be apart. Dropping it now changes no count (the same gap test would
+   * refuse it) and tells the screen at once (R11 `cancel`).
+   */
+  private expireChain(): void {
+    const p = this.chain.at(-1);
+    if (!p || this.activeSet) return;
+    if (this.leaveT - p.endT > Math.max(PAIR_GAP_MS, p.endT - p.startT)) {
+      this.dropChain();
+    }
   }
 
   /** True when `rest` is on the start side of the declared ROM. */
@@ -717,10 +849,14 @@ export class RepCounter {
     // A set starts from the rest posture: a cycle at the far end of the ROM
     // can neither start nor join a chain (R08). Inside a set, re-anchored
     // cycles may rest part-way (arms not fully down between raises).
-    if (!this.startsAtRest(c.restV)) {
-      this.chain = [];
+    // R11 (ADR-0011): nor can a cycle whose rest is not the exercise's
+    // start posture in the person's own body units (lying on the back
+    // reads as push-up "rest" with the shoulders a fifth of an arm up).
+    const okStart = this.startOk(c);
+    if (!this.startsAtRest(c.restV) || !okStart) {
+      this.dropChain();
       this.held = null;
-      this.trace(c, false);
+      this.trace(c, false, !okStart);
       return [];
     }
     const p = this.chain.at(-1);
@@ -732,11 +868,18 @@ export class RepCounter {
     ) {
       this.chain.push(c);
     } else {
+      this.dropChain();
       this.held = p ?? null;
       this.chain = [c];
     }
     if (this.chain.length < 2 || this.chainEvidence() < this.ev.threshold) {
       this.trace(c, false);
+      this.pendingChanges.push({
+        kind: 'pending',
+        startT: c.startT,
+        endT: c.endT,
+        held: this.chain.length,
+      });
       return [];
     }
     this.trace(c, true);
@@ -787,7 +930,7 @@ export class RepCounter {
     return sum;
   }
 
-  private trace(c: Cycle, opened: boolean): void {
+  private trace(c: Cycle, opened: boolean, startRefused = false): void {
     const cb = this.opts.onCycle;
     if (!cb) return;
     const rom = this.signal?.rom;
@@ -804,6 +947,13 @@ export class RepCounter {
       evidence: opened ? 0 : this.chainEvidence(),
       opened,
       key: c.key,
+      restValue: c.restV,
+      startRatio: c.startRatio,
+      startUnit: c.startUnit,
+      startRefused,
+      hipDrop: c.hipDrop,
+      shoulderDrop: c.shoulderDrop,
+      legUnit: c.legUnit,
     });
   }
 
@@ -826,7 +976,8 @@ export class RepCounter {
     const fromRest = this.leftFromRest(h, p);
     const near = p.startT - h.endT <= Math.max(PAIR_GAP_MS, h.endT - h.startT);
     const sameSignal = h.key === p.key && h.key === this.key;
-    return sameSignal && fromRest && h.amplitude >= min && near ? h : null;
+    const ok = sameSignal && fromRest && h.amplitude >= min && near;
+    return ok && this.startOk(h) ? h : null;
   }
 
   /**
@@ -926,7 +1077,7 @@ export class RepCounter {
     this.r = null;
     this.lastValue = null;
     this.activeSet = false;
-    this.chain = [];
+    this.dropChain();
     this.held = null;
   }
 
@@ -941,6 +1092,7 @@ export class RepCounter {
     this.floors.clear();
     this.settled = false;
     this.armedAt = this.opts.armed === false ? null : -Infinity;
+    this.pendingChanges = [];
   }
 }
 
