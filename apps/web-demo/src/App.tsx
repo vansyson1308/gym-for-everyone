@@ -36,6 +36,11 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+  // `kiosk=1`: the workout screen without its toolbar (showcase recording).
+  const kiosk = q.get('kiosk') === '1';
+  useEffect(() => {
+    document.body.classList.toggle('kiosk', kiosk);
+  }, [kiosk]);
   const i18n = useMemo(
     () => ({ locale, t: (k: MessageKey) => STRINGS[locale][k] }),
     [locale]
@@ -48,6 +53,7 @@ export function App() {
     fps: num(q, 'fps'),
     end: q.get('end') === '0' ? false : undefined,
     rest: num(q, 'rest'),
+    drive: q.get('drive') === '1',
   };
   const nav: Array<[Route, MessageKey]> = [
     ['preview', 'nav.preview'],

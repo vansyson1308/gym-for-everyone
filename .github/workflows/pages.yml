@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: pages
@@ -51,3 +52,18 @@ jobs:
           git add -A
           git commit -q -m "deploy: web demo from ${GITHUB_SHA}"
           git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+
+      # Turning Pages on needs repository admin rights; the workflow token
+      # usually lacks them. The step only tries and reports (R12: if it
+      # fails, the PM enables Pages: Settings > Pages > branch gh-pages, /).
+      - name: Try to enable Pages from gh-pages
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.html_url'; then
+            echo "Pages already enabled"
+            exit 0
+          fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages" \
+            -f "source[branch]=gh-pages" -f "source[path]=/"

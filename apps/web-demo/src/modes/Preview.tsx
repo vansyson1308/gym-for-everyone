@@ -30,7 +30,18 @@ export type PreviewParams = {
   fps?: number;
   end?: boolean;
   rest?: number;
+  /**
+   * Driven by a script (`yarn showcase`): exposes `window.__gfeSeek(ms,
+   * restMs)` to move the clip clock forward frame by frame.
+   */
+  drive?: boolean;
 };
+
+declare global {
+  interface Window {
+    __gfeSeek?: (ms: number, restMs?: number) => Promise<number>;
+  }
+}
 
 type View = { state: SessionState; frame: PoseFrame | null; ok: boolean };
 
@@ -132,9 +143,41 @@ export function Preview({ params }: { params: PreviewParams }) {
     setView(v ? { ...v, state } : { state, frame: null, ok: false });
   }, [feed, params.at, params.rest, reset, advance]);
 
+  // Script-driven clock (showcase recording): forward only, same feeding as
+  // the jump above, so every recorded frame is a state the page really shows.
+  useEffect(() => {
+    if (!feed || !params.drive) return;
+    let r = reset();
+    let lastAt = -Infinity;
+    window.__gfeSeek = async (ms: number, restMs?: number) => {
+      if (!r || ms < lastAt) {
+        r = reset();
+        lastAt = -Infinity;
+      }
+      if (!r) return 0;
+      const v = advance(ms);
+      lastAt = ms;
+      let state = r.session.state();
+      if (restMs !== undefined && state.rest)
+        state = r.session.tick(state.t + restMs);
+      setView((cur) => ({
+        state,
+        frame: v?.frame ?? cur?.frame ?? null,
+        ok: v ? v.ok : (cur?.ok ?? false),
+      }));
+      await new Promise<void>((res) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => res()))
+      );
+      return state.t;
+    };
+    return () => {
+      delete window.__gfeSeek;
+    };
+  }, [feed, params.drive, reset, advance]);
+
   // Real-time playback.
   useEffect(() => {
-    if (!feed || !playing || params.at !== undefined) return;
+    if (!feed || !playing || params.at !== undefined || params.drive) return;
     const r = reset();
     if (!r) return;
     setView({ state: r.session.state(), frame: null, ok: false });
@@ -161,7 +204,7 @@ export function Preview({ params }: { params: PreviewParams }) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [feed, playing, run, params.at, reset, advance, speed]);
+  }, [feed, playing, run, params.at, params.drive, reset, advance, speed]);
 
   const def = info ? EXERCISES[info.exercise] : null;
   const frame = view?.frame ?? null;
