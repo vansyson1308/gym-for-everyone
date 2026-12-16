@@ -193,9 +193,23 @@ export function webDetectorReport(webDir: string, refDir?: string): string {
     'Trang web (MediaPipe Tasks Vision web, cùng `pose_landmarker_full.task` với app, delegate CPU, Chromium headless trên runner CI) chạy trên clip phát lại của nhóm lõi và clip âm (bộ `dark` của R11), bản sạch và bản `dark`, từng khung theo mốc thời gian của nó. Mốc so: `mp-full` của app trên emulator, cùng byte clip, cùng run (`replay-fixtures`); thiếu thì fixture đã commit (chỉ bản sạch). Không video trong artifact.',
     '',
   ];
+  // MS-7 names the committed mp-full fixtures; the same run's replay (same
+  // clip bytes) is the like-for-like reference (R12: the landmarks follow
+  // the clip bytes, docs/rounds/R12.md).
   const variants = [
-    { name: 'sạch', web: 'mp-web', ref: 'mp-full' },
-    { name: 'dark', web: 'mp-web-deg-dark', ref: 'mp-full-deg-dark' },
+    { name: 'sạch', web: 'mp-web', ref: 'mp-full', committedOnly: false },
+    {
+      name: 'sạch, so với fixture đã commit',
+      web: 'mp-web',
+      ref: 'mp-full',
+      committedOnly: true,
+    },
+    {
+      name: 'dark',
+      web: 'mp-web-deg-dark',
+      ref: 'mp-full-deg-dark',
+      committedOnly: false,
+    },
   ];
   const devRows: string[] = [];
   const g1Rows: string[] = [];
@@ -215,7 +229,8 @@ export function webDetectorReport(webDir: string, refDir?: string): string {
       const c = committed.get(id);
       if (!c) continue;
       let r: PoseFrame[] | null = null;
-      if (ref.has(id)) r = applyWindow(frames(ref.get(id)!), c.labels.window);
+      if (!v.committedOnly && ref.has(id))
+        r = applyWindow(frames(ref.get(id)!), c.labels.window);
       else if (v.ref === 'mp-full') {
         r = c.frames;
         fromCommitted++;
@@ -234,19 +249,25 @@ export function webDetectorReport(webDir: string, refDir?: string): string {
       refClips.push({ ...c, frames: r });
     }
     devRows.push(
-      `| ${v.name} | ${webClips.length}${fromCommitted ? ` (${fromCommitted} so với fixture đã commit)` : ''} | ${pq(dists)} | ${pq(noise)} | ${pct(webLost, refFrames)} (${webLost}/${refFrames}) | ${pct(swaps, refFrames)} (${swaps}) | ${unmatched} |`
+      `| ${v.name} | ${webClips.length}${fromCommitted && !v.committedOnly ? ` (${fromCommitted} so với fixture đã commit)` : ''} | ${pq(dists)} | ${pq(noise)} | ${pct(webLost, refFrames)} (${webLost}/${refFrames}) | ${pct(swaps, refFrames)} (${swaps}) | ${unmatched} |`
     );
     if (webClips.length) {
       g1Rows.push(
         g1Row(
-          `${v.ref} (${v.name})`,
+          v.committedOnly
+            ? 'mp-full, fixture đã commit'
+            : `${v.ref} (${v.name})`,
           scoreRun(evaluateAll(refClips, defs, views))
-        ),
-        g1Row(
-          `${v.web} (${v.name})`,
-          scoreRun(evaluateAll(webClips, defs, views))
         )
       );
+      if (!v.committedOnly) {
+        g1Rows.push(
+          g1Row(
+            `${v.web} (${v.name})`,
+            scoreRun(evaluateAll(webClips, defs, views))
+          )
+        );
+      }
     }
   }
   out.push(
