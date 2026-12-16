@@ -98,7 +98,7 @@ const SCENES: Scene[] = [
 
 async function overlay(page: Page, caption: string, card?: Scene['card']) {
   await page.evaluate(
-    ({ caption, card }) => {
+    ({ caption: text, card: box }) => {
       let cap = document.getElementById('gfe-caption');
       if (!cap) {
         cap = document.createElement('div');
@@ -120,8 +120,8 @@ async function overlay(page: Page, caption: string, card?: Scene['card']) {
         });
         document.body.appendChild(cap);
       }
-      cap.textContent = caption;
-      cap.style.display = caption ? 'block' : 'none';
+      cap.textContent = text;
+      cap.style.display = text ? 'block' : 'none';
       let cv = document.getElementById('gfe-card');
       if (!cv) {
         cv = document.createElement('div');
@@ -141,8 +141,8 @@ async function overlay(page: Page, caption: string, card?: Scene['card']) {
         });
         document.body.appendChild(cv);
       }
-      cv.style.display = card ? 'flex' : 'none';
-      if (card) {
+      cv.style.display = box ? 'flex' : 'none';
+      if (box) {
         cv.replaceChildren();
         const brand = document.createElement('div');
         brand.textContent = 'Gym for Everyone';
@@ -152,7 +152,7 @@ async function overlay(page: Page, caption: string, card?: Scene['card']) {
           fontWeight: '800',
         });
         const h = document.createElement('div');
-        h.textContent = card.title;
+        h.textContent = box.title;
         Object.assign(h.style, {
           color: 'var(--c-text)',
           fontSize: '40px',
@@ -160,7 +160,7 @@ async function overlay(page: Page, caption: string, card?: Scene['card']) {
           lineHeight: '1.15',
         });
         cv.append(brand, h);
-        for (const l of card.lines) {
+        for (const l of box.lines) {
           const p = document.createElement('div');
           p.textContent = l;
           Object.assign(p.style, {

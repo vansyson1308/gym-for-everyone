@@ -1,11 +1,56 @@
 # Gym for Everyone
 
-**PT ảo miễn phí, mã nguồn mở, cho dân văn phòng tập tại nhà.**
+**PT ảo miễn phí, mã nguồn mở, cho dân văn phòng tập tại nhà.** · [English](#english)
+
 Camera điện thoại theo dõi tư thế, đếm rep, chấm form; huấn luyện viên ảo nói tiếng Việt; avatar tự vẽ mô phỏng
 động tác chuẩn. Không cần tài khoản, không quảng cáo, không gửi hình ảnh đi đâu cả.
 
-> Trạng thái: **M0 — Nền móng** (đang phát triển). App hiện có màn hình chính tạm và mục "Thử nghiệm" với camera nhận
-> diện tư thế. Lộ trình: [`docs/MILESTONES.md`](docs/MILESTONES.md).
+## Xem nhanh
+
+<p align="center">
+  <img src="docs/showcase/showcase.gif" width="300" alt="Clip trưng bày: số rep lớn, nhịp từng rep, cảnh báo đang chậm lại, tổng kết có một lời sửa kèm số đo">
+</p>
+
+- **Bản demo web:** https://vansyson1308.github.io/gym-for-everyone/ (điện thoại hoặc máy tính, không cài gì).
+- **Clip đầy đủ:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (dọc 9:16, 22 giây). Ảnh màn hình:
+  [`docs/showcase/`](docs/showcase/).
+
+Ba điểm mạnh:
+
+1. **Đọc được từ 2–3 m.** Một con số lớn là số rep đã xác nhận; rep đang chờ xác nhận hiện riêng, viền nét đứt. Kèm nhịp
+   từng rep (hạ · dừng · lên), biên độ và một câu HLV ngắn.
+2. **Sửa form có số đo.** Mỗi lúc chỉ một lời nhắc, an toàn trước; lời sửa ghi số đo và mục tiêu (vd. "22°, nên ≤ 15°").
+   Nhận ra khi bạn chậm dần và nói rõ chậm bao nhiêu so với đầu hiệp.
+3. **Riêng tư thật.** Mọi xử lý chạy trên máy: không tài khoản, không đám mây, hình ảnh không rời máy. Trang demo có test
+   tự động ghi lại mọi yêu cầu mạng và báo lỗi nếu có yêu cầu nào ra ngoài nguồn của trang.
+
+Bản demo có ba chế độ: **Xem thử** (phát lại toạ độ khớp, không cần camera), **Tập thử** (camera của bạn, cùng model
+MediaPipe với app Android) và **Chấm video** (video của bạn, xử lý ngay trong trình duyệt, không tải lên).
+
+Chạy demo tại máy:
+
+```bash
+yarn install
+```
+
+```bash
+yarn workspace @gfe/web-demo build && yarn workspace @gfe/web-demo preview
+```
+
+Rồi mở http://localhost:4173. Dựng lại clip trưng bày: `yarn showcase` (cần ffmpeg).
+
+## Tình trạng dự án
+
+- **Mới đo trên tập dev.** Bộ đếm (TypeScript, dùng chung cho app và web) đếm đúng chính xác 47/48 clip lõi (squat,
+  push-up, plank) ở tốc độ gốc với MediaPipe Pose Landmarker full, 0 rep ảo
+  ([`docs/rounds/R11.md`](docs/rounds/R11.md), [`docs/qc/QC-R11.md`](docs/qc/QC-R11.md)). Video phòng tối và video mờ
+  làm mất rep (38/48 và 37/48), không sinh rep ảo.
+- **Tập kiểm tra niêm phong (holdout) chưa đo** trên engine hiện tại. Số dev không phải độ chính xác ngoài đời thật.
+- **App mobile chưa phát hành.** Trang demo web là bản trưng bày.
+- Dữ liệu tab Xem thử là toạ độ khớp trích từ video công khai CC BY, chỉ có khung xương (nguồn ở trang "Nguồn dữ liệu"
+  của demo và [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md)).
+
+Lộ trình: [`docs/MILESTONES.md`](docs/MILESTONES.md).
 
 ## Vì sao có dự án này
 
@@ -112,3 +157,37 @@ Mã nguồn theo giấy phép [MIT](LICENSE). Dự án là bản fork của
 [react-native-nitro-pose-exercises](https://github.com/Gautham495/react-native-nitro-pose-exercises) của
 Gautham Vijayan (MIT) — xem [`NOTICE`](NOTICE). README gốc của thư viện (tài liệu API native):
 [`docs/upstream/README.library.md`](docs/upstream/README.library.md).
+
+## English
+
+**A free, open-source virtual personal trainer for people who work out at home.** The phone camera tracks your pose,
+counts reps and scores form; a virtual coach speaks Vietnamese; a hand-drawn avatar shows each move. No account, no
+ads, and no images leave your device.
+
+<p align="center">
+  <img src="docs/showcase/showcase.gif" width="300" alt="Showcase clip: a large rep count, tempo per rep, a slowing-down warning and a set summary with one measured correction">
+</p>
+
+- **Web demo:** https://vansyson1308.github.io/gym-for-everyone/ (phone or desktop, nothing to install; add `?lang=en`
+  after `#/preview` for English, or use the language button).
+- **Full clip:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (vertical 9:16, 22 s). Screenshots:
+  [`docs/showcase/`](docs/showcase/).
+
+Three strengths:
+
+1. **Readable from 2–3 m.** One large number is the confirmed rep count; a rep still being confirmed is shown apart, in a
+   dashed box. Tempo per rep (down · hold · up), range of motion and one short coach line.
+2. **Form corrections with numbers.** One message at a time, safety first; a correction gives the measurement and the
+   target (e.g. "22°, aim for ≤ 15°"). It notices when you slow down and says by how much against the start of the set.
+3. **Private for real.** Everything runs on the device: no account, no cloud, images never leave it. The demo has an
+   automated test that logs every network request and fails if any request leaves the page's own origin.
+
+Run the demo locally: `yarn install`, then `yarn workspace @gfe/web-demo build && yarn workspace @gfe/web-demo preview`,
+and open http://localhost:4173. Rebuild the showcase clip with `yarn showcase` (needs ffmpeg).
+
+**Project status.** Measured on the development set only: the TypeScript counter (shared by the app and the web demo)
+counts 47 of 48 core clips (squat, push-up, plank) exactly at native speed with MediaPipe Pose Landmarker full, with 0
+phantom reps ([`docs/rounds/R11.md`](docs/rounds/R11.md), [`docs/qc/QC-R11.md`](docs/qc/QC-R11.md)); dark and blurred
+videos lose reps (38/48 and 37/48) but add none. The sealed test set has not been measured on the current engine, so
+these numbers are not real-world accuracy. The mobile app is not released; the web demo is a showcase. The preview
+data is joint coordinates from public CC BY videos (skeleton only).
