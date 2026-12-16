@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import type { RepRecord } from '@gfe/core';
 import { fillSlots, formatNumber, formatSeconds, numberWords } from '../format';
-import { liftMs, repVelocity, slowdown } from '../slowdown';
+import { liftMs, slowdown, velocityLoss } from '../slowdown';
 import {
   checkSessionContent,
   pickLine,
@@ -70,7 +70,7 @@ describe('slowdown rule (ADR-0013)', () => {
     expect(liftMs({ ...rep(0, 800), tempo: null, durationMs: 2000 })).toBe(
       1000
     );
-    expect(repVelocity(rep(0, 800, 80)).velocity).toBeCloseTo(100, 6);
+    expect(velocityLoss(1000, 800)).toBeCloseTo(0.2, 9);
   });
 
   it('needs the baseline reps plus one', () => {
@@ -78,6 +78,13 @@ describe('slowdown rule (ADR-0013)', () => {
     expect(
       slowdown([rep(0, 800), rep(1, 800), rep(2, 800), rep(3, 800)])!.active
     ).toBe(false);
+  });
+
+  it('ignores changes within the timing resolution', () => {
+    // 300 → 380 ms is a 21 % velocity loss but only 80 ms (2–3 frames).
+    const fast = [rep(0, 300), rep(1, 300), rep(2, 320)];
+    expect(slowdown([...fast, rep(3, 380), rep(4, 380)])!.active).toBe(false);
+    expect(slowdown([...fast, rep(3, 400), rep(4, 410)])!.active).toBe(true);
   });
 
   it('fires on two consecutive reps with ≥ 20 % velocity loss', () => {
@@ -93,9 +100,9 @@ describe('slowdown rule (ADR-0013)', () => {
       currentLiftMs: 900,
     });
     expect(two.loss).toBeCloseTo(1 - 700 / 900, 6);
-    // A shorter range at the same time is a slower bar speed too.
+    // Range is not part of the rule (ROM has its own correction).
     const shallow = slowdown([...base, rep(3, 700, 75), rep(4, 700, 75)])!;
-    expect(shallow.active).toBe(true);
+    expect(shallow.active).toBe(false);
   });
 });
 

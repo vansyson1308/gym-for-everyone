@@ -32,6 +32,22 @@
     "rom": { "vi": "Hạ sâu hơn: {value}, nên ≥ {target}", "en": "Go deeper: {value}, aim for ≥ {target}" },
     "tooFast": { "vi": "Chậm lại chút: {value} mỗi rep, nên ≥ {target}", "en": "Slow down a bit: {value} per rep, aim for ≥ {target}" }
   },
+  "precheck": {
+    "labels": {
+      "inFrame": { "vi": "Cả người trong khung", "en": "Whole body in frame" },
+      "distance": { "vi": "Khoảng cách", "en": "Distance" },
+      "light": { "vi": "Ánh sáng", "en": "Light" },
+      "startPose": { "vi": "Tư thế bắt đầu", "en": "Start pose" }
+    },
+    "fix": {
+      "noPerson": { "vi": "Chưa thấy người. Đứng vào khung hình, cách máy khoảng 2–3 m.", "en": "No one in view yet. Step into the frame, about 2–3 m from the device." },
+      "inFrame": { "vi": "Lùi lại hoặc xoay máy để thấy cả người, từ đầu tới chân.", "en": "Step back or turn the device so your whole body shows, head to feet." },
+      "tooClose": { "vi": "Hơi gần, lùi thêm một chút.", "en": "A bit close, step back a little." },
+      "tooFar": { "vi": "Hơi xa, tiến lại gần hơn.", "en": "A bit far, come a little closer." },
+      "dark": { "vi": "Phòng hơi tối, bật thêm đèn để đếm chuẩn hơn.", "en": "The room is a bit dark, turn on more light for a better count." },
+      "startPose": { "vi": "Vào tư thế bắt đầu, nghiêng người sang một bên với máy.", "en": "Get into the start position, side-on to the device." }
+    }
+  },
   "notices": {
     "slowing": { "vi": "Đang chậm lại: lên {current}, đầu hiệp {baseline}", "en": "Slowing down: lifting {current}, early in the set {baseline}" },
     "lowFps": { "vi": "Máy đang xử lý {fps} khung/s, dưới {min} khung/s cần để đếm chuẩn. Chuyển sang hẹn giờ.", "en": "This device processes {fps} frames/s, below the {min} frames/s needed to count reliably. Switching to timer mode." },

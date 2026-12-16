@@ -5,6 +5,7 @@
  * are never dropped. Content lives in content/coach/session/lines.json.
  */
 import { capitalize, fillSlots, numberWords, type Locale } from './format';
+import { PRECHECK_IDS, type PrecheckContent } from './precheck';
 
 export type LineContext =
   | 'plain'
@@ -47,6 +48,7 @@ export type SessionContent = {
   lines: CoachLineDef[];
   corrections: { fault: Localized; rom: Localized; tooFast: Localized };
   notices: { slowing: Localized; lowFps: Localized; noisy: Localized };
+  precheck: PrecheckContent;
 };
 
 export type CueMap = Readonly<Record<string, Localized>>;
@@ -183,10 +185,15 @@ export function checkSessionContent(content: SessionContent): string[] {
       }
     }
   }
+  for (const id of PRECHECK_IDS) {
+    if (!content.precheck?.labels[id])
+      errors.push(`precheck: no label for ${id}`);
+  }
   const texts = [
     ...content.lines.flatMap((l) => [l.text.vi, l.text.en]),
     ...Object.values(content.corrections).flatMap((x) => [x.vi, x.en]),
     ...Object.values(content.notices).flatMap((x) => [x.vi, x.en]),
+    ...Object.values(content.precheck?.fix ?? {}).flatMap((x) => [x.vi, x.en]),
   ];
   for (const s of texts) {
     if (BANNED.test(s)) errors.push(`banned word in "${s}"`);

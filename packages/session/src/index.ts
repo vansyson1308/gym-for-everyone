@@ -18,13 +18,13 @@ export {
 } from './session';
 export {
   slowdown,
-  repVelocity,
+  velocityLoss,
+  SLOWDOWN_MIN_EXTRA_MS,
   liftMs,
   SLOWDOWN_BASELINE_REPS,
   SLOWDOWN_LOSS,
   SLOWDOWN_CONSECUTIVE,
   type Slowdown,
-  type RepVelocity,
 } from './slowdown';
 export {
   RealUnits,
@@ -58,3 +58,16 @@ export {
   fillSlots,
   type Locale,
 } from './format';
+export {
+  precheck,
+  meanLuma,
+  requiredJoints,
+  PRECHECK_IDS,
+  EDGE_MARGIN,
+  BODY_EXTENT_MIN,
+  BODY_EXTENT_MAX,
+  type PrecheckContent,
+  type PrecheckId,
+  type PrecheckInput,
+  type PrecheckItem,
+} from './precheck';

@@ -26,17 +26,24 @@ pha đẩy lên** của động tác tự trọng lượng từ landmark 2-D. V�
 ## Quyết định
 
 1. **Đại lượng.** Với mỗi rep đã xác nhận: thời gian đẩy lên `lift` = `tempo.upMs` (pha `up` của engine), nếu không
-   có thì nửa `durationMs`. Vận tốc trung bình tương đối `v = romPct ÷ lift` (biên độ % ÷ giây): cùng thời gian mà
-   biên độ ngắn hơn cũng là chậm hơn.
-2. **Mốc so sánh.** Rep nhanh nhất (v lớn nhất) trong **3 rep đầu** của hiệp (`SLOWDOWN_BASELINE_REPS`).
-3. **Điều kiện.** `loss = 1 − v ÷ v_mốc`. Cảnh báo bật khi **2 rep liên tiếp** sau 3 rep đầu đều có
-   `loss ≥ 0,20` (`SLOWDOWN_LOSS`, `SLOWDOWN_CONSECUTIVE`). Ở cùng biên độ, 20% vận tốc tương ứng thời gian đẩy lên
-   ≥ 1,25 lần mốc. Hai rep liên tiếp (lựa chọn của dự án, không từ nguồn) để một rep lẻ do nhiễu không bật cảnh báo.
+   có thì nửa `durationMs`. Cùng biên độ, vận tốc tỉ lệ nghịch với thời gian, nên mức giảm vận tốc
+   `loss = 1 − lift_mốc ÷ lift`. Biên độ **không** đưa vào luật: rep nông đã có lời sửa riêng (biên độ, ADR-0012
+   mục 4), và biên độ 2-D của động tác tự trọng lượng nhiễu hơn thời gian.
+2. **Mốc so sánh.** Rep có `lift` ngắn nhất trong **3 rep đầu** của hiệp (`SLOWDOWN_BASELINE_REPS`).
+3. **Điều kiện.** Cảnh báo bật khi **2 rep liên tiếp** sau 3 rep đầu đều có `loss ≥ 0,20` (`SLOWDOWN_LOSS`, tức
+   `lift ≥ 1,25 × lift_mốc`) **và** dài hơn mốc ít nhất **100 ms** (`SLOWDOWN_MIN_EXTRA_MS`). Hai điều kiện phụ là lựa
+   chọn của dự án, không từ nguồn:
+   - Hai rep liên tiếp: một rep lẻ chậm do nhiễu không bật cảnh báo.
+   - 100 ms (3 khung ở 30 khung/s): ranh giới pha xê dịch 1–2 khung (33–67 ms); với push-up nhanh `lift` ≈ 0,3 s, chừng
+     đó đã là 10–20%. Bản đầu của R12 (biên độ ÷ thời gian, không có ngưỡng 100 ms) bật cảnh báo trên 11 hiệp dev, nhiều
+     hiệp với hai số hiện ra bằng nhau ("lên 0,3 giây, đầu hiệp 0,3 giây"); bản này còn 8, mọi hiệp đều dài hơn mốc
+     ≥ 0,1 s (bảng ở `docs/rounds/R12.md`).
 4. **Lời và chữ.** Chỉ mô tả và có số so sánh: "Đang chậm lại: lên 1,1 giây, đầu hiệp 0,8 giây". Câu HLV nói một lần
    khi cảnh báo bắt đầu ("Bảy. Đang chậm lại."), không lặp mỗi rep. Không dùng chữ "mệt", không khuyên y khoa.
 
 ## Hệ quả
 
 - Cần ≥ 5 rep đã xác nhận mới có thể bật; hiệp ngắn hơn không có cảnh báo.
+- Rep rất nhanh cần chậm đi ≥ 0,1 s mới được báo; đổi ngưỡng này cần số đo trên dev.
 - Hiệp nhanh dần (khởi động chậm) không bật vì mốc là rep nhanh nhất trong 3 rep đầu.
 - Ngưỡng đổi phải có ADR mới và test cập nhật.
