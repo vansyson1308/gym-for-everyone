@@ -172,9 +172,12 @@ const pq = (xs: readonly number[], fmt = f4) =>
   `${fmt(quantileOf(xs, 0.5))} / ${fmt(quantileOf(xs, 0.9))}`;
 const pct = (a: number, b: number) =>
   b ? `${((100 * a) / b).toFixed(1)}%` : '—';
-const g1Row = (name: string, s: RunScore) => {
+export const g1Row = (name: string, s: RunScore): string => {
   const v = g1Verdict(s);
-  return `| ${name} | ${s.coreExact}/${s.coreRuns} | ${s.coreAbsError}/${s.coreLabelReps} | ${s.phantomReps} | ${s.maxHoldErrorMs === null ? '—' : `${(s.maxHoldErrorMs / 1000).toFixed(1)} s`} | ${v.pass ? 'đạt' : `trượt (${v.why.join('; ')})`} |`;
+  const misses = Object.entries(s.coreMisses)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, [label, got]]) => `${id} ${label} → ${got}`);
+  return `| ${name} | ${s.coreExact}/${s.coreRuns} | ${s.coreAbsError}/${s.coreLabelReps} | ${s.phantomReps} | ${s.maxHoldErrorMs === null ? '—' : `${(s.maxHoldErrorMs / 1000).toFixed(1)} s`} | ${v.pass ? 'đạt' : `trượt (${v.why.join('; ')})`} | ${misses.join('; ') || '—'} |`;
 };
 
 export function webDetectorReport(webDir: string, refDir?: string): string {
@@ -277,8 +280,8 @@ export function webDetectorReport(webDir: string, refDir?: string): string {
     '',
     'G1 trên cùng các clip (engine chấm như `eval:fixtures`; ngưỡng G1 áp cho 48 lượt lõi, chỉ báo cáo):',
     '',
-    '| Bộ nhận dạng | Lõi đúng | Sai số lõi | Rep ảo | Giữ lệch lớn nhất | Luật G1 |',
-    '|---|---|---|---|---|---|',
+    '| Bộ nhận dạng | Lõi đúng | Sai số lõi | Rep ảo | Giữ lệch lớn nhất | Luật G1 | Lượt lõi sai (nhãn → đếm) |',
+    '|---|---|---|---|---|---|---|',
     ...g1Rows,
     ''
   );

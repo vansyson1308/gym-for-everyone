@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import type { EngineEvent, Landmark, PoseFrame, RepRecord } from '@gfe/core';
 import { g7Verdict } from '../degrade';
 import { categorize, intervals, lostReps, type EngineRun } from '../lostReps';
-import { lumaThreshold, meanDistance } from '../webDetector';
+import { g1Row, lumaThreshold, meanDistance } from '../webDetector';
 
 /** A standing body: left joints at x 0.45, right at 0.55. */
 function frame(t: number, dx = 0, v = 0.99): PoseFrame {
@@ -123,5 +123,39 @@ describe('web detector report (R12 part D, MS-7)', () => {
     expect(d.mean).toBeCloseTo(0.01, 9);
     // Joints under v 0.5 on either side are left out.
     expect(meanDistance(a, [frame(0, 0.01, 0.3)]).pairs).toBe(0);
+  });
+});
+
+describe('g1Row (web detector report)', () => {
+  const score = {
+    coreExact: 46,
+    coreRuns: 48,
+    coreLabelReps: 581,
+    coreAbsError: 2,
+    phantomReps: 0,
+    phantomByClip: {},
+    maxHoldErrorMs: 300,
+    exercisesOver5pct: [],
+    pushupTruePos: 17,
+    pushupFalsePos: 0,
+    coreMisses: {
+      'squat-b': [14, 13] as [number, number],
+      'pushup-a': [16, 15] as [number, number],
+    },
+  };
+
+  it('names the miscounted core clips, sorted', () => {
+    const row = g1Row('mp-web (sạch)', score);
+    expect(row).toContain('| 46/48 | 2/581 | 0 | 0.3 s |');
+    expect(row.endsWith('| pushup-a 16 → 15; squat-b 14 → 13 |')).toBe(true);
+  });
+
+  it('shows a dash when every core clip is right', () => {
+    const row = g1Row('mp-full (sạch)', {
+      ...score,
+      coreExact: 48,
+      coreMisses: {},
+    });
+    expect(row.endsWith('| — |')).toBe(true);
   });
 });
