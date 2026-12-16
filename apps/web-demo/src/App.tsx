@@ -90,7 +90,15 @@ export function App() {
       <main>
         {route === 'preview' && <Preview key={q.toString()} params={preview} />}
         {route === 'camera' && <Camera />}
-        {route === 'video' && <VideoScore />}
+        {route === 'video' && (
+          <VideoScore
+            params={{
+              exercise: q.get('exercise') ?? undefined,
+              delegate: q.get('delegate') === 'CPU' ? 'CPU' : undefined,
+              fps: num(q, 'fps'),
+            }}
+          />
+        )}
         {route === 'sources' && <Sources />}
         {route === 'privacy' && <Privacy />}
       </main>

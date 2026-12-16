@@ -24,9 +24,24 @@ declare global {
   }
 }
 
-export function VideoScore() {
+/**
+ * URL parameters for automated measurement (R12 part D): the exercise, the
+ * delegate (CPU in headless browsers without a GPU) and the sampling rate
+ * (the clip's own frame rate).
+ */
+export type VideoParams = {
+  exercise?: string;
+  delegate?: 'GPU' | 'CPU';
+  fps?: number;
+};
+
+export function VideoScore({ params = {} }: { params?: VideoParams }) {
   const { t, locale } = useI18n();
-  const [exercise, setExercise] = useState<ExerciseId>('squat');
+  const [exercise, setExercise] = useState<ExerciseId>(
+    (EXERCISE_IDS as readonly string[]).includes(params.exercise ?? '')
+      ? (params.exercise as ExerciseId)
+      : 'squat'
+  );
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [state, setState] = useState<SessionState | null>(null);
@@ -51,13 +66,14 @@ export function VideoScore() {
       video.muted = true;
       // A fresh detector per video: VIDEO mode needs increasing timestamps.
       detRef.current?.close();
-      detRef.current = await createDetector('GPU');
+      detRef.current = await createDetector(params.delegate ?? 'GPU');
       const r = await scoreVideo({
         video,
         detector: detRef.current,
         def: EXERCISES[exercise]!,
         locale,
         signal: abort.current,
+        ...(params.fps ? { fps: params.fps } : {}),
         onProgress: (p) => {
           setProgress(p.durationMs ? p.t / p.durationMs : 0);
           setState(p.state);

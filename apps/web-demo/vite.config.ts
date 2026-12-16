@@ -36,6 +36,13 @@ export default defineConfig({
   server: { fs: { allow: [root] } },
   build: {
     outDir: 'dist',
+    // measure.html: CI detector measurement (R12 part D), not linked.
+    rollupOptions: {
+      input: {
+        index: path.join(here, 'index.html'),
+        measure: path.join(here, 'measure.html'),
+      },
+    },
     target: 'es2022',
     assetsInlineLimit: 0,
     sourcemap: false,
