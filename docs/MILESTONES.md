@@ -78,6 +78,23 @@ Bối cảnh: APK R04 khựng rồi đơ ngay khi mở camera trên Oppo A6 Pro 
 | MT-10 | (Thêm ở QC-R08) Vùng hỗ trợ đo được: core biết khớp của từng nguồn và chặn/tắt bài hoặc luật không đo được; app thăm dò máy lần đầu (khởi tạo GPU, kiểm GPU bằng ảnh avatar có sẵn so với CPU, f_op), theo dõi f_op và nhiệt (Android `PowerManager` thermal status, iOS `ProcessInfo.thermalState`), hạ cấu hình giữa hai hiệp, ngoài vùng thì chuyển chế độ hẹn giờ. Mọi đo đạc ở cục bộ, không gửi đi |
 | MT-11 | (Thêm ở QC-R08) Ma trận máy thật cho lần chạy cuối: Android mỗi họ GPU ít nhất một máy (Mali, Adreno, PowerVR/IMG, Xclipse), có máy RAM ≤ 3 GB và máy Android 8–10; iOS máy yếu nhất mà mức iOS tối thiểu cho cài (hiện iOS 16, gồm A11), hoặc nâng mức tối thiểu bằng ADR; thêm A13 và một đời mới. Danh sách model id cụ thể kiểm bằng `gcloud firebase test android|ios models list` ngay trước khi chạy; chia nhiều ngày theo hạn mức Spark |
 
+## MS — Bản trưng bày (thêm ở QC-R11, branch `ms-showcase`)
+
+Mục tiêu: người ngoài mở một đường link là thấy và thử được lõi của app, không cần cài gì. Dùng chung TS core với app mobile.
+Không thay cho M2–M6 và không thay cho lần cài APK ở M6-6.
+
+| # | Tiêu chí |
+|---|---|
+| MS-1 | `packages/session` (TS thuần, có test): từ sự kiện của engine ra trạng thái hiển thị của một hiệp: số rep / mục tiêu / còn lại, số tạm, pha, nhịp rep vừa xong, biên độ, điểm từng rep, đường tín hiệu, cảnh báo chậm dần, một lời sửa ưu tiên, tổng kết hiệp, đồng hồ nghỉ. Web dùng ngay; app mobile dùng lại ở M2 |
+| MS-2 | Demo web chạy engine thật trong trình duyệt, ba chế độ: xem thử (dữ liệu khớp đã có, không có hình người thật), tập thử bằng camera, chấm video của chính người dùng. Cùng model `pose_landmarker_full` với app |
+| MS-3 🤖 | Riêng tư có bằng chứng: sau khi tải trang, không có yêu cầu mạng nào đi ra ngoài; test tự động ghi lại mọi yêu cầu mạng trong cả ba chế độ. Không analytics, không cookie theo dõi |
+| MS-4 | Kiểm tra trước khi tập: cả người trong khung, khoảng cách, ánh sáng, tư thế bắt đầu. Ngưỡng ánh sáng rút từ số đo video suy giảm của R11. Chỉ cảnh báo, không chặn |
+| MS-5 | Lời HLV tiếng Việt dạng chữ: đếm số kèm một ý theo ngữ cảnh, mỗi rep tối đa một câu, lời an toàn luôn ưu tiên. Chỉ đọc số đã xác nhận |
+| MS-6 | Clip trưng bày dọc 9:16, 15–25 giây, quay tự động từ chế độ xem thử (chỉ khung xương và giao diện), kèm ảnh màn hình ở cỡ điện thoại thật; README tiếng Việt và tiếng Anh có phần trưng bày, link demo, tình trạng dự án ghi trung thực |
+| MS-7 🤖 | Độ chính xác của bộ nhận dạng trên web được đo: cho bản web chạy nhóm clip lõi trong CI, báo độ lệch landmark so với fixture `mp-full` và bảng G1. Chỉ báo cáo |
+| MS-8 | Demo tự báo khi máy ngoài vùng hỗ trợ: hiện khung/s thật; dưới f_min thì chuyển chế độ hẹn giờ và nói rõ |
+| MS-9 | Anh Sơn mở link trên điện thoại và máy tính, xem và thử. Đây không phải lần cài APK |
+
 ## M2 — Trình tập MVP (branch `m2-workout-player`)
 
 Mục tiêu: dùng được app để tập một buổi thật (chưa có giọng).
