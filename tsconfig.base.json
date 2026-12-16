@@ -13,6 +13,9 @@
       ],
       "@gfe/session": [
         "./packages/session/src/index"
+      ],
+      "@gfe/tokens": [
+        "./packages/tokens/src/index"
       ]
     },
     "allowUnreachableCode": false,

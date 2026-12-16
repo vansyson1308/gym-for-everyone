@@ -1,0 +1,12 @@
+{
+  "name": "@gfe/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Shared design tokens (docs/DESIGN.md) for the web demo and the mobile app.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "react-native": "src/index.ts",
+  "source": "src/index.ts",
+  "sideEffects": false
+}
