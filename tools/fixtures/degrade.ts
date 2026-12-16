@@ -43,7 +43,8 @@ import {
   type Clip,
   type ClipResult,
 } from './evalLib';
-import { CORE_REP_EXERCISES } from './gates';
+import { DEGRADE_PROFILES } from '../device/replayLib';
+import { CORE_REP_EXERCISES, type GateVerdict } from './gates';
 
 const ROOT = path.resolve(__dirname, '../..');
 const DETECTOR = 'mp-full';
@@ -225,14 +226,15 @@ const f4 = (x: number) => (Number.isFinite(x) ? x.toFixed(4) : '—');
 const pct = (a: number, b: number) =>
   b ? `${((100 * a) / b).toFixed(1)}%` : '—';
 
-type Scores = {
+export type Scores = {
   coreExact: number;
   coreRuns: number;
   reps: number;
   phantoms: Map<string, number>;
 };
 
-function scores(results: readonly ClipResult[]): Scores {
+/** Core exact counts (on setup) and phantom reps of negative clips. */
+export function scores(results: readonly ClipResult[]): Scores {
   const phantoms = new Map<string, number>();
   let coreExact = 0;
   let coreRuns = 0;
@@ -258,7 +260,31 @@ function scores(results: readonly ClipResult[]): Scores {
   return { coreExact, coreRuns, reps, phantoms };
 }
 
+/**
+ * G7 (QC-R11 "Quyết định PM" mục 4): real degraded video through the
+ * detector. Required: every degrade profile replayed and 0 phantom reps on
+ * the negative clips of each. Core exact counts are reported only.
+ */
+export function g7Verdict(
+  phantomsByProfile: ReadonlyMap<string, number>
+): GateVerdict {
+  const why: string[] = [];
+  for (const p of Object.keys(DEGRADE_PROFILES)) {
+    const n = phantomsByProfile.get(p);
+    if (n === undefined) why.push(`thiếu hồ sơ ${p}`);
+    else if (n > 0) why.push(`${p}: ${n} rep ảo`);
+  }
+  return { pass: why.length === 0, why };
+}
+
 export function degradeReport(dir: string): string {
+  return degradeResult(dir).markdown;
+}
+
+export function degradeResult(dir: string): {
+  markdown: string;
+  g7: GateVerdict;
+} {
   const found = findDegraded(dir);
   const clean = new Map(
     loadClips(path.join(ROOT, 'fixtures'), DETECTOR)
@@ -277,7 +303,8 @@ export function degradeReport(dir: string): string {
   ];
   if (found.size === 0) {
     out.push(`Không tìm thấy landmark xuống cấp nào trong \`${dir}\`.`, '');
-    return out.join('\n');
+    const g7 = g7Verdict(new Map());
+    return { markdown: out.join('\n'), g7 };
   }
   const groups = Object.keys(JOINT_GROUPS);
   out.push(
@@ -287,6 +314,7 @@ export function degradeReport(dir: string): string {
   const evalRows: string[] = [];
   let proposal = '';
   const cleanScore = new Map<string, Scores>();
+  const phantomsByProfile = new Map<string, number>();
   for (const profile of [...found.keys()].sort()) {
     const files = found.get(profile)!;
     const noises: ClipNoise[] = [];
@@ -320,6 +348,10 @@ export function degradeReport(dir: string): string {
     }
     const s0 = cleanScore.get(key)!;
     const s1 = scores(evaluateAll(degClips, defs, views));
+    phantomsByProfile.set(
+      profile,
+      [...s1.phantoms.values()].reduce((a, b) => a + b, 0)
+    );
     const ph = (s: Scores) =>
       [...s.phantoms].map(([k, v]) => `${k} ${v}`).join('; ') || '0';
     evalRows.push(
@@ -337,14 +369,24 @@ export function degradeReport(dir: string): string {
     proposal,
     ''
   );
-  return out.join('\n');
+  const g7 = g7Verdict(phantomsByProfile);
+  out.push(
+    `**G7 — video suy giảm thật** (bắt buộc 0 rep ảo ở ${Object.keys(DEGRADE_PROFILES).join(', ')}; lượt lõi đúng chỉ báo cáo): **${g7.pass ? 'ĐẠT' : 'CHƯA ĐẠT'}**${g7.why.length ? ` (${g7.why.join('; ')})` : ''}`,
+    ''
+  );
+  return { markdown: out.join('\n'), g7 };
 }
 
 if (require.main === module) {
   const dir = process.argv[2];
   if (!dir) {
-    console.error('usage: degrade.ts <dir with degraded landmark fixtures>');
+    console.error(
+      'usage: degrade.ts <dir with degraded landmark fixtures> [--g7]'
+    );
     process.exit(2);
   }
-  process.stdout.write(degradeReport(dir));
+  const r = degradeResult(dir);
+  process.stdout.write(r.markdown);
+  // --g7: fail on the gate (device-replay, R12); without it, report only.
+  if (process.argv.includes('--g7') && !r.g7.pass) process.exitCode = 1;
 }

@@ -454,6 +454,18 @@ jobs:
             yarn tsx tools/device/replay.ts keep-median .cache/device-replay/shard-${{ matrix.shard }}
           fi
 
+      # R12 part D (QC-R11 "Còn hở" 1): what ran this shard (host CPU,
+      # vector instruction sets, threads, emulator and system image) and on
+      # which clip bytes (the landmarks follow the bytes).
+      - name: Record runner and clip set
+        if: always()
+        run: |
+          d=.cache/device-replay/shard-${{ matrix.shard }}
+          mkdir -p "$d"
+          bash tools/device/runner-info.sh ${{ env.API_LEVEL }} > "$d/runner.json" || true
+          cp .cache/replay-clips/clips.sha256 .cache/replay-clips/cut-tools.txt "$d/" 2> /dev/null || true
+          cat "$d/runner.json"
+
       - name: Upload shard reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -509,14 +521,36 @@ jobs:
           yarn tsx tools/device/replay.ts fixtures .cache/device-replay .cache/replay-fixtures "${{ github.sha }}"
           find .cache/replay-fixtures -type f | wc -l
 
-      # R11 part D (report only, never fails the gate): landmark noise,
-      # person lost, left/right swaps and reps of the degraded replays.
-      - name: Degraded video report
+      # R11 part D: landmark noise, person lost, left/right swaps and reps of
+      # the degraded replays. R12 (QC-R11 "Quyết định PM" mục 4): G7 fails the
+      # job on a phantom rep in any profile; core counts are reported only.
+      - name: Degraded video report and G7
+        if: always()
+        run: |
+          code=0
+          yarn tsx tools/fixtures/degrade.ts .cache/replay-fixtures --g7 > .cache/device-replay/degrade-report.md || code=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/device-replay/degrade-report.md
+          exit $code
+
+      # R12 part D (diagnosis only): why core reps are lost on dark and blur.
+      - name: Lost rep diagnosis
         if: always()
         continue-on-error: true
         run: |
-          yarn tsx tools/fixtures/degrade.ts .cache/replay-fixtures > .cache/device-replay/degrade-report.md
-          tee -a "$GITHUB_STEP_SUMMARY" < .cache/device-replay/degrade-report.md
+          yarn tsx tools/fixtures/lostReps.ts .cache/replay-fixtures dark blur lowres > .cache/device-replay/lost-reps.md
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/device-replay/lost-reps.md
+
+      # R12 part D (QC-R11 "Còn hở" 1, report only): the runners and the clip
+      # set of this run, and this run's landmarks against the committed ones.
+      - name: Replay environment and landmark version
+        if: always()
+        continue-on-error: true
+        run: |
+          {
+            yarn tsx tools/device/landmarkVersions.ts env .cache/device-replay
+            yarn tsx tools/device/landmarkVersions.ts compare .cache/replay-fixtures fixtures "run này" "fixture đã commit"
+          } > .cache/device-replay/landmark-versions.md
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/device-replay/landmark-versions.md
 
       - name: Upload detector fixtures
         if: always()
@@ -534,4 +568,113 @@ jobs:
           path: |
             .cache/device-replay
             !.cache/device-replay/**/landmarks/**
+          retention-days: 30
+
+  # R12 part D (MS-7, report only): the web demo's detector (same model, CPU
+  # delegate, headless Chromium) on the R11 `dark` set (core group on setup
+  # and negatives), clean and dark. Landmarks (joints only) and brightness
+  # are uploaded; the videos never leave the runner.
+  web-detector-shard:
+    needs: replay-clips
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download plan
+        uses: actions/download-artifact@v4
+        with:
+          name: replay-plan
+          path: .cache/replay
+
+      - name: Restore clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ needs.replay-clips.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Restore pose model
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/models
+          key: pose-model-full-5134a3aad27a58b9
+
+      - name: Install Chromium for Playwright
+        run: yarn workspace @gfe/web-demo playwright install --with-deps chromium
+
+      - name: ffprobe
+        run: command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Build web demo
+        run: yarn workspace @gfe/web-demo build
+
+      - name: Measure clips in the browser
+        run: |
+          yarn workspace @gfe/web-demo run -T tsx scripts/measure-clips.ts \
+            "$GITHUB_WORKSPACE/.cache/replay/plan.json" "$GITHUB_WORKSPACE/.cache/replay-clips" \
+            "$GITHUB_WORKSPACE/.cache/web-detector" ${{ matrix.shard }} 8
+
+      - name: Upload landmarks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-detector-shard-${{ matrix.shard }}-${{ github.sha }}
+          path: |
+            .cache/web-detector/**/*.landmarks.json
+            .cache/web-detector/light-*.jsonl
+          retention-days: 7
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-clips
+
+  web-detector:
+    needs: [replay-clips, web-detector-shard, device-replay]
+    if: ${{ !cancelled() && needs.replay-clips.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download web landmarks
+        uses: actions/download-artifact@v4
+        with:
+          pattern: web-detector-shard-*-${{ github.sha }}
+          path: .cache/web-detector
+          merge-multiple: true
+
+      # The app's mp-full landmarks of the same clip bytes (device-replay).
+      - name: Download replay fixtures
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: replay-fixtures-${{ github.sha }}
+          path: .cache/replay-fixtures
+
+      - name: Web detector report
+        run: |
+          yarn tsx tools/fixtures/webDetector.ts .cache/web-detector .cache/replay-fixtures > .cache/web-detector/web-detector-report.md
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/web-detector/web-detector-report.md
+
+      - name: Upload report and landmarks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-detector-${{ github.sha }}
+          path: .cache/web-detector
           retention-days: 30

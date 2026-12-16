@@ -89,6 +89,10 @@ jobs:
             args: --detector mp-full
           - source: mp-full-apple-vision
             args: --detector mp-full --profile apple-vision
+          # R12 (QC-R11 "Còn hở" 2): G6 on the committed frame-skip replay
+          # fixtures; fails the job when G6 does.
+          - source: g6
+            args: --g6
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -96,8 +100,9 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
 
-      - name: Dev gates G1, G2, G3, G5 (${{ matrix.source }})
+      - name: Dev gates (${{ matrix.source }})
         run: |
+          set -o pipefail
           mkdir -p .cache/gates
           yarn eval:fixtures ${{ matrix.args }} --gates | tee .cache/gates/${{ matrix.source }}.md
           cat .cache/gates/${{ matrix.source }}.md >> "$GITHUB_STEP_SUMMARY"

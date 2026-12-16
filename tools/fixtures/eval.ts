@@ -283,6 +283,8 @@ function g6(argv: string[]): void {
     seedsText === undefined ? undefined : parseSeeds(seedsText)
   );
   console.log(r.markdown);
+  // R12 (QC-R11 "Còn hở" 2): the dev-gates job fails when G6 does.
+  if (!r.pass) process.exitCode = 1;
 }
 
 function main(argv: string[]): void {

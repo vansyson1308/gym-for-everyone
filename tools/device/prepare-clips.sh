@@ -73,6 +73,18 @@ mv "$CUTS.tmp" "$CUTS"
 need_ffmpeg() {
   command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
 }
+# R12 part D (QC-R11 "Còn hở" 1): the landmarks follow the clip bytes, and
+# the bytes follow the encoder build that cut them. Record, once per run
+# that cuts, which build and which runner did (kept in the clip cache).
+recorded_tools=0
+record_tools() {
+  [ "$recorded_tools" = 1 ] && return
+  recorded_tools=1
+  {
+    echo "# cut $(date -u +%FT%TZ) on ${ImageOS:-?} ${ImageVersion:-?}, $(uname -m), $(lscpu 2> /dev/null | sed -n 's/^Model name:[[:space:]]*//p' | head -1)"
+    dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' ffmpeg 'libx264-*' 'libswscale[0-9]*' 'libavcodec[0-9]*' 2> /dev/null || true
+  } >> "$DIR/cut-tools.txt"
+}
 unrecorded=0
 for f in "$DIR"/*.mp4; do
   [ -e "$f" ] || continue
@@ -120,6 +132,7 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
     done
   done < <(want "$url")
   need_ffmpeg
+  record_tools
   if [ "$downloaded" -gt 0 ]; then sleep 30; fi
   # A host can be down for minutes (Zenodo 504, R07): 6 retries 60 s apart.
   # A host can also answer 200 with something else than the file (R09: a
@@ -183,6 +196,7 @@ while IFS=$'\t' read -r file clip sha start end profile vf; do
     exit 1
   fi
   need_ffmpeg
+  record_tools
   ffmpeg -nostdin -loglevel error -y -i "$DIR/$clip.mp4" -an -vf "$vf" \
     -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
     "$DIR/$file"
