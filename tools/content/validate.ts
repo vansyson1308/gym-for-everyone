@@ -5,6 +5,9 @@ import {
   sourceReport,
   validateContent,
 } from './validateContent';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { checkSessionContent, type SessionContent } from '@gfe/session';
 
 const report = validateContent(loadContent(), {
   expectedV1: catalogUpstreamIds(),
@@ -20,6 +23,16 @@ console.log(
 );
 for (const l of lines) console.log(`  ${l}`);
 console.log('');
+// R12: text lines of the set session (packages/session, MS-5).
+const sessionLines = JSON.parse(
+  readFileSync(
+    path.resolve(__dirname, '../../content/coach/session/lines.json'),
+    'utf8'
+  )
+) as SessionContent;
+const lineErrors = checkSessionContent(sessionLines);
+console.log(`session lines: ${sessionLines.lines.length}`);
+report.errors.push(...lineErrors.map((e) => `content/coach/session: ${e}`));
 if (report.errors.length > 0) {
   for (const e of report.errors) console.error(`✗ ${e}`);
   console.error(`${report.errors.length} problem(s)`);

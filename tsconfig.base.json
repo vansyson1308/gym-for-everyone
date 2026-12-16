@@ -10,6 +10,9 @@
       ],
       "@gfe/coach": [
         "./packages/coach/src/index"
+      ],
+      "@gfe/session": [
+        "./packages/session/src/index"
       ]
     },
     "allowUnreachableCode": false,

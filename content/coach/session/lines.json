@@ -1,0 +1,40 @@
+{
+  "$comment": "Text lines of the set session (R12, MS-5; packages/session/src/coach.ts). Neutral voice until the personas of M3. One line per confirmed rep at most; {n} is the confirmed count in words, {left} the reps left in words, {cue} a correction from content/exercises/_cues.json. Safety lines are never dropped. In-set lines <= 8 words. Never about looks, weight or age; no medical advice.",
+  "lines": [
+    { "id": "session.count.plain.01", "concept": "REP_COUNT", "when": "plain", "priority": "normal", "text": { "vi": "{n}.", "en": "{n}." } },
+    { "id": "session.count.plain.02", "concept": "REP_COUNT", "when": "plain", "priority": "normal", "text": { "vi": "{n}. Tốt.", "en": "{n}. Good." } },
+    { "id": "session.count.plain.03", "concept": "REP_COUNT", "when": "plain", "priority": "normal", "text": { "vi": "{n}. Giữ nhịp này.", "en": "{n}. Keep this pace." } },
+    { "id": "session.count.plain.04", "concept": "REP_COUNT", "when": "plain", "priority": "normal", "text": { "vi": "{n}. Đều lắm.", "en": "{n}. Nice and steady." } },
+    { "id": "session.count.plain.05", "concept": "REP_COUNT", "when": "plain", "priority": "normal", "text": { "vi": "{n}. Thở đều nhé.", "en": "{n}. Keep breathing." } },
+    { "id": "session.count.half.01", "concept": "REP_COUNT", "when": "half", "priority": "normal", "text": { "vi": "{n}. Được nửa rồi.", "en": "{n}. Halfway there." } },
+    { "id": "session.count.half.02", "concept": "REP_COUNT", "when": "half", "priority": "normal", "text": { "vi": "{n}. Qua nửa hiệp rồi.", "en": "{n}. Half the set done." } },
+    { "id": "session.count.half.03", "concept": "REP_COUNT", "when": "half", "priority": "normal", "text": { "vi": "{n}. Nửa chặng rồi, giữ nhịp.", "en": "{n}. Halfway, hold the pace." } },
+    { "id": "session.last.two.01", "concept": "LAST_REPS", "when": "twoLeft", "priority": "normal", "text": { "vi": "{n}. Còn hai.", "en": "{n}. Two to go." } },
+    { "id": "session.last.two.02", "concept": "LAST_REPS", "when": "twoLeft", "priority": "normal", "text": { "vi": "{n}. Còn hai cái nữa thôi.", "en": "{n}. Just two more." } },
+    { "id": "session.last.two.03", "concept": "LAST_REPS", "when": "twoLeft", "priority": "normal", "text": { "vi": "{n}. Hai cái cuối, chắc tay.", "en": "{n}. Last two, stay solid." } },
+    { "id": "session.last.one.01", "concept": "LAST_REPS", "when": "oneLeft", "priority": "normal", "text": { "vi": "{n}. Còn một.", "en": "{n}. One more." } },
+    { "id": "session.last.one.02", "concept": "LAST_REPS", "when": "oneLeft", "priority": "normal", "text": { "vi": "{n}. Cái cuối nào.", "en": "{n}. Last one." } },
+    { "id": "session.last.one.03", "concept": "LAST_REPS", "when": "oneLeft", "priority": "normal", "text": { "vi": "{n}. Một cái nữa là xong.", "en": "{n}. One more and done." } },
+    { "id": "session.slowing.01", "concept": "FATIGUE_DETECTED", "when": "slowing", "priority": "high", "text": { "vi": "{n}. Đang chậm lại.", "en": "{n}. Slowing down." } },
+    { "id": "session.slowing.02", "concept": "FATIGUE_DETECTED", "when": "slowing", "priority": "high", "text": { "vi": "{n}. Đang chậm lại, giữ form.", "en": "{n}. Slowing down, keep your form." } },
+    { "id": "session.slowing.near.01", "concept": "FATIGUE_DETECTED", "when": "slowingNearEnd", "priority": "high", "text": { "vi": "{n}. Đang chậm lại. Còn {left}.", "en": "{n}. Slowing down. {left} to go." } },
+    { "id": "session.done.01", "concept": "SET_DONE", "when": "done", "priority": "high", "text": { "vi": "{n}. Xong hiệp!", "en": "{n}. Set done!" } },
+    { "id": "session.done.02", "concept": "SET_DONE", "when": "done", "priority": "high", "text": { "vi": "{n}. Hết hiệp, nghỉ thôi.", "en": "{n}. That's the set, rest now." } },
+    { "id": "session.done.03", "concept": "SET_DONE", "when": "done", "priority": "high", "text": { "vi": "{n}. Đủ rồi, làm tốt lắm.", "en": "{n}. That's all, well done." } },
+    { "id": "session.hold.half.01", "concept": "HOLD_HALF", "when": "holdHalf", "priority": "normal", "text": { "vi": "Được nửa thời gian rồi.", "en": "Halfway through the hold." } },
+    { "id": "session.hold.half.02", "concept": "HOLD_HALF", "when": "holdHalf", "priority": "normal", "text": { "vi": "Nửa chặng rồi, thở đều.", "en": "Halfway, keep breathing." } },
+    { "id": "session.hold.done.01", "concept": "HOLD_DONE", "when": "holdDone", "priority": "high", "text": { "vi": "Xong! Hạ xuống nghỉ.", "en": "Done! Come down and rest." } },
+    { "id": "session.hold.done.02", "concept": "HOLD_DONE", "when": "holdDone", "priority": "high", "text": { "vi": "Đủ giờ rồi, nghỉ thôi.", "en": "Time's up, rest now." } },
+    { "id": "session.safety.01", "concept": "SAFETY_DANGER_FORM", "when": "safety", "priority": "safety", "text": { "vi": "Dừng lại chút. {cue}.", "en": "Pause a moment. {cue}." } }
+  ],
+  "corrections": {
+    "fault": { "vi": "{cue}: {value}, nên {target}", "en": "{cue}: {value}, aim for {target}" },
+    "rom": { "vi": "Hạ sâu hơn: {value}, nên ≥ {target}", "en": "Go deeper: {value}, aim for ≥ {target}" },
+    "tooFast": { "vi": "Chậm lại chút: {value} mỗi rep, nên ≥ {target}", "en": "Slow down a bit: {value} per rep, aim for ≥ {target}" }
+  },
+  "notices": {
+    "slowing": { "vi": "Đang chậm lại: lên {current}, đầu hiệp {baseline}", "en": "Slowing down: lifting {current}, early in the set {baseline}" },
+    "lowFps": { "vi": "Máy đang xử lý {fps} khung/s, dưới {min} khung/s cần để đếm chuẩn. Chuyển sang hẹn giờ.", "en": "This device processes {fps} frames/s, below the {min} frames/s needed to count reliably. Switching to timer mode." },
+    "noisy": { "vi": "Tín hiệu từ camera rung quá mạnh để đếm chuẩn. Chuyển sang hẹn giờ.", "en": "The camera signal is too shaky to count reliably. Switching to timer mode." }
+  }
+}

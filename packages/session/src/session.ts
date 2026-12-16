@@ -1,0 +1,755 @@
+/**
+ * SetSession: the display state of one set (MS-1, ADR-0012).
+ *
+ * Input: the events and snapshot the exercise engine returns for each frame
+ * (`ExerciseEngine.process` / `snapshot`), optionally the landmarks for real
+ * units, and the set's target. Output: a plain object a screen only has to
+ * draw. The session never changes what the engine counts: it reads events.
+ */
+import type {
+  EngineEvent,
+  EngineSnapshot,
+  ExerciseDef,
+  FormRule,
+  Landmark,
+  RepRecord,
+  Severity,
+} from '@gfe/core';
+import {
+  pickLine,
+  renderLine,
+  repContext,
+  type CoachLine,
+  type CueMap,
+  type LineContext,
+  type SessionContent,
+} from './coach';
+import { fillSlots, formatNumber, formatSeconds, type Locale } from './format';
+import { liftMs, slowdown, type Slowdown } from './slowdown';
+import { RealUnits, trackedPoint } from './units';
+
+/** Lowest frame rate the counter is validated for (G2/G6, ADR-0006). */
+export const F_MIN = 7.5;
+/** Frame rate is measured over this window, ms. */
+export const FPS_WINDOW_MS = 2000;
+/** Below F_MIN this long switches to timer mode, ms. */
+export const LOW_FPS_MS = 2000;
+/** A correction stays at least this long unless a safety one replaces it. */
+export const CORRECTION_MIN_MS = 3000;
+/** A form fault is "current" for this long after its event, ms. */
+export const FAULT_FRESH_MS = 4000;
+/** Signal points kept for the trace, ms. */
+export const SIGNAL_WINDOW_MS = 10_000;
+
+export type SessionOptions = {
+  def: ExerciseDef;
+  content: SessionContent;
+  cues: CueMap;
+  locale?: Locale;
+  /** Rep target (default: the exercise's default reps; null = open set). */
+  targetReps?: number | null;
+  /** Hold target, ms (default: the exercise's default hold). */
+  targetHoldMs?: number | null;
+  /** Rest after the set, s (default: the exercise's default, else 60). */
+  restSec?: number;
+  /** The person's height for real units; null = % and seconds only. */
+  heightCm?: number | null;
+};
+
+export type FrameUpdate = {
+  t: number;
+  events: readonly EngineEvent[];
+  snapshot: EngineSnapshot;
+  /** Raw landmarks of the frame (for real units), null when no person. */
+  landmarks?: readonly Landmark[] | null;
+  /** Frame width / height (default 9:16 portrait). */
+  aspect?: number;
+};
+
+export type CheckItem = { id: string; label: string; ok: boolean };
+
+export type RepView = {
+  /** 1-based number among the confirmed reps of this set. */
+  n: number;
+  outcome: RepRecord['outcome'];
+  score: number;
+  romPct: number | null;
+  durationMs: number;
+  /** Lowering, bottom and lifting time, ms (null without 3 phases). */
+  tempo: { downMs: number; holdMs: number; upMs: number } | null;
+  liftMs: number;
+  checks: CheckItem[];
+  /** Real units (≈), null without height. */
+  travelCm: number | null;
+  liftSpeedCmS: number | null;
+};
+
+export type MovementPhase = 'top' | 'lowering' | 'bottom' | 'lifting' | 'hold';
+
+export type Correction = {
+  kind: 'safety' | 'form' | 'rom' | 'tempo';
+  ruleId: string | null;
+  severity: Severity;
+  text: string;
+  t: number;
+};
+
+export type SupportState = {
+  /** Frames per second fed into the core, null until measurable. */
+  fps: number | null;
+  /** Counting replaced by a timer for the rest of the set. */
+  timerMode: boolean;
+  reason: 'lowFps' | 'noisy' | null;
+  /** Localized explanation when in timer mode. */
+  message: string | null;
+};
+
+export type SetSummaryView = {
+  confirmedReps: number;
+  validReps: number;
+  durationMs: number;
+  avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
+  avgLiftMs: number | null;
+  avgScore: number | null;
+  avgRomPct: number | null;
+  heldMs: number | null;
+  mainCorrection: string | null;
+  slowdown: Slowdown | null;
+  timerMode: boolean;
+};
+
+export type SessionState = {
+  status: 'ready' | 'counting' | 'done' | 'rest' | 'restOver';
+  mode: 'rep' | 'hold';
+  t: number;
+  reps: {
+    confirmed: number;
+    target: number | null;
+    left: number | null;
+    /** Number to show faintly while held cycles wait (QC-R11 mục 6). */
+    provisional: number | null;
+  };
+  hold: { heldMs: number; targetMs: number | null; holding: boolean } | null;
+  phase: MovementPhase | null;
+  lastRep: RepView | null;
+  repHistory: RepView[];
+  signal: {
+    measure: string | null;
+    /** Values with the ROM start/target the plot is scaled to. */
+    points: Array<{ t: number; v: number }>;
+    marks: Array<{ t: number; n: number }>;
+    pending: Array<{ startT: number; endT: number }>;
+    rom: { start: number; target: number } | null;
+  };
+  slowdown: (Slowdown & { message: string | null }) | null;
+  correction: Correction | null;
+  coach: CoachLine | null;
+  transcript: CoachLine[];
+  support: SupportState;
+  /** Elapsed time of the set (timer mode shows this), ms. */
+  elapsedMs: number;
+  posture: EngineSnapshot['posture'];
+  pose: EngineSnapshot['pose'];
+  summary: SetSummaryView | null;
+  rest: { remainingMs: number; totalMs: number } | null;
+};
+
+/** Unit and limit of a rule, for "measured, aim for" text. */
+function ruleLimit(
+  rule: FormRule,
+  value: number,
+  locale: Locale
+): { value: string; target: string } | null {
+  const deg = (x: number) => `${formatNumber(Math.abs(x), 0, locale)}°`;
+  const pct = (x: number) => `${formatNumber(x * 100, 0, locale)}%`;
+  switch (rule.type) {
+    case 'angleRange':
+      if (rule.max !== undefined)
+        return { value: deg(value), target: `≤ ${deg(rule.max)}` };
+      if (rule.min !== undefined)
+        return { value: deg(value), target: `≥ ${deg(rule.min)}` };
+      return null;
+    case 'lineDeviation':
+      return { value: deg(value), target: `≤ ${deg(rule.maxDeg)}` };
+    case 'symmetryDiff':
+      return { value: deg(value), target: `≤ ${deg(rule.maxDiffDeg)}` };
+    case 'velocity':
+      return {
+        value: `${formatNumber(Math.abs(value), 0, locale)}°/s`,
+        target: `≤ ${formatNumber(rule.maxDegPerSec, 0, locale)}°/s`,
+      };
+    case 'relativeOffset':
+      if (rule.min !== undefined)
+        return { value: pct(value), target: `≥ ${pct(rule.min)}` };
+      if (rule.max !== undefined)
+        return { value: pct(value), target: `≤ ${pct(rule.max)}` };
+      return null;
+    case 'landmarkMissing':
+      return null;
+  }
+}
+
+const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
+  danger: 3,
+  warn: 2,
+  info: 1,
+};
+
+const mean = (xs: readonly number[]) =>
+  xs.length === 0 ? null : xs.reduce((s, x) => s + x, 0) / xs.length;
+
+export class SetSession {
+  readonly def: ExerciseDef;
+  private readonly content: SessionContent;
+  private readonly cues: CueMap;
+  private readonly locale: Locale;
+  private readonly targetReps: number | null;
+  private readonly targetHoldMs: number | null;
+  private readonly restMs: number;
+  private readonly rules: Map<string, FormRule>;
+  /** Rules the screen may show (spoken rules, warn or danger). */
+  private readonly shownRules: FormRule[];
+  private readonly units: RealUnits;
+  private readonly signalMeasure: string | null;
+
+  private t = 0;
+  private startT: number | null = null;
+  private endT: number | null = null;
+  private status: SessionState['status'] = 'ready';
+  private confirmed: RepRecord[] = [];
+  private views: RepView[] = [];
+  private shown = 0;
+  private pendingRanges: Array<{ startT: number; endT: number }> = [];
+  private points: Array<{ t: number; v: number }> = [];
+  private marks: Array<{ t: number; n: number }> = [];
+  private lastSnapshot: EngineSnapshot | null = null;
+  private correction: Correction | null = null;
+  private recentFaults = new Map<
+    string,
+    { t: number; value: number; severity: Severity }
+  >();
+  private faultCounts = new Map<string, number>();
+  private transcript: CoachLine[] = [];
+  private slow: Slowdown | null = null;
+  private frameTimes: number[] = [];
+  private lowSince: number | null = null;
+  private timerReason: SupportState['reason'] = null;
+  private holdHalfSaid = false;
+  private restStart: number | null = null;
+
+  constructor(opts: SessionOptions) {
+    this.def = opts.def;
+    this.content = opts.content;
+    this.cues = opts.cues;
+    this.locale = opts.locale ?? 'vi';
+    const d = opts.def.defaults;
+    this.targetReps =
+      opts.def.mode === 'rep'
+        ? opts.targetReps === undefined
+          ? (d.reps ?? null)
+          : opts.targetReps
+        : null;
+    this.targetHoldMs =
+      opts.def.mode === 'hold'
+        ? opts.targetHoldMs === undefined
+          ? d.holdSec !== undefined
+            ? d.holdSec * 1000
+            : null
+          : opts.targetHoldMs
+        : null;
+    this.restMs = (opts.restSec ?? d.restSec ?? 60) * 1000;
+    this.rules = new Map(opts.def.formRules.map((r) => [r.id, r]));
+    this.shownRules = opts.def.formRules.filter(
+      (r) => r.speak !== false && r.severity !== 'info'
+    );
+    this.units = new RealUnits(opts.heightCm ?? null, trackedPoint(opts.def));
+    this.signalMeasure = opts.def.rom?.angle ?? null;
+  }
+
+  private cue(concept: string): string {
+    return this.cues[concept]?.[this.locale] ?? concept;
+  }
+
+  private say(
+    context: LineContext,
+    t: number,
+    slots: { n?: number; left?: number; cue?: string },
+    rep: number | null
+  ): void {
+    const def = pickLine(this.content, context, rep ?? this.transcript.length);
+    this.transcript.push({
+      id: def.id,
+      text: renderLine(def, this.locale, slots),
+      priority: def.priority,
+      t,
+      rep,
+    });
+  }
+
+  /** Feeds one frame's engine output. Returns the new state. */
+  update(u: FrameUpdate): SessionState {
+    this.t = u.t;
+    this.lastSnapshot = u.snapshot;
+    if (
+      this.status === 'done' ||
+      this.status === 'rest' ||
+      this.status === 'restOver'
+    ) {
+      return this.state();
+    }
+    if (u.snapshot.armed && this.startT === null) {
+      this.startT = u.t;
+      this.status = 'counting';
+    }
+    this.trackFps(u.t);
+    this.units.add(u.t, u.landmarks ?? null, u.aspect ?? 9 / 16);
+    this.trackSignal(u.t, u.snapshot);
+
+    let newReps = 0;
+    let safetySaid = false;
+    for (const e of u.events) {
+      switch (e.type) {
+        case 'REP_DONE':
+          this.onRep(e.rep);
+          newReps++;
+          break;
+        case 'REP_PENDING':
+          this.shown = e.shown;
+          this.pendingRanges.push({ startT: e.startT, endT: e.endT });
+          break;
+        case 'REP_CANCELLED':
+          this.shown = e.shown;
+          this.pendingRanges = [];
+          break;
+        case 'FORM_FAULT':
+          if (this.onFault(e)) safetySaid = true;
+          break;
+        case 'SIGNAL_TOO_NOISY':
+          this.enterTimer('noisy');
+          break;
+        case 'HOLD_TARGET':
+          this.say('holdDone', e.t, {}, null);
+          break;
+        default:
+          break;
+      }
+    }
+    if (newReps > 0) this.afterReps(u.t, safetySaid);
+    if (this.def.mode === 'hold') this.checkHoldHalf(u.t, u.snapshot);
+    this.updateCorrection(u.t);
+    return this.state();
+  }
+
+  private trackFps(t: number): void {
+    this.frameTimes.push(t);
+    while (
+      this.frameTimes.length > 0 &&
+      this.frameTimes[0]! < t - FPS_WINDOW_MS
+    ) {
+      this.frameTimes.shift();
+    }
+    const fps = this.fps();
+    if (fps !== null && fps < F_MIN && this.status === 'counting') {
+      this.lowSince ??= t;
+      if (t - this.lowSince >= LOW_FPS_MS) this.enterTimer('lowFps');
+    } else {
+      this.lowSince = null;
+    }
+  }
+
+  private fps(): number | null {
+    const n = this.frameTimes.length;
+    if (n < 2) return null;
+    const span = this.frameTimes[n - 1]! - this.frameTimes[0]!;
+    if (span < FPS_WINDOW_MS * 0.75) return null;
+    return ((n - 1) * 1000) / span;
+  }
+
+  private enterTimer(reason: 'lowFps' | 'noisy'): void {
+    if (this.def.mode !== 'rep' || this.timerReason !== null) return;
+    this.timerReason = reason;
+  }
+
+  private trackSignal(t: number, snap: EngineSnapshot): void {
+    if (!this.signalMeasure) return;
+    const v = snap.angles[this.signalMeasure];
+    if (v === undefined || v === null || !Number.isFinite(v)) return;
+    this.points.push({ t, v });
+    const cut = t - SIGNAL_WINDOW_MS;
+    let drop = 0;
+    while (drop < this.points.length && this.points[drop]!.t < cut) drop++;
+    if (drop > 0) this.points = this.points.slice(drop);
+    this.marks = this.marks.filter((m) => m.t >= cut);
+    this.pendingRanges = this.pendingRanges.filter((p) => p.endT >= cut);
+  }
+
+  private onRep(rep: RepRecord): void {
+    this.confirmed.push(rep);
+    const n = this.confirmed.length;
+    if (this.shown < n) this.shown = n;
+    this.pendingRanges = this.pendingRanges.filter((p) => p.endT > rep.endT);
+    this.marks.push({ t: rep.countT, n });
+    for (const f of rep.faults) {
+      this.faultCounts.set(f.ruleId, (this.faultCounts.get(f.ruleId) ?? 0) + 1);
+    }
+    const lift = liftMs(rep);
+    const travel = this.units.travelCm(rep.startT, rep.endT);
+    const faulted = new Set(rep.faults.map((f) => f.ruleId));
+    const checks: CheckItem[] = [];
+    if (this.def.rom && rep.romPct !== null) {
+      checks.push({
+        id: 'rom',
+        label:
+          this.locale === 'vi'
+            ? `Đủ độ sâu (≥ ${this.def.rom.minPct}%)`
+            : `Full range (≥ ${this.def.rom.minPct}%)`,
+        ok: rep.romPct >= this.def.rom.minPct,
+      });
+    }
+    for (const r of this.shownRules) {
+      checks.push({
+        id: r.id,
+        label: this.cue(r.cueConcept),
+        ok: !faulted.has(r.id),
+      });
+    }
+    this.views.push({
+      n,
+      outcome: rep.outcome,
+      score: rep.formScore,
+      romPct: rep.romPct,
+      durationMs: rep.durationMs,
+      tempo: rep.tempo
+        ? {
+            downMs: rep.tempo.downMs,
+            holdMs: rep.tempo.bottomMs,
+            upMs: rep.tempo.upMs,
+          }
+        : null,
+      liftMs: lift,
+      checks,
+      travelCm: travel,
+      liftSpeedCmS: travel === null ? null : travel / (lift / 1000),
+    });
+  }
+
+  /** Lines and slowdown after this frame's confirmed reps. */
+  private afterReps(t: number, safetySaid: boolean): void {
+    const was = this.slow?.active ?? false;
+    this.slow = slowdown(this.confirmed);
+    const started = !was && (this.slow?.active ?? false);
+    // One line per frame of reps: a set opening confirms up to three reps
+    // at once, and the coach reads only the last confirmed number.
+    if (safetySaid) return;
+    const n = this.confirmed.length;
+    const target = this.targetReps;
+    const context = repContext(n, target, started);
+    const left = target === null ? undefined : Math.max(0, target - n);
+    this.say(context, t, { n, left }, n);
+  }
+
+  /** Records a fault; says a safety line for danger. True if said. */
+  private onFault(e: Extract<EngineEvent, { type: 'FORM_FAULT' }>): boolean {
+    const rule = this.rules.get(e.ruleId);
+    if (!rule || !e.announce || rule.speak === false) return false;
+    this.recentFaults.set(e.ruleId, {
+      t: e.t,
+      value: e.value,
+      severity: e.severity,
+    });
+    if (e.severity === 'danger') {
+      this.say('safety', e.t, { cue: this.cue(e.cueConcept) }, null);
+      return true;
+    }
+    return false;
+  }
+
+  private checkHoldHalf(t: number, snap: EngineSnapshot): void {
+    if (this.holdHalfSaid || this.targetHoldMs === null) return;
+    if (snap.hold.heldMs >= this.targetHoldMs / 2) {
+      this.holdHalfSaid = true;
+      this.say('holdHalf', t, {}, null);
+    }
+  }
+
+  /** The one correction to show now: safety first, then form, ROM, tempo. */
+  private candidate(t: number): Correction | null {
+    let best: {
+      id: string;
+      f: { t: number; value: number; severity: Severity };
+    } | null = null;
+    for (const [id, f] of this.recentFaults) {
+      if (t - f.t > FAULT_FRESH_MS || f.severity === 'info') continue;
+      if (
+        !best ||
+        SEVERITY_RANK[f.severity] > SEVERITY_RANK[best.f.severity] ||
+        (f.severity === best.f.severity && f.t > best.f.t)
+      ) {
+        best = { id, f };
+      }
+    }
+    if (best) {
+      const rule = this.rules.get(best.id)!;
+      return {
+        kind: best.f.severity === 'danger' ? 'safety' : 'form',
+        ruleId: best.id,
+        severity: best.f.severity,
+        text: this.faultText(rule, best.f.value),
+        t,
+      };
+    }
+    const last = this.confirmed[this.confirmed.length - 1];
+    if (!last) return null;
+    const rom = this.def.rom;
+    if (rom && last.romPct !== null && last.romPct < rom.minPct) {
+      return {
+        kind: 'rom',
+        ruleId: null,
+        severity: 'warn',
+        text: fillSlots(this.content.corrections.rom[this.locale], {
+          value: `${formatNumber(last.romPct, 0, this.locale)}%`,
+          target: `${rom.minPct}%`,
+        }),
+        t,
+      };
+    }
+    if (last.durationMs < this.def.tempo.minRepMs) {
+      return {
+        kind: 'tempo',
+        ruleId: null,
+        severity: 'warn',
+        text: fillSlots(this.content.corrections.tooFast[this.locale], {
+          value: this.seconds(last.durationMs),
+          target: this.seconds(this.def.tempo.minRepMs),
+        }),
+        t,
+      };
+    }
+    return null;
+  }
+
+  private faultText(rule: FormRule, value: number): string {
+    const cue = this.cue(rule.cueConcept);
+    const lim = ruleLimit(rule, value, this.locale);
+    if (!lim) return cue;
+    return fillSlots(this.content.corrections.fault[this.locale], {
+      cue,
+      value: lim.value,
+      target: lim.target,
+    });
+  }
+
+  private seconds(ms: number): string {
+    return `${formatSeconds(ms, this.locale)} ${this.locale === 'vi' ? 'giây' : 's'}`;
+  }
+
+  private updateCorrection(t: number): void {
+    const next = this.candidate(t);
+    const cur = this.correction;
+    if (!next) {
+      if (cur && t - cur.t >= CORRECTION_MIN_MS) this.correction = null;
+      return;
+    }
+    if (!cur) {
+      this.correction = next;
+      return;
+    }
+    const sameIssue = cur.kind === next.kind && cur.ruleId === next.ruleId;
+    if (sameIssue) {
+      // Same issue: keep its start time, refresh the measured value.
+      this.correction = { ...next, t: cur.t };
+      return;
+    }
+    const safetyNow = next.kind === 'safety' && cur.kind !== 'safety';
+    if (safetyNow || t - cur.t >= CORRECTION_MIN_MS) this.correction = next;
+  }
+
+  /** Ends the set at `t` (the summary appears) and starts the rest timer. */
+  finish(t: number = this.t): SessionState {
+    if (this.status === 'done' || this.status === 'rest') return this.state();
+    this.t = t;
+    this.endT = t;
+    this.status = 'rest';
+    this.restStart = t;
+    return this.state();
+  }
+
+  /** Advances the clock without a frame (rest timer). */
+  tick(t: number): SessionState {
+    this.t = t;
+    if (
+      this.status === 'rest' &&
+      this.restStart !== null &&
+      t - this.restStart >= this.restMs
+    ) {
+      this.status = 'restOver';
+    }
+    return this.state();
+  }
+
+  private mainCorrection(): string | null {
+    let bestId: string | null = null;
+    let bestKey = -1;
+    for (const [id, count] of this.faultCounts) {
+      const rule = this.rules.get(id);
+      if (!rule || rule.speak === false || rule.severity === 'info') continue;
+      const key = SEVERITY_RANK[rule.severity] * 1000 + count;
+      if (key > bestKey) {
+        bestKey = key;
+        bestId = id;
+      }
+    }
+    if (bestId) {
+      const rule = this.rules.get(bestId)!;
+      const recent = this.recentFaults.get(bestId);
+      return recent
+        ? this.faultText(rule, recent.value)
+        : this.cue(rule.cueConcept);
+    }
+    const rom = this.def.rom;
+    if (rom) {
+      const short = this.confirmed.filter(
+        (r) => r.romPct !== null && r.romPct < rom.minPct
+      );
+      if (short.length > 0 && short.length * 2 >= this.confirmed.length) {
+        const avg = mean(short.map((r) => r.romPct!))!;
+        return fillSlots(this.content.corrections.rom[this.locale], {
+          value: `${formatNumber(avg, 0, this.locale)}%`,
+          target: `${rom.minPct}%`,
+        });
+      }
+    }
+    return null;
+  }
+
+  private summary(): SetSummaryView {
+    const reps = this.confirmed;
+    const tempos = this.views.map((v) => v.tempo).filter((x) => x !== null);
+    const first = reps[0];
+    const last = reps[reps.length - 1];
+    const durationMs =
+      first && last
+        ? last.endT - first.startT
+        : this.startT !== null
+          ? (this.endT ?? this.t) - this.startT
+          : 0;
+    return {
+      confirmedReps: reps.length,
+      validReps: reps.filter((r) => r.outcome === 'valid').length,
+      durationMs,
+      avgTempo:
+        tempos.length === 0
+          ? null
+          : {
+              downMs: mean(tempos.map((x) => x.downMs))!,
+              holdMs: mean(tempos.map((x) => x.holdMs))!,
+              upMs: mean(tempos.map((x) => x.upMs))!,
+            },
+      avgLiftMs: mean(this.views.map((v) => v.liftMs)),
+      avgScore: mean(reps.map((r) => r.formScore)),
+      avgRomPct: mean(reps.map((r) => r.romPct).filter((x) => x !== null)),
+      heldMs:
+        this.def.mode === 'hold' ? (this.lastSnapshot?.hold.heldMs ?? 0) : null,
+      mainCorrection: this.mainCorrection(),
+      slowdown: this.slow,
+      timerMode: this.timerReason !== null,
+    };
+  }
+
+  private phase(): MovementPhase | null {
+    if (this.def.mode === 'hold')
+      return this.lastSnapshot?.hold.holding ? 'hold' : null;
+    const rom = this.def.rom;
+    const n = this.points.length;
+    if (!rom || n === 0) return null;
+    const span = rom.start - rom.target;
+    const p = (v: number) => (rom.start - v) / span;
+    const cur = this.points[n - 1]!;
+    const k = p(cur.v);
+    if (k < 0.2) return 'top';
+    if (k > 0.8) return 'bottom';
+    let j = n - 1;
+    while (j > 0 && cur.t - this.points[j]!.t < 150) j--;
+    const dk = k - p(this.points[j]!.v);
+    return dk >= 0 ? 'lowering' : 'lifting';
+  }
+
+  state(): SessionState {
+    const snap = this.lastSnapshot;
+    const n = this.confirmed.length;
+    const target = this.targetReps;
+    const fps = this.fps();
+    const timer = this.timerReason !== null;
+    let message: string | null = null;
+    if (this.timerReason === 'lowFps') {
+      message = fillSlots(this.content.notices.lowFps[this.locale], {
+        fps: formatNumber(fps ?? 0, 1, this.locale),
+        min: formatNumber(F_MIN, 1, this.locale),
+      });
+    } else if (this.timerReason === 'noisy') {
+      message = this.content.notices.noisy[this.locale];
+    }
+    const slow = this.slow
+      ? {
+          ...this.slow,
+          message: this.slow.active
+            ? fillSlots(this.content.notices.slowing[this.locale], {
+                current: this.seconds(this.slow.currentLiftMs),
+                baseline: this.seconds(this.slow.baselineLiftMs),
+              })
+            : null,
+        }
+      : null;
+    const ended =
+      this.status === 'rest' ||
+      this.status === 'restOver' ||
+      this.status === 'done';
+    return {
+      status: this.status,
+      mode: this.def.mode,
+      t: this.t,
+      reps: {
+        confirmed: n,
+        target,
+        left: target === null ? null : Math.max(0, target - n),
+        provisional: !ended && this.shown > n ? this.shown : null,
+      },
+      hold:
+        this.def.mode === 'hold'
+          ? {
+              heldMs: snap?.hold.heldMs ?? 0,
+              targetMs: this.targetHoldMs,
+              holding: snap?.hold.holding ?? false,
+            }
+          : null,
+      phase: ended ? null : this.phase(),
+      lastRep: this.views[this.views.length - 1] ?? null,
+      repHistory: [...this.views],
+      signal: {
+        measure: this.signalMeasure,
+        points: [...this.points],
+        marks: [...this.marks],
+        pending: [...this.pendingRanges],
+        rom: this.def.rom
+          ? { start: this.def.rom.start, target: this.def.rom.target }
+          : null,
+      },
+      slowdown: slow,
+      correction: ended ? null : this.correction,
+      coach: this.transcript[this.transcript.length - 1] ?? null,
+      transcript: [...this.transcript],
+      support: { fps, timerMode: timer, reason: this.timerReason, message },
+      elapsedMs: this.startT === null ? 0 : (this.endT ?? this.t) - this.startT,
+      posture: snap?.posture ?? 'unknown',
+      pose: snap?.pose ?? 'unknown',
+      summary: ended ? this.summary() : null,
+      rest:
+        this.restStart !== null
+          ? {
+              remainingMs: Math.max(0, this.restMs - (this.t - this.restStart)),
+              totalMs: this.restMs,
+            }
+          : null,
+    };
+  }
+}

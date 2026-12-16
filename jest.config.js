@@ -3,7 +3,7 @@
  * See docs/adr/0002-repo-layout-storage-audio.md.
  */
 const moduleNameMapper = {
-  '^@gfe/(core|coach)$': '<rootDir>/packages/$1/src',
+  '^@gfe/(core|coach|session)$': '<rootDir>/packages/$1/src',
 };
 
 const nodeProject = (displayName, roots) => ({
@@ -24,6 +24,7 @@ module.exports = {
   projects: [
     nodeProject('core', ['<rootDir>/packages/core']),
     nodeProject('coach', ['<rootDir>/packages/coach']),
+    nodeProject('session', ['<rootDir>/packages/session']),
     nodeProject('content', ['<rootDir>/content']),
     nodeProject('tools', ['<rootDir>/tools']),
     nodeProject('fixtures', ['<rootDir>/fixtures']),

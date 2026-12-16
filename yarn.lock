@@ -2247,6 +2247,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@gfe/session@workspace:packages/session":
+  version: 0.0.0-use.local
+  resolution: "@gfe/session@workspace:packages/session"
+  languageName: unknown
+  linkType: soft
+
 "@hapi/hoek@npm:^9.0.0, @hapi/hoek@npm:^9.3.0":
   version: 9.3.0
   resolution: "@hapi/hoek@npm:9.3.0"
