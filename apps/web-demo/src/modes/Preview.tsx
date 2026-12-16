@@ -1,0 +1,234 @@
+/**
+ * "Xem thử": replays joint coordinates of committed dev clips through the
+ * real engine and session, on the clip's own clock. No camera, no images.
+ *
+ * URL parameters (for the automated screenshots and the showcase clip):
+ * `set`, `at` (ms: jump there and pause), `speed`, `fps` (decimate: a slow
+ * device), `end=1` (finish the set at the end of the clip), `rest` (ms of
+ * rest elapsed after the end).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PoseFrame } from '@gfe/core';
+import type { SessionState } from '@gfe/session';
+import { EXERCISES } from '../lib/content';
+import { useI18n } from '../lib/i18n';
+import {
+  clipBox,
+  decimate,
+  loadFrames,
+  loadIndex,
+  type PreviewSetInfo,
+} from '../lib/preview';
+import { Runner } from '../lib/runner';
+import { Skeleton } from '../components/Skeleton';
+import { SupportBadge, WorkoutPanel } from '../components/WorkoutPanel';
+
+export type PreviewParams = {
+  set?: string;
+  at?: number;
+  speed?: number;
+  fps?: number;
+  end?: boolean;
+  rest?: number;
+};
+
+type View = { state: SessionState; frame: PoseFrame | null; ok: boolean };
+
+export function Preview({ params }: { params: PreviewParams }) {
+  const { t, locale } = useI18n();
+  const [sets, setSets] = useState<PreviewSetInfo[]>([]);
+  const [setId, setSetId] = useState<string | null>(params.set ?? null);
+  const [frames, setFrames] = useState<PoseFrame[] | null>(null);
+  const [slow, setSlow] = useState(params.fps !== undefined);
+  const [playing, setPlaying] = useState(params.at === undefined);
+  const [view, setView] = useState<View | null>(null);
+  const [run, setRun] = useState(0);
+  const speed = params.speed ?? 1;
+
+  useEffect(() => {
+    loadIndex().then((s) => {
+      setSets(s);
+      setSetId((cur) => cur ?? s[0]?.id ?? null);
+    });
+  }, []);
+  const info = sets.find((s) => s.id === setId) ?? null;
+
+  useEffect(() => {
+    if (!setId) return;
+    setFrames(null);
+    loadFrames(setId).then(setFrames, () => setFrames([]));
+  }, [setId]);
+
+  const feed = useMemo(() => {
+    if (!frames) return null;
+    return slow ? decimate(frames, params.fps ?? 5) : frames;
+  }, [frames, slow, params.fps]);
+
+  const box = useMemo(() => (frames ? clipBox(frames) : null), [frames]);
+
+  const runnerRef = useRef<Runner | null>(null);
+  const idxRef = useRef(0);
+
+  const reset = useCallback(() => {
+    if (!info || !feed) return null;
+    const def = EXERCISES[info.exercise]!;
+    const r = new Runner({
+      def,
+      locale,
+      source: feed[0]?.src ?? 'mediapipe',
+      targetReps: info.targetReps ?? null,
+      targetHoldMs:
+        info.targetHoldSec !== undefined ? info.targetHoldSec * 1000 : null,
+    });
+    runnerRef.current = r;
+    idxRef.current = 0;
+    return r;
+  }, [info, feed, locale]);
+
+  // Advance to clip time `tm`, feeding every frame up to it.
+  const advance = useCallback(
+    (tm: number): View | null => {
+      const r = runnerRef.current;
+      if (!r || !feed) return null;
+      let last: View | null = null;
+      while (idxRef.current < feed.length && feed[idxRef.current]!.t <= tm) {
+        const f = feed[idxRef.current++]!;
+        const step = r.feed(f, f.t);
+        last = {
+          state: step.state,
+          frame: f,
+          ok: step.snapshot.posture === 'ok',
+        };
+      }
+      if (
+        idxRef.current >= feed.length &&
+        r.session.state().status === 'counting'
+      ) {
+        const endT = feed[feed.length - 1]!.t;
+        if (params.end !== false) {
+          const done = r.session.finish(endT);
+          last = {
+            state: done,
+            frame: last?.frame ?? feed[feed.length - 1]!,
+            ok: true,
+          };
+        }
+      }
+      return last;
+    },
+    [feed, params.end]
+  );
+
+  // Deterministic jump (screenshots): process up to `at`, then pause.
+  useEffect(() => {
+    if (!feed || params.at === undefined) return;
+    const r = reset();
+    if (!r) return;
+    const v = advance(params.at);
+    let state = v?.state ?? r.session.state();
+    if (params.rest !== undefined && state.rest) {
+      state = r.session.tick(state.t + params.rest);
+    }
+    setView(v ? { ...v, state } : { state, frame: null, ok: false });
+  }, [feed, params.at, params.rest, reset, advance]);
+
+  // Real-time playback.
+  useEffect(() => {
+    if (!feed || !playing || params.at !== undefined) return;
+    const r = reset();
+    if (!r) return;
+    setView({ state: r.session.state(), frame: null, ok: false });
+    let raf = 0;
+    const start = performance.now();
+    const tick = () => {
+      const clipT = (performance.now() - start) * speed;
+      const v = advance(clipT);
+      if (v) setView(v);
+      if (idxRef.current < feed.length) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        // Rest timer after the set.
+        const end = performance.now();
+        const restTick = () => {
+          const st = runnerRef.current?.session.tick(
+            feed[feed.length - 1]!.t + (performance.now() - end) * speed
+          );
+          if (st) setView((cur) => (cur ? { ...cur, state: st } : cur));
+          if (st && st.status === 'rest') raf = requestAnimationFrame(restTick);
+        };
+        raf = requestAnimationFrame(restTick);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [feed, playing, run, params.at, reset, advance, speed]);
+
+  const def = info ? EXERCISES[info.exercise] : null;
+  const frame = view?.frame ?? null;
+  return (
+    <div className="workout" data-testid="preview">
+      <div className="toolbar">
+        <select
+          aria-label={t('nav.preview')}
+          value={setId ?? ''}
+          onChange={(e) => {
+            setSetId(e.target.value);
+            setPlaying(true);
+            setRun((n) => n + 1);
+          }}
+        >
+          {sets.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.title[locale]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={() => {
+            setPlaying(true);
+            setRun((n) => n + 1);
+          }}
+        >
+          {t('restart')}
+        </button>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={slow}
+            onChange={(e) => {
+              setSlow(e.target.checked);
+              setRun((n) => n + 1);
+            }}
+          />
+          {t('slowDevice')}
+        </label>
+      </div>
+      <div
+        className={view?.state.summary ? 'workoutBody ended' : 'workoutBody'}
+      >
+        <div className="stage">
+          <Skeleton
+            landmarks={frame?.lm ?? null}
+            aspect={frame ? frame.width / frame.height : 16 / 9}
+            ok={view?.ok ?? false}
+            minVis={def?.postureGate.minVisibility ?? 0.5}
+            box={box}
+          />
+          {info && <div className="stageTitle">{info.title[locale]}</div>}
+          {view && (
+            <div className="stageBadge">
+              <SupportBadge state={view.state} />
+            </div>
+          )}
+        </div>
+        {view ? (
+          <WorkoutPanel state={view.state} />
+        ) : (
+          <div className="panel loading">…</div>
+        )}
+      </div>
+      <p className="note">{t('dataNote')}</p>
+    </div>
+  );
+}

@@ -41,7 +41,7 @@
     "clean": "del-cli android/build example/android/build example/android/app/build example/ios/build lib",
     "prepare": "bob build",
     "nitrogen": "nitrogen",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && tsc -p apps/web-demo/tsconfig.json && tsc -p apps/web-demo/tsconfig.node.json",
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "test": "jest",
     "web": "vite",
@@ -119,7 +119,8 @@
   "workspaces": {
     "packages": [
       "example",
-      "packages/*"
+      "packages/*",
+      "apps/*"
     ],
     "nohoist": [
       "**/react-native",

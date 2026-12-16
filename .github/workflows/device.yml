@@ -6,9 +6,12 @@ on:
   push:
     branches:
       - main
+  # R12: also PRs into a milestone branch (e.g. ms-showcase into
+  # m1-core-engine), so rule 13 has CI and device jobs on every PR.
   pull_request:
     branches:
       - main
+      - 'm[0-9s]*-**'
   workflow_dispatch:
 
 permissions:

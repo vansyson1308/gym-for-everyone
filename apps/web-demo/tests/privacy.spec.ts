@@ -1,0 +1,158 @@
+/**
+ * MS-3: after the page loads, nothing leaves the device. All three modes
+ * run here; every request is logged (tests/net.ts) and the test fails on any
+ * request outside the page's origin, on any CSP violation (an attempt the
+ * policy blocked before it reached the network), and on any cookie or
+ * stored item. The camera is Chromium's fake device and the video is an
+ * ffmpeg test pattern made here: no images of people.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { expect, test } from '@playwright/test';
+import { NetLog } from './net';
+import { OUT_DIR } from './paths';
+
+/** Counters the page exposes for this test (src/modes Camera, VideoScore). */
+type PageHooks = {
+  __gfeCameraStats?: {
+    detections: number;
+    withPerson: number;
+    delegate: string;
+  };
+  __gfeVideoResult?: {
+    frames: number;
+    framesWithPerson: number;
+    wallMs: number;
+    delegate: string;
+  };
+};
+
+test('no request leaves the page origin in any mode', async ({
+  browser,
+  baseURL,
+}) => {
+  mkdirSync(OUT_DIR, { recursive: true });
+  const origin = new URL(baseURL!).origin;
+  const context = await browser.newContext({ permissions: ['camera'] });
+  const net = new NetLog(origin);
+  await net.attach(context);
+  const page = await context.newPage();
+  net.watchSockets(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __csp: string[] };
+    w.__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) => {
+      w.__csp.push(`${e.violatedDirective} ${e.blockedURI}`);
+    });
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  // Load + preview: play one set to its end, then a second set in real time.
+  net.mode = 'load';
+  await page.goto('./#/preview?set=pushup-hips&at=999999');
+  await expect(page.getByTestId('summary')).toBeVisible();
+  const csp = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute('content');
+  expect(csp).toContain("connect-src 'self'");
+  net.mode = 'preview';
+  await page.goto('./#/preview?set=squat-clean&speed=4');
+  await expect(page.getByTestId('confirmed')).toHaveText(/[1-9]/, {
+    timeout: 30_000,
+  });
+
+  // Camera: model + wasm load, detection on the fake camera for a while.
+  net.mode = 'camera';
+  await page.goto('./#/camera');
+  await page.getByTestId('camera-start').click();
+  await expect(page.getByTestId('precheck')).toBeVisible({ timeout: 120_000 });
+  const s0 = await page.evaluate(() => ({
+    ...(window as PageHooks).__gfeCameraStats!,
+    t: performance.now(),
+  }));
+  await page.waitForTimeout(8000);
+  const s1 = await page.evaluate(() => ({
+    ...(window as PageHooks).__gfeCameraStats!,
+    t: performance.now(),
+  }));
+  const fps = ((s1.detections - s0.detections) * 1000) / (s1.t - s0.t);
+
+  // Video: a generated test pattern, scored in the page.
+  net.mode = 'video';
+  const clip = path.join(OUT_DIR, 'testsrc.webm');
+  execFileSync('ffmpeg', [
+    '-y',
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=size=640x360:rate=30',
+    '-t',
+    '3',
+    '-c:v',
+    'libvpx',
+    '-b:v',
+    '800k',
+    clip,
+  ]);
+  await page.goto('./#/video');
+  await page.getByTestId('video-file').setInputFiles(clip);
+  await expect(page.getByTestId('video')).toHaveAttribute('data-done', '1', {
+    timeout: 120_000,
+  });
+  const video = await page.evaluate(() => {
+    const r = (window as PageHooks).__gfeVideoResult!;
+    return {
+      frames: r.frames,
+      framesWithPerson: r.framesWithPerson,
+      wallMs: r.wallMs,
+      delegate: r.delegate,
+    };
+  });
+
+  // Storage: no cookies, nothing kept by the page.
+  const cookies = await context.cookies();
+  const stored = await page.evaluate(() => ({
+    local: localStorage.length,
+    session: sessionStorage.length,
+    cookie: document.cookie,
+  }));
+  const violations = await page.evaluate(
+    () => (window as unknown as { __csp: string[] }).__csp
+  );
+  await context.close();
+
+  const report = {
+    origin,
+    requests: net.entries.length,
+    outside: net.outside(),
+    cspViolations: violations,
+    cookies: cookies.length,
+    stored,
+    camera: {
+      delegate: s1.delegate,
+      detectionsPerSecond: Number(fps.toFixed(1)),
+      withPerson: s1.withPerson,
+      note: 'headless Chromium, fake camera device, report only',
+    },
+    video,
+    pageErrors: errors,
+  };
+  writeFileSync(
+    path.join(OUT_DIR, 'privacy.json'),
+    JSON.stringify(report, null, 2) + '\n'
+  );
+  writeFileSync(path.join(OUT_DIR, 'privacy-requests.md'), net.table() + '\n');
+  console.log(net.table());
+  console.log(JSON.stringify(report, null, 2));
+
+  expect(net.outside()).toEqual([]);
+  expect(violations).toEqual([]);
+  expect(cookies).toEqual([]);
+  expect(stored).toEqual({ local: 0, session: 0, cookie: '' });
+  expect(errors).toEqual([]);
+  expect(video.frames).toBeGreaterThan(30);
+});

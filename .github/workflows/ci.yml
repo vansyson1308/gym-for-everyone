@@ -3,9 +3,12 @@ on:
   push:
     branches:
       - main
+  # R12: also PRs into a milestone branch (e.g. ms-showcase into
+  # m1-core-engine), so rule 13 has CI and device jobs on every PR.
   pull_request:
     branches:
       - main
+      - 'm[0-9s]*-**'
   merge_group:
     types:
       - checks_requested
@@ -104,6 +107,65 @@ jobs:
         with:
           name: dev-gates-${{ matrix.source }}-${{ github.sha }}
           path: .cache/gates/${{ matrix.source }}.md
+          retention-days: 30
+
+  # R12 (MS-2, MS-3): the web demo. Builds it (model sha256 checked, wasm
+  # copied, preview data from dev fixtures), then Playwright on the built
+  # page: the privacy test runs all three modes and fails on any request
+  # outside the page's origin; the screenshot test checks each workout state
+  # at 412x915, 360x640 and 1440x900. The built site and the reports are the
+  # artifact web-demo-<sha> (no video, no images of people).
+  web-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Restore pose model
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/models
+          key: pose-model-full-5134a3aad27a58b9
+
+      - name: Install Chromium for Playwright
+        run: yarn workspace @gfe/web-demo playwright install --with-deps chromium
+
+      - name: ffmpeg (test pattern video for the privacy test)
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Build web demo
+        run: yarn workspace @gfe/web-demo build
+
+      - name: Privacy test and screenshots (Playwright)
+        run: yarn workspace @gfe/web-demo e2e
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '## Web demo: requests (privacy test)'
+            cat .cache/web-demo/privacy-requests.md 2>/dev/null || echo 'no report'
+            echo
+            echo '```json'
+            cat .cache/web-demo/privacy.json 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f .cache/web-demo/testsrc.webm
+
+      - name: Upload web demo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-demo-${{ github.sha }}
+          path: |
+            apps/web-demo/dist
+            .cache/web-demo
+            !.cache/web-demo/**/*.webm
+            !.cache/web-demo/**/*.mp4
           retention-days: 30
 
   build-library:

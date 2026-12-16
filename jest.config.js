@@ -30,6 +30,7 @@ module.exports = {
     nodeProject('tools', ['<rootDir>/tools']),
     nodeProject('fixtures', ['<rootDir>/fixtures']),
     nodeProject('app', ['<rootDir>/example/src']),
+    nodeProject('web-demo', ['<rootDir>/apps/web-demo/src']),
   ],
   collectCoverageFrom: [
     'packages/*/src/**/*.ts',

@@ -1,0 +1,10 @@
+{
+  "$comment": "Preview sets of the web demo (R12, MS-2): dev clips only, chosen from `yarn workspace @gfe/web-demo scan-preview` (table in docs/rounds/R12.md). Joint coordinates of the mp-full fixtures; no video, no face points.",
+  "sets": [
+    { "id": "squat-clean", "clip": "squat-mendeley-s004-good-side", "exercise": "squat", "targetReps": 10, "title": { "vi": "Squat · hiệp chuẩn", "en": "Squat · clean set" } },
+    { "id": "squat-shallow", "clip": "squat-mmfit-w19-s1", "exercise": "squat", "targetReps": 10, "title": { "vi": "Squat · hạ chưa đủ sâu", "en": "Squat · not deep enough" } },
+    { "id": "pushup-hips", "clip": "pushup-mendeley-s002-bad-side", "exercise": "pushup", "targetReps": 14, "title": { "vi": "Push-up · võng hông", "en": "Push-up · sagging hips" } },
+    { "id": "pushup-slowing", "clip": "pushup-mmfit-w19-s1", "exercise": "pushup", "targetReps": 10, "title": { "vi": "Push-up · chậm dần cuối hiệp", "en": "Push-up · slowing at the end" } },
+    { "id": "plank", "clip": "plank-dvids-825280-a", "exercise": "plank", "targetHoldSec": 15, "title": { "vi": "Plank · giữ 15 giây", "en": "Plank · 15 s hold" } }
+  ]
+}

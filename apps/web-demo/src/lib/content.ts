@@ -1,0 +1,19 @@
+/** Content the page uses, bundled from content/ at build time. */
+import type { ExerciseDef } from '@gfe/core';
+import type { CueMap, SessionContent } from '@gfe/session';
+import squat from '../../../../content/exercises/squat.json';
+import pushup from '../../../../content/exercises/pushup.json';
+import plank from '../../../../content/exercises/plank.json';
+import cues from '../../../../content/exercises/_cues.json';
+import lines from '../../../../content/coach/session/lines.json';
+
+export const EXERCISES: Readonly<Record<string, ExerciseDef>> = {
+  squat: squat as unknown as ExerciseDef,
+  pushup: pushup as unknown as ExerciseDef,
+  plank: plank as unknown as ExerciseDef,
+};
+export const EXERCISE_IDS = ['squat', 'pushup', 'plank'] as const;
+export type ExerciseId = (typeof EXERCISE_IDS)[number];
+
+export const CUES = cues as unknown as CueMap;
+export const SESSION_CONTENT = lines as unknown as SessionContent;

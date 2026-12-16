@@ -24,6 +24,14 @@ export default defineConfig([
     },
   },
   {
-    ignores: ['node_modules/', 'lib/', 'coverage/', '.cache/', '**/.venv/'],
+    ignores: [
+      'node_modules/',
+      'lib/',
+      'coverage/',
+      '.cache/',
+      '**/.venv/',
+      'apps/web-demo/dist/',
+      'apps/web-demo/public/',
+    ],
   },
 ]);

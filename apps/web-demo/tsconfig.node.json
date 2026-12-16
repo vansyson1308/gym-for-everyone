@@ -1,0 +1,10 @@
+{
+  "//": "Web demo build scripts, Vite config and Playwright tests (Node).",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["scripts", "tests", "vite.config.ts", "playwright.config.ts", "src/lib/model.ts", "src/__tests__"]
+}

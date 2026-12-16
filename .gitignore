@@ -92,6 +92,11 @@ tools/**/.venv/
 *.mp4
 *.mov
 *.webm
+# Showcase clip (QC-R11 rule 3: UI only, ≤ 5 MB)
+!docs/showcase/*.mp4
+# Web demo: generated assets (model, wasm, preview data) and build
+apps/web-demo/public/
+apps/web-demo/dist/
 
 # Test coverage
 coverage/

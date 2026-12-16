@@ -40,5 +40,14 @@ Google's official storage at build time and checked against a sha256; they are
 not stored in this repository. Google ML Kit Pose Detection is only in builds
 made with -PgfeDetectors=all.
 
+The web demo (apps/web-demo, round R12) includes MediaPipe Tasks Vision for
+the web (@mediapipe/tasks-vision 0.10.32: JavaScript and WebAssembly) and
+serves the same pose_landmarker_full.task model from the page's own origin,
+copied at build time and checked against the same sha256; Copyright Google
+LLC, Apache License, Version 2.0. It also includes React and React DOM
+(Copyright Meta Platforms, Inc. and affiliates, MIT License). Its preview data
+is joint coordinates from the dev fixtures above (same sources and licenses);
+no video or image is included.
+
 Third-party dependencies, models and data sources, with their licenses, are
 listed in docs/ASSET_LICENSES.md.

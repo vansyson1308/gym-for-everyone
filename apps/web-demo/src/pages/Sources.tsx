@@ -1,0 +1,83 @@
+/** "Nguồn dữ liệu": credits per docs/ASSET_LICENSES.md. */
+import { useEffect, useState } from 'react';
+import { useI18n } from '../lib/i18n';
+import { loadIndex, type PreviewSetInfo } from '../lib/preview';
+
+const SOFTWARE: ReadonlyArray<{ name: string; license: string; url: string }> =
+  [
+    {
+      name: 'MediaPipe Tasks Vision 0.10.32 (Pose Landmarker)',
+      license: 'Apache-2.0',
+      url: 'https://github.com/google-ai-edge/mediapipe',
+    },
+    {
+      name: 'pose_landmarker_full.task (float16, v1)',
+      license: 'Apache-2.0',
+      url: 'https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js',
+    },
+    { name: 'React, React DOM', license: 'MIT', url: 'https://react.dev' },
+    { name: 'Vite', license: 'MIT', url: 'https://vite.dev' },
+    {
+      name: 'Gym for Everyone (fork of react-native-nitro-pose-exercises)',
+      license: 'MIT',
+      url: 'https://github.com/vansyson1308/gym-for-everyone',
+    },
+  ];
+
+export function Sources() {
+  const { t, locale } = useI18n();
+  const [sets, setSets] = useState<PreviewSetInfo[]>([]);
+  useEffect(() => {
+    loadIndex().then(setSets, () => setSets([]));
+  }, []);
+  return (
+    <article className="page" data-testid="sources">
+      <h2>{t('sources.title')}</h2>
+      <p>{t('sources.intro')}</p>
+      <table>
+        <thead>
+          <tr>
+            <th>{t('sources.set')}</th>
+            <th>{t('sources.author')}</th>
+            <th>{t('sources.license')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sets.map((s) => (
+            <tr key={s.id}>
+              <td>
+                {s.title[locale]}
+                <div className="muted small">{s.clip}</div>
+              </td>
+              <td>{s.source.author ?? '—'}</td>
+              <td>
+                {s.source.licensePage ? (
+                  <a
+                    href={s.source.licensePage}
+                    rel="noreferrer noopener"
+                    target="_blank"
+                  >
+                    {s.source.license ?? '—'}
+                  </a>
+                ) : (
+                  (s.source.license ?? '—')
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h3>{t('sources.software')}</h3>
+      <ul>
+        {SOFTWARE.map((s) => (
+          <li key={s.name}>
+            <a href={s.url} rel="noreferrer noopener" target="_blank">
+              {s.name}
+            </a>{' '}
+            — {s.license}
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
