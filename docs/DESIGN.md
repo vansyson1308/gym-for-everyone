@@ -65,6 +65,22 @@ Bốn mục, mỗi mục một dòng có hình ✓ / ! và câu dễ hiểu; **c
 | Ánh sáng | độ sáng trung bình khung ≥ ngưỡng rút từ số đo R11 (`docs/rounds/R12.md`, mục "Ngưỡng ánh sáng") | "Phòng hơi tối, bật thêm đèn để đếm chuẩn hơn" |
 | Tư thế bắt đầu | `snapshot.posture === 'ok'` và không `viewMismatch` | "Đứng vào tư thế bắt đầu, nghiêng người sang một bên với máy" (theo bài) |
 
+**Cách rút ngưỡng ánh sáng (viết trước khi có số đo, R12).** CI cho trang web chạy bộ nhận dạng trên các clip phát lại
+của nhóm lõi và clip âm (bộ `dark` của R11, 76 clip) ở hai bản: sạch và `dark`. Mỗi lượt ghi độ sáng trung bình khung
+(hàm `sampleLuma` của trang, BT.601 trên ảnh thu nhỏ 64×36, lấy mẫu mỗi 5 khung) và độ tin cậy trung bình của các khớp chính (vai, hông, gối,
+cổ chân). Ngưỡng `LUMA_MIN` (`apps/web-demo/src/lib/light.ts`) rút theo luật sau, áp nguyên văn lên số đo:
+
+1. L_tối = p90 độ sáng của các clip `dark`; L_sáng = p10 độ sáng của các clip sạch.
+2. Nếu L_tối < L_sáng: `LUMA_MIN` = trung điểm (L_tối + L_sáng) / 2, làm tròn tới số nguyên.
+3. Nếu không: `LUMA_MIN` = số nguyên t trong 0…255 cho độ chính xác cân bằng lớn nhất (trung bình của tỉ lệ clip `dark`
+   có độ sáng < t và tỉ lệ clip sạch có độ sáng ≥ t); hoà thì lấy t nhỏ nhất (ít cảnh báo nhầm hơn).
+4. Độ tin cậy khớp chính không vào ngưỡng (lúc kiểm tra, khớp bị che cũng làm nó giảm), chỉ dùng để kiểm chứng: báo
+   cáo trung vị của hai bản. Nếu bản `dark` không thấp hơn bản sạch thì ghi rõ rằng cảnh báo ánh sáng chưa có bằng
+   chứng giúp nhận dạng.
+
+Giới hạn đã biết: bản `dark` là video làm tối bằng ffmpeg (độ sáng × 0,3 cộng nhiễu), không phải phòng tối thật; camera
+điện thoại tự tăng phơi sáng nên độ sáng khung trong phòng tối thật có thể cao hơn. Ngưỡng chỉ dùng để cảnh báo.
+
 Luồng tập thử: kiểm tra → **giữ tư thế bắt đầu 1 s** → tín hiệu "Bắt đầu!" → `engine.arm()` (ADR-0009) → đếm → tổng
 kết → nghỉ.
 
