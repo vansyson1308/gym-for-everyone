@@ -116,6 +116,27 @@ for (const size of SIZES) {
       });
     }
 
+    test('home: whole tagline in two lines, no sideways scroll', async ({
+      page,
+    }) => {
+      await page.goto('./');
+      await expect(page.getByTestId('home')).toBeVisible();
+      const m = await page.locator('.tagline').evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          overflow: cs.textOverflow,
+          clipped: el.scrollWidth > el.clientWidth + 1,
+          lines: el.getBoundingClientRect().height / parseFloat(cs.lineHeight),
+          doc: document.documentElement.scrollWidth,
+          view: window.innerWidth,
+        };
+      });
+      expect(m.overflow).not.toBe('ellipsis');
+      expect(m.clipped).toBe(false);
+      expect(m.lines).toBeLessThanOrEqual(2.05);
+      expect(m.doc).toBeLessThanOrEqual(m.view);
+    });
+
     test('precheck', async ({ page }) => {
       // `#/camera` is the R12 link: it opens the guided workout now.
       await page.goto('./#/camera?go=1');
