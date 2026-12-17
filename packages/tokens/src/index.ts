@@ -44,8 +44,37 @@ export const type = {
   small: 13,
 } as const;
 
-/** Minimum touch target, CSS px. */
-export const touchTarget = 44;
+/** Minimum touch target, CSS px (44 in R12, 48 from R13, DESIGN §6.9). */
+export const touchTarget = 48;
+
+/**
+ * The see-through layer under text on the full-screen workout screen
+ * (DESIGN §6.1). 0.8 was the first choice; at 0.8 over a white pixel the
+ * danger, ok and info colours fall under 4.5:1, so it is 0.88.
+ */
+export const scrim = { color: '#0B1220', alpha: 0.88 } as const;
+
+/** `fg` at opacity `alpha` over `bg`, as one #RRGGBB colour. */
+export function blend(fg: string, bg: string, alpha: number): string {
+  const rgb = (h: string) => {
+    const m = /^#([0-9a-f]{6})$/i.exec(h);
+    if (!m) throw new Error(`not a #RRGGBB colour: ${h}`);
+    return [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16));
+  };
+  const f = rgb(fg);
+  const b = rgb(bg);
+  return (
+    '#' +
+    f
+      .map((x, i) =>
+        Math.round(alpha * x + (1 - alpha) * b[i]!)
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')
+      .toUpperCase()
+  );
+}
 
 /** Motion durations, ms (0 under prefers-reduced-motion). */
 export const motion = { fast: 150, normal: 250 } as const;

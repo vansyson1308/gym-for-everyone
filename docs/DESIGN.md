@@ -101,9 +101,10 @@ Tự thiết kế: không chép bố cục, màu, chữ hay hình của ba video
   - camera trước, **soi gương** (lật ngang như gương), avatar vẽ đè lên người tập;
   - **chỉ avatar** trên nền tối: dùng cho xem thử, và cho công tắc "Chỉ hiện avatar" ở tập thử (ẩn hình camera để người
     dùng tự quay màn hình chia sẻ mà không lộ mặt).
-- Giao diện đè lên hình. Mỗi khối chữ nằm trên **lớp nền mờ** `scrim` = `#0B1220` độ đục 0,8. Tương phản tính cho
-  trường hợp xấu nhất (lớp nền nằm trên điểm ảnh trắng, màu ghép ≈ `#3C4150`): chữ `text` và cả bốn màu ý nghĩa đều
-  ≥ 4,5:1 (test `packages/tokens`).
+- Giao diện đè lên hình. Mỗi khối chữ nằm trên **lớp nền mờ** `scrim` = `#0B1220` độ đục **0,88**. Tương phản tính cho
+  trường hợp xấu nhất (lớp nền nằm trên điểm ảnh trắng, màu ghép `#282E3B`): chữ `text`, `textMuted` và cả bốn màu ý
+  nghĩa đều ≥ 4,5:1 (test `packages/tokens`). Bản nháp đầu ghi 0,8; test cho thấy ở 0,8 (màu ghép `#3C414D`) màu
+  `danger` chỉ đạt 3,69:1, `ok` 4,03:1, `info` 4,02:1, nên nâng lên 0,88 (thấp nhất là `danger` 4,92:1).
 - Không có thanh cuộn, không cuộn ngang ở 360 px. Vùng an toàn: lề trong theo `env(safe-area-inset-*)`.
 
 ### 6.2 Ba tầng thông tin (không hơn)

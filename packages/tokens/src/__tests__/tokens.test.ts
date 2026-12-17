@@ -1,7 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { colors, contrast, cssVariables, radius, spacing } from '../index';
+import {
+  blend,
+  colors,
+  contrast,
+  cssVariables,
+  radius,
+  scrim,
+  spacing,
+  touchTarget,
+} from '../index';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 
@@ -49,6 +58,28 @@ describe('design tokens (docs/DESIGN.md)', () => {
     expect(r(colors.text)).toBe(17.89);
     expect(r(colors.textMuted)).toBe(8.92);
     expect(r(colors.info)).toBe(7.36);
+  });
+
+  it('keeps text readable on the scrim over a white pixel (DESIGN §6.1)', () => {
+    const worst = blend(scrim.color, '#FFFFFF', scrim.alpha);
+    expect(worst).toBe('#282E3B');
+    for (const fg of [
+      colors.text,
+      colors.textMuted,
+      colors.ok,
+      colors.attention,
+      colors.danger,
+      colors.info,
+    ]) {
+      expect(contrast(fg, worst)).toBeGreaterThanOrEqual(4.5);
+    }
+    // The first choice (0.8) does not pass: the reason the scrim is 0.88.
+    const at08 = blend(scrim.color, '#FFFFFF', 0.8);
+    expect(contrast(colors.danger, at08)).toBeLessThan(4.5);
+  });
+
+  it('asks 48 px touch targets (DESIGN §6.9)', () => {
+    expect(touchTarget).toBe(48);
   });
 
   it('emits CSS variables', () => {
