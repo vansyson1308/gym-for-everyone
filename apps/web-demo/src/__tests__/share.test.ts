@@ -23,6 +23,7 @@ import {
   countAt,
   ReelRecorder,
   type Reel,
+  type ShareInput,
   type ShareStats,
 } from '../lib/share/reel';
 
@@ -166,10 +167,11 @@ describe('share input guard (MS-16 d)', () => {
       videoWidth = 640;
     }
     const video = new FakeVideo();
-    expect(() =>
-      // @ts-expect-error: the type takes joint numbers only
-      checkShareInput({ reel: video, stats: STATS })
-    ).toThrow(/refused/);
+    // The type takes joint numbers only: a video does not compile as a reel.
+    // @ts-expect-error: FakeVideo is not a Reel
+    const typed: ShareInput = { reel: video, stats: STATS };
+    // And at run time (input from anywhere is checked again).
+    expect(() => checkShareInput(typed)).toThrow(/refused/);
     const withFrame = {
       ...reel,
       frames: [{ t: 0, xyv: reel.frames[0]!.xyv, image: video }],
