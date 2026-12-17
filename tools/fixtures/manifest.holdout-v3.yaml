@@ -1,0 +1,89 @@
+# R14 rehearsal of the holdout meter (docs/prompts/R14.md part C): six dev
+# clips (2 squat, 2 push-up, 1 plank, 1 negative) under new ids, with their
+# dev labels, in the layout of the sealed branch. Not holdout data.
+videos:
+  - id: squat-mendeley-s001-bad-side-rehearsal
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/463181cd-dec8-4adb-8f07-f962a1131d02/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s001
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_001_squat_bad_side.mp4
+    trim: null
+    sha256: 06d7eea19599aacef66fd50da985d10074e42fc87b70bf135993f66f682c0ce5
+    split: holdout  # R14 rehearsal: a dev clip under a new id, not sealed data
+
+  - id: squat-mendeley-s004-good-side-rehearsal
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/ee0cde8e-a5dd-43ef-b874-05f1028cdb50/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s004
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_004_squat_good_side.mp4
+    trim: null
+    sha256: a3dc2cd90f9fb28ea5d0ad5bb896ba267627f16bfb9020b0d41de5729a64ccd6
+    split: holdout  # R14 rehearsal: a dev clip under a new id, not sealed data
+
+  - id: pushup-mendeley-s002-bad-side-rehearsal
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/d3e9a78a-8f96-4692-949a-635a7eacd686/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s002
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_002_push_up_bad_side.mp4
+    trim: null
+    sha256: c520b1a64145f8bc04e4bae508de311516a9b6c10b49a0e7ad3517444ab53c13
+    split: holdout  # R14 rehearsal: a dev clip under a new id, not sealed data
+
+  - id: pushup-mendeley-s002-good-side-rehearsal
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/116a40d3-cdb3-4bc8-957d-67b17fb6108f/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s002
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_002_push_up_good_side.mp4
+    trim: null
+    sha256: f8f93dc6e015927824b359e6ef1f86234993cf4cd7b4b0c2f48a3de169ba81f0
+    split: holdout  # R14 rehearsal: a dev clip under a new id, not sealed data
+
+  - id: plank-dvids-825280-a-rehearsal
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2112/DOD_108726588/DOD_108726588.mp4
+    license_page: https://www.dvidshub.net/video/825280/forearm-plank
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Staff Sgt. Randall Moose, 301st Fighter Wing (DVIDS video 825280)
+    person: dvids-825280
+    exercise: plank
+    view: side
+    trim: [8.0, 26.0]
+    sha256: fd9faaca3b52db86f15a4e0de0456eca693239a5173a54a33f916dcf464ac5f7
+    split: holdout  # R14 rehearsal: a dev clip under a new id, not sealed data
+
+  - id: neg-mmfit-w20-chair-bends-rehearsal
+    url: https://zenodo.org/records/7672767/files/w20_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w20
+    exercise: _negative
+    view: side
+    trim: [1829.0, 1866.5]
+    sha256: 32f5581b2e4f096d915b4c04ade6eccd3e12796d7e0732efe13636964cd4dd7f
+    split: holdout  # R14 rehearsal: a dev clip under a new id, not sealed data
