@@ -172,7 +172,17 @@ test('voice page: the whole VieNeu pack decodes here (sha256 checked)', async ({
   page,
 }) => {
   const errors: string[] = [];
+  const log: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('crash', () => log.push('CRASH'));
+  page.on('console', (m) => log.push(`console.${m.type()}: ${m.text()}`));
+  page.on('framenavigated', (f) => {
+    if (f === page.mainFrame()) log.push(`nav ${f.url()}`);
+  });
+  page.on('close', () => log.push('CLOSE'));
+  test.info().attach('log', { body: 'pending' });
+  const dump = () => console.log(`VOICELOG ${test.info().project.name} ${JSON.stringify(log)}`);
+  setTimeout(dump, 30_000);
   await page.goto('./voice.html');
   await expect(page.getByTestId('voice-page')).toBeVisible();
   const manifest = (await (

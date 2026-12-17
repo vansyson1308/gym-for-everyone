@@ -18,6 +18,6 @@ jobs:
         run: yarn workspace @gfe/web-demo build
       - name: Diagnosis
         working-directory: apps/web-demo
-        run: yarn playwright test tests/diag.spec.ts --project=chromium --project=webkit-phone --project=webkit-desktop --reporter=list || true
+        run: yarn playwright test tests/cross.spec.ts --project=webkit-phone --project=webkit-desktop --reporter=list || true
       - name: GStreamer plugins
         run: gst-inspect-1.0 2>/dev/null | grep -iE 'mp3|mpeg|mpg123|avdec_mp' | head -20 || true
