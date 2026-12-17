@@ -2235,6 +2235,12 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@gfe/avatar@workspace:packages/avatar":
+  version: 0.0.0-use.local
+  resolution: "@gfe/avatar@workspace:packages/avatar"
+  languageName: unknown
+  linkType: soft
+
 "@gfe/coach@workspace:packages/coach":
   version: 0.0.0-use.local
   resolution: "@gfe/coach@workspace:packages/coach"
