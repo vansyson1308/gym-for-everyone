@@ -1,0 +1,7 @@
+{
+  "$comment": "Lines of the guided workout flow (R13 MS-11/MS-12): spoken by the coach voice between sets. Countdown numbers reuse the count clips. Short, calm, no body or medical talk (golden rule 6).",
+  "go": { "vi": "Bắt đầu!", "en": "Go!" },
+  "restStart": { "vi": "Nghỉ chút, thở đều nhé.", "en": "Rest a moment, breathe easy." },
+  "restOver": { "vi": "Hết giờ nghỉ. Vào tư thế nào.", "en": "Rest is over. Get into position." },
+  "workoutDone": { "vi": "Xong buổi tập rồi. Làm tốt lắm!", "en": "Workout done. Well done!" }
+}

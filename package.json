@@ -53,7 +53,8 @@
     "noise:fixtures": "tsx tools/fixtures/noise.ts",
     "noisek:fixtures": "tsx tools/fixtures/noiseK.ts",
     "bench:core": "tsx tools/fixtures/bench.ts",
-    "showcase": "yarn workspace @gfe/web-demo showcase"
+    "showcase": "yarn workspace @gfe/web-demo showcase",
+    "voice:clips": "tsx tools/voice/clips.ts"
   },
   "keywords": [
     "react-native",

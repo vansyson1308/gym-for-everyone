@@ -1,0 +1,5 @@
+# Coach voice pack build (tools/voice/build.py). VieNeu-TTS: Apache-2.0.
+vieneu==3.8.7
+tokenizers==0.22.2
+soundfile==0.14.0
+numpy==2.5.5

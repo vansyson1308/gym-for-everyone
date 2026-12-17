@@ -1,0 +1,57 @@
+# R13 (MS-12, ADR-0015): regenerate the coach voice pack with VieNeu-TTS on
+# Ubuntu (generate, trim, loudness-normalise, MP3, manifest with sha256) and
+# upload it as an artifact to listen to and compare. The committed pack in
+# apps/web-demo/public/voice is the one that was listened to; VieNeu samples,
+# so a regenerated file is not byte-identical. Runs when the voice tools or
+# the coach lines change, or by hand (workflow_dispatch appears once this
+# file is on the default branch).
+name: voice-packs
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/voice/**
+      - content/coach/session/**
+      - content/exercises/_cues.json
+      - .github/workflows/voice-packs.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Setup
+        uses: ./.github/actions/setup
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install VieNeu-TTS
+        run: |
+          python -m venv .cache/voice/venv
+          .cache/voice/venv/bin/pip install -r tools/voice/requirements.txt
+      - name: Clip list
+        run: yarn voice:clips
+      - name: Generate the pack
+        env:
+          HF_HOME: ${{ github.workspace }}/.cache/voice/hf
+        run: |
+          .cache/voice/venv/bin/python -I tools/voice/build.py \
+            --clips .cache/voice/clips.json --out .cache/voice/pack
+          cat .cache/voice/work/report.json | head -c 2000
+      - name: Check the committed pack
+        run: yarn jest tools/voice
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-pack-${{ github.sha }}
+          path: |
+            .cache/voice/pack
+            .cache/voice/work/report.json
+          retention-days: 14

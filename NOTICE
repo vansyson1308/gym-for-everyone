@@ -49,5 +49,15 @@ LLC, Apache License, Version 2.0. It also includes React and React DOM
 is joint coordinates from the dev fixtures above (same sources and licenses);
 no video or image is included.
 
+The web demo's coach voice pack (apps/web-demo/public/voice, round R13) was
+generated with VieNeu-TTS v3 Turbo (vieneu 3.8.7, preset voice "Hải Đăng"),
+licensed under the Apache License, Version 2.0. Its NOTICE reads:
+"VieNeu-TTS / Copyright 2025-2026 Pham Nguyen Ngoc Bao / This product includes
+software and models developed by Pham Nguyen Ngoc Bao
+(https://github.com/pnnbao97/VieNeu-TTS)". The model is not included; only the
+generated clips are. The clips keep VieNeu's default audio watermark. The take
+selection in tools/voice/build.py follows the idea of scripts/tts.py in
+vansyson1308/srt-whiteboard-animation (MIT); the code is our own.
+
 Third-party dependencies, models and data sources, with their licenses, are
 listed in docs/ASSET_LICENSES.md.
