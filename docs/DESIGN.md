@@ -89,3 +89,106 @@ kết → nghỉ.
 Một dòng cam kết luôn thấy ở chân trang: "Không tài khoản, không đám mây. Hình ảnh không rời máy bạn." Trang "Riêng
 tư" giải thích: trang không gửi yêu cầu mạng nào sau khi tải; model và wasm tải từ cùng nguồn trang; không analytics,
 không cookie.
+
+## 6. Màn tập v2 (R13, MS-10 và MS-11)
+
+Viết ở R13 **trước khi** code. Thay mục 3 cho màn tập của demo web; app mobile M2 theo mục này. Các mục 1, 2, 4, 5 vẫn giữ.
+Tự thiết kế: không chép bố cục, màu, chữ hay hình của ba video tham khảo (`docs/LEARNED_FROM_REFERENCES.md`).
+
+### 6.1 Hình chiếm trọn màn
+
+- Vùng hình phủ toàn bộ vùng nhìn (`100dvh` × `100vw`, cả phần dưới tai thỏ). Có hai loại hình:
+  - camera trước, **soi gương** (lật ngang như gương), avatar vẽ đè lên người tập;
+  - **chỉ avatar** trên nền tối: dùng cho xem thử, và cho công tắc "Chỉ hiện avatar" ở tập thử (ẩn hình camera để người
+    dùng tự quay màn hình chia sẻ mà không lộ mặt).
+- Giao diện đè lên hình. Mỗi khối chữ nằm trên **lớp nền mờ** `scrim` = `#0B1220` độ đục 0,8. Tương phản tính cho
+  trường hợp xấu nhất (lớp nền nằm trên điểm ảnh trắng, màu ghép ≈ `#3C4150`): chữ `text` và cả bốn màu ý nghĩa đều
+  ≥ 4,5:1 (test `packages/tokens`).
+- Không có thanh cuộn, không cuộn ngang ở 360 px. Vùng an toàn: lề trong theo `env(safe-area-inset-*)`.
+
+### 6.2 Ba tầng thông tin (không hơn)
+
+| Tầng | Khi nào thấy | Nội dung | Vị trí (điện thoại dọc) |
+| --- | --- | --- | --- |
+| 1 | Luôn hiện | Số rep đã xác nhận thật lớn và mục tiêu (`7/10`; bài giữ: giây đã giữ / mục tiêu); **một** dòng lời HLV | Số ở góc dưới bên trái, cao ≥ 16% chiều cao màn; dòng HLV là dải ngang ở đáy |
+| 2 | Chỉ khi có việc | Lời an toàn (thay mọi thứ khác), lời sửa có số, "Đang chậm lại", số tạm (cạnh số lớn, viền nét đứt), cảnh báo chế độ hẹn giờ | Một thẻ dưới thanh trên; số tạm cạnh số lớn |
+| 3 | Sau một lần chạm (nút "Chi tiết" hoặc chạm vào số lớn) | Nhịp rep vừa xong, độ sâu, điểm từng rep kèm danh sách kiểm, đường tín hiệu, khung/s và bộ xử lý (GPU/CPU) | Ngăn kéo từ đáy, che tối đa 60% màn; chạm lần nữa để đóng |
+
+Thanh trên (mỏng, luôn hiện): tên bài, "Hiệp 1/2", nút tắt/bật tiếng, nút "Chi tiết", nút thoát. Tầng 2 chỉ hiện **một
+thẻ một lúc**, theo thứ tự: an toàn → hẹn giờ → lời sửa → đang chậm lại.
+
+**Máy tính (≥ 1024 px):** hình ở giữa (tỉ lệ của nguồn, cao bằng màn), tầng 1 và 2 vẫn đè lên hình, tầng 3 luôn mở ở
+bảng bên phải (rộng 380–440 px). **Xoay ngang điện thoại:** số lớn bên trái, thẻ tầng 2 bên phải, dải HLV ở đáy; chiều
+cao màn < 480 px thì số lớn cao 28% chiều cao.
+
+### 6.3 Avatar thân người (ADR-0014)
+
+- `packages/avatar` (TS thuần) nhận 33 landmark (x, y, độ sâu z nếu có, visibility) và trả **danh sách hình cần vẽ**:
+  khối bo tròn cho cánh tay, cẳng tay, đùi, cẳng chân, bàn chân; thân là tứ giác bo góc; đầu là một khối elip trơn,
+  **không mặt**, không chi tiết tả thực (luật 4). Danh sách đã sắp từ xa tới gần; web vẽ bằng canvas, app M2 vẽ bằng
+  Skia từ cùng danh sách.
+- Độ dày mỗi khối tính theo chiều dài thân (giữa vai tới giữa hông) đo **ngay trên landmark**, không theo bề ngang vai:
+  người quay nghiêng thì bề ngang vai co lại nhưng chiều dài thân giữ, nên avatar không méo.
+- Màu: phía gần `#E2E8F0`, phía xa `#94A3B8`, thân `#CBD5E1`, viền `#0B1220`. Phần cơ thể dính lỗi form đang hiện
+  (tầng 2) đổi sang màu `attention`, lỗi an toàn sang `danger`. Khớp có visibility dưới ngưỡng của bài vẽ mờ (độ đục
+  0,35); dưới 0,15 thì không vẽ phần đó (không đoán bừa).
+- Chống giật chỉ ở tầng vẽ (bộ lọc trong `packages/avatar`); dữ liệu đưa vào engine giữ nguyên.
+
+### 6.4 "Đếm được" khác "đạt form" (sửa lỗi QC-R12)
+
+- **Đếm được**: rep engine đã xác nhận (`REP_DONE`). Số lớn là số này. Rep vẫn đếm được khi form chưa tốt (engine chỉ
+  loại rep có lỗi nguy hiểm hoặc chưa đủ biên độ tối thiểu theo luật đếm).
+- **Đạt form**: rep đếm được **và** mọi mục trong danh sách kiểm của rep đều đạt: đủ độ sâu (≥ `rom.minPct`) và không
+  dính lỗi nào trong các luật được hiện (luật nói thành lời, mức `warn` hoặc `danger`).
+- Tổng kết hiện **hai số riêng**: "Đếm được 10" và "Đạt form 3/10". Không dùng chữ "hợp lệ" nữa.
+- **Điểm (0–100)** là điểm engine: 100, trừ 15 mỗi lỗi mức chú ý, 40 mỗi lỗi nguy hiểm, 0,5 mỗi % biên độ còn thiếu so
+  với mức chuẩn. Ở tầng 3, mỗi rep ghi rõ các khoản trừ, kể cả lỗi engine thấy nhưng chưa nhắc thành lời (luật
+  `speak: false`), để điểm luôn giải thích được.
+
+### 6.5 Độ sâu (biên độ) trên 100%
+
+Biên độ là phần trăm quãng đi từ tư thế bắt đầu tới **mức chuẩn của bài** (ví dụ squat: gối từ 175° xuống 90°). 100% =
+chạm đúng mức chuẩn; trên 100% = xuống sâu hơn mức chuẩn, không phải lỗi. Cách hiện: nhãn "Độ sâu", số "112% mức
+chuẩn", một thanh đầy tới 100% có vạch ở mức tối thiểu (`rom.minPct`), phần vượt vẽ thành mũi nhỏ "vượt chuẩn". Dưới mức
+tối thiểu thì thanh màu `attention`.
+
+### 6.6 Nhãn tín hiệu
+
+Đường tín hiệu ghi tên góc bằng lời thường qua i18n: `knee` → "Góc gối", `elbow` → "Góc khuỷu tay", `hip` → "Góc hông",
+`body` → "Độ thẳng người"; đơn vị "°" đứng sau. Không hiện id kỹ thuật.
+
+### 6.7 Thẻ "Đang chậm lại" và lời sửa
+
+Tối đa hai dòng ở 360 px: dòng 1 là tiêu đề đậm ("Đang chậm lại"), dòng 2 là số đo nhỏ hơn ("lên 0,7 giây · đầu hiệp
+0,5 giây"). Biểu tượng căn giữa theo chiều dọc của cả thẻ. Lời sửa dùng cùng khuôn: dòng 1 là việc cần làm, dòng 2 là
+"đo được … · nên …". Test Playwright đo chiều cao thẻ ≤ hai dòng.
+
+### 6.8 Buổi tập có hướng dẫn (MS-11)
+
+Các bước, mỗi bước có nút **Dừng** (về chọn bài) và **Bỏ qua** (sang bước kế):
+
+1. **Chọn bài**: ba thẻ (squat, push-up, plank) có avatar ở tư thế của bài; tuỳ chỉnh số hiệp (1–5, mặc định 2), số rep
+   (3–20, mặc định theo bài) hoặc giây giữ, thời gian nghỉ (15–120 s, mặc định theo bài).
+2. **Đặt máy**: hình avatar ở đúng góc quay của bài (`camera.view`) cạnh một chiếc điện thoại vẽ phẳng, mũi tên khoảng
+   cách (`camera.distanceM`), và **một câu** ("Dựng máy dọc trên sàn, cách khoảng 2 m, quay ngang người bạn").
+3. **Kiểm tra trước khi tập** (mục 4), rồi giữ tư thế bắt đầu 1 s.
+4. **Đếm ngược 3-2-1** (số chiếm giữa màn, có tiếng), rồi "Bắt đầu!" và `engine.arm()`.
+5. **Hiệp**: màn tập v2. Đủ mục tiêu thì tự kết hiệp; có nút "Xong hiệp".
+6. **Nghỉ**: đồng hồ lùi số lớn, tổng kết ngắn của hiệp vừa xong, nút "Bỏ qua nghỉ". Hết giờ thì đếm ngược hiệp kế
+   (không kiểm tra lại).
+7. **Tổng kết buổi**: số rep đạt form mỗi hiệp, nhịp trung bình, **một** lời sửa quan trọng nhất của cả buổi có số đo;
+   nút "Tập lại" và "Đổi bài". Lịch sử (nếu bật) chỉ lưu trong máy, có nút xoá; không gửi đi đâu.
+
+### 6.9 Điện thoại
+
+- Giữ màn hình sáng trong lúc tập (Wake Lock API; trình duyệt không có thì bỏ qua êm), nhả khóa ở tổng kết hoặc khi dừng.
+- Nút và vùng chạm ≥ 48 × 48 px (tăng từ 44 ở R12).
+- Quyền camera bị từ chối: màn giải thích cách cho phép, nút "Thử lại" và lối sang "Xem thử".
+- Âm thanh chỉ bật sau một lần chạm của người dùng (nút "Bắt đầu"); nút tắt/bật tiếng luôn thấy được trên thanh trên.
+
+### 6.10 Tiếng HLV
+
+- Hàng đợi theo `priority`: an toàn > cao > thường. Câu an toàn ngắt mọi câu đang phát.
+- Mỗi rep tối đa một câu (số + câu phụ). Số đếm không được trễ quá rep kế tiếp: khi rep mới được xác nhận mà câu phụ của
+  rep trước còn đang phát hoặc đang chờ, bỏ câu phụ, phát ngay số mới.
+- Toàn bộ clip tải trước khi bắt đầu buổi, không tải giữa lúc tập. Clip nằm cùng nguồn với trang.
