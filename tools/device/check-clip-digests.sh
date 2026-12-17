@@ -10,7 +10,8 @@
 # in the same change as the plan.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-TABLE="$HERE/clips.sha256"
+# GFE_CLIP_DIGESTS: another table, for the tests only.
+TABLE=${GFE_CLIP_DIGESTS:-$HERE/clips.sha256}
 PLAN=$1
 DIR=$2
 bad=0

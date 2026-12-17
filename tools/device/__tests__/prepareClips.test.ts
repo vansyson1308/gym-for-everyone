@@ -340,3 +340,69 @@ describe('prepare-clips.sh degraded clips (R11 part D)', () => {
     }
   });
 });
+
+describe('check-clip-digests.sh (R13 part E a)', () => {
+  const CHECK = path.join(ROOT, 'tools/device/check-clip-digests.sh');
+  const sha = (s: string) =>
+    execFileSync('sha256sum', [], { input: s, encoding: 'utf8' }).split(
+      ' '
+    )[0]!;
+
+  function run(files: Record<string, string>, table: string, plan: string[]) {
+    const dir = mkdtempSync(path.join(tmpdir(), 'gfe-digests-'));
+    try {
+      execFileSync('mkdir', ['-p', path.join(dir, 'clips')]);
+      for (const [f, body] of Object.entries(files))
+        writeFileSync(path.join(dir, 'clips', f), body);
+      writeFileSync(path.join(dir, 'table'), table);
+      writeFileSync(
+        path.join(dir, 'plan.json'),
+        JSON.stringify(plan.map((file) => ({ file })))
+      );
+      try {
+        const out = execFileSync(
+          'bash',
+          [CHECK, path.join(dir, 'plan.json'), path.join(dir, 'clips')],
+          {
+            encoding: 'utf8',
+            env: { ...process.env, GFE_CLIP_DIGESTS: path.join(dir, 'table') },
+            stdio: 'pipe',
+          }
+        );
+        return { code: 0, out };
+      } catch (e) {
+        const x = e as { status?: number; stdout?: string };
+        return { code: x.status ?? -1, out: String(x.stdout) };
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('passes when every clip matches the table', () => {
+    const r = run(
+      { 'a.mp4': 'aaa', 'a.dark.mp4': 'bbb' },
+      `${sha('aaa')}  a.mp4\n${sha('bbb')}  a.dark.mp4\n`,
+      ['a.mp4', 'a.dark.mp4', 'a.mp4']
+    );
+    expect(r).toEqual({
+      code: 0,
+      out: 'clip digests: 2 of 2 match tools/device/clips.sha256\n',
+    });
+  });
+
+  it('fails on one changed byte, a clip the table lacks, or a missing clip', () => {
+    const r = run(
+      { 'a.mp4': 'aab', 'b.mp4': 'ccc' },
+      `${sha('aaa')}  a.mp4\n${sha('ddd')}  c.mp4\n`,
+      ['a.mp4', 'b.mp4', 'c.mp4']
+    );
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(
+      `digest differs: a.mp4 table ${sha('aaa')}, cut ${sha('aab')}`
+    );
+    expect(r.out).toContain(`not in the table: ${sha('ccc')}  b.mp4`);
+    expect(r.out).toContain('missing clip c.mp4');
+    expect(r.out).toContain('clip digests: 3 of 3 differ');
+  });
+});
