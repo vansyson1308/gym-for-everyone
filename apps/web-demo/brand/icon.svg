@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Gym for Everyone icon (R13): a faceless avatar in a squat, the count
+       ring in the primary colour. Drawn for the project; MIT. -->
+  <rect width="512" height="512" rx="112" fill="#0B1220"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#1C2944" stroke-width="28"/>
+  <path d="M256 60 A196 196 0 1 1 79 340" fill="none" stroke="#10B981" stroke-width="28" stroke-linecap="round"/>
+  <g stroke="#0B1220" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <!-- far leg -->
+    <path d="M232 296 L310 300 L300 392" fill="none" stroke="#94A3B8" stroke-width="40"/>
+    <!-- torso -->
+    <path d="M214 170 L262 162 L262 300 L214 300 Z" fill="#CBD5E1" stroke-width="0"/>
+    <path d="M238 166 L238 296" stroke="#CBD5E1" stroke-width="54"/>
+    <!-- near leg: thigh forward, shin down -->
+    <path d="M240 296 L322 312 L310 404" fill="none" stroke="#E2E8F0" stroke-width="44"/>
+    <path d="M292 404 L344 404" stroke="#E2E8F0" stroke-width="24"/>
+    <!-- arms forward -->
+    <path d="M244 184 L322 214 L372 206" fill="none" stroke="#E2E8F0" stroke-width="30"/>
+  </g>
+  <!-- head: a plain oval, no face -->
+  <ellipse cx="236" cy="122" rx="34" ry="40" fill="#CBD5E1"/>
+</svg>

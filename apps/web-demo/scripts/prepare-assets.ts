@@ -7,6 +7,8 @@
  * - public/wasm/: MediaPipe Tasks Vision wasm from node_modules (same origin
  *   as the page: no CDN).
  * - public/data/preview/: joint coordinates of the preview sets (dev clips).
+ * - public/ icons, manifest and share image from brand/ (committed, drawn
+ *   here: scripts/brand.ts).
  */
 import { createHash } from 'node:crypto';
 import {
@@ -125,6 +127,14 @@ function preview(): void {
   console.log(`preview sets: ${index.map((x) => x.id).join(', ')}`);
 }
 
+function brand(): void {
+  const src = path.join(APP, 'brand');
+  for (const f of readdirSync(src))
+    copyFileSync(path.join(src, f), path.join(PUBLIC, f));
+  console.log(`brand: ${readdirSync(src).join(', ')}`);
+}
+
 model();
 wasm();
 preview();
+brand();

@@ -7,8 +7,8 @@ Mọi thứ đưa vào repo hoặc dùng để tạo dữ liệu trong repo ph�
 | Thành phần | Nguồn | License | Cách dùng |
 |---|---|---|---|
 | react-native-nitro-pose-exercises | https://github.com/Gautham495/react-native-nitro-pose-exercises | MIT | Bản fork gốc của repo |
-| VieNeu-TTS | https://github.com/pnnbao97/VieNeu-TTS | Apache-2.0 | Sinh voice pack offline (không đóng gói model vào app) |
-| srt-whiteboard-animation (tts.py) | https://github.com/vansyson1308/srt-whiteboard-animation | MIT | Tham khảo/tái sử dụng cách gọi VieNeu |
+| VieNeu-TTS (`vieneu==3.8.7`, model v3 Turbo `pnnbao-ump/VieNeu-TTS-v3-Turbo`, giọng có sẵn "Hải Đăng") | https://github.com/pnnbao97/VieNeu-TTS | Apache-2.0 | Sinh voice pack offline (không đóng gói model vào app). R13: gói giọng web `apps/web-demo/public/voice/` (50 clip MP3, ADR-0015) sinh bằng `tools/voice/build.py`; chỉ commit clip đã sinh, giữ watermark mặc định; NOTICE của VieNeu chép vào `NOTICE`. FAQ của model cho phép dùng âm thanh sinh ra, kể cả thương mại |
+| srt-whiteboard-animation (tts.py) | https://github.com/vansyson1308/srt-whiteboard-animation | MIT | Tham khảo cách gọi VieNeu và cách chọn take theo độ dài (R13: `tools/voice/build.py` tự viết theo ý này) |
 | react-native-body-highlighter | https://github.com/HichamELBSI/react-native-body-highlighter | MIT | Bản đồ cơ (nếu dùng) |
 | free-exercise-db | https://github.com/yuhonas/free-exercise-db | Unlicense | Dữ liệu cơ chính/phụ tham khảo (không dùng ảnh) |
 | MediaPipe Tasks Vision (`com.google.mediapipe:tasks-vision:0.10.32`, Pose Landmarker) | https://github.com/google-ai-edge/mediapipe | Apache-2.0 | Android: ứng viên bộ nhận dạng của ADR-0006 (R07); R08–R09 chỉ trong bản `-PgfeDetectors=all`; **từ R10 là bộ nhận dạng của APK mặc định/phát hành** (chuỗi `mp-full` GPU → CPU, ADR-0006 vòng 4, ADR-0007 mục "R10"). Chạy trên máy, không gửi gì ra ngoài; backend telemetry `cct` của datatransport bị gỡ khỏi manifest (luật 5). Python: `tools/` (offline) |
@@ -43,6 +43,8 @@ nhưng không nằm trong repo (tải lúc build, xem hai dòng model ở trên;
 
 | Tài sản | Đường dẫn | License | Ghi chú |
 |---|---|---|---|
+| Gói giọng HLV web (50 clip MP3, `manifest.json`) | `apps/web-demo/public/voice/` | MIT (clip do dự án sinh bằng VieNeu-TTS, Apache-2.0) | R13, ADR-0015; văn bản từ `content/coach/session/*.json` và `content/exercises/_cues.json` |
+| Icon, favicon, manifest, ảnh chia sẻ `og.png` của bản demo web | `apps/web-demo/brand/` | MIT | R13, ADR-0016; vẽ tay bằng SVG (avatar không mặt, vòng đếm), PNG sinh bằng `scripts/brand.ts`; `og.png` chụp từ chính trang (bản xem thử `pushup-hips`), chỉ avatar và giao diện, không hình người thật |
 | Icon tạm (quả tạ, vector) | `example/assets/icon/gfe-icon.svg`, `example/android/app/src/main/res/drawable/ic_launcher_foreground.xml`, `example/ios/.../AppIcon-1024.png` | MIT | Tự vẽ ở R01; PNG iOS render từ SVG |
 | Fixture tổng hợp `standing-still` | `fixtures/_synthetic/standing-still.landmarks.json` (+ `.labels.json`) | MIT | Toạ độ dựng bằng tay, không từ video/người thật |
 | Định nghĩa bài tập | `content/exercises/*.json` | MIT | Chuyển từ 41 cấu hình `src/config/*.ts` của upstream (MIT, xem NOTICE) bằng `tools/content/convert-upstream.ts` (R02), rồi tinh chỉnh |
