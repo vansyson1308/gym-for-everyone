@@ -34,6 +34,12 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
     if ((a as { valueOffset?: number }).valueOffset !== undefined) {
       err(`angle ${a.id}: valueOffset is set by sourceSupport, not authored`);
     }
+    if (a.pool !== undefined && a.side !== 'sym') {
+      err(`angle ${a.id}: pool needs side "sym"`);
+    }
+    if (a.side === 'sym' && !a.points.some((p) => isSideless(p))) {
+      err(`angle ${a.id}: side "sym" needs sideless joints`);
+    }
   }
   const angle = (id: string, where: string) => {
     if (!angleIds.has(id)) err(`unknown angle "${id}" in ${where}`);

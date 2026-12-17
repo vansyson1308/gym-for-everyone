@@ -637,8 +637,8 @@ export class ExerciseEngine {
       def.postureGate.family === 'standingUpright' ? new TravelMonitor() : null;
     this.debouncer = new PhaseDebouncer(def.tempo.minPhaseMs ?? 100);
     this.rules = new RuleEvaluator(def.formRules);
-    this.faults = new FaultTracker(def.formRules);
     this.angleDefs = new Map(def.angles.map((a) => [a.id, a]));
+    this.faults = new FaultTracker(def.formRules, this.angleDefs);
     this.reps = new RepTracker(
       def.repSequence,
       def.tempo.minRepMs,

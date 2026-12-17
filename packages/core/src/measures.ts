@@ -1,4 +1,4 @@
-import type { AngleDef, CameraView, SideChoice } from './exercise';
+import type { AngleDef, CameraView, PoolMethod, SideChoice } from './exercise';
 import { distance, heightAboveLine, jointAngle, tiltAngle } from './geometry';
 import {
   isSideless,
@@ -83,6 +83,33 @@ export class SideSelector {
   }
 }
 
+/** Exponent of the `steep` pooling weights (ADR-0018, fixed before measuring). */
+export const STEEP_POWER = 8;
+
+/**
+ * Pools the two sides' values of one measure (ADR-0018). Symmetric: swapping
+ * (l, vl) with (r, vr) gives the same result. NaN on one side: the other.
+ */
+export function poolSides(
+  l: number,
+  vl: number,
+  r: number,
+  vr: number,
+  method: PoolMethod
+): number {
+  if (Number.isNaN(l)) return r;
+  if (Number.isNaN(r)) return l;
+  if (method === 'pick') {
+    if (vl > vr) return l;
+    if (vr > vl) return r;
+    return (l + r) / 2;
+  }
+  const wl = method === 'steep' ? vl ** STEEP_POWER : vl;
+  const wr = method === 'steep' ? vr ** STEEP_POWER : vr;
+  if (!(wl + wr > 0)) return (l + r) / 2;
+  return (wl * l + wr * r) / (wl + wr);
+}
+
 /** Per-frame angle values keyed by angle id (NaN = not measurable). */
 export type AngleValues = Record<string, number>;
 
@@ -121,6 +148,17 @@ export class AngleMeter {
   ): number {
     if (!usesSides(def.points)) {
       return measureAngleOnSide(def, lm, 'left', aspect, this.minVis);
+    }
+    if (def.side === 'sym') {
+      const l = measureAngleOnSide(def, lm, 'left', aspect, this.minVis);
+      const r = measureAngleOnSide(def, lm, 'right', aspect, this.minVis);
+      return poolSides(
+        l,
+        minVisibility(lm, def.points, 'left'),
+        r,
+        minVisibility(lm, def.points, 'right'),
+        def.pool ?? 'weighted'
+      );
     }
     if (def.side === 'mean' || def.side === 'min' || def.side === 'max') {
       const l = measureAngleOnSide(def, lm, 'left', aspect, this.minVis);

@@ -6,7 +6,7 @@ import type {
   Severity,
 } from './exercise';
 import { distance, lineDeviation } from './geometry';
-import { resolvePoint, type Point, type Side } from './joints';
+import { isSideless, resolvePoint, type Point, type Side } from './joints';
 import {
   facingDirection,
   measureAngleOnSide,
@@ -294,17 +294,69 @@ export type FaultOnset = {
 };
 
 /**
+ * Smallest duration of a side-specific fault (ADR-0018): a typical episode of
+ * a detector swapping left and right, measured on dev (D_swap). A fault read
+ * on one chosen side must last longer than that before it starts.
+ */
+export const SIDE_FAULT_MIN_MS = 100;
+
+/**
+ * True for a rule that reads sideless points on one chosen side (ADR-0018):
+ * `lineDeviation`, `relativeOffset` with sideless points, and `angleRange` on
+ * a measure taken on the best side. A left/right swap can move such a rule's
+ * value for a few frames although the person did not move.
+ */
+export function isSideSpecific(
+  rule: FormRule,
+  angleDefs: ReadonlyMap<string, AngleDef>
+): boolean {
+  switch (rule.type) {
+    case 'lineDeviation':
+      return rule.points.some(isSideless);
+    case 'relativeOffset':
+      return offsetRefs(rule).some(isSideless);
+    case 'angleRange': {
+      const def = angleDefs.get(rule.angle);
+      return (
+        !!def && (def.side ?? 'best') === 'best' && def.points.some(isSideless)
+      );
+    }
+    default:
+      return false;
+  }
+}
+
+/** Smallest duration before a rule's fault starts (ms). */
+export function faultMinDurationMs(
+  rule: FormRule,
+  angleDefs: ReadonlyMap<string, AngleDef>,
+  sideMinMs: number = SIDE_FAULT_MIN_MS
+): number {
+  const own = rule.minDurationMs ?? 200;
+  return isSideSpecific(rule, angleDefs) ? Math.max(own, sideMinMs) : own;
+}
+
+/**
  * Turns per-frame readings into faults: a violation must persist for
- * `minDurationMs`; announcements are rate-limited by `cooldownMs`.
+ * `minDurationMs` (side-specific rules: at least `SIDE_FAULT_MIN_MS`);
+ * announcements are rate-limited by `cooldownMs`.
  */
 export class FaultTracker {
   private readonly since = new Map<string, number>();
   private readonly active = new Set<string>();
   private readonly lastAnnounced = new Map<string, number>();
   private readonly byId: Map<string, FormRule>;
+  private readonly minMs = new Map<string, number>();
 
-  constructor(rules: readonly FormRule[]) {
+  constructor(
+    rules: readonly FormRule[],
+    angleDefs: ReadonlyMap<string, AngleDef> = new Map(),
+    sideMinMs: number = SIDE_FAULT_MIN_MS
+  ) {
     this.byId = new Map(rules.map((r) => [r.id, r]));
+    for (const r of rules) {
+      this.minMs.set(r.id, faultMinDurationMs(r, angleDefs, sideMinMs));
+    }
   }
 
   get activeIds(): ReadonlySet<string> {
@@ -322,7 +374,7 @@ export class FaultTracker {
       }
       if (!this.since.has(id)) this.since.set(id, t);
       if (this.active.has(id)) continue;
-      if (t - this.since.get(id)! < (rule.minDurationMs ?? 200)) continue;
+      if (t - this.since.get(id)! < this.minMs.get(id)!) continue;
       this.active.add(id);
       const last = this.lastAnnounced.get(id);
       const announce =

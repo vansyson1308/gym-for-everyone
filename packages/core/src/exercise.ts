@@ -13,9 +13,21 @@ export type RepCountAt = 'cycleEnd' | 'peak';
 /**
  * Which side sideless joints are measured on: the best visible side, a fixed
  * side, or both sides combined (mean, or the smaller/larger of the two angles,
- * e.g. `min` = the more bent knee in a lunge).
+ * e.g. `min` = the more bent knee in a lunge). `sym` (R14, ADR-0018): both
+ * sides measured and pooled by `pool`, a symmetric function of the two sides
+ * with no memory, so a detector that swaps left and right leaves it unchanged.
  */
-export type SideChoice = 'best' | 'left' | 'right' | 'mean' | 'min' | 'max';
+export type SideChoice =
+  'best' | 'left' | 'right' | 'mean' | 'min' | 'max' | 'sym';
+
+/**
+ * How `sym` pools the two sides (ADR-0018), with v = the lowest visibility of
+ * the measure's points on that side:
+ * - `weighted`: mean weighted by v;
+ * - `steep`: mean weighted by v^8 (the clearer side nearly decides);
+ * - `pick`: the clearer side's value (equal v: the mean).
+ */
+export type PoolMethod = 'weighted' | 'steep' | 'pick';
 
 export type PostureFamily =
   | 'standingUpright'
@@ -55,6 +67,8 @@ export type AngleFallback = {
 
 type AngleExtras = {
   fallback?: AngleFallback;
+  /** With `side: 'sym'`: the pooling method (ADR-0018). */
+  pool?: PoolMethod;
   /** Set by sourceSupport when a fallback is in use; not authored. */
   valueOffset?: number;
 };

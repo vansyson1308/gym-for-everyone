@@ -49,8 +49,19 @@ function phantomList(s: SeedSummary): string {
   return m.length ? m.join('; ') : '0';
 }
 
+/** One G5 cell's worst-case numbers (R14: "no cell worse than R13"). */
+export type G5Cell = {
+  noise: string;
+  level: string;
+  cell: string;
+  coreP10: number;
+  phantomMax: number;
+  reportOnly: boolean;
+};
+
 export type GateReport = {
   markdown: string;
+  g5Cells: G5Cell[];
   g1Pass: boolean;
   g2Pass: boolean;
   g3Pass: boolean;
@@ -148,6 +159,7 @@ export function gateReport(
   );
   out.push(`|${'---|'.repeat(9)}`);
   let g5Pass = true;
+  const g5Cells: G5Cell[] = [];
   const noises: Array<{
     name: string;
     sigma: number;
@@ -180,6 +192,14 @@ export function gateReport(
         );
         const v = seedVerdict(s, GATES.g5CoreP10, false);
         if (!n.only) g5Pass = g5Pass && v.pass;
+        g5Cells.push({
+          noise: n.name,
+          level,
+          cell: cellName(cell),
+          coreP10: s.coreP10,
+          phantomMax: s.phantomMax,
+          reportOnly: n.only,
+        });
         out.push(
           `| ${n.name} | ${level} | ${cellName(cell)} | ${s.coreExactBySeed.join(' ')} | ${s.coreP10} | ${phantomList(s)} | ${sec(s.maxHoldErrorMs)} | ${n.only ? `(${ok(v.pass)})` : ok(v.pass)} | ${n.only ? 'chỉ báo cáo' : ''} |`
         );
@@ -191,6 +211,7 @@ export function gateReport(
   );
   return {
     markdown: out.join('\n'),
+    g5Cells,
     g1Pass: g1v.pass,
     g2Pass,
     g3Pass,

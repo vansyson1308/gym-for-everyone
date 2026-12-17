@@ -1,0 +1,98 @@
+[
+  {
+    "noise": "σ 0,002",
+    "level": "15",
+    "cell": "cam 30, L 59",
+    "coreP10": 46,
+    "phantomMax": 0,
+    "reportOnly": false
+  },
+  {
+    "noise": "σ 0,002",
+    "level": "15",
+    "cell": "cam 15, L 59",
+    "coreP10": 45,
+    "phantomMax": 0,
+    "reportOnly": false
+  },
+  {
+    "noise": "σ 0,002",
+    "level": "10",
+    "cell": "cam 30, L 78",
+    "coreP10": 46,
+    "phantomMax": 0,
+    "reportOnly": false
+  },
+  {
+    "noise": "σ 0,004",
+    "level": "15",
+    "cell": "cam 30, L 59",
+    "coreP10": 46,
+    "phantomMax": 3,
+    "reportOnly": false
+  },
+  {
+    "noise": "σ 0,004",
+    "level": "15",
+    "cell": "cam 15, L 59",
+    "coreP10": 45,
+    "phantomMax": 0,
+    "reportOnly": false
+  },
+  {
+    "noise": "σ 0,004",
+    "level": "10",
+    "cell": "cam 30, L 78",
+    "coreP10": 45,
+    "phantomMax": 3,
+    "reportOnly": false
+  },
+  {
+    "noise": "AR(1) ρ 0,8, σ 0,004",
+    "level": "15",
+    "cell": "cam 30, L 59",
+    "coreP10": 46,
+    "phantomMax": 0,
+    "reportOnly": true
+  },
+  {
+    "noise": "AR(1) ρ 0,8, σ 0,004",
+    "level": "15",
+    "cell": "cam 15, L 59",
+    "coreP10": 45,
+    "phantomMax": 3,
+    "reportOnly": true
+  },
+  {
+    "noise": "AR(1) ρ 0,8, σ 0,004",
+    "level": "10",
+    "cell": "cam 30, L 78",
+    "coreP10": 45,
+    "phantomMax": 0,
+    "reportOnly": true
+  },
+  {
+    "noise": "σ 0,006",
+    "level": "15",
+    "cell": "cam 30, L 59",
+    "coreP10": 46,
+    "phantomMax": 0,
+    "reportOnly": true
+  },
+  {
+    "noise": "σ 0,006",
+    "level": "15",
+    "cell": "cam 15, L 59",
+    "coreP10": 45,
+    "phantomMax": 0,
+    "reportOnly": true
+  },
+  {
+    "noise": "σ 0,006",
+    "level": "10",
+    "cell": "cam 30, L 78",
+    "coreP10": 45,
+    "phantomMax": 0,
+    "reportOnly": true
+  }
+]

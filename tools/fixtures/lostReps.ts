@@ -241,12 +241,17 @@ export type LostRow = {
 };
 
 /** Every core clip on setup that has a degraded replay in `dir`. */
-export function diagnose(dir: string, profiles?: readonly string[]) {
+export function diagnose(
+  dir: string,
+  profiles?: readonly string[],
+  defsIn?: ReadonlyMap<string, ExerciseDef>,
+  committedIn?: readonly Clip[]
+) {
   const found = findDegraded(dir);
-  const committed = loadClips(path.join(ROOT, 'fixtures'), DETECTOR).filter(
-    (c) => !c.synthetic && c.labels.split === 'dev'
-  );
-  const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+  const committed = (
+    committedIn ?? loadClips(path.join(ROOT, 'fixtures'), DETECTOR)
+  ).filter((c) => !c.synthetic && c.labels.split === 'dev');
+  const defs = defsIn ?? loadDefs(path.join(ROOT, 'content/exercises'));
   const views = readManifestViews(
     path.join(ROOT, 'tools/fixtures/manifest.yaml')
   );

@@ -32,7 +32,7 @@
  */
 import { existsSync, readdirSync } from 'node:fs';
 import * as path from 'node:path';
-import type { PoseFrame } from '@gfe/core';
+import type { ExerciseDef, PoseFrame } from '@gfe/core';
 import {
   applyWindow,
   evaluateAll,
@@ -281,17 +281,21 @@ export function degradeReport(dir: string): string {
   return degradeResult(dir).markdown;
 }
 
-export function degradeResult(dir: string): {
+export function degradeResult(
+  dir: string,
+  defsIn?: ReadonlyMap<string, ExerciseDef>,
+  committedIn?: readonly Clip[]
+): {
   markdown: string;
   g7: GateVerdict;
 } {
   const found = findDegraded(dir);
   const clean = new Map(
-    loadClips(path.join(ROOT, 'fixtures'), DETECTOR)
+    (committedIn ?? loadClips(path.join(ROOT, 'fixtures'), DETECTOR))
       .filter((c) => !c.synthetic && c.labels.split === 'dev')
       .map((c) => [c.id, c])
   );
-  const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+  const defs = defsIn ?? loadDefs(path.join(ROOT, 'content/exercises'));
   const views = readManifestViews(
     path.join(ROOT, 'tools/fixtures/manifest.yaml')
   );
