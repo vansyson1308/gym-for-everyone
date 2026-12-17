@@ -14,7 +14,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const PORT = 4173;
 const only = process.env.GFE_BROWSERS?.split(',');
-const cross = ['tests/cross.spec.ts'];
+const cross = ['tests/cross.spec.ts', 'tests/diag.spec.ts'];
 const projects = [
   {
     name: 'chromium',
