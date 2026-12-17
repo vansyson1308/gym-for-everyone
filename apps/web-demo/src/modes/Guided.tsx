@@ -157,6 +157,11 @@ export function Guided({ params }: { params: GuidedParams }) {
   const runRef = useRef<GuidedRun | null>(null);
   const sourceRef = useRef<FrameSource | null>(null);
   const clockRef = useRef<() => number>(() => performance.now());
+  // The script clock (`drive=1`). Published on `window` only after the run
+  // screen has been committed (effect below), so a script that sees
+  // `__gfeSeek` also sees the run's first step in the DOM (R14-web: the
+  // WebKit flake of QC-R13 was a test reading `starting` here).
+  const seekRef = useRef<((ms: number) => Promise<number>) | null>(null);
 
   const pick = (id: ExerciseId) => {
     setExercise(id);
@@ -167,6 +172,7 @@ export function Guided({ params }: { params: GuidedParams }) {
     sourceRef.current?.close();
     sourceRef.current = null;
     runRef.current = null;
+    seekRef.current = null;
     keepAwake(false);
     delete window.__gfeSeek;
   }, []);
@@ -250,7 +256,7 @@ export function Guided({ params }: { params: GuidedParams }) {
       window.__gfeGuided = { events: run.events, t0: 0 };
       run.begin(0);
       refresh();
-      window.__gfeSeek = async (ms: number) => {
+      seekRef.current = async (ms: number) => {
         while (now + 33 <= ms) {
           now += 33;
           run.tick(now);
@@ -282,6 +288,10 @@ export function Guided({ params }: { params: GuidedParams }) {
   }, [def, plan, locale, params.drive, refresh, replayId]);
 
   const step = snap?.workout.step ?? null;
+  useEffect(() => {
+    if (screen === 'run' && step && seekRef.current)
+      window.__gfeSeek = seekRef.current;
+  }, [screen, step]);
   useEffect(() => {
     if (step === 'summary' || step === 'stopped') keepAwake(false);
   }, [step]);

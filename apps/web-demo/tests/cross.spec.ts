@@ -129,14 +129,21 @@ test('guided session: stop and skip at every step', async ({ page }) => {
     await page.goto(`${url}&case=${at}`);
     await page.getByTestId('setup-start').click();
     await page.waitForFunction(() => typeof window.__gfeSeek === 'function');
+    // R14-web (QC-R13 flake): read the step once per move, act on that
+    // reading, then wait until the page has left it. The old loop read the
+    // step twice and could skip past `at` (then wait for a skip button that
+    // the summary does not have).
+    let s = await step(page);
+    expect(s).toBe('precheck');
     let t = 0;
-    // Skip forward to the step under test.
-    while ((await step(page)) !== at) {
-      const s = await step(page);
+    while (s !== at) {
       if (s === 'set') await page.getByTestId('finish-set').click();
       else await page.getByTestId('skip').click();
       t += 100;
       await page.evaluate((ms) => window.__gfeSeek!(ms), t);
+      const was = s;
+      await expect.poll(() => step(page)).not.toBe(was);
+      s = await step(page);
     }
     if (at === 'set') await page.getByTestId('exit').click();
     else await page.getByTestId('stop').click();
