@@ -241,6 +241,15 @@ export type Manifest = {
   format: string;
   clips: Record<
     string,
-    { file: string; sha256: string; ms: number; text: string }
+    {
+      file: string;
+      sha256: string;
+      ms: number;
+      text: string;
+      /** Round that made this clip again (R14-web: the listening gate). */
+      rev?: string;
+      /** What the recogniser heard, and whether it matches the text. */
+      asr?: { heard: string; match: boolean; method: string };
+    }
   >;
 };

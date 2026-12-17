@@ -59,5 +59,12 @@ generated clips are. The clips keep VieNeu's default audio watermark. The take
 selection in tools/voice/build.py follows the idea of scripts/tts.py in
 vansyson1308/srt-whiteboard-animation (MIT); the code is our own.
 
+Round R14-web adds a listening gate to the voice pack build (tools/voice/asr.py,
+CI only): faster-whisper 1.1.1 (Copyright 2023 SYSTRAN, MIT License) with
+CTranslate2 (Copyright SYSTRAN, MIT License) runs the Whisper large-v3 model
+(Copyright 2022 OpenAI, MIT License; CTranslate2 conversion
+Systran/faster-whisper-large-v3). Neither the package nor the model ships with
+the app or the repository.
+
 Third-party dependencies, models and data sources, with their licenses, are
 listed in docs/ASSET_LICENSES.md.
