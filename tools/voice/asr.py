@@ -223,16 +223,30 @@ class Recogniser:
         self.name = model
         self.model = WhisperModel(model, device="cpu", compute_type="int8", cpu_threads=threads)
 
+    @staticmethod
+    def _pcm(wav: Path):
+        """16 kHz mono float32 samples. The prepared files are already
+        16 kHz mono (ffmpeg above); reading them here keeps faster-whisper
+        away from its PyAV decoder, whose keyword arguments broke on PyAV
+        16+ (TypeError: unexpected keyword 'metadata_errors')."""
+        import numpy as np
+        import soundfile as sf
+
+        pcm, sr = sf.read(str(wav), dtype="float32", always_2d=True)
+        if sr != 16000:
+            raise ValueError(f"{wav}: {sr} Hz, expected 16000")
+        return np.ascontiguousarray(pcm.mean(axis=1), dtype=np.float32)
+
     def text(self, wav: Path) -> str:
         segs, _ = self.model.transcribe(
-            str(wav), language="vi", beam_size=5, temperature=0.0,
+            self._pcm(wav), language="vi", beam_size=5, temperature=0.0,
             condition_on_previous_text=False, vad_filter=False,
         )
         return " ".join(s.text for s in segs).strip()
 
     def words(self, wav: Path) -> list[tuple[float, float, str]]:
         segs, _ = self.model.transcribe(
-            str(wav), language="vi", beam_size=5, temperature=0.0,
+            self._pcm(wav), language="vi", beam_size=5, temperature=0.0,
             condition_on_previous_text=False, vad_filter=False, word_timestamps=True,
         )
         out = []
