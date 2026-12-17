@@ -36,6 +36,12 @@ export type Evaluation = {
   kind: 'positive' | 'fault' | 'negative';
   /** Rep mode: number of reps a human counts (negative clips: 0). */
   reps?: number;
+  /**
+   * Holdout v3 (QC-R13 contract): every rep count accepted when the label is
+   * ambiguous at the clip's edges. The clip counts right when the engine's
+   * count is in this list (unless scoring is strict, `setStrictReps`).
+   */
+  repsAlt?: number[];
   /** Rep mode: time each rep ends (back at the start position), ms. */
   repEndsMs?: number[];
   /** Hold mode: total time the hold is correctly held, ms. */
@@ -69,6 +75,13 @@ export type ClipLabels = {
    */
   window?: EvalWindow;
   evaluate: Evaluation[];
+  /**
+   * Holdout v3 (QC-R13 contract): filmed in the exercise's `camera.view` or
+   * `altViews`. Only these clips enter the M1-6 thresholds.
+   */
+  inView?: boolean;
+  /** Holdout v3 negative clips: movement like a squat (read-only field). */
+  squatLike?: boolean;
   method: string;
   labeledBy: string;
   reviewed: boolean;
@@ -361,6 +374,28 @@ export function predictWithEngine(
 }
 
 /** Scores a prediction against the labels of one evaluation of a clip. */
+let strictReps = false;
+
+/**
+ * Strict scoring accepts only `reps`, never `repsAlt` (the holdout report
+ * gives both results). Returns the previous setting.
+ */
+export function setStrictReps(strict: boolean): boolean {
+  const was = strictReps;
+  strictReps = strict;
+  return was;
+}
+
+/**
+ * The label count a prediction is scored against: the engine's own count
+ * when the label accepts it (`repsAlt`, not strict), else `reps`.
+ */
+export function labelRepsFor(ev: Evaluation, predicted: number): number {
+  const reps = ev.reps ?? 0;
+  if (strictReps || !ev.repsAlt || predicted === reps) return reps;
+  return ev.repsAlt.includes(predicted) ? predicted : reps;
+}
+
 export function scoreClip(
   clip: Pick<Clip, 'id' | 'synthetic' | 'labels'>,
   ev: Evaluation,
@@ -368,7 +403,7 @@ export function scoreClip(
   view: string | null,
   p: Prediction
 ): ClipResult {
-  const labelReps = def.mode === 'rep' ? (ev.reps ?? 0) : null;
+  const labelReps = def.mode === 'rep' ? labelRepsFor(ev, p.reps) : null;
   let matched = 0;
   let timingErrorsMs: number[] = [];
   if (labelReps !== null) {

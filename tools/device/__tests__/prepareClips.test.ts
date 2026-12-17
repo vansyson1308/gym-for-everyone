@@ -185,6 +185,91 @@ describe('prepare-clips.sh bootstrap from a cache without cuts.txt', () => {
   );
 });
 
+describe('prepare-clips.sh generation B (R14 holdout meter)', () => {
+  const hasFfmpeg = (() => {
+    try {
+      execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  (hasFfmpeg ? it : it.skip)(
+    'cuts every clip twice from one download, degraded B from clean B',
+    () => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'gfe-clips-'));
+      try {
+        const src = path.join(dir, 'source.mp4');
+        execFileSync('ffmpeg', [
+          '-v',
+          'error',
+          '-f',
+          'lavfi',
+          '-i',
+          'testsrc=s=96x64:d=3',
+          '-c:v',
+          'libx264',
+          '-pix_fmt',
+          'yuv420p',
+          src,
+        ]);
+        const sha = execFileSync('sha256sum', [src], { encoding: 'utf8' })
+          .split(' ')[0]!
+          .trim();
+        const url = `file://${src}`;
+        const cut = { startS: 0.5, endS: 2 };
+        const plan = [
+          { file: 'c.mp4', clipId: 'c', url, sha256: sha, cut },
+          {
+            file: 'c.dark.mp4',
+            clipId: 'c',
+            url,
+            sha256: sha,
+            cut,
+            degrade: { profile: 'dark', vf: DEGRADE_PROFILES.dark },
+          },
+        ];
+        writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+        const a = path.join(dir, 'a');
+        const b = path.join(dir, 'b');
+        const out = execFileSync(
+          'bash',
+          [SCRIPT, path.join(dir, 'plan.json'), a, path.join(dir, 'work')],
+          {
+            encoding: 'utf8',
+            env: { ...process.env, GEN_B_DIR: b, CLIP_RETRIES: '0' },
+            stdio: 'pipe',
+          }
+        );
+        expect(out.match(/^download /gm)).toHaveLength(1);
+        for (const d of [a, b]) {
+          expect(existsSync(path.join(d, 'c.mp4'))).toBe(true);
+          expect(existsSync(path.join(d, 'c.dark.mp4'))).toBe(true);
+          expect(readFileSync(path.join(d, 'clips.sha256'), 'utf8')).toMatch(
+            /c\.dark\.mp4/
+          );
+        }
+        expect(readFileSync(path.join(b, 'cut-tools.txt'), 'utf8')).toMatch(
+          /generation B/
+        );
+        // B must start empty.
+        expect(() =>
+          execFileSync(
+            'bash',
+            [SCRIPT, path.join(dir, 'plan.json'), a, path.join(dir, 'work')],
+            {
+              env: { ...process.env, GEN_B_DIR: b, CLIP_RETRIES: '0' },
+              stdio: 'pipe',
+            }
+          )
+        ).toThrow();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  );
+});
+
 describe('replay-clips job keeps a cold download alive (R09)', () => {
   const wf = readFileSync(
     path.join(ROOT, '.github/workflows/device.yml'),

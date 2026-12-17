@@ -310,12 +310,15 @@ export function writeDetectorFixtures(
     const fdir = fixtureDir.get(p.clipId);
     if (!file || !fdir) continue;
     done.add(key);
-    const mp = JSON.parse(
-      readFileSync(path.join(fdir, `${p.clipId}.landmarks.json`), 'utf8')
-    );
+    // R14 (holdout meter): a holdout clip has labels only, no MediaPipe
+    // fixture; its meta then comes from the plan.
+    const base = path.join(fdir, `${p.clipId}.landmarks.json`);
+    const mpMeta = existsSync(base)
+      ? JSON.parse(readFileSync(base, 'utf8')).meta
+      : { exercise: path.basename(fdir), view: p.view, source: null };
     const doc = buildDetectorFixture(
       JSON.parse(readFileSync(file, 'utf8')),
-      mp.meta,
+      mpMeta,
       p,
       commit
     );

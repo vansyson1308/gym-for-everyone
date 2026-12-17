@@ -31,6 +31,11 @@
 #     listed in <clips-dir>/missing-sources.txt and skipped; the workflow
 #     then prunes the plan (replay.ts prune) and does not cache the set.
 #   bash tools/device/prepare-clips.sh --verify <plan.json> <clips-dir>
+# R14 part C (holdout meter): with GEN_B_DIR set, every clip is also cut a
+# second time from the same download by the runner's own ffmpeg (not the
+# pinned image) into GEN_B_DIR, with the same settings: generation B, an
+# independent encode of the same frames. Degraded B clips come from the B
+# clean clips. GEN_B_DIR must start empty (no reuse).
 set -euo pipefail
 
 if [ "${1:-}" = "--verify" ]; then
@@ -74,9 +79,16 @@ mv "$CUTS.tmp" "$CUTS"
 # length matches the planned cut within 0.15 s. A changed window changes the
 # length, so it is cut again.
 need_ffmpeg() {
-  [ -n "${CUT_IMAGE:-}" ] && return
+  [ -n "${CUT_IMAGE:-}" ] && [ -z "${GEN_B_DIR:-}" ] && return
   command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
 }
+if [ -n "${GEN_B_DIR:-}" ]; then
+  mkdir -p "$GEN_B_DIR"
+  if ls "$GEN_B_DIR"/*.mp4 > /dev/null 2>&1; then
+    echo "GEN_B_DIR must start empty"
+    exit 1
+  fi
+fi
 # The encoder that cuts: the pinned image when CUT_IMAGE is set (paths are
 # relative to the working directory, mounted at the same place).
 cut_ffmpeg() {
@@ -196,6 +208,12 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
         -vf "scale=w='min(640,iw)':h='min(640,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
         -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
         "$DIR/$file"
+      if [ -n "${GEN_B_DIR:-}" ]; then
+        ffmpeg -nostdin -loglevel error -y "${args[@]}" -i "$src" -an \
+          -vf "scale=w='min(640,iw)':h='min(640,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
+          -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
+          "$GEN_B_DIR/$file"
+      fi
       grep -v "^$file " "$CUTS" > "$CUTS.tmp" || true
       echo "$file $sha $start $end $SPEC" >> "$CUTS.tmp"
       mv "$CUTS.tmp" "$CUTS"
@@ -219,6 +237,11 @@ while IFS=$'\t' read -r file clip sha start end profile vf; do
   cut_ffmpeg -nostdin -loglevel error -y -i "$DIR/$clip.mp4" -an -vf "$vf" \
     -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
     "$DIR/$file"
+  if [ -n "${GEN_B_DIR:-}" ]; then
+    ffmpeg -nostdin -loglevel error -y -i "$GEN_B_DIR/$clip.mp4" -an -vf "$vf" \
+      -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
+      "$GEN_B_DIR/$file"
+  fi
   grep -v "^$file " "$CUTS" > "$CUTS.tmp" || true
   echo "$line" >> "$CUTS.tmp"
   mv "$CUTS.tmp" "$CUTS"
@@ -230,4 +253,11 @@ done < <(jq -r '[.[] | select(.degrade != null)] | unique_by(.file)[]
 
 ls "$DIR"/*.mp4 > /dev/null 2>&1 || { echo "no clip was prepared"; exit 1; }
 (cd "$DIR" && sha256sum -- *.mp4 > clips.sha256)
+if [ -n "${GEN_B_DIR:-}" ]; then
+  (cd "$GEN_B_DIR" && sha256sum -- *.mp4 > clips.sha256)
+  {
+    echo "# generation B: runner ffmpeg on ${ImageOS:-?} ${ImageVersion:-?}, $(uname -m)"
+    dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' ffmpeg 'libx264-*' 'libswscale[0-9]*' 'libavcodec[0-9]*' 2> /dev/null || true
+  } > "$GEN_B_DIR/cut-tools.txt"
+fi
 echo "clips ready: $(ls "$DIR"/*.mp4 | wc -l) from $downloaded sources downloaded, $reused reused"

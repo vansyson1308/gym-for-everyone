@@ -89,6 +89,28 @@ timestamp cảm biến giữa hai khung liên tiếp, f_op, khung bị từ ch�
 đầu mỗi đoạn. Đỏ khi thiếu đoạn hoặc một đoạn không có kết quả nào tới JS. Đây là số emulator: cho biết đường ống cư xử
 thế nào, không suy ra tốc độ máy thật. Artifact `camera-pipeline-<sha>`.
 
+## Máy đo holdout (R14)
+
+`.github/workflows/holdout.yml` đo bộ holdout theo giao kèo QC-R13. Chỉ PM/QC bấm chạy (workflow_dispatch); builder
+không chạy với nhánh `data/holdout-*`, không tải, xem hay trích nội dung nhánh đó. Khi push, workflow chỉ đăng ký, mọi
+job bỏ qua.
+
+- Đầu vào: `holdout_ref` (nhánh dữ liệu), `engine_ref` (commit/nhánh mã máy chấm), `confirm` phải là `PM-QC-R14`.
+- Từ nhánh holdout chỉ lấy đúng hai đường dẫn: `tools/fixtures/manifest.holdout-v3.yaml` và `holdout/v3/labels`
+  (`tools/device/holdout-fetch.sh`, `git archive`). `holdout.ts merge` từ chối id đã có trong manifest dev, tệp đã có,
+  mục không phải `split: holdout`.
+- Tải mỗi nguồn một lần, cách nhau ≥ 30 s, kiểm sha256. Thế hệ A cắt trong image đã ghim (như `device-replay`); thế hệ
+  B cắt lại độc lập bằng ffmpeg của runner (`GEN_B_DIR` trong `prepare-clips.sh`). Mỗi thế hệ phát lại 3 lần trên 16
+  shard. Clip và APK chuyển giữa các job qua cache gắn số lần chạy, job `cleanup` xoá cache khi xong.
+- Báo cáo (`holdoutReport.ts`): tốc độ gốc, f_min (lấy mẫu thưa có seed), hồ sơ nhiễu G5, ba hồ sơ suy giảm (chỉ báo
+  cáo); bảng riêng trong khung / ngoài khung (`inView`) / ngoài lõi / âm (`squatLike`). Số đếm mỗi thế hệ lấy trung vị
+  3 lần; mỗi ngưỡng lấy thế hệ kém hơn; rep ma và thời gian giữ lấy lần chạy tệ nhất của mọi lần. Nhãn `repsAlt` được
+  chấp nhận, kết quả chấm chặt in riêng. Thế hệ không có lần chạy nào thì clip tính sai.
+- Artifact chỉ có báo cáo và landmark (`holdout-report-<run_id>`, `holdout-replay-<gen>-<shard>-<run_id>`,
+  `holdout-digests-<run_id>`), không video, không ảnh.
+- Diễn tập: nhánh `data/rehearsal` (6 clip dev đổi id: 2 squat, 2 push-up, 1 plank, 1 âm), kết quả phải bằng số dev
+  của cùng mã máy chấm.
+
 ## Nhật ký chẩn đoán trong app
 
 Cài đặt → "Nhật ký chẩn đoán" → "Chia sẻ nhật ký". Nhật ký ≤ 1 MB, chỉ có số và chuỗi ngắn (máy, Android, cấu hình
@@ -131,6 +153,10 @@ Lần chạy cuối theo ma trận MT-11:
 - Danh sách model id cụ thể kiểm bằng `gcloud firebase test android models list` / `gcloud firebase test ios models list`
   ngay trước khi chạy, ghi ô `devices`. Chia nhiều ngày theo hạn mức Spark (mỗi máy × mỗi lần chạy = 1 lượt).
 - Mọi máy từ tầng A38 trở lên phải chạy **chế độ đếm**; không máy nào "đạt" nhờ rơi về chế độ hẹn giờ (MT-7).
+- **Dải màu camera (QC-R13, quyết định PM 4; ADR-0017):** mỗi máy ghi dải màu khung camera khai báo
+  (`full`/`limited`/không khai báo, cùng ma trận) và tỉ lệ điểm Y < 16 (và Y > 235) đo theo luật lấy mẫu của ADR-0017
+  (mỗi 4 hàng/cột, cửa sổ 30 khung), kèm dải mà luật chọn. Đây là bằng chứng cho việc máy thật khai báo đúng và luật
+  không khai báo chọn đúng; số này chỉ có ở lần chạy cuối.
 
 Chạy tay: Actions → Test Lab → Run workflow. Không chạy mỗi PR để giữ hạn mức
 miễn phí (gói Spark: 5 lượt máy thật mỗi ngày; xem https://firebase.google.com/docs/test-lab/usage-quotas-pricing).

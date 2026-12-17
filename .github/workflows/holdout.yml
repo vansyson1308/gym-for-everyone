@@ -1,0 +1,418 @@
+# Holdout meter (R14 part C; contract: docs/qc/QC-R13.md "Giao kèo của máy
+# đo holdout"; rules: docs/TESTING.md "Máy đo holdout"). Run by the PM only:
+# `confirm` must be PM-QC-R14. The builder never runs it on a
+# data/holdout-* branch; the rehearsal uses data/rehearsal.
+#
+# From `holdout_ref` it takes exactly two paths (tools/device/holdout-fetch.sh):
+#   tools/fixtures/manifest.holdout-v3.yaml  appended to manifest.yaml
+#   holdout/v3/labels/<exercise>/<id>.labels.json  copied to fixtures/
+# The engine (APK and scoring) is `engine_ref`. Each source is downloaded
+# once, >= 30 s after the previous one, and cut twice: generation A in the
+# pinned image (tools/device/cut-tools.env), generation B by the runner's
+# own ffmpeg. Every clip is replayed `runs` times per generation with
+# mp-full on the emulator, plus the degraded profiles (report only).
+# Clips and the APK move between jobs through caches of this run only,
+# deleted by the last job. Artifacts hold reports, landmarks and clip
+# digests only: no video, no image, no label.
+name: Holdout meter
+on:
+  # Registers the workflow so it can be dispatched from this branch before it
+  # reaches main (R14 rehearsal); on push every job is skipped.
+  push:
+    branches:
+      - m1-holdout
+    paths:
+      - .github/workflows/holdout.yml
+  workflow_dispatch:
+    inputs:
+      holdout_ref:
+        description: 'Branch or commit with the sealed holdout (two paths)'
+        required: true
+        type: string
+      engine_ref:
+        description: 'Branch or commit of the engine and app to measure'
+        required: true
+        type: string
+        default: main
+      confirm:
+        description: 'Type PM-QC-R14 to run'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: holdout-meter
+  cancel-in-progress: false
+
+env:
+  API_LEVEL: 34
+  X86_APK: example/android/app/build/outputs/apk/release/app-release.apk
+  HOLDOUT_REF: ${{ inputs.holdout_ref }}
+  ENGINE_REF: ${{ inputs.engine_ref }}
+  CACHE_TAG: holdout-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "PM-QC-R14" ]; then
+            echo "confirm must be PM-QC-R14"
+            exit 1
+          fi
+          for r in "$HOLDOUT_REF" "$ENGINE_REF"; do
+            if ! [[ "$r" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || [[ "$r" == *..* ]]; then
+              echo "bad ref name"
+              exit 1
+            fi
+          done
+          {
+            echo "holdout_ref: \`$HOLDOUT_REF\`"
+            echo "engine_ref: \`$ENGINE_REF\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # 1. Sources downloaded once, cut into generations A and B.
+  clips:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    outputs:
+      holdout_sha: ${{ steps.fetch.outputs.holdout_sha }}
+      engine_sha: ${{ steps.engine.outputs.sha }}
+    steps:
+      - name: Checkout engine
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.engine_ref }}
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Engine commit
+        id: engine
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Take the two holdout paths and merge them
+        id: fetch
+        run: |
+          mkdir -p .cache
+          bash tools/device/holdout-fetch.sh "$HOLDOUT_REF" .cache/holdout-src | tee .cache/fetch.txt
+          grep '^holdout_sha=' .cache/fetch.txt >> "$GITHUB_OUTPUT"
+
+      - name: Plan
+        run: |
+          mkdir -p .cache/holdout
+          yarn tsx tools/device/holdout.ts plan .cache/holdout/plan.json | head -n 1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build pinned cut image
+        run: bash tools/device/cut-image.sh gfe-cut:pinned
+
+      - name: Download sources and cut generations A and B
+        timeout-minutes: 225
+        env:
+          CLIP_RETRIES: '15'
+          CUT_IMAGE: gfe-cut:pinned
+          GEN_B_DIR: .cache/holdout-clips-B
+        run: bash tools/device/prepare-clips.sh .cache/holdout/plan.json .cache/holdout-clips-A .cache/holdout-work
+
+      - name: Save generation A
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/holdout-clips-A
+          key: ${{ env.CACHE_TAG }}-clips-A
+
+      - name: Save generation B
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/holdout-clips-B
+          key: ${{ env.CACHE_TAG }}-clips-B
+
+      - name: Clip digests and cut tools (no video)
+        run: |
+          mkdir -p .cache/holdout-digests
+          for g in A B; do
+            cp .cache/holdout-clips-$g/clips.sha256 .cache/holdout-digests/clips-$g.sha256
+            cp .cache/holdout-clips-$g/cut-tools.txt .cache/holdout-digests/cut-tools-$g.txt
+          done
+
+      - name: Upload clip digests
+        uses: actions/upload-artifact@v4
+        with:
+          name: holdout-digests-${{ github.run_id }}
+          path: .cache/holdout-digests
+          retention-days: 90
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/holdout-clips-A .cache/holdout-clips-B .cache/holdout-work .cache/holdout-src
+
+  # 2. The test APK of the engine (as device.yml), kept in this run's cache.
+  apk:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout engine
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.engine_ref }}
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Install JDK
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Finalize Android SDK
+        run: |
+          /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
+
+      - name: Cache Gradle
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-x86-${{ hashFiles('example/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Build Android APK (release, x86_64, test build)
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: |
+          det=$(yarn tsx tools/device/replay.ts gradle-detectors | tail -n 1)
+          cd example/android
+          ./gradlew assembleRelease --no-daemon --console=plain \
+            -PreactNativeArchitectures=x86_64 -PgfeTestBuild=true -PgfeDetectors="$det"
+
+      - name: Keep the APK
+        run: |
+          mkdir -p .cache/holdout-apk
+          cp "$X86_APK" .cache/holdout-apk/app-release.apk
+
+      - name: Save APK
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/holdout-apk
+          key: ${{ env.CACHE_TAG }}-apk
+
+  # 3. One emulator per (generation, shard); `runs` replays of each clip.
+  replay:
+    needs: [clips, apk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        gen: [A, B]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - name: Checkout engine
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.clips.outputs.engine_sha }}
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Take the two holdout paths and plan
+        env:
+          HOLDOUT_SHA: ${{ needs.clips.outputs.holdout_sha }}
+        run: |
+          bash tools/device/holdout-fetch.sh "$HOLDOUT_SHA" .cache/holdout-src > /dev/null
+          mkdir -p .cache/holdout
+          yarn tsx tools/device/holdout.ts plan .cache/holdout/plan.json > /dev/null
+          yarn tsx tools/device/replay.ts shard .cache/holdout/plan.json ${{ matrix.shard }} .cache/holdout/shard.json
+          echo "runs in shard: $(jq length .cache/holdout/shard.json)"
+          echo "SHARD_RUNS=$(jq length .cache/holdout/shard.json)" >> "$GITHUB_ENV"
+          echo "RUNS=$(jq .runs tools/device/replay-clips.json)" >> "$GITHUB_ENV"
+
+      - name: Restore APK
+        if: env.SHARD_RUNS != '0'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/holdout-apk
+          key: ${{ env.CACHE_TAG }}-apk
+          fail-on-cache-miss: true
+
+      - name: Restore clips
+        if: env.SHARD_RUNS != '0'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/holdout-clips-${{ matrix.gen }}
+          key: ${{ env.CACHE_TAG }}-clips-${{ matrix.gen }}
+          fail-on-cache-miss: true
+
+      - name: Verify clips
+        if: env.SHARD_RUNS != '0'
+        run: bash tools/device/prepare-clips.sh --verify .cache/holdout/shard.json .cache/holdout-clips-${{ matrix.gen }}
+
+      - name: Enable KVM
+        if: env.SHARD_RUNS != '0'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        if: env.SHARD_RUNS != '0'
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-x86_64-google_apis-v1
+
+      - name: Create AVD and snapshot for caching
+        if: env.SHARD_RUNS != '0' && steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Replay clips on emulator
+        if: env.SHARD_RUNS != '0'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          script: bash tools/device/replay.sh .cache/holdout-apk/app-release.apk .cache/holdout/shard.json .cache/holdout-clips-${{ matrix.gen }} .cache/holdout-replay/${{ matrix.gen }}/shard-${{ matrix.shard }} ${{ env.RUNS }} 2400
+
+      - name: Keep the median run's landmarks
+        if: always()
+        run: |
+          d=.cache/holdout-replay/${{ matrix.gen }}/shard-${{ matrix.shard }}
+          if [ -f "$d/plan.json" ]; then
+            yarn tsx tools/device/replay.ts keep-median "$d"
+          fi
+
+      # Reports and landmarks only: no screenshot, no video, no plan (clip
+      # names and sources), no logcat (it names the files).
+      - name: Strip everything but reports and landmarks
+        if: always()
+        run: |
+          d=.cache/holdout-replay/${{ matrix.gen }}/shard-${{ matrix.shard }}
+          mkdir -p "$d"
+          find "$d" -type f \( -name '*.png' -o -name '*.mp4' -o -name '*.jpg' -o -name 'logcat.txt' -o -name 'manifest.json' -o -name 'plan.json' -o -name 'frame-stats.txt' \) -delete
+          bash tools/device/runner-info.sh ${{ env.API_LEVEL }} > "$d/runner.json" || true
+
+      - name: Upload shard reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: holdout-replay-${{ matrix.gen }}-${{ matrix.shard }}-${{ github.run_id }}
+          path: .cache/holdout-replay
+          retention-days: 90
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/holdout-clips-A .cache/holdout-clips-B .cache/holdout-apk
+
+  # 4. Scores (holdoutReport.ts): M1-6, M1-7 at native speed per generation,
+  #    phantom reps and hold from the worst run, f_min and G5 on landmarks.
+  report:
+    needs: [clips, replay]
+    if: ${{ !cancelled() && needs.clips.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout engine
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.clips.outputs.engine_sha }}
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Take the two holdout paths and plan
+        env:
+          HOLDOUT_SHA: ${{ needs.clips.outputs.holdout_sha }}
+        run: |
+          bash tools/device/holdout-fetch.sh "$HOLDOUT_SHA" .cache/holdout-src > /dev/null
+          mkdir -p .cache/holdout
+          yarn tsx tools/device/holdout.ts plan .cache/holdout/plan.json > /dev/null
+
+      - name: Download shard reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: holdout-replay-*-${{ github.run_id }}
+          path: .cache/holdout-dl
+          merge-multiple: true
+
+      - name: Landmarks per generation
+        run: |
+          for g in A B; do
+            mkdir -p .cache/holdout-dl/$g
+            cp .cache/holdout/plan.json .cache/holdout-dl/$g/plan.json
+            yarn tsx tools/device/replay.ts fixtures .cache/holdout-dl/$g .cache/holdout-fx/$g "${{ needs.clips.outputs.engine_sha }}"
+            # Labels next to the landmarks for the simulations; not uploaded.
+            yarn tsx tools/device/holdout.ts copy-labels .cache/holdout-fx/$g
+          done
+
+      - name: Report
+        run: |
+          mkdir -p .cache/holdout-report
+          yarn tsx tools/device/holdoutReport.ts .cache/holdout/plan.json .cache/holdout-dl/A .cache/holdout-dl/B .cache/holdout-fx/A .cache/holdout-fx/B \
+            "${{ needs.clips.outputs.holdout_sha }}" "${{ needs.clips.outputs.engine_sha }}" > .cache/holdout-report/holdout-report.md
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/holdout-report/holdout-report.md
+
+      - name: Collect landmarks (no labels)
+        if: always()
+        run: |
+          for g in A B; do
+            dst="$PWD/.cache/holdout-report/landmarks/$g"
+            mkdir -p "$dst"
+            if [ -d .cache/holdout-fx/$g ]; then
+              (cd .cache/holdout-fx/$g && find . -name '*.landmarks.json*' -exec cp --parents -t "$dst" {} +)
+            fi
+          done
+          find .cache/holdout-report -type f ! -name '*.landmarks.json*' ! -name 'holdout-report.md' -delete
+
+      - name: Upload report and landmarks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: holdout-report-${{ github.run_id }}
+          path: .cache/holdout-report
+          retention-days: 90
+
+  # 5. This run's caches (clips of both generations, APK) are deleted.
+  cleanup:
+    needs: [clips, apk, replay, report]
+    if: always() && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Delete this run's caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for k in clips-A clips-B apk; do
+            gh api -X DELETE "repos/$REPO/actions/caches?key=$CACHE_TAG-$k" > /dev/null 2>&1 && echo "deleted $k" || echo "no cache $k"
+          done
