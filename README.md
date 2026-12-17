@@ -8,14 +8,16 @@ Camera điện thoại theo dõi tư thế, đếm rep, chấm form; huấn luy�
 ## Xem nhanh
 
 <p align="center">
-  <img src="docs/showcase/showcase.gif" width="300" alt="Clip trưng bày: đặt máy, đếm ngược 3-2-1, thẻ sửa form có số đo, HLV đếm rep bằng giọng nói, cảnh báo đang chậm lại, tổng kết sau hiệp">
+  <img src="docs/showcase/showcase.gif" width="300" alt="Clip trưng bày: avatar push-up lớn trên sàn với số rep, thẻ sửa form có số đo, HLV đếm rep bằng giọng nói, thẻ kết quả để chia sẻ, liên kết thách đấu">
 </p>
 
 - **Bản demo web:** https://vansyson1308.github.io/gym-for-everyone/ (điện thoại hoặc máy tính, không cài gì). Có thể
   "Thêm vào màn hình chính" như một ứng dụng; mở một lần khi có mạng là dùng được cả khi máy bay.
 - **Nghe giọng HLV:** https://vansyson1308.github.io/gym-for-everyone/voice.html (từng câu của gói giọng VieNeu-TTS).
-- **Clip đầy đủ, có tiếng:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (dọc 1080×1920, 28,6 giây; GIF
+- **Clip đầy đủ, có tiếng:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (dọc 1080×1920, 16,5 giây; GIF
   phía trên không có tiếng). Ảnh màn hình: [`docs/showcase/`](docs/showcase/).
+- **Chia sẻ không lộ mặt:** sau buổi tập, tải thẻ kết quả (PNG) hoặc clip avatar 5–8 giây, chỉ có avatar vẽ lại từ toạ
+  độ khớp, không có hình camera; kèm liên kết thách đấu kiểu `?c=squat-20x1` để bạn bè bấm là tập ngay.
 
 Ba điểm mạnh:
 
@@ -59,8 +61,9 @@ yarn showcase
 - **Tập kiểm tra niêm phong (holdout) chưa đo** trên engine hiện tại. Số dev không phải độ chính xác ngoài đời thật.
 - **Chưa thử trên điện thoại thật.** Bản web đã chạy tự động trên Chromium, WebKit và Firefox (cỡ điện thoại và máy
   tính); WebKit trong phòng thử chỉ gần đúng Safari trên iPhone. App mobile chưa phát hành; trang demo web là bản trưng bày.
-- **Điểm form mới là luật của dự án.** Ví dụ bộ mẫu push-up trong clip: cả 10 rep đều bị trừ vì hông thấp hơn ngưỡng;
-  dữ liệu nguồn không có nhãn form nên chưa biết đó là lỗi thật hay do góc máy.
+- **Điểm form mới là luật của dự án.** Bộ mẫu push-up trong clip là một clip mà bộ dữ liệu nguồn (Mendeley, CC BY 4.0)
+  gắn nhãn "hông võng"; engine báo hông thấp ở mọi rep, khớp nhãn. Các nhãn lỗi squat của cùng bộ dữ liệu (nghiêng thân,
+  cúi đầu, nhấc gót) engine chưa báo. Một clip khớp nhãn chưa phải là độ chính xác.
 - **Giọng HLV chỉ có tiếng Việt** (VieNeu-TTS, giọng "Hải Đăng", 50 câu tải sẵn). Bản tiếng Anh của trang hiện chữ.
 - **Chế độ camera chạy offline sau khi đã mở camera một lần khi có mạng** (lúc đó model và wasm, khoảng 21 MB, mới được lưu).
 - Dữ liệu buổi mẫu và tab Xem thử là toạ độ khớp trích từ video công khai CC BY, chỉ có khung xương (nguồn ở trang "Nguồn
@@ -181,14 +184,16 @@ counts reps and scores form; a virtual coach speaks Vietnamese; a hand-drawn ava
 ads, and no images leave your device.
 
 <p align="center">
-  <img src="docs/showcase/showcase.gif" width="300" alt="Showcase clip: phone placement, a 3-2-1 countdown, a form correction with its measurement, the coach counting reps aloud, a slowing-down warning and the set summary">
+  <img src="docs/showcase/showcase.gif" width="300" alt="Showcase clip: a large push-up avatar on the floor with the rep count, a form correction with its measurement, the coach counting reps aloud, a shareable result card and a challenge link">
 </p>
 
 - **Web demo:** https://vansyson1308.github.io/gym-for-everyone/ (phone or desktop, nothing to install; use the language
   button for English). It can be added to the home screen like an app and works offline after one visit online.
 - **Coach voice:** https://vansyson1308.github.io/gym-for-everyone/voice.html (every line of the VieNeu-TTS voice pack).
-- **Full clip, with sound:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (vertical 1080×1920, 28.6 s;
+- **Full clip, with sound:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (vertical 1080×1920, 16.5 s;
   the GIF above has no sound). Screenshots: [`docs/showcase/`](docs/showcase/).
+- **Faceless sharing:** after a workout, save a result card (PNG) or a 5–8 s clip that shows only the avatar redrawn from
+  joint coordinates, never the camera image, plus a challenge link such as `?c=squat-20x1` that starts the same workout.
 
 Three strengths:
 
@@ -211,8 +216,9 @@ blurred videos lose reps in the Android app on the emulator (38/48 and 37/48) bu
 the web demo counts 46/48 ([`docs/rounds/R12.md`](docs/rounds/R12.md)); the cause of the gap is being measured, not yet
 fixed. The sealed test set has not been measured on the current engine, so these numbers are not real-world accuracy.
 Nothing has run on a real phone yet: the web demo is tested automatically in Chromium, WebKit and Firefox at phone and
-desktop sizes, and WebKit only approximates Safari on iPhone. Form scores follow the project's own rules (in the push-up
-sample of the clip all 10 reps lose points for low hips; the source data has no form labels, so whether that is a real
-fault or the camera angle is unknown). The coach voice is Vietnamese only. Camera mode works offline once the camera has
+desktop sizes, and WebKit only approximates Safari on iPhone. Form scores follow the project's own rules (the push-up
+sample in the clip is one the source dataset, Mendeley CC BY 4.0, labels "hip sag", and the engine flags low hips on
+every rep, matching the label; the same dataset's squat fault labels are not yet flagged; one matching clip is not an
+accuracy figure). The coach voice is Vietnamese only. Camera mode works offline once the camera has
 been opened online (that is when the model and wasm, about 21 MB, are stored). The mobile app is not released; the web demo is a
 showcase. The sample data is joint coordinates from public CC BY videos (skeleton only).
