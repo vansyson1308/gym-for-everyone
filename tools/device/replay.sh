@@ -66,11 +66,20 @@ for f in $(jq -r '.[].file' "$PLAN" | sort -u); do
   adb push "$VIDEOS/$f" "$LAB/" > /dev/null || { fail "push $f failed"; status=1; }
 done
 
+# R13 part E b: per-frame image statistics (numbers only, FrameStats.kt) of
+# the clips named in tools/device/frame-stats.json, on the first run only.
+STATS_LIST="$(dirname "$0")/frame-stats.json"
+if [ -f "$STATS_LIST" ]; then
+  jq -r '.files[]' "$STATS_LIST" > "$OUT/frame-stats.txt"
+  adb push "$OUT/frame-stats.txt" "$LAB/frame-stats.txt" > /dev/null || true
+fi
+
 # 3. Run <runs> times; collect each run's reports before the next.
 for n in $(seq 1 "$RUNS"); do
   R="$OUT/run-$n"
   mkdir -p "$R"
   adb shell "rm -f $LAB/replay-*.json $LAB/landmarks-*.json"
+  if [ "$n" -gt 1 ]; then adb shell "rm -f $LAB/frame-stats.txt"; fi
   START=$(date +%s)
   launch "manifest.json"
   wait_done "$TIMEOUT" || status=1
@@ -89,6 +98,10 @@ adb shell "rm -f $LAB/*.mp4"
 adb shell am force-stop "$PKG"
 sleep 1
 kill "$LOGCAT_PID" 2>/dev/null || true
+
+adb shell "rm -f $LAB/frame-stats.txt"
+grep -o 'GFE_FRAMESTATS: {.*}' "$OUT/logcat.txt" | sed 's/^GFE_FRAMESTATS: //' > "$OUT/framestats-android.jsonl" || true
+echo "frame stats lines: $(wc -l < "$OUT/framestats-android.jsonl")"
 
 grep -n -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" > "$OUT/fatal.txt" || true
 if grep -q "Process: $PKG," "$OUT/fatal.txt"; then fail "app crashed (FATAL EXCEPTION)"; status=1; fi

@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=/dev/null
 source "$HERE/cut-tools.env"
 TAG=${1:-gfe-cut:pinned}
-docker build -q -t "$TAG" - << DOCKERFILE
+docker build --progress=plain -t "$TAG" - << DOCKERFILE
 FROM $CUT_BASE_IMAGE
 ENV DEBIAN_FRONTEND=noninteractive
 # Every binary package of the ffmpeg and x264 sources at the recorded

@@ -162,6 +162,7 @@ internal class MediaPipePose(
   ): NativePose? {
     val start = SystemClock.elapsedRealtimeNanos()
     val bitmap = convert(image, rotation, null)
+    lastBitmap = bitmap
     var t = SystemClock.elapsedRealtimeNanos()
     val mpImage = BitmapImageBuilder(bitmap).build()
     t = YuvToArgb.lap(timings, "mpimage", t)
@@ -183,6 +184,13 @@ internal class MediaPipePose(
     YuvToArgb.lap(timings, "post", t)
     return pose
   }
+
+  /**
+   * The bitmap the last [detect] gave MediaPipe (replay frame statistics,
+   * R13 part E b). Valid until the converter reuses it two frames later.
+   */
+  var lastBitmap: Bitmap? = null
+    private set
 
   /** YUV → upright ARGB bitmap, never into [avoid]. */
   private fun convert(image: android.media.Image, rotation: Int, avoid: Bitmap?): Bitmap =

@@ -218,6 +218,10 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   /** MediaPipe in VIDEO mode for replay, when the current model is MediaPipe. */
   private var replayMediaPipe: MediaPipePose? = null
   private var lastReplayTs = -1L
+  /** Frame statistics for this clip (R13 part E b, FrameStats.kt). */
+  private var replayStats = false
+  private var replayFile = ""
+  private var replayOpens = 0
 
   override val frameSource: FrameSourceKind
     get() = synchronized(lock) { source }
@@ -236,6 +240,9 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         lastReplayTs = -1L
         val decoder = ReplayDecoder(path)
         replay = decoder
+        replayOpens++
+        replayFile = java.io.File(path).name
+        replayStats = FrameStats.wanted(path)
         replayInput = ReplayInput.MEDIA_IMAGE
         loggedCause = false
         synchronized(lock) { source = FrameSourceKind.REPLAY }
@@ -267,6 +274,13 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
             val ts = maxOf(decoded.ptsUs / 1000, lastReplayTs + 1)
             lastReplayTs = ts
             val pose = mp.detect(image, decoder.rotation, false, ts, REPLAY_TIMEOUT_MS)
+            val shown = mp.lastBitmap
+            if (replayStats && shown != null) {
+              FrameStats.log(
+                replayFile, replayOpens, decoded.index, decoded.ptsUs / 1000,
+                mp.variant.toString(), decoder.colorFormat(), image, shown,
+              )
+            }
             if (decoded.index == 0) Log.i(TAG, "replay input: MediaPipe ${mp.variant} (VIDEO)")
             return@async ReplayFrame(
               index = decoded.index.toDouble(),

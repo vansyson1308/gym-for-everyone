@@ -567,6 +567,24 @@ jobs:
           } > .cache/device-replay/landmark-versions.md
           tee -a "$GITHUB_STEP_SUMMARY" < .cache/device-replay/landmark-versions.md
 
+      # R13 part E b (report only): per-frame image statistics of the clips in
+      # tools/device/frame-stats.json at the app detector's input (numbers
+      # only, FrameStats.kt), for the web-detector job's comparison.
+      - name: Collect frame statistics
+        if: always()
+        run: |
+          mkdir -p .cache/framestats
+          find .cache/device-replay -name framestats-android.jsonl -exec cat {} + > .cache/framestats/framestats-android.jsonl || true
+          echo "android frame stats lines: $(wc -l < .cache/framestats/framestats-android.jsonl)"
+
+      - name: Upload frame statistics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: framestats-android-${{ github.sha }}
+          path: .cache/framestats
+          retention-days: 30
+
       - name: Upload detector fixtures
         if: always()
         uses: actions/upload-artifact@v4
@@ -639,6 +657,15 @@ jobs:
             "$GITHUB_WORKSPACE/.cache/replay/plan.json" "$GITHUB_WORKSPACE/.cache/replay-clips" \
             "$GITHUB_WORKSPACE/.cache/web-detector" ${{ matrix.shard }} 8
 
+      # R13 part E b: reference decode (ffmpeg) of the frame-stats clips,
+      # numbers only; once, on shard 0 (every shard has every clip).
+      - name: Reference frame statistics (ffmpeg)
+        if: matrix.shard == 0
+        continue-on-error: true
+        run: |
+          ffmpeg -version | head -1
+          yarn tsx tools/device/frameStats.ts ffmpeg .cache/replay-clips .cache/web-detector/framestats-ffmpeg-0.jsonl
+
       - name: Upload landmarks
         if: always()
         uses: actions/upload-artifact@v4
@@ -647,6 +674,7 @@ jobs:
           path: |
             .cache/web-detector/**/*.landmarks.json
             .cache/web-detector/light-*.jsonl
+            .cache/web-detector/framestats-*.jsonl
           retention-days: 7
 
       - name: Delete clips
@@ -685,6 +713,21 @@ jobs:
         run: |
           yarn tsx tools/fixtures/webDetector.ts .cache/web-detector .cache/replay-fixtures > .cache/web-detector/web-detector-report.md
           tee -a "$GITHUB_STEP_SUMMARY" < .cache/web-detector/web-detector-report.md
+
+      - name: Download app frame statistics
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: framestats-android-${{ github.sha }}
+          path: .cache/framestats
+
+      # R13 part E b (report only): Android vs browser vs ffmpeg at the
+      # detector input, on the 3 dark clips of tools/device/frame-stats.json.
+      - name: Dark frame statistics report
+        continue-on-error: true
+        run: |
+          yarn tsx tools/device/frameStats.ts report .cache/web-detector .cache/framestats > .cache/web-detector/framestats-report.md
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/web-detector/framestats-report.md
 
       - name: Upload report and landmarks
         if: always()

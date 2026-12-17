@@ -126,6 +126,18 @@ internal class ReplayDecoder(path: String) : Closeable {
     return null
   }
 
+  /**
+   * The decoder's output color keys as JSON (R13 part E b): KEY_COLOR_RANGE,
+   * KEY_COLOR_STANDARD, KEY_COLOR_TRANSFER, -1 when the codec does not set one.
+   */
+  fun colorFormat(): String {
+    val f = try { codec.outputFormat } catch (e: Exception) { null }
+    fun key(k: String): Int = if (f != null && f.containsKey(k)) f.getInteger(k) else -1
+    return "{\"range\":${key(MediaFormat.KEY_COLOR_RANGE)}," +
+      "\"standard\":${key(MediaFormat.KEY_COLOR_STANDARD)}," +
+      "\"transfer\":${key(MediaFormat.KEY_COLOR_TRANSFER)}}"
+  }
+
   /** Returns the frame's buffer to the codec; the Image is invalid afterwards. */
   fun release(decoded: Decoded) {
     decoded.image.close()

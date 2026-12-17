@@ -17,11 +17,20 @@ import {
   sampleLuma,
   type Delegate,
 } from './lib/detector';
+import { rgbaStats, type RgbStats } from './lib/frameStats';
 
 const KEY = [11, 12, 23, 24, 25, 26, 27, 28];
 const FACE = new Set(DETAILED_FACE_LANDMARKS);
 
 export type MeasuredFrame = { t: number; lm: Landmark[] };
+/** One frame's image statistics at full video size (R13 part E b). */
+export type FrameStatsLine = {
+  i: number;
+  t: number;
+  w: number;
+  h: number;
+  rgb: RgbStats;
+};
 export type Measurement = {
   delegate: string;
   frames: MeasuredFrame[];
@@ -32,6 +41,8 @@ export type Measurement = {
   /** Mean visibility of the 8 key joints over frames with a person. */
   meanKeyVisibility: number | null;
   wallMs: number;
+  /** Per-frame statistics, when asked for. */
+  stats?: FrameStatsLine[];
 };
 
 declare global {
@@ -39,7 +50,8 @@ declare global {
     __gfeMeasure?: (
       url: string,
       timesMs: number[],
-      delegate?: Delegate
+      delegate?: Delegate,
+      withStats?: boolean
     ) => Promise<Measurement>;
   }
 }
@@ -55,7 +67,12 @@ function seek(video: HTMLVideoElement, s: number): Promise<void> {
 
 const r4 = (x: number) => Math.round(x * 10000) / 10000;
 
-window.__gfeMeasure = async (url, timesMs, delegate = 'CPU') => {
+window.__gfeMeasure = async (
+  url,
+  timesMs,
+  delegate = 'CPU',
+  withStats = false
+) => {
   const t0 = performance.now();
   model ??= await loadModel();
   // A fresh landmarker per clip: VIDEO mode keeps tracking state.
@@ -70,6 +87,8 @@ window.__gfeMeasure = async (url, timesMs, delegate = 'CPU') => {
     video.addEventListener('loadeddata', r, { once: true })
   );
   const canvas = document.createElement('canvas');
+  const full = document.createElement('canvas');
+  const stats: FrameStatsLine[] = [];
   const frames: MeasuredFrame[] = [];
   let withPerson = 0;
   let lumaSum = 0;
@@ -82,6 +101,18 @@ window.__gfeMeasure = async (url, timesMs, delegate = 'CPU') => {
       // Just after the frame's presentation time: that frame is shown.
       await seek(video, (tm + 1) / 1000);
       const f = det.detect(video, Math.round(tm) + 1);
+      if (withStats) {
+        // The frame the detector was given, drawn at its own size; only
+        // the sums leave this function.
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        full.width = w;
+        full.height = h;
+        const ctx = full.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(video, 0, 0, w, h);
+        const rgb = rgbaStats(ctx.getImageData(0, 0, w, h).data);
+        stats.push({ i, t: Math.round(tm), w, h, rgb });
+      }
       if (i % 5 === 0) {
         lumaSum += sampleLuma(video, canvas);
         lumaN++;
@@ -117,5 +148,6 @@ window.__gfeMeasure = async (url, timesMs, delegate = 'CPU') => {
     meanLuma: lumaN ? lumaSum / lumaN : 0,
     meanKeyVisibility: visN ? visSum / visN : null,
     wallMs: performance.now() - t0,
+    ...(withStats ? { stats } : {}),
   };
 };

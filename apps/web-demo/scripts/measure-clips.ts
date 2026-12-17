@@ -9,8 +9,11 @@
  *   <out>/<exercise>/<clip>.mp-web.landmarks.json            (clean)
  *   <out>/<exercise>/<clip>.mp-web-deg-dark.landmarks.json   (dark)
  * and one line per run in <out>/light-<shard>.jsonl (mean frame brightness, key
- * joint visibility, frames with a person). Videos are only read from the
- * clips cache; nothing is written but joint numbers.
+ * joint visibility, frames with a person). R13 part E b: for the clips named
+ * in tools/device/frame-stats.json, one line per frame in
+ * <out>/framestats-web-<shard>.jsonl (integer sums and histograms of the
+ * frame the detector was given, src/lib/frameStats.ts). Videos are only
+ * read from the clips cache; nothing is written but numbers.
  *
  *   yarn run -T tsx scripts/measure-clips.ts <plan.json> <clips dir> <out> <shard> <shards>
  */
@@ -28,6 +31,7 @@ import { chromium, type Browser } from '@playwright/test';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(HERE, '..');
+const STATS_LIST = path.resolve(APP, '../../tools/device/frame-stats.json');
 const PORT = 4175;
 /** Pages in parallel per runner (the wasm detector uses one thread). */
 const PAGES = 3;
@@ -53,7 +57,8 @@ type MeasurePage = {
   __gfeMeasure?: (
     url: string,
     timesMs: number[],
-    delegate?: string
+    delegate?: string,
+    withStats?: boolean
   ) => Promise<unknown>;
 };
 
@@ -64,6 +69,7 @@ type Measured = {
   meanLuma: number;
   meanKeyVisibility: number | null;
   wallMs: number;
+  stats?: Array<Record<string, unknown>>;
 };
 
 /** Presentation times of every video frame, ms (ffprobe). */
@@ -150,6 +156,12 @@ async function main() {
     jobs.push({ ...base, file: p.file, variant: 'dark' });
   });
   console.log(`shard ${shard}/${shards}: ${jobs.length} runs`);
+  const statsFiles = new Set(
+    existsSync(STATS_LIST)
+      ? (JSON.parse(readFileSync(STATS_LIST, 'utf8')) as { files: string[] })
+          .files
+      : []
+  );
   mkdirSync(outDir, { recursive: true });
 
   const server = spawn(
@@ -199,15 +211,25 @@ async function main() {
         }
         const times = frameTimes(file);
         const size = videoSize(file);
+        const withStats = statsFiles.has(job.file);
         const m = (await page.evaluate(
-          ([url, ts]) =>
+          ([url, ts, st]) =>
             (window as MeasurePage).__gfeMeasure!(
               url as string,
               ts as number[],
-              'CPU'
+              'CPU',
+              st as boolean
             ),
-          [`clips/${encodeURIComponent(job.file)}`, times]
+          [`clips/${encodeURIComponent(job.file)}`, times, withStats] as const
         )) as Measured;
+        if (m.stats) {
+          appendFileSync(
+            path.join(outDir, `framestats-web-${shard}.jsonl`),
+            m.stats
+              .map((s) => JSON.stringify({ file: job.file, leg: 'web', ...s }))
+              .join('\n') + '\n'
+          );
+        }
         const detector = job.variant === 'clean' ? 'mp-web' : 'mp-web-deg-dark';
         const dir = path.join(outDir, job.exercise);
         mkdirSync(dir, { recursive: true });

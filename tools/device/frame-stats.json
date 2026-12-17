@@ -1,0 +1,8 @@
+{
+  "note": "R13 part E b: the 3 dark clips where the app (emulator) and the web detector disagree most, by `frameStats.ts rank` on Device run 49967613338 (R12 head 7792968): share of time-matched frames where only one detector sees a person or both see one with left and right swapped.",
+  "files": [
+    "squat-mendeley-s001-bad-side.dark.mp4",
+    "squat-mendeley-s003-bad-side.dark.mp4",
+    "pushup-mendeley-s004-bad-side.dark.mp4"
+  ]
+}
