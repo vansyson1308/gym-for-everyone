@@ -15,6 +15,7 @@ import type {
   RepRecord,
   Severity,
 } from '@gfe/core';
+import { SEVERITY_PENALTY } from '@gfe/core';
 import {
   pickLine,
   renderLine,
@@ -68,6 +69,21 @@ export type FrameUpdate = {
 
 export type CheckItem = { id: string; label: string; ok: boolean };
 
+/**
+ * One line of a rep's score (docs/DESIGN.md §6.4): what the engine took off
+ * and why, including faults it saw but does not voice (`shown: false`).
+ */
+export type Deduction = {
+  id: string;
+  label: string;
+  points: number;
+  severity: Severity | 'rom';
+  shown: boolean;
+};
+
+/** Points the engine takes off per % of range below 100 (core metrics). */
+export const ROM_POINTS_PER_PCT = 0.5;
+
 export type RepView = {
   /** 1-based number among the confirmed reps of this set. */
   n: number;
@@ -79,6 +95,9 @@ export type RepView = {
   tempo: { downMs: number; holdMs: number; upMs: number } | null;
   liftMs: number;
   checks: CheckItem[];
+  /** Every check passed: counted with good form (DESIGN §6.4). */
+  goodForm: boolean;
+  deductions: Deduction[];
   /** Real units (≈), null without height. */
   travelCm: number | null;
   liftSpeedCmS: number | null;
@@ -106,7 +125,10 @@ export type SupportState = {
 
 export type SetSummaryView = {
   confirmedReps: number;
+  /** Engine outcome `valid` (not shown: see goodFormReps). */
   validReps: number;
+  /** Counted reps whose every check passed (DESIGN §6.4). */
+  goodFormReps: number;
   durationMs: number;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
   avgLiftMs: number | null;
@@ -114,6 +136,12 @@ export type SetSummaryView = {
   avgRomPct: number | null;
   heldMs: number | null;
   mainCorrection: string | null;
+  /** What mainCorrection is about, to compare sets of a workout. */
+  mainCorrectionKey: {
+    id: string;
+    severity: Severity | 'rom';
+    count: number;
+  } | null;
   slowdown: Slowdown | null;
   timerMode: boolean;
 };
@@ -413,6 +441,31 @@ export class SetSession {
         ok: !faulted.has(r.id),
       });
     }
+    const deductions: Deduction[] = [];
+    for (const f of rep.faults) {
+      const points = SEVERITY_PENALTY[f.severity];
+      if (points === 0) continue;
+      const rule = this.rules.get(f.ruleId);
+      deductions.push({
+        id: f.ruleId,
+        label: rule ? this.cue(rule.cueConcept) : f.ruleId,
+        points,
+        severity: f.severity,
+        shown: this.shownRules.some((r) => r.id === f.ruleId),
+      });
+    }
+    if (rep.romPct !== null && rep.romPct < 100) {
+      deductions.push({
+        id: 'rom',
+        label:
+          this.locale === 'vi'
+            ? `Độ sâu ${formatNumber(rep.romPct, 0, this.locale)}% mức chuẩn`
+            : `Depth ${formatNumber(rep.romPct, 0, this.locale)}% of standard`,
+        points: (100 - rep.romPct) * ROM_POINTS_PER_PCT,
+        severity: 'rom',
+        shown: true,
+      });
+    }
     this.views.push({
       n,
       outcome: rep.outcome,
@@ -428,6 +481,8 @@ export class SetSession {
         : null,
       liftMs: lift,
       checks,
+      goodForm: checks.every((c) => c.ok),
+      deductions,
       travelCm: travel,
       liftSpeedCmS: travel === null ? null : travel / (lift / 1000),
     });
@@ -587,7 +642,10 @@ export class SetSession {
     return this.state();
   }
 
-  private mainCorrection(): string | null {
+  private mainCorrection(): {
+    text: string;
+    key: NonNullable<SetSummaryView['mainCorrectionKey']>;
+  } | null {
     let bestId: string | null = null;
     let bestKey = -1;
     for (const [id, count] of this.faultCounts) {
@@ -602,9 +660,16 @@ export class SetSession {
     if (bestId) {
       const rule = this.rules.get(bestId)!;
       const recent = this.recentFaults.get(bestId);
-      return recent
-        ? this.faultText(rule, recent.value)
-        : this.cue(rule.cueConcept);
+      return {
+        text: recent
+          ? this.faultText(rule, recent.value)
+          : this.cue(rule.cueConcept),
+        key: {
+          id: bestId,
+          severity: rule.severity,
+          count: this.faultCounts.get(bestId) ?? 0,
+        },
+      };
     }
     const rom = this.def.rom;
     if (rom) {
@@ -613,10 +678,13 @@ export class SetSession {
       );
       if (short.length > 0 && short.length * 2 >= this.confirmed.length) {
         const avg = mean(short.map((r) => r.romPct!))!;
-        return fillSlots(this.content.corrections.rom[this.locale], {
-          value: `${formatNumber(avg, 0, this.locale)}%`,
-          target: `${rom.minPct}%`,
-        });
+        return {
+          text: fillSlots(this.content.corrections.rom[this.locale], {
+            value: `${formatNumber(avg, 0, this.locale)}%`,
+            target: `${rom.minPct}%`,
+          }),
+          key: { id: 'rom', severity: 'rom', count: short.length },
+        };
       }
     }
     return null;
@@ -636,6 +704,7 @@ export class SetSession {
     return {
       confirmedReps: reps.length,
       validReps: reps.filter((r) => r.outcome === 'valid').length,
+      goodFormReps: this.views.filter((v) => v.goodForm).length,
       durationMs,
       avgTempo:
         tempos.length === 0
@@ -650,7 +719,13 @@ export class SetSession {
       avgRomPct: mean(reps.map((r) => r.romPct).filter((x) => x !== null)),
       heldMs:
         this.def.mode === 'hold' ? (this.lastSnapshot?.hold.heldMs ?? 0) : null,
-      mainCorrection: this.mainCorrection(),
+      ...(() => {
+        const m = this.mainCorrection();
+        return {
+          mainCorrection: m?.text ?? null,
+          mainCorrectionKey: m?.key ?? null,
+        };
+      })(),
       slowdown: this.slow,
       timerMode: this.timerReason !== null,
     };

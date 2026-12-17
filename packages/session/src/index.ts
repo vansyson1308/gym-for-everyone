@@ -15,7 +15,24 @@ export {
   type MovementPhase,
   type SupportState,
   type SetSummaryView,
+  type Deduction,
+  ROM_POINTS_PER_PCT,
 } from './session';
+export {
+  Workout,
+  defaultPlan,
+  normalizePlan,
+  setResult,
+  summarizeWorkout,
+  PLAN_LIMITS,
+  COUNTDOWN_STEP_MS,
+  type WorkoutPlan,
+  type WorkoutStep,
+  type WorkoutState,
+  type WorkoutSummary,
+  type SetResult,
+  type FlowCue,
+} from './workout';
 export {
   slowdown,
   velocityLoss,
