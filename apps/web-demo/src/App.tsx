@@ -9,6 +9,8 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { Home } from './pages/Home';
 import { Privacy } from './pages/Privacy';
 import { Sources } from './pages/Sources';
+import { EXERCISES } from './lib/content';
+import { parseChallenge } from './lib/share/link';
 
 const ROUTES = [
   'home',
@@ -38,6 +40,14 @@ const num = (q: URLSearchParams, k: string) =>
 
 export function App() {
   const [{ route, q }, setLoc] = useState(readHash);
+  // A challenge link (`?c=squat-20x1`, MS-17 b): read once; anything that
+  // does not parse is ignored and the home page shows as usual.
+  const [challenge] = useState(() =>
+    parseChallenge(
+      new URLSearchParams(window.location.search).get('c'),
+      EXERCISES
+    )
+  );
   const [locale, setLocale] = useState<Locale>(() =>
     readHash().q.get('lang') === 'en' ? 'en' : 'vi'
   );
@@ -79,6 +89,7 @@ export function App() {
     drive: q.get('drive') === '1',
     go: q.get('go') === '1',
     c: q.get('c') ?? undefined,
+    quick: q.get('quick') === '1',
   };
   const nav: Array<[Route, MessageKey]> = [
     ['home', 'nav.home'],
@@ -115,7 +126,9 @@ export function App() {
       </nav>
       <main>
         {route === 'preview' && <Preview key={q.toString()} params={preview} />}
-        {route === 'home' && <Home />}
+        {route === 'home' && (
+          <Home challenge={challenge} src={q.get('src') ?? undefined} />
+        )}
         {route === 'train' && <Guided key={q.toString()} params={guided} />}
         {route === 'video' && (
           <VideoScore

@@ -37,6 +37,7 @@ import { SetupGuide } from '../components/SetupGuide';
 import { StatusIcon } from '../components/StatusIcon';
 import { WorkoutScreen, type ProcessorInfo } from '../components/WorkoutScreen';
 import { SharePanel } from '../components/SharePanel';
+import { InstallPrompt } from '../components/InstallPrompt';
 import {
   challengeUrl,
   challengeWhat,
@@ -58,7 +59,16 @@ export type GuidedParams = {
   go?: boolean;
   /** Challenge code (`squat-20x1`, MS-17 b): printed on the result card. */
   c?: string;
+  /** One tap from home (MS-17 a): start at once, no setup screen tap. */
+  quick?: boolean;
 };
+
+declare global {
+  interface Window {
+    /** performance.now() of the first counted rep (tests time it). */
+    __gfeFirstRep?: number;
+  }
+}
 
 const HISTORY_KEY = 'gfe.history.v1';
 
@@ -198,7 +208,7 @@ export function Guided({ params }: { params: GuidedParams }) {
   );
   const [screen, setScreen] = useState<
     'choose' | 'setup' | 'starting' | 'run' | 'denied' | 'error'
-  >(params.go ? 'setup' : 'choose');
+  >(params.go || params.quick ? 'setup' : 'choose');
   const [snap, setSnap] = useState<GuidedSnapshot | null>(null);
   const [processor, setProcessor] = useState<ProcessorInfo | null>(null);
   const [showVideo, setShowVideo] = useState(true);
@@ -265,6 +275,7 @@ export function Guided({ params }: { params: GuidedParams }) {
   // Start: the person's tap. Sound unlocks here; the camera opens here.
   const start = useCallback(async () => {
     void voice.unlock();
+    delete window.__gfeFirstRep;
     setScreen('starting');
     let source: FrameSource;
     try {
@@ -355,6 +366,20 @@ export function Guided({ params }: { params: GuidedParams }) {
     };
     requestAnimationFrame(loop);
   }, [def, plan, locale, params.drive, refresh, replayId]);
+
+  // One tap from home: the tap was the start (camera permission and sound
+  // unlock ride on it); the setup guide is skipped.
+  const quickStarted = useRef(false);
+  useEffect(() => {
+    if (!params.quick || quickStarted.current) return;
+    quickStarted.current = true;
+    void start();
+  }, [params.quick, start]);
+  const confirmed = snap?.session?.reps.confirmed ?? 0;
+  useEffect(() => {
+    if (confirmed > 0 && window.__gfeFirstRep === undefined)
+      window.__gfeFirstRep = performance.now();
+  }, [confirmed]);
 
   const step = snap?.workout.step ?? null;
   useEffect(() => {
@@ -714,6 +739,7 @@ export function Guided({ params }: { params: GuidedParams }) {
               )}
             </div>
           </div>
+          <InstallPrompt />
           <SummaryShare
             reels={reels}
             summary={s}

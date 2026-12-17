@@ -42,7 +42,13 @@ test('home: every way in, no sideways scroll', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('./');
   await expect(page.getByTestId('home')).toBeVisible();
-  for (const id of ['home-train', 'home-replay', 'home-preview', 'home-video'])
+  for (const id of [
+    'home-try5',
+    'home-train',
+    'home-replay',
+    'home-preview',
+    'home-video',
+  ])
     await expect(page.getByTestId(id)).toBeVisible();
   // The tagline is whole: no "…", at most two lines.
   const tag = await page.locator('.tagline').evaluate((el) => {

@@ -127,6 +127,8 @@ const vi = {
     'Hình camera và video bạn chọn chỉ được xử lý trong bộ nhớ của trình duyệt, không lưu, không gửi đi.',
   'privacy.p4':
     'Chính sách bảo mật nội dung (CSP) của trang chặn mọi kết nối tới nguồn khác. Một bài test tự động ghi lại mọi yêu cầu mạng ở cả ba chế độ và báo lỗi nếu có yêu cầu đi ra ngoài.',
+  'privacy.p5':
+    'Thẻ kết quả và clip avatar được dựng ngay trên máy từ toạ độ khớp, không có hình camera. Tệp chỉ rời trang khi bạn bấm Chia sẻ hoặc Tải về, tới nơi bạn chọn. Trang chỉ ghi vào bộ nhớ máy khi bạn bấm: lịch sử buổi tập (nếu bạn chọn lưu) và câu trả lời cho lời mời thêm vào màn hình chính.',
   'nav.home': 'Trang đầu',
   'nav.train': 'Tập',
   'home.lead':
@@ -365,6 +367,8 @@ const en: Record<MessageKey, string> = {
     'Camera images and the video you pick are processed only in the browser’s memory, never stored or sent.',
   'privacy.p4':
     'The page’s Content Security Policy blocks connections to any other origin. An automated test logs every network request in all three modes and fails on any request that leaves the page’s origin.',
+  'privacy.p5':
+    'The result card and the avatar clip are drawn on your device from joint coordinates, with no camera image. A file leaves the page only when you tap Share or Download, to the place you pick. The page writes to the device’s storage only when you tap: the workout history (if you choose to keep it) and your answer to the add-to-home-screen offer.',
   'nav.home': 'Home',
   'nav.train': 'Train',
   'home.lead': 'Pick a way to start. Everything runs right in your browser.',

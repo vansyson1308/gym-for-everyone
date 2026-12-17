@@ -456,3 +456,39 @@ body.wsOpen .updateBanner { display: none; }
   width: auto;
   justify-self: center;
 }
+
+/* R14-web, MS-17: one tap, challenge, install offer. */
+.try5 {
+  display: grid;
+  gap: 4px;
+  margin: var(--s-md) 0;
+  padding: var(--s-md);
+  min-height: 64px;
+  border-radius: var(--r-md);
+  background: var(--c-primary);
+  color: #04130d;
+  text-decoration: none;
+}
+.try5 strong {
+  font-size: 22px;
+}
+.challenge {
+  display: grid;
+  gap: var(--s-sm);
+  margin: var(--s-md) 0;
+  padding: var(--s-md);
+  border: 2px solid var(--c-attention);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+.challenge h2 {
+  margin: 0;
+}
+.install {
+  display: grid;
+  gap: var(--s-sm);
+  margin: var(--s-md) 0;
+  padding: var(--s-md);
+  border-radius: var(--r-md);
+  background: var(--c-surface-alt);
+}

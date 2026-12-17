@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { CUES, SESSION_CONTENT } from './lib/content';
-import { registerServiceWorker } from './lib/pwa';
+import { listenForInstall, registerServiceWorker } from './lib/pwa';
 import { applyTokens } from './lib/tokensCss';
 import { voice } from './lib/voice';
 import './styles.css';
@@ -21,6 +21,7 @@ document.addEventListener('pointerdown', unlockOnTouch);
 
 applyTokens();
 registerServiceWorker();
+listenForInstall();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

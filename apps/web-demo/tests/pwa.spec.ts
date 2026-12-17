@@ -108,6 +108,12 @@ test('offline after the first load, camera included (MS-13)', async ({
     /set|rest|summary/,
     { timeout: 30_000 }
   );
+  // A challenge link opened offline (R14-web MS-17 b).
+  net.mode = 'offline-challenge';
+  await page.goto('./?c=squat-20x1');
+  await expect(page.getByTestId('challenge')).toContainText(
+    'Thử thách 20 squat'
+  );
   net.mode = 'offline-voice';
   await page.goto('./voice.html');
   await page.getByTestId('voice-load').click();
@@ -154,6 +160,7 @@ test('offline after the first load, camera included (MS-13)', async ({
   for (const m of [
     'offline-preview',
     'offline-guided',
+    'offline-challenge',
     'offline-voice',
     'offline-camera',
   ]) {
