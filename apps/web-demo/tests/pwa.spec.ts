@@ -161,6 +161,27 @@ test('offline after the first load, camera included (MS-13)', async ({
   }
 });
 
+test('first visit: the worker takes over without a reload or a banner', async ({
+  page,
+}) => {
+  let loads = 0;
+  page.on('load', () => loads++);
+  await page.goto('./');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { __first: boolean }).__first = true;
+  });
+  await controlled(page);
+  await page.waitForTimeout(1000);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __first?: boolean }).__first
+    )
+  ).toBe(true);
+  expect(loads).toBe(1);
+  await expect(page.getByTestId('update-banner')).toHaveCount(0);
+});
+
 test('a new version installs and the page offers a reload (MS-13)', async ({
   page,
 }) => {
