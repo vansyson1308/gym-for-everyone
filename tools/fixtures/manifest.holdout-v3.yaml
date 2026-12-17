@@ -1,0 +1,483 @@
+# Sealed holdout v3 (PM, QC-R13). Same schema as the `videos:` items of manifest.yaml.
+# The builder must not download, view or extract these (CLAUDE.md, MILESTONES).
+# Mendeley doi:10.17632/kgbb3yn47p.2, CC BY 4.0; url and sha256 come from the dataset's folder API.
+
+  - id: squat-mendeley-s005-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/3c754c4d-85f5-4bc0-9b48-40113424ffb6/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s005
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_005_squat_good_side.mp4
+    trim: null
+    sha256: 7a06fbfdcede22ba8e9575546471d3088587aedb6041383e46a9a101c7f8e786
+    split: holdout
+
+  - id: squat-mendeley-s005-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/5911008a-d0f4-4e46-822c-371df3b0615b/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s005
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_005_squat_bad_side.mp4
+    trim: null
+    sha256: 724d4dee15692d6f03f2a32dec8c7bd18f9e3eb987bdbb5c834b64a22f7622e9
+    split: holdout
+
+  - id: pushup-mendeley-s005-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/c35d0aa6-b4b0-4dad-bce8-05fed4cfb874/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s005
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_005_push_up_good_side.mp4
+    trim: null
+    sha256: 8fa17285a10ccd3c4a688be856b2b6f197a4a00f024af84628168e4c4d65de1c
+    split: holdout
+
+  - id: pushup-mendeley-s005-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/4d3cf63a-d729-4d29-9789-558dffec85b0/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s005
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_005_push_up_bad_side.mp4
+    trim: null
+    sha256: 72355cad4927393e1b9aa2b308444f9dfb8fc0ed0d1bdf6a8a88629c83c27fa9
+    split: holdout
+
+  - id: squat-mendeley-s009-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/a2230eb2-8a1f-4694-8a90-a02632d167ed/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s009
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_009_squat_good_side.mp4
+    trim: null
+    sha256: 53c172fdb31bea40b239cdaab743853e70a428ae84659ab8474744ed21be773f
+    split: holdout
+
+  - id: squat-mendeley-s009-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/e370aebc-b98d-4bac-8e51-f5be2c087464/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s009
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_009_squat_bad_side.mp4
+    trim: null
+    sha256: 85d99afb42bdbf6283ea8401e207a9a1c53ff79c31bb6246b4fc23458cb528a4
+    split: holdout
+
+  - id: pushup-mendeley-s009-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/b1662551-6eb2-4018-9821-75fcc9b223a3/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s009
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_009_push_up_good_side.mp4
+    trim: null
+    sha256: 139274409173923a330ebb3a5104f7bee2fcea1faa46c50b52e28c67cf7d73e6
+    split: holdout
+
+  - id: pushup-mendeley-s009-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/2f59a88d-4dfe-441d-91c1-9810db51f5f4/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s009
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_009_push_up_bad_side.mp4
+    trim: null
+    sha256: 3ad4caab2f0ab10480f9e772d9cb8070d47479e773d8bd3a2ae29d27858a235f
+    split: holdout
+
+  - id: squat-mendeley-s011-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/eed146b6-6720-42bc-8163-c97febad6392/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s011
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_011_squat_good_side.mp4
+    trim: null
+    sha256: fb3134d74837aa415e6d897cec79f3b0816219a1556290a32bc1b358cd33a618
+    split: holdout
+
+  - id: squat-mendeley-s011-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/77dc0a24-4844-41f7-97c8-64d4f6036428/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s011
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_011_squat_bad_side.mp4
+    trim: null
+    sha256: 352bd66ca939e8f54ca202c9dbe227881357dd6149c7db76a439f6dd65171688
+    split: holdout
+
+  - id: pushup-mendeley-s011-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/44417b24-d8d1-495b-bd60-fe360a2d72f0/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s011
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_011_push_up_good_side.mp4
+    trim: null
+    sha256: 0b47dfdb3278529a385bb70c24fd465d88d59c606f88d9d06d8e128c3f4670b9
+    split: holdout
+
+  - id: pushup-mendeley-s011-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/63f857fc-6582-4edf-b8d5-aa95b537d279/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s011
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_011_push_up_bad_side.mp4
+    trim: null
+    sha256: 2c0a8f04e30baaa760f6c1860048e7cbe455c490f798557be8b3cddb574a51be
+    split: holdout
+
+  - id: squat-mendeley-s015-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/156b86d7-fd0e-4abd-b371-1364ea0e64c5/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s015
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_015_squat_good_side.mp4
+    trim: null
+    sha256: 51aae2b871a8b5ed4e120e928abba4d9e744fc179637b36be22d0d94abf359b2
+    split: holdout
+
+  - id: squat-mendeley-s015-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/45ba0594-7837-4ecb-b218-cef04914892b/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s015
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_015_squat_bad_side.mp4
+    trim: null
+    sha256: 16c14fe54055682bcb45751bc09aafc1bfaa90377efd0671b628d21e7f594c8a
+    split: holdout
+
+  - id: pushup-mendeley-s015-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/44e7fc62-1cb4-47a3-b981-f90fccc6f0a0/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s015
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_015_push_up_good_side.mp4
+    trim: null
+    sha256: 10002fa30e205383ef9a47abbf6de0904b7add51e9d9fda4dcc4f64cba700f15
+    split: holdout
+
+  - id: pushup-mendeley-s015-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/d6abe140-6195-4328-acbc-c6ae157413bb/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s015
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_015_push_up_bad_side.mp4
+    trim: null
+    sha256: fcc18c769c0fbde8352f0a1755919b820501699e394952159627025e97a17cb8
+    split: holdout
+
+  - id: squat-mendeley-s017-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/d72448b2-dc6f-4785-938d-12e2d56c6c67/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s017
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_017_squat_good_side.mp4
+    trim: null
+    sha256: 2ceac8ad8377afa1dfa7ea4a5d7ba94d2f07bf3b731b6ffb88b2b46ecb767af2
+    split: holdout
+
+  - id: squat-mendeley-s017-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/3ea43e42-9846-4128-a3e9-bd51e3ca6f7f/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s017
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_017_squat_bad_side.mp4
+    trim: null
+    sha256: ae1f6318d163fe848e10c55afc9e5776386ac7218093b71310350652440b4b2f
+    split: holdout
+
+  - id: pushup-mendeley-s017-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/a581fae1-3cd4-4872-a734-8ed62d007d0c/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s017
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_017_push_up_good_side.mp4
+    trim: null
+    sha256: 2687c1143df2d82ad870053684e4a0624772e38969e8ef5043a8ee98ec620a40
+    split: holdout
+
+  - id: pushup-mendeley-s017-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/6fbdd39f-6dfe-4b6a-a5a8-38d0d2e38176/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s017
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_017_push_up_bad_side.mp4
+    trim: null
+    sha256: 5a3c2fbe15ef04cc47ea0cab5877fdf99dbdf464894008b5bc8a8179175b1653
+    split: holdout
+
+  - id: squat-mendeley-s019-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/3d4b5713-fe36-46e5-b102-113084e352eb/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s019
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_019_squat_good_side.mp4
+    trim: null
+    sha256: b17827199b442629a452dc209afbe66cec59c6ad435897d8e934a095530114a0
+    split: holdout
+
+  - id: squat-mendeley-s019-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/3620ca7b-74df-409f-9fa7-f384f88059ad/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s019
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_019_squat_bad_side.mp4
+    trim: null
+    sha256: a125ed1d4c70894ebf271b93bc51466f1801e993c19329c723f69ed4a49de6b5
+    split: holdout
+
+  - id: pushup-mendeley-s019-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/ceea5a43-b5fa-4a70-981a-b0bfca3ddc59/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s019
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_019_push_up_good_side.mp4
+    trim: null
+    sha256: cf76f28800afa7657c5c2d2a51d4fe82fb36295e62997f3e86a533aa67a28d19
+    split: holdout
+
+  - id: pushup-mendeley-s019-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/46ba964f-e1f3-4d89-9e90-502ace915407/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s019
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_019_push_up_bad_side.mp4
+    trim: null
+    sha256: cf76f28800afa7657c5c2d2a51d4fe82fb36295e62997f3e86a533aa67a28d19
+    split: holdout
+
+  - id: squat-mendeley-s021-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/3878f11e-5e82-429e-99c1-6b9550d39fbd/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s021
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_021_squat_good_side.mp4
+    trim: null
+    sha256: e073d50086e2a695c6fdd925f131dc43d3ecf48d8d42b2d05a34173512262edf
+    split: holdout
+
+  - id: squat-mendeley-s021-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/42a21419-8996-4ff0-b2ce-cb16dd940203/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s021
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_021_squat_bad_side.mp4
+    trim: null
+    sha256: b7ba33168cd80b421fc7de04258d7abd194ee4ba71d1712c6781f663078c265c
+    split: holdout
+
+  - id: pushup-mendeley-s021-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/0aab3775-7c35-4f3b-9a30-b5c756900133/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s021
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_021_push_up_good_side.mp4
+    trim: null
+    sha256: 4cc809731aa09d89515b565ca635255839ba967151e9dccca506d40348cfa2ab
+    split: holdout
+
+  - id: pushup-mendeley-s021-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/031ec9cf-3150-4549-8747-ea62c288b473/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s021
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_021_push_up_bad_side.mp4
+    trim: null
+    sha256: 3be535d10a5ce3a10121c15c21757fd448fecdd7d5cdcc99067cfd1d1dbcced2
+    split: holdout
+
+  - id: squat-mendeley-s023-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/b8fe5e0c-2402-4ef3-b14e-00105daf8c38/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s023
+    exercise: squat
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/squat/good/side/subject_023_squat_good_side.mp4
+    trim: null
+    sha256: d4ed8136eeced225d17dab210f1aee8a9f86824ed4aeda371be53d68a95eb87b
+    split: holdout
+
+  - id: squat-mendeley-s023-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/33f8b9c2-adc9-4553-8178-c2d1e8c57a17/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s023
+    exercise: squat
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/squat/bad/side/subject_023_squat_bad_side.mp4
+    trim: null
+    sha256: d4ed8136eeced225d17dab210f1aee8a9f86824ed4aeda371be53d68a95eb87b
+    split: holdout
+
+  - id: pushup-mendeley-s023-good-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/f6dc5318-f35a-44e1-be64-85b779c616f1/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s023
+    exercise: pushup
+    view: side
+    form: good
+    source_file: Dataset Exercise-wise/push_up/good/side/subject_023_push_up_good_side.mp4
+    trim: null
+    sha256: 6ecdc9f0671142b54609c6f0ca80dbf6906dcaef633505805eccda2b6cf2d29d
+    split: holdout
+
+  - id: pushup-mendeley-s023-bad-side
+    url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/92d91b97-e1de-40f5-b1ee-516bb46db089/file_downloaded
+    license_page: https://data.mendeley.com/datasets/kgbb3yn47p/2
+    platform: mendeley-data
+    license: CC BY 4.0
+    author: Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)
+    person: mendeley-s023
+    exercise: pushup
+    view: side
+    form: bad
+    source_file: Dataset Exercise-wise/push_up/bad/side/subject_023_push_up_bad_side.mp4
+    trim: null
+    sha256: 8cb9191393384bec0ca3878c621f40fa825d409c1e8bdb23ae294dcf0b73307a
+    split: holdout
