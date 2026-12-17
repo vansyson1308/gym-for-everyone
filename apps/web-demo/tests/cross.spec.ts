@@ -224,3 +224,28 @@ test('voice page: the whole VieNeu pack decodes here (sha256 checked)', async ({
     .toContain('num.15');
   expect(errors).toEqual([]);
 });
+
+test('voice page: lines remade this round and lines still in doubt are marked', async ({
+  page,
+}) => {
+  const manifest = (await (
+    await page.request.get('./voice/manifest.json')
+  ).json()) as {
+    clips: Record<string, { rev?: string; asr?: { match: boolean } }>;
+  };
+  const ids = Object.keys(manifest.clips);
+  const remade = ids.filter((id) => manifest.clips[id]!.rev);
+  const doubt = ids.filter((id) => manifest.clips[id]!.asr?.match === false);
+  await page.goto('./voice.html');
+  await expect(page.getByTestId('voice-page')).toBeVisible();
+  await expect(page.locator('[data-testid^="voice-new-"]')).toHaveCount(
+    remade.length
+  );
+  await expect(page.locator('[data-testid^="voice-suspect-"]')).toHaveCount(
+    doubt.length
+  );
+  for (const id of remade)
+    await expect(page.getByTestId(`voice-new-${id}`)).toBeVisible();
+  for (const id of doubt)
+    await expect(page.getByTestId(`voice-suspect-${id}`)).toBeVisible();
+});
