@@ -30,6 +30,7 @@ Làm tốt hơn yêu cầu:
 3. **Hình "Đặt máy" của push-up:** avatar lơ lửng chéo phía trên vạch sàn.
 4. **Chưa có lý do để chia sẻ.** Tập xong chỉ có bảng tổng kết. Không có gì để gửi cho bạn bè.
 5. **Chưa ai dùng camera thật trên điện thoại thật.** Mọi kiểm thử là dữ liệu khớp phát lại và camera giả.
+6. **Còn một test WebKit chập chờn.** Trên `main` @ `e8da296` (commit chỉ có tài liệu), CI 50125202769 đỏ ở `cross.spec.ts` "guided session: stop and skip at every step" trên WebKit máy tính: test chờ nút `skip` tới hết 180 giây; 71 test còn lại đạt. Test đọc bước hiện tại rồi mới bấm, nên bước có thể đổi giữa hai thao tác. Chưa rõ lỗi ở test hay ở trang. R14-web tìm nguyên nhân gốc và sửa; không được bật `retries` để che.
 
 ## Giọng (kiểm bằng máy)
 

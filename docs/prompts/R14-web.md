@@ -8,6 +8,7 @@ Bạn là builder của dự án Gym for Everyone (repo vansyson1308/gym-for-eve
      - `docs/DESIGN.md` mục 6;
      - `docs/qc/MS-9-phan-hoi.md` nếu có (anh Sơn thử link trên điện thoại). Có thì sửa các lỗi trong đó trước mọi việc khác.
    - Một phiên builder khác làm song song trên nhánh `m1-holdout` theo `docs/prompts/R14.md`. **Phiên này không sửa** `packages/core`, `content/exercises`, `fixtures`, `android/`, `ios/`, `tools/device`, `tools/fixtures`.
+   - **Việc đầu tiên:** sửa test chập chờn nêu ở QC-R13 "Chưa đạt" mục 6 (`cross.spec.ts`, "stop and skip at every step", WebKit máy tính). Tìm nguyên nhân gốc, chứng minh bằng chạy lặp ≥ 30 lượt trên WebKit. Không bật `retries`.
    - Mỗi lần đẩy lên `main` thì link demo mới đổi. Nhánh `ms-viral` không tự lên Pages; dùng artifact `web-demo-<sha>` để kiểm.
 
 2. **Đây là Round R14-web — làm cho bản demo đáng được chia sẻ.**
