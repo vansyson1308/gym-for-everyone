@@ -4,50 +4,153 @@
  * person is behind them (rule 4).
  */
 import type { Landmark } from '@gfe/core';
-import { sideBody, toLandmarks } from '../../../../packages/core/src/synth';
+import {
+  bodyExtent,
+  buildAvatar,
+  placeOnFloor,
+  placementBox,
+  postureOf,
+} from '@gfe/avatar';
+import {
+  SEGMENTS,
+  sideBody,
+  toLandmarks,
+} from '../../../../packages/core/src/synth';
 
 export const POSE_ASPECT = 720 / 1280;
 
+/** Lowest drawn point of some parts of the avatar (frame units). */
+function lowest(lm: Landmark[], parts: readonly string[]): number {
+  const { shapes } = buildAvatar(lm, {
+    aspect: POSE_ASPECT,
+    width: POSE_ASPECT * 1000,
+    height: 1000,
+  });
+  let y = -Infinity;
+  for (const s of shapes)
+    if (parts.includes(s.part)) for (const p of s.path) y = Math.max(y, p.y);
+  return y / 1000;
+}
+
+/**
+ * A pose lying on the floor: the body's lean `a` (degrees from up, the same
+ * for shin, thigh and torso) is solved so the toes and the hands (push-up)
+ * or forearms (plank) touch one floor line. R14-web: QC-R13 saw the push-up
+ * avatar float above the floor.
+ */
+function onFloor(
+  make: (a: number) => Landmark[],
+  support: readonly string[]
+): Landmark[] {
+  // More lean (closer to 90°) lowers the shoulders, so the hands sink below
+  // the feet; less lean lifts them.
+  let lo = 60;
+  let hi = 89.5;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    const lm = make(mid);
+    if (lowest(lm, support) > lowest(lm, ['foot'])) hi = mid;
+    else lo = mid;
+  }
+  return make((lo + hi) / 2);
+}
+
+/** Shoulder of a straight side-on body leaning `a` from up. */
+function shoulderAt(ankle: { x: number; y: number }, a: number) {
+  const r = (a * Math.PI) / 180;
+  const l = SEGMENTS.shin + SEGMENTS.thigh + SEGMENTS.torso;
+  return { x: ankle.x + Math.sin(r) * l, y: ankle.y - Math.cos(r) * l };
+}
+
+const POSES: Record<string, () => Landmark[]> = {
+  pushup: () =>
+    onFloor(
+      (a) => {
+        const ankle = { x: 0.08, y: 0.62 };
+        const sh = shoulderAt(ankle, a);
+        // Straight arms, hands under the shoulders.
+        const arm = (SEGMENTS.upperArm + SEGMENTS.forearm) * 0.99;
+        return toLandmarks(
+          sideBody({
+            ankle,
+            facing: 1,
+            shin: a,
+            thigh: a,
+            torso: a,
+            // Toes on the floor: the foot at right angles to the shin.
+            foot: a + 90,
+            wristTarget: { x: sh.x, y: sh.y + arm },
+          }),
+          { mirrorFarSide: 0.3, aspect: POSE_ASPECT }
+        );
+      },
+      ['hand']
+    ),
+  plank: () =>
+    onFloor(
+      (a) =>
+        toLandmarks(
+          sideBody({
+            ankle: { x: 0.06, y: 0.6 },
+            facing: 1,
+            shin: a,
+            thigh: a,
+            torso: a,
+            foot: a + 90,
+            // Elbow under the shoulder, forearm along the floor.
+            upperArm: 180,
+            forearm: 90,
+          }),
+          { mirrorFarSide: 0.3, aspect: POSE_ASPECT }
+        ),
+      ['forearm']
+    ),
+  squat: () =>
+    toLandmarks(
+      sideBody({
+        ankle: { x: 0.28, y: 0.86 },
+        facing: 1,
+        shin: 4,
+        thigh: -4,
+        torso: 4,
+        upperArm: 175,
+        forearm: 170,
+      }),
+      { mirrorFarSide: 0.3, aspect: POSE_ASPECT }
+    ),
+};
+
+const cache = new Map<string, Landmark[]>();
+
 export function startPose(exercise: string): Landmark[] {
-  if (exercise === 'pushup') {
-    return toLandmarks(
-      sideBody({
-        ankle: { x: 0.08, y: 0.62 },
-        facing: 1,
-        shin: 76,
-        thigh: 78,
-        torso: 79,
-        wristTarget: { x: 0.43, y: 0.66 },
-      }),
-      { mirrorFarSide: 0.3, aspect: POSE_ASPECT }
-    );
+  const id = POSES[exercise] ? exercise : 'squat';
+  let lm = cache.get(id);
+  if (!lm) {
+    lm = POSES[id]!();
+    cache.set(id, lm);
   }
-  if (exercise === 'plank') {
-    return toLandmarks(
-      sideBody({
-        ankle: { x: 0.06, y: 0.6 },
-        facing: 1,
-        shin: 78,
-        thigh: 80,
-        torso: 81,
-        upperArm: 180,
-        forearm: 90,
-      }),
-      { mirrorFarSide: 0.3, aspect: POSE_ASPECT }
-    );
-  }
-  return toLandmarks(
-    sideBody({
-      ankle: { x: 0.28, y: 0.86 },
-      facing: 1,
-      shin: 4,
-      thigh: -4,
-      torso: 4,
-      upperArm: 175,
-      forearm: 170,
-    }),
-    { mirrorFarSide: 0.3, aspect: POSE_ASPECT }
-  );
+  return lm;
+}
+
+/**
+ * Zoom box that puts a pose on a floor line at `floor` (share of the
+ * height), centred at `cx` (share of the width), `size` tall (standing) or
+ * long (lying) as a share of the height or width.
+ */
+export function floorBox(
+  lm: Landmark[],
+  w: number,
+  h: number,
+  o: { floor: number; cx: number; size: number }
+): { x0: number; y0: number; x1: number; y1: number } {
+  const e = bodyExtent(lm, POSE_ASPECT, { solidOnly: false })!;
+  const lying = postureOf(e) === 'lying';
+  const p = placeOnFloor(e, {
+    floorY: o.floor * h,
+    cx: o.cx * w,
+    ...(lying ? { length: o.size * w } : { height: o.size * h }),
+  });
+  return placementBox(p, POSE_ASPECT, { width: w, height: h });
 }
 
 /**

@@ -71,6 +71,13 @@ type PreviewSetDef = {
   exercise: string;
   targetReps?: number;
   targetHoldSec?: number;
+  /** Keep frames up to this time after the clip start (ms). */
+  untilMs?: number;
+  /** A main set: labels checked (R14-web, MS-15 d). */
+  formChecked?: boolean;
+  /** Why form is not judged on this set: `angle` or `unlabelled`. */
+  noForm?: 'angle' | 'unlabelled';
+  basis?: { vi: string; en: string };
   title: { vi: string; en: string };
 };
 
@@ -92,8 +99,12 @@ function preview(): void {
       );
     }
     const doc = readLandmarks(clip.landmarksFile);
-    const frames = windowed(doc.frames, clip.window);
-    const t0 = frames[0]?.t ?? 0;
+    const all = windowed(doc.frames, clip.window);
+    const t0 = all[0]?.t ?? 0;
+    const frames =
+      s.untilMs !== undefined ? all.filter((f) => f.t - t0 <= s.untilMs!) : all;
+    if (!s.formChecked && !s.noForm)
+      throw new Error(`${s.id}: neither formChecked nor noForm`);
     const f0 = frames[0]!;
     const data = {
       id: s.id,

@@ -11,6 +11,7 @@
     "build": "yarn run -T tsx scripts/prepare-assets.ts && vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "scan-preview": "yarn run -T tsx scripts/scan-preview.ts",
+    "scan-labelled": "yarn run -T tsx scripts/scan-labelled.ts",
     "e2e": "yarn run -T tsx scripts/moments.ts && playwright test",
     "moments": "yarn run -T tsx scripts/moments.ts",
     "showcase": "yarn build && yarn run -T tsx scripts/showcase.ts",

@@ -13,7 +13,7 @@ import type { SessionState } from '@gfe/session';
 import { EXERCISES } from '../lib/content';
 import { useI18n } from '../lib/i18n';
 import {
-  clipBox,
+  clipExtent,
   decimate,
   loadFrames,
   loadIndex,
@@ -76,7 +76,12 @@ export function Preview({ params }: { params: PreviewParams }) {
     return slow ? decimate(frames, params.fps ?? 5) : frames;
   }, [frames, slow, params.fps]);
 
-  const box = useMemo(() => (frames ? clipBox(frames) : null), [frames]);
+  // The stage follows the body; the clip's typical extent frames the first
+  // frames (and every jump) as the whole clip would.
+  const seed = useMemo(
+    () => (frames && info ? clipExtent(frames, info.exercise) : null),
+    [frames, info]
+  );
 
   const runnerRef = useRef<Runner | null>(null);
   const idxRef = useRef(0);
@@ -259,6 +264,12 @@ export function Preview({ params }: { params: PreviewParams }) {
         {t('slowDevice')}
       </label>
       <p className="mHint">{t('dataNote')}</p>
+      {info?.basis && (
+        <p className="mHint" data-testid="set-basis">
+          {t('preview.basis')}: {info.basis[locale]}
+        </p>
+      )}
+      {info?.noForm && <p className="mHint">{t(`noForm.${info.noForm}`)}</p>}
     </div>
   );
   if (!def || !info) {
@@ -277,7 +288,9 @@ export function Preview({ params }: { params: PreviewParams }) {
         state={view?.state ?? null}
         frame={frame}
         aspect={frame ? frame.width / frame.height : 16 / 9}
-        box={box}
+        stage
+        stageSeed={seed}
+        noForm={info.noForm ? t(`noForm.${info.noForm}`) : null}
         fit="contain"
         mirrored={false}
         muted={voice.muted}

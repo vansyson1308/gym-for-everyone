@@ -4,14 +4,22 @@
  * line. Tier 2: one card when there is something to act on. Tier 3: the
  * details drawer (a side panel on a desktop).
  */
-import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { ExerciseDef, PoseFrame } from '@gfe/core';
-import { highlightFor } from '@gfe/avatar';
+import { highlightFor, type Extent, type Rect } from '@gfe/avatar';
 import { fillSlots, type SessionState } from '@gfe/session';
 import { clock, seconds, useI18n } from '../lib/i18n';
 import { angleKey, splitMessage } from '../lib/messages';
 import { useVoice } from '../lib/voice';
 import { AvatarCanvas, type Box } from './AvatarCanvas';
+import { postureFor, useReducedMotion } from '../lib/stage';
 import { SignalTrace } from './SignalTrace';
 import { StatusIcon } from './StatusIcon';
 
@@ -48,7 +56,78 @@ export type WorkoutScreenProps = {
   drawerExtra?: ReactNode;
   /** Extra buttons in the bottom strip (e.g. "Xong hiệp"). */
   actions?: ReactNode;
+  /**
+   * No camera picture under the avatar (preview, "Chỉ hiện avatar"): the
+   * view follows the body on a stage with a floor (R14-web, MS-15).
+   */
+  stage?: boolean;
+  /** A typical extent of the body for the stage (a whole preview clip). */
+  stageSeed?: Extent | null;
+  /**
+   * Form is not judged on this data (off-angle or unlabelled preview set):
+   * the reason, said on the screen; no form, depth or speed corrections.
+   */
+  noForm?: string | null;
 };
+
+/** Tier-2 card height kept free even when no card shows (two lines). */
+const CARD_RESERVE = 96;
+
+/**
+ * The stage's free band and keep-out rectangles, from the screen's own
+ * elements, relative to the picture area.
+ */
+export function measureStage(
+  main: HTMLElement | null,
+  w: number,
+  h: number
+): { top: number; bottom: number; keepOut: Rect[] } {
+  if (!main) return { top: 0, bottom: h, keepOut: [] };
+  const o = main.getBoundingClientRect();
+  const rel = (el: Element | null): Rect | null => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return null;
+    return {
+      x0: r.left - o.left,
+      y0: r.top - o.top,
+      x1: r.right - o.left,
+      y1: r.bottom - o.top,
+    };
+  };
+  const topBar = rel(main.querySelector('.wsTop'));
+  const card = rel(main.querySelector(':scope > .wsCard'));
+  const barBottom = topBar ? topBar.y1 : 0;
+  const top = Math.max(barBottom + 8 + CARD_RESERVE, card ? card.y1 : 0);
+  const coach = rel(main.querySelector('.wsCoach'));
+  const count = rel(main.querySelector('.wsCount'));
+  const actions = rel(main.querySelector('.wsActions'));
+  const keepOut: Rect[] = [];
+  if (count) {
+    keepOut.push(count);
+    // On the stage the provisional count sits above the big one (CSS
+    // `.ws.wsStaged .wsProv`): its slot is kept free whether it shows or not,
+    // so the view does not move with every rep.
+    const bigEl = main.querySelector('.wsBig');
+    const big = bigEl ? parseFloat(getComputedStyle(bigEl).fontSize) : 96;
+    const slot = 0.4 * (Number.isFinite(big) ? big : 96) + 34;
+    keepOut.push({
+      x0: count.x0,
+      x1: count.x0 + Math.max(132, 0.5 * slot + 60),
+      y0: count.y0 - 6 - slot,
+      y1: count.y0,
+    });
+  }
+  let bottom = coach ? coach.y0 : h;
+  if (actions) bottom = Math.min(bottom, actions.y0);
+  if (!coach && !count) {
+    // Tiers hidden (countdown, rest): keep the room they will take.
+    const big = Math.min(220, Math.max(96, 0.22 * h));
+    bottom = h - 8 - 64;
+    keepOut.push({ x0: 0, y0: bottom - big - 6, x1: w * 0.6, y1: bottom });
+  }
+  return { top: Math.min(top, h * 0.4), bottom, keepOut };
+}
 
 function Icon({ name }: { name: 'sound' | 'muted' | 'details' | 'exit' }) {
   const common = {
@@ -118,7 +197,13 @@ export function BigCount({
     body = (
       <div className="wsBigRow" data-testid="big-number">
         <div className="wsBig" data-testid="confirmed">
-          {r.confirmed}
+          {/* A new key per rep replays the pulse (R14-web, MS-15). */}
+          <span
+            key={r.confirmed}
+            className={`wsNum ${r.confirmed > 0 ? 'pulse' : ''}`}
+          >
+            {r.confirmed}
+          </span>
           {r.target !== null && <span className="wsTarget">/{r.target}</span>}
         </div>
         {r.provisional !== null && (
@@ -368,9 +453,12 @@ function VoiceInfo() {
 export function SetSummaryCard({
   state,
   children,
+  noForm = false,
 }: {
   state: SessionState;
   children?: ReactNode;
+  /** Form is not judged on this data (R14-web, MS-15 d). */
+  noForm?: boolean;
 }) {
   const { t, locale } = useI18n();
   const s = state.summary;
@@ -387,8 +475,14 @@ export function SetSummaryCard({
             </dd>
             <dt>{t('goodForm')}</dt>
             <dd data-testid="good-form">
-              {s.goodFormReps}/{s.confirmedReps}{' '}
-              <span className="muted small">({t('goodForm.hint')})</span>
+              {noForm ? (
+                t('noForm.summary')
+              ) : (
+                <>
+                  {s.goodFormReps}/{s.confirmedReps}{' '}
+                  <span className="muted small">({t('goodForm.hint')})</span>
+                </>
+              )}
             </dd>
           </>
         ) : (
@@ -420,22 +514,24 @@ export function SetSummaryCard({
           </>
         )}
       </dl>
-      <div
-        className={`wsCard inline ${s.mainCorrection ? 'attention' : 'ok'}`}
-        data-testid="main-correction"
-      >
-        <StatusIcon tone={s.mainCorrection ? 'attention' : 'ok'} size={26} />
-        <div className="wsCardText">
-          {s.mainCorrection ? (
-            <>
-              <div className="wsCardTitle">{t('summary.main')}</div>
-              <div className="wsCardDetail">{s.mainCorrection}</div>
-            </>
-          ) : (
-            <div className="wsCardTitle">{t('summary.none')}</div>
-          )}
+      {!noForm && (
+        <div
+          className={`wsCard inline ${s.mainCorrection ? 'attention' : 'ok'}`}
+          data-testid="main-correction"
+        >
+          <StatusIcon tone={s.mainCorrection ? 'attention' : 'ok'} size={26} />
+          <div className="wsCardText">
+            {s.mainCorrection ? (
+              <>
+                <div className="wsCardTitle">{t('summary.main')}</div>
+                <div className="wsCardDetail">{s.mainCorrection}</div>
+              </>
+            ) : (
+              <div className="wsCardTitle">{t('summary.none')}</div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       {state.rest && (
         <div className="rest" data-testid="rest">
           <div className="mLabel">
@@ -453,13 +549,24 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const voiceEngine = useVoice().engine;
-  const st = p.state;
+  const raw = p.state;
+  // No form judgement: only safety stays (rule 6), with the slowdown card.
+  const st =
+    raw && p.noForm && raw.correction && raw.correction.kind !== 'safety'
+      ? { ...raw, correction: null }
+      : raw;
   const c = st?.correction ?? null;
   const highlight =
     c && c.ruleId && !p.quiet
       ? highlightFor(p.def, [{ ruleId: c.ruleId, severity: c.severity }])
       : undefined;
   const ended = st?.summary != null;
+  const mainRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const measure = useCallback(
+    (w: number, h: number) => measureStage(mainRef.current, w, h),
+    []
+  );
   // Full screen: the page under it must not scroll (DESIGN §6.1).
   useEffect(() => {
     document.body.classList.add('wsOpen');
@@ -467,10 +574,10 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
   }, []);
   return (
     <div
-      className={`ws ${open ? 'drawerOpen' : ''}`}
+      className={`ws ${open ? 'drawerOpen' : ''} ${p.stage ? 'wsStaged' : ''}`}
       data-testid="workout-screen"
     >
-      <div className="wsMain">
+      <div className="wsMain" ref={mainRef}>
         {p.videoRef && (
           <video
             ref={p.videoRef}
@@ -490,11 +597,26 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           minVis={p.def.postureGate.minVisibility}
           highlight={highlight}
           className="wsAvatar"
+          stage={
+            p.stage
+              ? {
+                  posture: postureFor(p.def.id),
+                  seed: p.stageSeed ?? null,
+                  measure,
+                  reduced,
+                }
+              : null
+          }
         />
         <header className="wsTop">
           <div className="wsTitle">
             <strong>{p.title}</strong>
             {p.setLabel && <span data-testid="set-label">{p.setLabel}</span>}
+            {p.noForm && (
+              <span className="wsNoForm" data-testid="no-form" title={p.noForm}>
+                {t('noForm.badge')}
+              </span>
+            )}
           </div>
           {p.onToggleVideo && (
             <label className="wsToggle">
@@ -556,7 +678,9 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
         {p.overlay}
         {st && ended && !p.quiet && (
           <div className="wsOverlay scroll">
-            <SetSummaryCard state={st} />
+            <SetSummaryCard state={st} noForm={!!p.noForm}>
+              {p.noForm && <p className="mHint">{p.noForm}</p>}
+            </SetSummaryCard>
           </div>
         )}
       </div>

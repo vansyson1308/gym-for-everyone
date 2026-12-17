@@ -20,3 +20,23 @@ export {
   type RuleSource,
 } from './parts';
 export { AvatarSmoother, type SmootherOptions } from './smooth';
+export {
+  bodyExtent,
+  unionExtent,
+  postureOf,
+  planFraming,
+  placementBox,
+  placeOnFloor,
+  placedRows,
+  keepOutOverlap,
+  sizeShare,
+  Framer,
+  FRAMING,
+  SLICES,
+  type Extent,
+  type Posture,
+  type Placement,
+  type Rect,
+  type Stage,
+  type FramerOptions,
+} from './frame';

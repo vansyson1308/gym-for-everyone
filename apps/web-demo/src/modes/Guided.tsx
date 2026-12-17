@@ -711,6 +711,7 @@ export function Guided({ params }: { params: GuidedParams }) {
         frame={frame}
         aspect={aspect}
         fit={camera && showVideo ? 'cover' : 'contain'}
+        stage={!(camera && showVideo)}
         mirrored={camera}
         videoRef={camera ? videoRef : undefined}
         showVideo={camera && showVideo}

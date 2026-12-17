@@ -366,7 +366,7 @@ body.wsOpen { overflow: hidden; }
 
 .setup { margin: 0; }
 .setupScene { position: relative; width: 100%; aspect-ratio: 100 / 60; background: #070C16; border-radius: var(--r-md); overflow: hidden; }
-.setupAvatar { position: absolute; top: 4%; bottom: 7%; left: 55%; width: 40%; height: 89%; }
+.setupAvatar { position: absolute; inset: 0; width: 100%; height: 100%; }
 .setupLines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .floorLine { stroke: var(--c-border); stroke-width: 0.8; }
 .phone { fill: var(--c-surface-alt); stroke: var(--c-info); stroke-width: 0.8; }
@@ -407,3 +407,17 @@ body.wsOpen { overflow: hidden; }
   box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
 }
 body.wsOpen .updateBanner { display: none; }
+
+/* R14-web (MS-15): the stage. A gentle pulse when a rep is confirmed (off
+   with reduced motion: the global rule above stops every animation). */
+.wsNum { display: inline-block; transform-origin: 50% 70%; }
+.wsNum.pulse { animation: gfePulse 380ms ease-out; }
+@keyframes gfePulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); color: var(--c-ok); }
+  100% { transform: scale(1); }
+}
+.wsCount { position: relative; }
+.ws.wsStaged .wsProv { position: absolute; left: 0; bottom: calc(100% + 6px); background: var(--scrim); }
+.wsTitle .wsNoForm { color: var(--c-attention); font-size: 14px; font-weight: 700; }
+.ws.wsStaged { --ws-big: clamp(96px, 18dvh, 200px); }
