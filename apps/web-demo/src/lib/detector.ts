@@ -10,6 +10,14 @@ import {
   LANDMARK_COUNT,
   type PoseFrame,
 } from '@gfe/core';
+import {
+  chooseDelegate,
+  isSoftwareRenderer,
+  median,
+  webglRenderer,
+  type DelegateBench,
+  type DelegateChoice,
+} from './delegate';
 import { MODEL_PATH, MODEL_SHA256, WASM_PATH, sha256Hex } from './model';
 
 export type Delegate = 'GPU' | 'CPU';
@@ -100,4 +108,66 @@ export function sampleLuma(
   for (let i = 0; i < d.length; i += 4)
     s += 0.299 * d[i]! + 0.587 * d[i + 1]! + 0.114 * d[i + 2]!;
   return s / (d.length / 4);
+}
+
+export type AutoDetector = {
+  detector: Detector;
+  bench: DelegateBench;
+  choice: DelegateChoice;
+};
+
+const BENCH_WARMUP = 2;
+const BENCH_FRAMES = 8;
+
+/** Median ms per detection on `src` (the first frames warm up). */
+function bench(det: Detector, src: HTMLVideoElement | HTMLCanvasElement) {
+  const times: number[] = [];
+  for (let i = 0; i < BENCH_WARMUP + BENCH_FRAMES; i++) {
+    const t0 = performance.now();
+    det.detect(src, t0);
+    if (i >= BENCH_WARMUP) times.push(performance.now() - t0);
+  }
+  return median(times);
+}
+
+/**
+ * Picks the delegate on this device (R13 MS-11 e): times a few frames of
+ * the live source on the GPU and on the CPU, keeps the faster, and never a
+ * software GPU. The model is fetched and checked once.
+ */
+export async function createAutoDetector(
+  src: HTMLVideoElement | HTMLCanvasElement
+): Promise<AutoDetector> {
+  const model = await loadModel();
+  const renderer = webglRenderer();
+  const tryGpu = renderer !== null && !isSoftwareRenderer(renderer);
+  let gpu: Detector | null = null;
+  let gpuMs: number | null = null;
+  if (tryGpu) {
+    try {
+      gpu = await createDetector('GPU', model);
+      if (gpu.delegate === 'GPU') gpuMs = bench(gpu, src);
+      else {
+        gpu.close();
+        gpu = null;
+      }
+    } catch {
+      gpu = null;
+    }
+  }
+  let cpu: Detector | null = null;
+  let cpuMs: number | null = null;
+  try {
+    cpu = await createDetector('CPU', model);
+    cpuMs = bench(cpu, src);
+  } catch {
+    cpu = null;
+  }
+  const b: DelegateBench = { renderer, gpuMs, cpuMs };
+  const choice = chooseDelegate(b);
+  const keep = choice.delegate === 'GPU' ? gpu : cpu;
+  const drop = choice.delegate === 'GPU' ? cpu : gpu;
+  drop?.close();
+  if (!keep) throw new Error('no pose detector could start');
+  return { detector: keep, bench: b, choice };
 }

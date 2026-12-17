@@ -4,6 +4,7 @@
  */
 import type { SessionState } from '@gfe/session';
 import { clock, seconds, useI18n } from '../lib/i18n';
+import { angleKey } from '../lib/messages';
 import { SignalTrace } from './SignalTrace';
 import { StatusIcon } from './StatusIcon';
 
@@ -152,7 +153,7 @@ function Metrics({ state }: { state: SessionState }) {
             <div className="mLabel">{t('rom')}</div>
             <div className="mValue">
               {last?.romPct != null
-                ? `${Math.round(last.romPct)}%`
+                ? `${Math.round(last.romPct)}${t('depth.unit')}`
                 : t('noData')}
             </div>
           </div>
@@ -180,7 +181,7 @@ function RepChips({ state }: { state: SessionState }) {
   return (
     <div className="chips" aria-label={t('repList')}>
       {state.repHistory.slice(-12).map((r) => {
-        const ok = r.checks.every((c) => c.ok);
+        const ok = r.goodForm;
         return (
           <span
             key={r.n}
@@ -208,9 +209,13 @@ export function Summary({ state }: { state: SessionState }) {
       <dl>
         {state.mode === 'rep' ? (
           <>
-            <dt>{t('summary.valid')}</dt>
+            <dt>{t('counted')}</dt>
             <dd>
-              {s.validReps}/{s.confirmedReps} {t('unit.reps')}
+              {s.confirmedReps} {t('unit.reps')}
+            </dd>
+            <dt>{t('goodForm')}</dt>
+            <dd>
+              {s.goodFormReps}/{s.confirmedReps}
             </dd>
           </>
         ) : (
@@ -286,6 +291,7 @@ export function SupportBadge({ state }: { state: SessionState }) {
 }
 
 export function WorkoutPanel({ state }: { state: SessionState }) {
+  const { t } = useI18n();
   const ended = state.summary !== null;
   return (
     <div className={ended ? 'panel ended' : 'panel'}>
@@ -293,7 +299,11 @@ export function WorkoutPanel({ state }: { state: SessionState }) {
       {!ended && <Message state={state} />}
       {!ended && <Metrics state={state} />}
       {!ended && state.mode === 'rep' && (
-        <SignalTrace signal={state.signal} t={state.t} />
+        <SignalTrace
+          signal={state.signal}
+          t={state.t}
+          label={`${t(angleKey(state.signal.measure))} (°)`}
+        />
       )}
       {!ended && <RepChips state={state} />}
       <Summary state={state} />

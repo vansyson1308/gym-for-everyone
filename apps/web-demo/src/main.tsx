@@ -1,21 +1,26 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { colors, radius, spacing } from '@gfe/tokens';
 import { App } from './App';
+import { CUES, SESSION_CONTENT } from './lib/content';
+import { registerServiceWorker } from './lib/pwa';
+import { applyTokens } from './lib/tokensCss';
+import { voice } from './lib/voice';
 import './styles.css';
 
-// Tokens as CSS variables through the CSSOM (allowed by the page's CSP).
-const root = document.documentElement.style;
-for (const [k, v] of Object.entries(colors)) {
-  root.setProperty(
-    `--c-${k.replace(/[A-Z]/g, (x) => `-${x.toLowerCase()}`)}`,
-    v
-  );
+voice.setContent(SESSION_CONTENT, CUES);
+// Audio only after the person touches the page (DESIGN §6.9). Not on the
+// update banner: in Chromium, starting the audio and the voice download in
+// the same tap that sends SKIP_WAITING left the new service worker waiting
+// (seen in tests/pwa.spec.ts, R13), and that tap reloads the page anyway.
+function unlockOnTouch(e: PointerEvent): void {
+  if (e.target instanceof Element && e.target.closest('.updateBanner')) return;
+  document.removeEventListener('pointerdown', unlockOnTouch);
+  voice.unlock().catch(() => undefined);
 }
-for (const [k, v] of Object.entries(spacing))
-  root.setProperty(`--s-${k}`, `${v}px`);
-for (const [k, v] of Object.entries(radius))
-  root.setProperty(`--r-${k}`, `${v}px`);
+document.addEventListener('pointerdown', unlockOnTouch);
+
+applyTokens();
+registerServiceWorker();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

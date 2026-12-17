@@ -136,8 +136,8 @@ jobs:
           path: .cache/models
           key: pose-model-full-5134a3aad27a58b9
 
-      - name: Install Chromium for Playwright
-        run: yarn workspace @gfe/web-demo playwright install --with-deps chromium
+      - name: Install Chromium, WebKit and Firefox for Playwright
+        run: yarn workspace @gfe/web-demo playwright install --with-deps chromium webkit firefox
 
       - name: ffmpeg (test pattern video for the privacy test)
         run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)

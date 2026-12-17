@@ -1,0 +1,203 @@
+/**
+ * R13 MS-11 f: the parts that need no camera, in Chromium, WebKit and
+ * Firefox at a phone and a desktop size (playwright.config.ts projects).
+ * The guided session runs on the fake camera: a preview set's joint data
+ * fed as frames (`src=replay:<set>`), on a script clock (`drive=1`).
+ * WebKit here is the Safari engine on Linux, an approximation of iPhone
+ * Safari, not the same browser.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+declare global {
+  interface Window {
+    __gfeSeek?: (ms: number) => Promise<number>;
+  }
+}
+
+async function step(page: Page): Promise<string | null> {
+  return page.getByTestId('guided').getAttribute('data-step');
+}
+
+/** Drives the script clock until the step is `want` (or fails). */
+async function driveTo(page: Page, want: string, from = 0, limit = 180_000) {
+  let t = from;
+  while (t < limit) {
+    t += 250;
+    await page.evaluate((ms) => window.__gfeSeek!(ms), t);
+    if ((await step(page)) === want) return t;
+  }
+  throw new Error(`never reached ${want}; last step ${await step(page)}`);
+}
+
+async function noSideScroll(page: Page) {
+  const w = await page.evaluate(() => ({
+    doc: document.documentElement.scrollWidth,
+    view: window.innerWidth,
+  }));
+  expect(w.doc).toBeLessThanOrEqual(w.view);
+}
+
+test('home: every way in, no sideways scroll', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./');
+  await expect(page.getByTestId('home')).toBeVisible();
+  for (const id of ['home-train', 'home-replay', 'home-preview', 'home-video'])
+    await expect(page.getByTestId(id)).toBeVisible();
+  // The tagline is whole: no "…", at most two lines.
+  const tag = await page.locator('.tagline').evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return {
+      overflow: cs.textOverflow,
+      clipped: el.scrollWidth > el.clientWidth + 1,
+      lines: el.getBoundingClientRect().height / parseFloat(cs.lineHeight),
+    };
+  });
+  expect(tag.overflow).not.toBe('ellipsis');
+  expect(tag.clipped).toBe(false);
+  expect(tag.lines).toBeLessThanOrEqual(2.05);
+  await noSideScroll(page);
+  expect(errors).toEqual([]);
+});
+
+test('preview: a whole set ends in two separate numbers', async ({ page }) => {
+  await page.goto('./#/preview?set=pushup-hips&at=999999');
+  await expect(page.getByTestId('summary')).toBeVisible();
+  await expect(page.getByTestId('counted')).toHaveText(/^\d+ rep/);
+  await expect(page.getByTestId('good-form')).toHaveText(/^\d+\/\d+/);
+  await noSideScroll(page);
+});
+
+test('guided session on the fake camera: 2 sets, rest, summary', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(
+    './#/train?src=replay:squat-clean&exercise=squat&reps=4&rest=15&drive=1'
+  );
+  await expect(page.getByTestId('train-choose')).toBeVisible();
+  await noSideScroll(page);
+  // Every control on the choose screen is at least 48 px tall.
+  const small = await page
+    .locator('[data-testid=train-choose] button')
+    .evaluateAll(
+      (els) =>
+        els
+          .map((e) => e.getBoundingClientRect())
+          .filter((r) => r.height < 47.5 || r.width < 47.5).length
+    );
+  expect(small).toBe(0);
+  await page.getByTestId('train-next').click();
+  await expect(page.getByTestId('setup-sentence')).toContainText('2,5 m');
+  await page.getByTestId('setup-start').click();
+  await page.waitForFunction(() => typeof window.__gfeSeek === 'function');
+  expect(await step(page)).toBe('precheck');
+  await expect(page.getByTestId('precheck')).toBeVisible();
+  let t = await driveTo(page, 'countdown');
+  await expect(page.getByTestId('countdown')).toHaveText(/[1-3]/);
+  t = await driveTo(page, 'set', t);
+  await expect(page.getByTestId('set-label')).toHaveText('Hiệp 1/2');
+  await expect(page.getByTestId('confirmed')).toBeVisible();
+  t = await driveTo(page, 'rest', t);
+  await expect(page.getByTestId('rest-clock')).toBeVisible();
+  t = await driveTo(page, 'set', t);
+  await expect(page.getByTestId('set-label')).toHaveText('Hiệp 2/2');
+  await driveTo(page, 'summary', t);
+  await expect(page.getByTestId('workout-counted')).toHaveText('8 rep');
+  await expect(page.getByTestId('workout-per-set')).toHaveText(
+    'Hiệp 1/2: 4/4 · Hiệp 2/2: 4/4'
+  );
+  await noSideScroll(page);
+  // History is off until asked for; on, it stays in this browser; delete works.
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await page.getByTestId('history-keep').check();
+  expect(await page.evaluate(() => localStorage.length)).toBe(1);
+  await page.getByTestId('change').click();
+  await expect(page.getByTestId('train-choose')).toBeVisible();
+  await page.getByTestId('history-delete').click();
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('guided session: stop and skip at every step', async ({ page }) => {
+  const url =
+    './#/train?src=replay:pushup-hips&exercise=pushup&reps=3&rest=15&drive=1&go=1';
+  for (const at of ['precheck', 'countdown', 'set', 'rest']) {
+    // A new query each time: the same hash would not reload the screen.
+    await page.goto(`${url}&case=${at}`);
+    await page.getByTestId('setup-start').click();
+    await page.waitForFunction(() => typeof window.__gfeSeek === 'function');
+    let t = 0;
+    // Skip forward to the step under test.
+    while ((await step(page)) !== at) {
+      const s = await step(page);
+      if (s === 'set') await page.getByTestId('finish-set').click();
+      else await page.getByTestId('skip').click();
+      t += 100;
+      await page.evaluate((ms) => window.__gfeSeek!(ms), t);
+    }
+    if (at === 'set') await page.getByTestId('exit').click();
+    else await page.getByTestId('stop').click();
+    await expect(page.getByTestId('train-choose')).toBeVisible();
+  }
+});
+
+test('camera refused: how to allow it, retry, and the way to the preview', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const deny = () =>
+      Promise.reject(new DOMException('denied', 'NotAllowedError'));
+    if (navigator.mediaDevices)
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: deny,
+      });
+  });
+  await page.goto('./#/train?go=1');
+  await page.getByTestId('setup-start').click();
+  await expect(page.getByTestId('camera-denied')).toBeVisible();
+  await expect(page.getByTestId('camera-denied')).toContainText(
+    'Chưa có quyền dùng camera'
+  );
+  await page.getByTestId('camera-retry').click();
+  await expect(page.getByTestId('setup')).toBeVisible();
+  await page.getByTestId('setup-start').click();
+  await page.getByRole('link', { name: 'Xem thử không cần camera' }).click();
+  await expect(page.getByTestId('workout-screen')).toBeVisible();
+});
+
+test('voice page: the whole VieNeu pack decodes here (sha256 checked)', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('./voice.html');
+  await expect(page.getByTestId('voice-page')).toBeVisible();
+  const manifest = (await (
+    await page.request.get('./voice/manifest.json')
+  ).json()) as { clips: Record<string, unknown> };
+  const n = Object.keys(manifest.clips).length;
+  await page.getByTestId('voice-load').click();
+  await expect(page.getByTestId('voice-engine')).toHaveAttribute(
+    'data-engine',
+    'pack',
+    { timeout: 60_000 }
+  );
+  await expect(page.getByTestId('voice-engine')).toContainText(`${n} câu`);
+  await page.getByTestId('voice-clip-num.15').click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (
+          window as unknown as {
+            __gfeVoice: { log(): ReadonlyArray<{ clip: string }> };
+          }
+        ).__gfeVoice
+          .log()
+          .map((l) => l.clip)
+      )
+    )
+    .toContain('num.15');
+  expect(errors).toEqual([]);
+});

@@ -1,6 +1,6 @@
 /**
- * MS-3: after the page loads, nothing leaves the device. All three modes
- * run here; every request is logged (tests/net.ts) and the test fails on any
+ * MS-3: after the page loads, nothing leaves the device. Every mode runs
+ * here (preview, guided workout on joint data, camera, video); every request is logged (tests/net.ts) and the test fails on any
  * request outside the page's origin, on any CSP violation (an attempt the
  * policy blocked before it reached the network), and on any cookie or
  * stored item. The camera is Chromium's fake device and the video is an
@@ -13,7 +13,7 @@ import { expect, test } from '@playwright/test';
 import { NetLog } from './net';
 import { OUT_DIR } from './paths';
 
-/** Counters the page exposes for this test (src/modes Camera, VideoScore). */
+/** Counters the page exposes for this test (src/modes Guided, VideoScore). */
 type PageHooks = {
   __gfeCameraStats?: {
     detections: number;
@@ -63,10 +63,20 @@ test('no request leaves the page origin in any mode', async ({
     timeout: 30_000,
   });
 
-  // Camera: model + wasm load, detection on the fake camera for a while.
+  // Guided workout on the fake camera (joint data): no model, no network.
+  net.mode = 'guided';
+  await page.goto(
+    './#/train?src=replay:squat-clean&exercise=squat&reps=3&rest=15&go=1'
+  );
+  await page.getByTestId('setup-start').click();
+  await expect(page.getByTestId('guided')).toHaveAttribute('data-step', 'set', {
+    timeout: 30_000,
+  });
+
+  // Camera: model + wasm load, GPU/CPU pick, detection on the fake camera.
   net.mode = 'camera';
-  await page.goto('./#/camera');
-  await page.getByTestId('camera-start').click();
+  await page.goto('./#/train?go=1');
+  await page.getByTestId('setup-start').click();
   await expect(page.getByTestId('precheck')).toBeVisible({ timeout: 120_000 });
   const s0 = await page.evaluate(() => ({
     ...(window as PageHooks).__gfeCameraStats!,

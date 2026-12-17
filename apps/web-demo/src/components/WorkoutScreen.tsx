@@ -1,0 +1,593 @@
+/**
+ * Workout screen v2 (docs/DESIGN.md §6): the picture fills the screen, the
+ * interface sits on it in three tiers. Tier 1: the big count and one coach
+ * line. Tier 2: one card when there is something to act on. Tier 3: the
+ * details drawer (a side panel on a desktop).
+ */
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
+import type { ExerciseDef, PoseFrame } from '@gfe/core';
+import { highlightFor } from '@gfe/avatar';
+import { fillSlots, type SessionState } from '@gfe/session';
+import { clock, seconds, useI18n } from '../lib/i18n';
+import { angleKey, splitMessage } from '../lib/messages';
+import { useVoice } from '../lib/voice';
+import { AvatarCanvas, type Box } from './AvatarCanvas';
+import { SignalTrace } from './SignalTrace';
+import { StatusIcon } from './StatusIcon';
+
+export type ProcessorInfo = {
+  delegate: string | null;
+  /** Why this delegate (i18n key suffix of `delegate.*`). */
+  reason: string | null;
+  gpuMs: number | null;
+  cpuMs: number | null;
+};
+
+export type WorkoutScreenProps = {
+  title: string;
+  setLabel: string | null;
+  def: ExerciseDef;
+  state: SessionState | null;
+  frame: PoseFrame | null;
+  aspect: number;
+  box?: Box | null;
+  fit: 'contain' | 'cover';
+  mirrored: boolean;
+  /** Camera mode: the live video element, drawn under the avatar. */
+  videoRef?: RefObject<HTMLVideoElement | null>;
+  showVideo?: boolean;
+  onToggleVideo?: () => void;
+  muted: boolean;
+  onToggleMute: () => void;
+  onExit: () => void;
+  processor?: ProcessorInfo | null;
+  /** Hides tiers 1–2 (precheck, countdown, rest, summaries). */
+  quiet?: boolean;
+  overlay?: ReactNode;
+  /** Extra controls at the end of the details drawer. */
+  drawerExtra?: ReactNode;
+  /** Extra buttons in the bottom strip (e.g. "Xong hiệp"). */
+  actions?: ReactNode;
+};
+
+function Icon({ name }: { name: 'sound' | 'muted' | 'details' | 'exit' }) {
+  const common = {
+    'width': 24,
+    'height': 24,
+    'viewBox': '0 0 24 24',
+    'aria-hidden': true,
+    'fill': 'none',
+    'stroke': 'currentColor',
+    'strokeWidth': 2.4,
+    'strokeLinecap': 'round' as const,
+    'strokeLinejoin': 'round' as const,
+  };
+  if (name === 'exit')
+    return (
+      <svg {...common}>
+        <path d="M6 6 L18 18 M18 6 L6 18" />
+      </svg>
+    );
+  if (name === 'details')
+    return (
+      <svg {...common}>
+        <path d="M4 7 H20 M4 12 H20 M4 17 H14" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <path d="M4 9 H8 L13 5 V19 L8 15 H4 Z" fill="currentColor" />
+      {name === 'sound' ? (
+        <path d="M16.5 8.5 Q19 12 16.5 15.5 M19 6 Q23 12 19 18" />
+      ) : (
+        <path d="M16 9 L22 15 M22 9 L16 15" />
+      )}
+    </svg>
+  );
+}
+
+export function BigCount({
+  state,
+  onOpen,
+}: {
+  state: SessionState;
+  onOpen: () => void;
+}) {
+  const { t } = useI18n();
+  let body: ReactNode;
+  if (state.support.timerMode) {
+    body = (
+      <div className="wsBig timer" data-testid="big-number">
+        {clock(state.elapsedMs)}
+      </div>
+    );
+  } else if (state.mode === 'hold' && state.hold) {
+    body = (
+      <div className="wsBig" data-testid="big-number">
+        {Math.floor(state.hold.heldMs / 1000)}
+        {state.hold.targetMs !== null && (
+          <span className="wsTarget">
+            /{Math.round(state.hold.targetMs / 1000)}
+          </span>
+        )}
+        <span className="wsUnit">{t('unit.s')}</span>
+      </div>
+    );
+  } else {
+    const r = state.reps;
+    body = (
+      <div className="wsBigRow" data-testid="big-number">
+        <div className="wsBig" data-testid="confirmed">
+          {r.confirmed}
+          {r.target !== null && <span className="wsTarget">/{r.target}</span>}
+        </div>
+        {r.provisional !== null && (
+          <div className="wsProv" data-testid="provisional">
+            <span className="wsProvValue">{r.provisional}</span>
+            <span className="wsProvLabel">{t('confirming')}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="wsCount"
+      onClick={onOpen}
+      aria-label={t('details')}
+    >
+      {body}
+    </button>
+  );
+}
+
+/** Tier 2: one card, by priority safety → timer → correction → slowing. */
+export function Tier2Card({ state }: { state: SessionState }) {
+  const { locale } = useI18n();
+  const c = state.correction;
+  let tone: 'danger' | 'attention' = 'attention';
+  let text: string | null = null;
+  let testId = '';
+  let kind: string | undefined;
+  if (c && c.kind === 'safety') {
+    tone = 'danger';
+    text = c.text;
+    testId = 'correction';
+    kind = c.kind;
+  } else if (state.support.timerMode && state.support.message) {
+    text = state.support.message;
+    testId = 'timer-reason';
+  } else if (c) {
+    text = c.text;
+    testId = 'correction';
+    kind = c.kind;
+  } else if (state.slowdown?.active && state.slowdown.message) {
+    text = state.slowdown.message;
+    testId = 'slowdown';
+  }
+  if (!text) return null;
+  const m = splitMessage(text, locale);
+  return (
+    <div
+      className={`wsCard ${tone}`}
+      role="status"
+      data-testid={testId}
+      data-kind={kind}
+    >
+      <StatusIcon tone={tone} size={30} />
+      <div className="wsCardText">
+        <div className="wsCardTitle">{m.title}</div>
+        {m.detail && <div className="wsCardDetail">{m.detail}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function CoachStrip({ state }: { state: SessionState }) {
+  const line = state.coach;
+  return (
+    <div className="wsCoach" role="status" data-testid="coach-line">
+      {line ? line.text : <span className="muted">…</span>}
+    </div>
+  );
+}
+
+export function DepthBar({
+  pct,
+  minPct,
+}: {
+  pct: number | null;
+  minPct: number | null;
+}) {
+  const { t } = useI18n();
+  if (pct === null) return null;
+  const low = minPct !== null && pct < minPct;
+  const fill = Math.max(0, Math.min(100, pct));
+  return (
+    <div className="depth" data-testid="depth">
+      <div className="mLabel">{t('depth')}</div>
+      <div className={`mValue ${low ? 'attentionText' : ''}`}>
+        {Math.round(pct)}
+        {t('depth.unit')}
+        {pct > 100 && (
+          <span className="over">
+            {' '}
+            ▸ {t('depth.over')} +{Math.round(pct - 100)}%
+          </span>
+        )}
+      </div>
+      <div className="depthBar" aria-hidden>
+        <div
+          className={`depthFill ${low ? 'low' : ''}`}
+          style={{ width: `${fill}%` }}
+        />
+        {minPct !== null && (
+          <div
+            className="depthMin"
+            style={{ left: `${minPct}%` }}
+            title={`${t('depth.min')} ${minPct}%`}
+          />
+        )}
+      </div>
+      <div className="mHint">
+        {minPct !== null && `${t('depth.min')} ${minPct}% · `}
+        {t('depth.hint')}
+      </div>
+    </div>
+  );
+}
+
+export function Details({
+  state,
+  def,
+  processor,
+  extra,
+}: {
+  state: SessionState | null;
+  def: ExerciseDef;
+  processor?: ProcessorInfo | null;
+  extra?: ReactNode;
+}) {
+  const { t, locale } = useI18n();
+  const last = state?.lastRep ?? null;
+  const tempo = last?.tempo;
+  const fps = state?.support.fps ?? null;
+  const fmt = (x: number) =>
+    locale === 'vi' ? x.toFixed(1).replace('.', ',') : x.toFixed(1);
+  return (
+    <div className="details" data-testid="details">
+      {state && state.mode === 'rep' && (
+        <>
+          <div className="metric">
+            <div className="mLabel">{t('tempo')}</div>
+            <div className="mValue">
+              {tempo
+                ? `${seconds(tempo.downMs, locale)} · ${seconds(tempo.holdMs, locale)} · ${seconds(tempo.upMs, locale)} ${t('unit.s')}`
+                : t('noData')}
+            </div>
+            <div className="mHint">
+              {t('tempo.down')} · {t('tempo.hold')} · {t('tempo.up')}
+            </div>
+          </div>
+          <DepthBar
+            pct={last?.romPct ?? null}
+            minPct={def.rom?.minPct ?? null}
+          />
+          <div className="metric" data-testid="deductions">
+            <div className="mLabel">
+              {t('deductions')}
+              {last ? `: ${last.score}/100` : ''}
+            </div>
+            {last && (
+              <ul className="deductions">
+                {last.deductions.length === 0 && (
+                  <li className="muted">{t('deductions.none')}</li>
+                )}
+                {last.deductions.map((d) => (
+                  <li key={d.id}>
+                    −{fmt(d.points).replace(/[,.]0$/, '')} · {d.label}
+                    {!d.shown && (
+                      <span className="muted"> ({t('deductions.silent')})</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mHint">{t('score.formula')}</div>
+          </div>
+          {state.repHistory.length > 0 && (
+            <div className="metric">
+              <div className="mLabel">{t('reps.list')}</div>
+              <div className="chips">
+                {state.repHistory.slice(-20).map((r) => (
+                  <span
+                    key={r.n}
+                    className={`chip ${r.goodForm ? 'ok' : 'attention'}`}
+                    title={r.checks
+                      .map((c) => `${c.ok ? '✓' : '!'} ${c.label}`)
+                      .join('\n')}
+                  >
+                    <StatusIcon
+                      tone={r.goodForm ? 'ok' : 'attention'}
+                      size={14}
+                    />{' '}
+                    {r.n} · {r.score}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          <SignalTrace
+            signal={state.signal}
+            t={state.t}
+            label={`${t(angleKey(state.signal.measure))} (°)`}
+          />
+        </>
+      )}
+      <VoiceInfo />
+      <div className="metric" data-testid="processor">
+        <div className="mLabel">{t('processor')}</div>
+        <div className="mValue">
+          {processor?.delegate ?? '—'} · {fps === null ? '…' : fmt(fps)}{' '}
+          {t('unit.fps')}
+        </div>
+        {processor?.reason && (
+          <div className="mHint">
+            {t(`delegate.${processor.reason}` as 'delegate.faster')}
+            {processor.gpuMs !== null &&
+              ` · GPU ${fmt(processor.gpuMs)} ${t('ms.frame')}`}
+            {processor.cpuMs !== null &&
+              ` · CPU ${fmt(processor.cpuMs)} ${t('ms.frame')}`}
+          </div>
+        )}
+      </div>
+      {extra}
+    </div>
+  );
+}
+
+function VoiceInfo() {
+  const { t, locale } = useI18n();
+  const v = useVoice();
+  const text =
+    locale !== 'vi'
+      ? t('voice.en')
+      : v.engine === 'pack'
+        ? fillSlots(t('voice.pack'), { n: String(v.clips) })
+        : t(`voice.${v.engine}` as 'voice.off');
+  return (
+    <div className="metric" data-testid="voice-engine" data-engine={v.engine}>
+      <div className="mLabel">{t('voice')}</div>
+      <div className="mHint">{text}</div>
+    </div>
+  );
+}
+
+/** The end of one set: two numbers, never "valid" (DESIGN §6.4). */
+export function SetSummaryCard({
+  state,
+  children,
+}: {
+  state: SessionState;
+  children?: ReactNode;
+}) {
+  const { t, locale } = useI18n();
+  const s = state.summary;
+  if (!s) return null;
+  return (
+    <section className="wsSheet" data-testid="summary">
+      <h2>{t('summary')}</h2>
+      <dl>
+        {state.mode === 'rep' ? (
+          <>
+            <dt>{t('counted')}</dt>
+            <dd data-testid="counted">
+              {s.confirmedReps} {t('unit.reps')}
+            </dd>
+            <dt>{t('goodForm')}</dt>
+            <dd data-testid="good-form">
+              {s.goodFormReps}/{s.confirmedReps}{' '}
+              <span className="muted small">({t('goodForm.hint')})</span>
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>{t('summary.held')}</dt>
+            <dd>
+              {seconds(s.heldMs ?? 0, locale)} {t('unit.s')}
+            </dd>
+          </>
+        )}
+        <dt>{t('summary.time')}</dt>
+        <dd>
+          {seconds(s.durationMs, locale)} {t('unit.s')}
+        </dd>
+        {s.avgTempo && (
+          <>
+            <dt>{t('summary.tempo')}</dt>
+            <dd>
+              {seconds(s.avgTempo.downMs, locale)} ·{' '}
+              {seconds(s.avgTempo.holdMs, locale)} ·{' '}
+              {seconds(s.avgTempo.upMs, locale)} {t('unit.s')}
+            </dd>
+          </>
+        )}
+        {s.avgScore !== null && (
+          <>
+            <dt>{t('summary.score')}</dt>
+            <dd>{Math.round(s.avgScore)}/100</dd>
+          </>
+        )}
+      </dl>
+      <div
+        className={`wsCard inline ${s.mainCorrection ? 'attention' : 'ok'}`}
+        data-testid="main-correction"
+      >
+        <StatusIcon tone={s.mainCorrection ? 'attention' : 'ok'} size={26} />
+        <div className="wsCardText">
+          {s.mainCorrection ? (
+            <>
+              <div className="wsCardTitle">{t('summary.main')}</div>
+              <div className="wsCardDetail">{s.mainCorrection}</div>
+            </>
+          ) : (
+            <div className="wsCardTitle">{t('summary.none')}</div>
+          )}
+        </div>
+      </div>
+      {state.rest && (
+        <div className="rest" data-testid="rest">
+          <div className="mLabel">
+            {state.status === 'restOver' ? t('restOver') : t('rest')}
+          </div>
+          <div className="restValue">{clock(state.rest.remainingMs)}</div>
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export function WorkoutScreen(p: WorkoutScreenProps) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const voiceEngine = useVoice().engine;
+  const st = p.state;
+  const c = st?.correction ?? null;
+  const highlight =
+    c && c.ruleId && !p.quiet
+      ? highlightFor(p.def, [{ ruleId: c.ruleId, severity: c.severity }])
+      : undefined;
+  const ended = st?.summary != null;
+  // Full screen: the page under it must not scroll (DESIGN §6.1).
+  useEffect(() => {
+    document.body.classList.add('wsOpen');
+    return () => document.body.classList.remove('wsOpen');
+  }, []);
+  return (
+    <div
+      className={`ws ${open ? 'drawerOpen' : ''}`}
+      data-testid="workout-screen"
+    >
+      <div className="wsMain">
+        {p.videoRef && (
+          <video
+            ref={p.videoRef}
+            muted
+            playsInline
+            className={`wsVideo ${p.mirrored ? 'mirror' : ''}`}
+            hidden={!p.showVideo}
+          />
+        )}
+        <AvatarCanvas
+          landmarks={p.frame?.lm ?? null}
+          t={p.frame?.t}
+          aspect={p.aspect}
+          fit={p.fit}
+          box={p.box ?? null}
+          mirrored={p.mirrored}
+          minVis={p.def.postureGate.minVisibility}
+          highlight={highlight}
+          className="wsAvatar"
+        />
+        <header className="wsTop">
+          <div className="wsTitle">
+            <strong>{p.title}</strong>
+            {p.setLabel && <span data-testid="set-label">{p.setLabel}</span>}
+          </div>
+          {p.onToggleVideo && (
+            <label className="wsToggle">
+              <input
+                type="checkbox"
+                checked={!p.showVideo}
+                onChange={p.onToggleVideo}
+                data-testid="avatar-only"
+              />
+              {t('avatarOnly')}
+            </label>
+          )}
+          {voiceEngine === 'local' && (
+            <span className="badge info" data-testid="voice-temporary">
+              {t('voice.local.short')}
+            </span>
+          )}
+          <button
+            type="button"
+            className="wsIcon"
+            onClick={p.onToggleMute}
+            aria-pressed={p.muted}
+            aria-label={p.muted ? t('unmute') : t('mute')}
+            title={p.muted ? t('unmute') : t('mute')}
+            data-testid="mute"
+          >
+            <Icon name={p.muted ? 'muted' : 'sound'} />
+          </button>
+          <button
+            type="button"
+            className="wsIcon detailsBtn"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-label={t('details')}
+            title={t('details')}
+            data-testid="details-toggle"
+          >
+            <Icon name="details" />
+          </button>
+          <button
+            type="button"
+            className="wsIcon"
+            onClick={p.onExit}
+            aria-label={t('exit')}
+            title={t('exit')}
+            data-testid="exit"
+          >
+            <Icon name="exit" />
+          </button>
+        </header>
+        {st && !p.quiet && !ended && <Tier2Card state={st} />}
+        {st && !p.quiet && !ended && (
+          <div className="wsBottom">
+            <BigCount state={st} onOpen={() => setOpen(true)} />
+            <CoachStrip state={st} />
+            {p.actions && <div className="wsActions">{p.actions}</div>}
+          </div>
+        )}
+        {p.overlay}
+        {st && ended && !p.quiet && (
+          <div className="wsOverlay scroll">
+            <SetSummaryCard state={st} />
+          </div>
+        )}
+      </div>
+      <aside className="wsDrawer" aria-label={t('details')}>
+        <div className="wsDrawerHead">
+          <strong>{t('details')}</strong>
+          <button
+            type="button"
+            className="wsIcon closeBtn"
+            onClick={() => setOpen(false)}
+            aria-label={t('close')}
+          >
+            <Icon name="exit" />
+          </button>
+        </div>
+        <Details
+          state={st}
+          def={p.def}
+          processor={p.processor}
+          extra={p.drawerExtra}
+        />
+      </aside>
+    </div>
+  );
+}
+
+/** "Hiệp 1/2" */
+export function setLabel(
+  t: (k: 'setOf') => string,
+  n: number,
+  m: number
+): string {
+  return fillSlots(t('setOf'), { n: String(n), m: String(m) });
+}

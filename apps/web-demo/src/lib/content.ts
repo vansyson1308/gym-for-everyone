@@ -6,6 +6,8 @@ import pushup from '../../../../content/exercises/pushup.json';
 import plank from '../../../../content/exercises/plank.json';
 import cues from '../../../../content/exercises/_cues.json';
 import lines from '../../../../content/coach/session/lines.json';
+import flow from '../../../../content/coach/session/flow.json';
+import type { FlowLines } from './voiceCore';
 
 export const EXERCISES: Readonly<Record<string, ExerciseDef>> = {
   squat: squat as unknown as ExerciseDef,
@@ -17,3 +19,20 @@ export type ExerciseId = (typeof EXERCISE_IDS)[number];
 
 export const CUES = cues as unknown as CueMap;
 export const SESSION_CONTENT = lines as unknown as SessionContent;
+export const FLOW_LINES: FlowLines = {
+  go: flow.go,
+  restStart: flow.restStart,
+  restOver: flow.restOver,
+  workoutDone: flow.workoutDone,
+};
+
+/** Cue concepts a safety line can name: the danger rules' cues. */
+export const SAFETY_CUES: readonly string[] = [
+  ...new Set(
+    Object.values(EXERCISES).flatMap((d) =>
+      d.formRules
+        .filter((r) => r.severity === 'danger')
+        .map((r) => r.cueConcept)
+    )
+  ),
+];

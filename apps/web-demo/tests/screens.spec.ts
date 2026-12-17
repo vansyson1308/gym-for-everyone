@@ -1,8 +1,9 @@
 /**
- * Screenshots of the workout screen states (R12 part B) at the three sizes
- * of docs/DESIGN.md, each checked for what the state must show inside the
- * screen. Preview states jump to the clip times scripts/moments.ts found in
- * the shipped data; pre-check uses Chromium's fake camera (no person).
+ * Screenshots of the workout screen v2 states (R12 part B, R13 MS-10) at the
+ * three sizes of docs/DESIGN.md, each checked for what the state must show
+ * inside the screen. Preview states jump to the clip times
+ * scripts/moments.ts found in the shipped data; pre-check uses Chromium's
+ * fake camera (no person). Chromium only (the fake camera).
  */
 import { readFileSync, mkdirSync } from 'node:fs';
 import * as path from 'node:path';
@@ -47,6 +48,45 @@ async function shot(page: Page, file: string) {
   });
 }
 
+declare global {
+  interface Window {
+    __gfeSeek?: (ms: number) => Promise<number>;
+  }
+}
+
+/** The avatar on its own (ADR-0014): one frame of each view, no person. */
+const AVATARS = [
+  { name: 'squat-front', set: 'squat-shallow', at: 4000 },
+  { name: 'squat-side', set: 'squat-clean', at: 11133 },
+  { name: 'pushup', set: 'pushup-hips', at: 2333 },
+  { name: 'plank', set: 'plank', at: 6000 },
+];
+
+test.describe('avatar', () => {
+  test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2 });
+  for (const a of AVATARS) {
+    test(a.name, async ({ page }) => {
+      await page.goto(`./#/preview?set=${a.set}&at=${a.at}`);
+      const canvas = page.locator('canvas.wsAvatar');
+      await expect(canvas).toBeVisible();
+      // Something is drawn: enough non-empty pixels, all of them finite.
+      const painted = await canvas.evaluate((c: HTMLCanvasElement) => {
+        const d = c
+          .getContext('2d')!
+          .getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++;
+        return n / (c.width * c.height);
+      });
+      expect(painted).toBeGreaterThan(0.01);
+      mkdirSync(path.join(OUT_DIR, 'screens'), { recursive: true });
+      await canvas.screenshot({
+        path: path.join(OUT_DIR, 'screens', `avatar-${a.name}.png`),
+      });
+    });
+  }
+});
+
 for (const size of SIZES) {
   test.describe(size.name, () => {
     test.use({
@@ -77,13 +117,75 @@ for (const size of SIZES) {
     }
 
     test('precheck', async ({ page }) => {
-      await page.goto('./#/camera');
-      await page.getByTestId('camera-start').click();
+      // `#/camera` is the R12 link: it opens the guided workout now.
+      await page.goto('./#/camera?go=1');
+      await page.getByTestId('setup-start').click();
       const pc = page.getByTestId('precheck');
       await expect(pc).toBeVisible({ timeout: 120_000 });
       await page.waitForTimeout(1500);
-      await expect(pc).toBeInViewport({ ratio: size.height < 700 ? 0.4 : 0.6 });
+      await expect(pc).toBeInViewport({ ratio: 0.9 });
+      await expect(page.getByTestId('processor')).toBeAttached();
       await shot(page, `${size.name}-precheck.png`);
+    });
+
+    test('cards stay at two lines, icon centred (DESIGN §6.7)', async ({
+      page,
+    }) => {
+      for (const [id, testId] of [
+        ['slowing', 'slowdown'],
+        ['correction', 'correction'],
+      ] as const) {
+        await page.goto(previewUrl(moments[id]!));
+        const card = page.getByTestId(testId);
+        await expect(card).toBeVisible();
+        const m = await card.evaluate((el) => {
+          const lines = (sel: string) => {
+            const e = el.querySelector(sel);
+            if (!e) return 0;
+            const lh = parseFloat(getComputedStyle(e).lineHeight);
+            return Math.round(e.getBoundingClientRect().height / lh);
+          };
+          const c = el.getBoundingClientRect();
+          const i = el.querySelector('svg')!.getBoundingClientRect();
+          return {
+            title: lines('.wsCardTitle'),
+            detail: lines('.wsCardDetail'),
+            iconOff: Math.abs(i.top + i.height / 2 - (c.top + c.height / 2)),
+          };
+        });
+        // "Đang chậm lại" is one title line and one measurement line at
+        // every size; a correction title may wrap once on a 360 px phone.
+        if (id === 'slowing') expect(m.title + m.detail).toBeLessThanOrEqual(2);
+        else expect(m.detail).toBe(1);
+        expect(m.iconOff).toBeLessThanOrEqual(1);
+      }
+    });
+
+    test('guided steps on the fake camera', async ({ page }) => {
+      await page.goto(
+        './#/train?src=replay:squat-clean&exercise=squat&reps=4&rest=15&drive=1'
+      );
+      await shot(page, `${size.name}-train-choose.png`);
+      await page.getByTestId('train-next').click();
+      await shot(page, `${size.name}-train-setup.png`);
+      await page.getByTestId('setup-start').click();
+      await page.waitForFunction(() => typeof window.__gfeSeek === 'function');
+      const seen = new Set<string>();
+      for (let t = 0; t < 120_000 && !seen.has('summary'); t += 250) {
+        await page.evaluate((ms) => window.__gfeSeek!(ms), t);
+        const s = await page.getByTestId('guided').getAttribute('data-step');
+        if (s && !seen.has(s)) {
+          seen.add(s);
+          await shot(page, `${size.name}-train-${s}.png`);
+        }
+      }
+      expect([...seen]).toEqual([
+        'precheck',
+        'countdown',
+        'set',
+        'rest',
+        'summary',
+      ]);
     });
   });
 }

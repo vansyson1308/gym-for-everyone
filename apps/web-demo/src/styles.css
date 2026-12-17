@@ -1,6 +1,6 @@
 /* docs/DESIGN.md: readable from 2–3 m, meaning by colour and shape. */
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--c-background); color: var(--c-text); }
+html, body { margin: 0; background: var(--c-background); color: var(--c-text); overflow-x: hidden; }
 body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   font-size: 16px;
@@ -18,9 +18,10 @@ a { color: var(--c-info); }
 }
 .brand { display: flex; flex-direction: column; min-width: 0; }
 .brand strong { font-size: 18px; color: var(--c-primary); }
-.tagline { font-size: 13px; color: var(--c-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* QC-R12: the whole tagline, up to two lines at 360 px, never cut with "…". */
+.tagline { font-size: 13px; color: var(--c-text-muted); line-height: 1.3; }
 button, .button {
-  min-height: 44px; min-width: 44px; padding: 0 var(--s-md); border-radius: var(--r-md);
+  min-height: 48px; min-width: 48px; padding: 0 var(--s-md); border-radius: var(--r-md);
   border: 1px solid var(--c-border); background: var(--c-surface-alt); color: var(--c-text);
   font-size: 16px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
 }
@@ -29,14 +30,14 @@ button.big { width: 100%; min-height: 56px; font-size: 20px; margin-top: var(--s
 button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--c-info); outline-offset: 2px; }
 .lang { flex: none; }
 select, input.num {
-  min-height: 44px; border-radius: var(--r-md); border: 1px solid var(--c-border);
+  min-height: 48px; border-radius: var(--r-md); border: 1px solid var(--c-border);
   background: var(--c-surface-alt); color: var(--c-text); font-size: 16px; padding: 0 var(--s-sm);
 }
 input.num { width: 6em; }
 
 .tabs { display: flex; overflow-x: auto; background: var(--c-surface); border-bottom: 1px solid var(--c-border); scrollbar-width: none; }
 .tabs a {
-  flex: 1 1 0; text-align: center; white-space: nowrap; padding: 12px var(--s-sm); min-height: 44px; color: var(--c-text-muted); text-decoration: none;
+  flex: 1 1 0; text-align: center; white-space: nowrap; padding: 12px var(--s-sm); min-height: 48px; color: var(--c-text-muted); text-decoration: none;
   font-weight: 600; border-bottom: 3px solid transparent;
 }
 .tabs a.active { color: var(--c-text); border-bottom-color: var(--c-primary); }
@@ -48,13 +49,13 @@ main { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: var(--s
 }
 .commit p { margin: 4px 0; }
 .footLinks { display: flex; justify-content: center; gap: var(--s-lg); }
-.footLinks a { display: inline-flex; align-items: center; min-height: 44px; }
+.footLinks a { display: inline-flex; align-items: center; min-height: 48px; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-sm); margin-bottom: var(--s-sm); }
 .toolbar label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--c-text-muted); }
 .toolbar select { flex: 1 1 140px; min-width: 0; max-width: 420px; }
 .toolbar button { flex: none; }
-.check { min-height: 44px; }
+.check { min-height: 48px; display: inline-flex; align-items: center; gap: 8px; }
 .check input { width: 22px; height: 22px; }
 .badge {
   display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 14px;
@@ -177,7 +178,6 @@ main { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: var(--s
   .workoutBody.ended .stage { display: none; }
 }
 @media (max-height: 700px) and (max-width: 1023px) {
-  .tagline { display: none; }
   .top { padding-top: 6px; padding-bottom: 6px; }
   .stage { height: 20vh; min-height: 120px; }
   .stage.camera { height: 22vh; }
@@ -191,3 +191,219 @@ body.kiosk .toolbar, body.kiosk .note { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Workout screen v2 (docs/DESIGN.md §6) ---------- */
+:root {
+  --scrim: rgba(11, 18, 32, 0.88); /* packages/tokens scrim */
+  --ws-pad: 8px;
+  --ws-top: calc(64px + env(safe-area-inset-top));
+  --ws-big: clamp(96px, 22dvh, 220px);
+}
+body.wsOpen { overflow: hidden; }
+.ws { position: fixed; inset: 0; z-index: 20; display: flex; background: #070C16; }
+.wsMain { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.wsVideo, .wsAvatar { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wsVideo { object-fit: cover; }
+.wsVideo[hidden] { display: none; }
+
+.wsTop {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 6px;
+  min-height: var(--ws-top); background: var(--scrim);
+  padding: env(safe-area-inset-top) max(var(--ws-pad), env(safe-area-inset-right)) 0 max(var(--ws-pad), env(safe-area-inset-left));
+}
+.wsTitle { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.wsTitle strong { font-size: 18px; overflow-wrap: anywhere; }
+.wsTitle span { font-size: 15px; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
+.wsToggle {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 48px; max-width: 120px;
+  font-size: 13px; line-height: 1.15; color: var(--c-text); cursor: pointer;
+}
+.wsToggle input { flex: none; width: 22px; height: 22px; }
+.wsIcon { flex: none; width: 48px; height: 48px; padding: 0; background: transparent; border: 0; color: var(--c-text); }
+.wsIcon[aria-pressed='true'] { color: var(--c-attention); }
+
+/* Tier 2: one card under the top bar; title line + measurement line. */
+.wsCard {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-md);
+  background: var(--scrim); border-left: 6px solid var(--c-border);
+}
+.wsMain > .wsCard {
+  position: absolute; z-index: 2; top: calc(var(--ws-top) + 8px);
+  left: max(var(--ws-pad), env(safe-area-inset-left)); right: max(var(--ws-pad), env(safe-area-inset-right));
+}
+.wsCard .icon { flex: none; align-self: center; }
+.wsCardText { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.wsCardTitle { font-size: 22px; font-weight: 800; line-height: 1.2; }
+.wsCardDetail { font-size: 16px; line-height: 1.3; color: var(--c-text); font-variant-numeric: tabular-nums; }
+.wsCard.attention { border-left-color: var(--c-attention); }
+.wsCard.attention .wsCardTitle { color: var(--c-attention); }
+.wsCard.danger { border-left-color: var(--c-danger); }
+.wsCard.danger .wsCardTitle { color: var(--c-danger); }
+.wsCard.ok { border-left-color: var(--c-ok); }
+.wsCard.ok .wsCardTitle { color: var(--c-ok); }
+.wsCard.inline { margin: var(--s-sm) 0; background: var(--c-surface-alt); }
+
+/* Tier 1: the big count bottom-left, one coach line along the bottom. */
+.wsBottom {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column;
+  align-items: flex-start; gap: 6px;
+  padding: 0 max(var(--ws-pad), env(safe-area-inset-right)) max(var(--ws-pad), env(safe-area-inset-bottom)) max(var(--ws-pad), env(safe-area-inset-left));
+}
+.wsCount {
+  display: block; min-height: 0; padding: 0 12px; border: 0; border-radius: var(--r-lg);
+  background: var(--scrim); color: var(--c-text); text-align: left; font-weight: 800;
+}
+.wsBigRow { display: flex; align-items: center; gap: 12px; }
+.wsBig { font-size: var(--ws-big); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.wsBig.timer { color: var(--c-attention); font-size: calc(var(--ws-big) * 0.8); }
+.wsTarget { font-size: 0.35em; color: var(--c-text-muted); margin-left: 4px; letter-spacing: 0; }
+.wsUnit { font-size: 0.3em; color: var(--c-text-muted); margin-left: 6px; }
+.wsProv {
+  display: flex; flex-direction: column; align-items: center; padding: 2px 10px;
+  border: 3px dashed var(--c-text-muted); border-radius: var(--r-md); color: var(--c-text-muted);
+}
+.wsProvValue { font-size: calc(var(--ws-big) * 0.4); line-height: 1; }
+.wsProvLabel { font-size: 13px; font-weight: 600; }
+.wsCoach {
+  width: 100%; min-height: 48px; display: flex; align-items: center; padding: 8px 12px;
+  background: var(--scrim); border-left: 6px solid var(--c-info); border-radius: var(--r-md);
+  font-size: 22px; font-weight: 700; line-height: 1.25;
+}
+.wsActions { display: flex; gap: 8px; width: 100%; }
+.wsActions button { flex: 1 1 auto; }
+
+/* Steps that cover the picture: setup, precheck, countdown, rest, summaries. */
+.wsOverlay {
+  position: absolute; z-index: 4; left: 0; right: 0; top: var(--ws-top); bottom: 0; display: flex;
+  flex-direction: column; align-items: center; justify-content: flex-end; background: rgba(7, 12, 22, 0.55);
+  padding: 8px max(var(--ws-pad), env(safe-area-inset-right)) max(var(--ws-pad), env(safe-area-inset-bottom)) max(var(--ws-pad), env(safe-area-inset-left));
+}
+.wsOverlay.scroll { justify-content: flex-start; overflow-y: auto; }
+.wsOverlay.scroll > .wsSheet { margin: auto 0 0; }
+.wsOverlay.center { justify-content: center; gap: 16px; }
+.wsOverlay.low { background: transparent; }
+.wsSheet {
+  width: 100%; max-width: 560px; background: var(--c-surface); border-radius: var(--r-lg);
+  padding: var(--s-md); box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
+}
+.wsSheet.compact { padding: var(--s-sm) var(--s-md); }
+.wsSheet h2 { margin: 0 0 var(--s-sm); font-size: 22px; }
+.wsSheet dl { display: grid; grid-template-columns: auto 1fr; gap: 4px var(--s-md); margin: 0 0 var(--s-sm); font-size: 18px; }
+.wsSheet dt { color: var(--c-text-muted); }
+.wsSheet dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.wsSheet .precheck { padding: 0; background: transparent; }
+.wsHold { margin: var(--s-sm) 0 0; font-size: 18px; font-weight: 700; }
+.countdown {
+  font-size: min(40dvh, 70vw); font-weight: 800; line-height: 1; color: var(--c-primary);
+  font-variant-numeric: tabular-nums; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+}
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.row > button, .row > .button { flex: 1 1 auto; text-decoration: none; }
+
+/* Tier 3: a drawer from the bottom (≤ 60% of the screen); a side panel on a desktop. */
+.wsDrawer {
+  position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; max-height: 60dvh; overflow-y: auto;
+  background: var(--c-surface); border-radius: var(--r-lg) var(--r-lg) 0 0; border-top: 1px solid var(--c-border);
+  padding: 0 var(--s-md) max(var(--s-md), env(safe-area-inset-bottom));
+  transform: translateY(105%); visibility: hidden; transition: transform 0.25s ease, visibility 0.25s;
+}
+.drawerOpen .wsDrawer { transform: none; visibility: visible; }
+.wsDrawerHead {
+  position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between;
+  background: var(--c-surface); padding-top: 4px; font-size: 18px;
+}
+.details { display: grid; gap: var(--s-sm); padding-bottom: var(--s-sm); }
+.details .metric { background: var(--c-surface-alt); }
+.depth { background: var(--c-surface-alt); border-radius: var(--r-md); padding: 6px 10px; }
+.depthBar { position: relative; height: 10px; margin: 6px 0 4px; border-radius: 5px; background: var(--c-background); }
+.depthFill { height: 100%; border-radius: 5px; background: var(--c-ok); }
+.depthFill.low { background: var(--c-attention); }
+.depthMin { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: var(--c-text); }
+.over { font-size: 14px; color: var(--c-info); font-weight: 700; }
+.attentionText { color: var(--c-attention); }
+.deductions { margin: 4px 0; padding-left: 18px; font-size: 15px; }
+.previewOptions select { width: 100%; margin: 4px 0; }
+.previewOptions .row { margin-top: 6px; }
+
+@media (min-width: 1024px) {
+  .wsDrawer {
+    position: relative; z-index: auto; flex: 0 0 clamp(380px, 30vw, 440px); max-height: none; height: 100%;
+    transform: none; visibility: visible; border-radius: 0; border-top: 0; border-left: 1px solid var(--c-border);
+  }
+  .wsIcon.detailsBtn, .wsIcon.closeBtn { display: none; }
+  .wsCount { cursor: default; }
+}
+/* Phone on its side: count left, card right, coach line along the bottom. */
+@media (orientation: landscape) and (max-height: 600px) {
+  :root { --ws-top: calc(56px + env(safe-area-inset-top)); --ws-big: max(80px, 28dvh); }
+  .wsMain > .wsCard { left: auto; width: min(52vw, 520px); }
+  .wsCoach { font-size: 18px; min-height: 48px; }
+  .countdown { font-size: 50dvh; }
+}
+@media (max-height: 700px) and (orientation: portrait) {
+  :root { --ws-big: clamp(88px, 20dvh, 220px); }
+  .wsCoach { font-size: 19px; }
+  .wsCardTitle { font-size: 20px; }
+}
+
+/* ---------- Guided workout: choose, setup ---------- */
+.train h1 { font-size: 24px; margin: 4px 0; }
+.train h2 { font-size: 18px; margin: 12px 0 8px; }
+.exerciseCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.exerciseCard {
+  flex-direction: column; justify-content: flex-end; gap: 4px; min-height: 140px; padding: 6px;
+  border: 3px solid var(--c-border); white-space: normal; text-align: center;
+}
+.exerciseCard.selected { border-color: var(--c-primary); background: var(--c-surface); }
+.cardAvatar { width: 100%; height: 96px; display: block; }
+.steppers { display: grid; gap: 8px; margin: 12px 0; }
+.stepper { display: flex; align-items: center; gap: 8px; background: var(--c-surface); border-radius: var(--r-md); padding: 4px 8px; }
+.stepLabel { flex: 1 1 auto; min-width: 0; }
+.stepper button { flex: none; font-size: 24px; padding: 0; }
+.stepValue { width: 2.4em; text-align: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.history { margin-top: var(--s-lg); }
+.history ul { padding-left: 18px; }
+
+.setup { margin: 0; }
+.setupScene { position: relative; width: 100%; aspect-ratio: 100 / 60; background: #070C16; border-radius: var(--r-md); overflow: hidden; }
+.setupAvatar { position: absolute; top: 4%; bottom: 7%; left: 55%; width: 40%; height: 89%; }
+.setupLines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.floorLine { stroke: var(--c-border); stroke-width: 0.8; }
+.phone { fill: var(--c-surface-alt); stroke: var(--c-info); stroke-width: 0.8; }
+.stand { stroke: var(--c-text-muted); stroke-width: 0.8; }
+.dist { stroke: var(--c-attention); stroke-width: 0.7; stroke-dasharray: 2 1.5; }
+.distHead { fill: var(--c-attention); }
+.distText { fill: var(--c-attention); font-size: 5px; font-weight: 700; text-anchor: middle; }
+.setup figcaption { margin-top: 8px; font-size: 18px; font-weight: 700; }
+
+/* ---------- Home ---------- */
+.home .homeHero { display: flex; align-items: center; gap: 12px; }
+.heroAvatar { flex: none; width: 96px; height: 140px; }
+.lead { font-size: 18px; margin: 0; }
+.homeCards { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; }
+.homeCard {
+  display: flex; flex-direction: column; gap: 2px; min-height: 64px; padding: 12px 16px; border-radius: var(--r-md);
+  background: var(--c-surface); border: 1px solid var(--c-border); color: var(--c-text); text-decoration: none;
+}
+.homeCard strong { font-size: 18px; }
+.homeCard span { font-size: 14px; color: var(--c-text-muted); }
+.homeCard.primary { border: 2px solid var(--c-primary); }
+.homeCard.primary strong { color: var(--c-primary); }
+@media (min-width: 720px) { .homeCards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- /voice.html ---------- */
+.voicePage { margin: 0 auto; padding: var(--s-md); }
+.clipList { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.clipList li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.clipText { font-weight: 700; flex: 1 1 12em; }
+
+/* New version ready (MS-13): above the page, never over a running workout. */
+.updateBanner {
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
+  bottom: calc(12px + env(safe-area-inset-bottom)); width: min(560px, calc(100vw - 24px));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 8px 8px 16px; border-radius: 12px;
+  background: var(--c-surface-alt); color: var(--c-text); border: 1px solid var(--c-border);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
+}
+body.wsOpen .updateBanner { display: none; }

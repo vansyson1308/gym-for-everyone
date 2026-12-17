@@ -1,40 +1,54 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Locale } from '@gfe/session';
 import { I18nContext, STRINGS, type MessageKey } from './lib/i18n';
-import { Camera } from './modes/Camera';
+import { Guided, type GuidedParams } from './modes/Guided';
 import { Preview, type PreviewParams } from './modes/Preview';
 import { VideoScore } from './modes/VideoScore';
+import { voice } from './lib/voice';
+import { UpdateBanner } from './components/UpdateBanner';
+import { Home } from './pages/Home';
 import { Privacy } from './pages/Privacy';
 import { Sources } from './pages/Sources';
 
-const ROUTES = ['preview', 'camera', 'video', 'sources', 'privacy'] as const;
+const ROUTES = [
+  'home',
+  'preview',
+  'train',
+  'video',
+  'sources',
+  'privacy',
+] as const;
 type Route = (typeof ROUTES)[number];
+/** Old links: `#/camera` (R12) is the guided workout now. */
+const ALIASES: Record<string, Route> = { 'camera': 'train', '': 'home' };
 
 /** `#/route?key=value` */
-function parseHash(): { route: Route; q: URLSearchParams } {
-  const h = window.location.hash.replace(/^#\/?/, '');
-  const [path, query] = h.split('?');
-  const route = (ROUTES as readonly string[]).includes(path ?? '')
+export function parseHash(hash: string): { route: Route; q: URLSearchParams } {
+  const h = hash.replace(/^#\/?/, '');
+  const [path = '', query] = h.split('?');
+  const route = (ROUTES as readonly string[]).includes(path)
     ? (path as Route)
-    : 'preview';
+    : (ALIASES[path] ?? 'home');
   return { route, q: new URLSearchParams(query ?? '') };
 }
+const readHash = () => parseHash(window.location.hash);
 
 const num = (q: URLSearchParams, k: string) =>
   q.has(k) ? Number(q.get(k)) : undefined;
 
 export function App() {
-  const [{ route, q }, setLoc] = useState(parseHash);
+  const [{ route, q }, setLoc] = useState(readHash);
   const [locale, setLocale] = useState<Locale>(() =>
-    parseHash().q.get('lang') === 'en' ? 'en' : 'vi'
+    readHash().q.get('lang') === 'en' ? 'en' : 'vi'
   );
   useEffect(() => {
-    const on = () => setLoc(parseHash());
+    const on = () => setLoc(readHash());
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
   useEffect(() => {
     document.documentElement.lang = locale;
+    voice.setLocale(locale);
   }, [locale]);
   // `kiosk=1`: the workout screen without its toolbar (showcase recording).
   const kiosk = q.get('kiosk') === '1';
@@ -55,9 +69,20 @@ export function App() {
     rest: num(q, 'rest'),
     drive: q.get('drive') === '1',
   };
+  const guided: GuidedParams = {
+    exercise: q.get('exercise') ?? undefined,
+    src: q.get('src') ?? undefined,
+    sets: num(q, 'sets'),
+    reps: num(q, 'reps'),
+    hold: num(q, 'hold'),
+    rest: num(q, 'rest'),
+    drive: q.get('drive') === '1',
+    go: q.get('go') === '1',
+  };
   const nav: Array<[Route, MessageKey]> = [
+    ['home', 'nav.home'],
+    ['train', 'nav.train'],
     ['preview', 'nav.preview'],
-    ['camera', 'nav.camera'],
     ['video', 'nav.video'],
   ];
   return (
@@ -79,7 +104,7 @@ export function App() {
         {nav.map(([r, k]) => (
           <a
             key={r}
-            href={`#/${r}`}
+            href={r === 'home' ? '#/' : `#/${r}`}
             className={r === route ? 'active' : ''}
             aria-current={r === route ? 'page' : undefined}
           >
@@ -89,7 +114,8 @@ export function App() {
       </nav>
       <main>
         {route === 'preview' && <Preview key={q.toString()} params={preview} />}
-        {route === 'camera' && <Camera />}
+        {route === 'home' && <Home />}
+        {route === 'train' && <Guided key={q.toString()} params={guided} />}
         {route === 'video' && (
           <VideoScore
             params={{
@@ -102,6 +128,7 @@ export function App() {
         {route === 'sources' && <Sources />}
         {route === 'privacy' && <Privacy />}
       </main>
+      <UpdateBanner />
       <footer className="commit">
         <p data-testid="privacy-line">{t('privacyLine')}</p>
         <p className="footLinks">

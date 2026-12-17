@@ -1,21 +1,22 @@
 /** The counting signal of the last 10 s with a mark per confirmed rep. */
 import type { SessionState } from '@gfe/session';
 import { SIGNAL_WINDOW_MS } from '@gfe/session';
-import { useI18n } from '../lib/i18n';
 
 export function SignalTrace({
   signal,
   t,
+  label,
 }: {
   signal: SessionState['signal'];
   t: number;
+  /** Plain-language name of the measured angle (DESIGN §6.6). */
+  label: string;
 }) {
-  const { t: tr } = useI18n();
   const W = 300;
   const H = 70;
   const rom = signal.rom;
   if (!rom || signal.points.length < 2) {
-    return <div className="trace empty" aria-label={tr('signal')} />;
+    return <div className="trace empty" aria-label={label} />;
   }
   const t0 = t - SIGNAL_WINDOW_MS;
   const x = (tm: number) => ((tm - t0) / SIGNAL_WINDOW_MS) * W;
@@ -34,14 +35,12 @@ export function SignalTrace({
     .join(' ');
   return (
     <figure className="trace">
-      <figcaption>
-        {tr('signal')} ({signal.measure}, °)
-      </figcaption>
+      <figcaption>{label}</figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={tr('signal')}
+        aria-label={label}
       >
         {signal.pending.map((p, i) => (
           <rect

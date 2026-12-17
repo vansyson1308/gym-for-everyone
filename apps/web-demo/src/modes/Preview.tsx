@@ -20,8 +20,8 @@ import {
   type PreviewSetInfo,
 } from '../lib/preview';
 import { Runner } from '../lib/runner';
-import { Skeleton } from '../components/Skeleton';
-import { SupportBadge, WorkoutPanel } from '../components/WorkoutPanel';
+import { WorkoutScreen } from '../components/WorkoutScreen';
+import { speakNew, useVoice } from '../lib/voice';
 
 export type PreviewParams = {
   set?: string;
@@ -55,6 +55,7 @@ export function Preview({ params }: { params: PreviewParams }) {
   const [view, setView] = useState<View | null>(null);
   const [run, setRun] = useState(0);
   const speed = params.speed ?? 1;
+  const voice = useVoice();
 
   useEffect(() => {
     loadIndex().then((s) => {
@@ -175,12 +176,23 @@ export function Preview({ params }: { params: PreviewParams }) {
     };
   }, [feed, params.drive, reset, advance]);
 
+  // The coach voice speaks only in real-time playback (not jumps or drives).
+  const spokenRef = useRef(0);
+  const realtime = params.at === undefined && !params.drive;
+  const transcript = view?.state.transcript;
+  useEffect(() => {
+    if (!realtime || !transcript) return;
+    if (transcript.length < spokenRef.current) spokenRef.current = 0;
+    spokenRef.current = speakNew(transcript, spokenRef.current);
+  }, [realtime, transcript]);
+
   // Real-time playback.
   useEffect(() => {
     if (!feed || !playing || params.at !== undefined || params.drive) return;
     const r = reset();
     if (!r) return;
     setView({ state: r.session.state(), frame: null, ok: false });
+    spokenRef.current = 0;
     let raf = 0;
     const start = performance.now();
     const tick = () => {
@@ -208,70 +220,79 @@ export function Preview({ params }: { params: PreviewParams }) {
 
   const def = info ? EXERCISES[info.exercise] : null;
   const frame = view?.frame ?? null;
-  return (
-    <div className="workout" data-testid="preview">
-      <div className="toolbar">
-        <select
-          aria-label={t('nav.preview')}
-          value={setId ?? ''}
-          onChange={(e) => {
-            setSetId(e.target.value);
-            setPlaying(true);
-            setRun((n) => n + 1);
-          }}
-        >
-          {sets.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.title[locale]}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          onClick={() => {
-            setPlaying(true);
-            setRun((n) => n + 1);
-          }}
-        >
-          {t('restart')}
-        </button>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={slow}
-            onChange={(e) => {
-              setSlow(e.target.checked);
-              setRun((n) => n + 1);
-            }}
-          />
-          {t('slowDevice')}
-        </label>
-      </div>
-      <div
-        className={view?.state.summary ? 'workoutBody ended' : 'workoutBody'}
+  const options = (
+    <div className="metric previewOptions">
+      <div className="mLabel">{t('preview.options')}</div>
+      <select
+        aria-label={t('nav.preview')}
+        value={setId ?? ''}
+        onChange={(e) => {
+          setSetId(e.target.value);
+          setPlaying(true);
+          setRun((n) => n + 1);
+        }}
       >
-        <div className="stage">
-          <Skeleton
-            landmarks={frame?.lm ?? null}
-            aspect={frame ? frame.width / frame.height : 16 / 9}
-            ok={view?.ok ?? false}
-            minVis={def?.postureGate.minVisibility ?? 0.5}
-            box={box}
-          />
-          {info && <div className="stageTitle">{info.title[locale]}</div>}
-          {view && (
-            <div className="stageBadge">
-              <SupportBadge state={view.state} />
-            </div>
-          )}
-        </div>
-        {view ? (
-          <WorkoutPanel state={view.state} />
-        ) : (
-          <div className="panel loading">…</div>
-        )}
+        {sets.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.title[locale]}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        onClick={() => {
+          setPlaying(true);
+          setRun((n) => n + 1);
+        }}
+      >
+        {t('restart')}
+      </button>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={slow}
+          onChange={(e) => {
+            setSlow(e.target.checked);
+            setRun((n) => n + 1);
+          }}
+        />
+        {t('slowDevice')}
+      </label>
+      <p className="mHint">{t('dataNote')}</p>
+    </div>
+  );
+  if (!def || !info) {
+    return (
+      <div className="panel loading" data-testid="preview">
+        …
       </div>
-      <p className="note">{t('dataNote')}</p>
+    );
+  }
+  return (
+    <div data-testid="preview">
+      <WorkoutScreen
+        title={info.title[locale]}
+        setLabel={null}
+        def={def}
+        state={view?.state ?? null}
+        frame={frame}
+        aspect={frame ? frame.width / frame.height : 16 / 9}
+        box={box}
+        fit="contain"
+        mirrored={false}
+        muted={voice.muted}
+        onToggleMute={voice.toggle}
+        onExit={() => {
+          window.location.hash = '#/';
+        }}
+        processor={{
+          delegate: null,
+          reason: 'replay',
+          gpuMs: null,
+          cpuMs: null,
+        }}
+        drawerExtra={options}
+      />
     </div>
   );
 }
