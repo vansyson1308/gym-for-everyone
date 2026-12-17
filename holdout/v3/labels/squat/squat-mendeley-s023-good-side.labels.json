@@ -1,0 +1,73 @@
+{
+  "id": "squat-mendeley-s023-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 30000,
+    "reason": "Widest of the two labellers' windows. A: whole clip is squatting B: whole clip is squats; it opens mid-rep at the bottom"
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 16,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 16,
+      "bottomsS": [
+        2.0,
+        3.8,
+        5.6,
+        7.4,
+        9.1,
+        10.8,
+        12.5,
+        14.3,
+        15.9,
+        17.8,
+        19.8,
+        21.5,
+        23.3,
+        25.3,
+        27.0,
+        28.8
+      ],
+      "confidence": "high",
+      "startsAtTop": false,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 16,
+      "bottomsS": [
+        2.0,
+        3.8,
+        5.5,
+        7.3,
+        9.0,
+        10.7,
+        12.4,
+        14.2,
+        16.0,
+        17.8,
+        19.6,
+        21.4,
+        23.2,
+        25.2,
+        26.9,
+        28.6
+      ],
+      "confidence": "high",
+      "startsAtTop": false,
+      "endsAtTop": true
+    }
+  },
+  "notes": "The dataset publishes this same file (identical sha256) as both the good and the bad clip of this subject; the bad copy is excluded and the dataset form label of this clip is ambiguous. A: Deep squats (hips at or slightly below knee level) with a marked forward lean and rounded upper back, heels look down, hands clasped in front; about 1.75 s per rep; ends standing at about 29.4-29.8 s. IMPORTANT: the slit-scan and contact sheet of squat-mendeley-s023-good-side and squat-mendeley-s023-bad-side look identical (same frames, same timestamps), so the two ids appear to be the same video; I could not tell a good from a bad version. B: Slit and sheet agree: steady rhythm, about 1.75 s per rep. Deep squats (thighs at or below parallel), torso leans well forward, hands clasped in front; heels may lift slightly at the bottom. Back at the top at about 29.4 s; a new descent may just be starting in the last frames. IMPORTANT: the slit-scan and the contact sheet of s023-bad-side and s023-good-side look identical to me (same frames, same timestamps) - the two ids seem to be the same clip, please check the source files.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

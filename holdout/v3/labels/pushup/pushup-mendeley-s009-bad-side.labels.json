@@ -1,0 +1,67 @@
+{
+  "id": "pushup-mendeley-s009-bad-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 15800,
+    "reason": "Widest of the two labellers' windows. A: whole clip is push-ups, starts and ends in the top position B: whole clip is exercise; ends at the top"
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "fault",
+      "reps": 6,
+      "repsAlt": [
+        6,
+        7,
+        8
+      ],
+      "faults": [
+        {
+          "ruleId": "pushup.hipPike",
+          "fromMs": 0,
+          "toMs": 15800,
+          "grade": "mild",
+          "gradeReason": "Labeller A: clear; labeller B: mild. at the top of nearly every rep the hips are at or above shoulder height, roughly a full torso thickness above the shoulder-ankle line; inverted V visible at a glance (0, 1000, 3000, 5000, 7000, 8000, 10000-12000 ms) | hips raised at the top in most reps (0, 1, 3, 7, 8, 10, 11 s), about 0.35-0.5 torso thickness above the shoulder-ankle line, an inverted V at a glance at 0, 1 and 8 s only; borderline, lower grade chosen"
+        }
+      ],
+      "faultsComplete": true
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 6,
+      "bottomsS": [
+        2.0,
+        3.9,
+        5.6,
+        8.6,
+        11.2,
+        13.3
+      ],
+      "confidence": "low: camera movement makes two slit-scan notches ambiguous and one counted rep is not visible on the sheet",
+      "startsAtTop": true,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 7,
+      "bottomsS": [
+        0.5,
+        2.1,
+        4.1,
+        5.7,
+        8.7,
+        11.4,
+        13.4
+      ],
+      "confidence": "low - 5 certain reps plus 2 doubtful ones read from the slit alone; camera moves",
+      "startsAtTop": true,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: Slit-scan and sheet disagree about two possible extra dips (0.5 s and 7.3 s), see uncountedCycles; if both were real the count would be 8. Quick dips with long holds at the top; the 11.2 s rep falls between two sheet frames and is read from the slit-scan only. Range is moderate, chest does not reach the floor. Camera moves and re-frames at ~8 s and ~14 s. B: Five reps are certain (bottoms 2.1, 4.1, 5.7, 8.7, 13.4 s, each seen at the bottom on the sheet). Two are doubtful and come from the slit only: 0.5 s (a V like the others, between top frames at 0 and 1000 ms) and 11.4 s (a shallow dip, about a third of the usual depth, between top frames at 11 and 12 s). Uneven tempo with long top holds.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

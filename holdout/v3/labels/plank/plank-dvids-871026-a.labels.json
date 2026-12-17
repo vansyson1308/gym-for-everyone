@@ -1,0 +1,17 @@
+{
+  "id": "plank-dvids-871026-a",
+  "split": "holdout",
+  "inView": true,
+  "evaluate": [
+    {
+      "exercise": "plank",
+      "kind": "positive",
+      "holdMs": 5000,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "By eye on original video frames (PM, temporary, deleted): One Marine holds a forearm plank, side view, whole body in frame, straight line; she is already in the plank at the first frame of the shot (48.5 s) and still in it when on-screen graphics appear at 54.0 s. Clip = 48.7-53.7 s, inside the shot and before the graphics. holdMs = whole clip; the clip starts mid-hold, so the engine must recognise an ongoing plank. Plank form faults not reviewed (out of M1-7 scope). The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3)",
+  "reviewed": false
+}

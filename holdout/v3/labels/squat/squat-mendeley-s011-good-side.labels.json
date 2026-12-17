@@ -1,0 +1,67 @@
+{
+  "id": "squat-mendeley-s011-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 32067,
+    "reason": "Widest of the two labellers' windows. A: whole clip is squatting B: whole clip is squats; it opens mid-descent"
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 13,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 13,
+      "bottomsS": [
+        3.1,
+        5.4,
+        7.6,
+        10.1,
+        12.5,
+        14.9,
+        17.3,
+        20.0,
+        21.8,
+        24.2,
+        26.2,
+        28.5,
+        30.8
+      ],
+      "confidence": "medium: the last rep reaches the top only at the very end of the clip and the dark image makes the slit trace soft.",
+      "startsAtTop": false,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 13,
+      "bottomsS": [
+        3.2,
+        5.5,
+        7.7,
+        10.4,
+        12.5,
+        14.9,
+        17.4,
+        20.1,
+        21.8,
+        24.1,
+        26.2,
+        28.5,
+        30.8
+      ],
+      "confidence": "medium: dark, backlit footage with camera shake; first cycle excluded as a mid-descent start and the last rep finishes right at the clip end.",
+      "startsAtTop": false,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: About 2.3-2.4 s per rep. Depth about thighs parallel; the rep at 21.8 s is a little shallower. Scene is strongly backlit and dark, so heels and back shape are hard to judge. Last bottom at about 30.8 s; the trace rises for about 1.3 s and is near the top level at the clip end, no sheet frame covers the last 1.3 s, so the last rep is the uncertain one (count would be 12 without it). Camera zoom/reframe at about 3 s and 23 s. B: About 2.2 s per rep. Mostly half depth (thighs above or near parallel), deeper at 24.1 and 26.2 s; pronounced forward lean, arms hanging; heels appear to lift in several frames. The dip at 21.8 s looks shallow in the slit but the 21.4 s frame shows a real squat. Last rep: bottom 30.8 s, the band is back near top height at the end (32.1 s), counted.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

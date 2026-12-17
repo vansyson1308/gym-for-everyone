@@ -1,0 +1,59 @@
+{
+  "id": "pushup-mendeley-s011-bad-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 19867,
+    "reason": "Widest of the two labellers' windows. A: whole clip is push-ups B: whole clip is exercise; ends at the top"
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "fault",
+      "reps": 5,
+      "faults": [
+        {
+          "ruleId": "pushup.hipPike",
+          "fromMs": 0,
+          "toMs": 19900,
+          "grade": "mild",
+          "gradeReason": "Labeller A: clear; labeller B: none. at the top of every rep the hips are above shoulder height, about a full torso thickness above the shoulder-ankle line; obvious inverted V (1000, 5000, 8000, 12000, 14000-16000 ms) PM on the contact sheet: at the tops (1000, 5000, 8000, 12000 ms) the hips sit on or slightly above the shoulder-ankle line, less than half a torso thickness; no inverted V at a glance."
+        }
+      ],
+      "faultsComplete": true
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 5,
+      "bottomsS": [
+        2.8,
+        6.3,
+        9.8,
+        13.0,
+        17.6
+      ],
+      "confidence": "high",
+      "startsAtTop": false,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 5,
+      "bottomsS": [
+        2.6,
+        6.3,
+        9.7,
+        13.0,
+        17.7
+      ],
+      "confidence": "high",
+      "startsAtTop": false,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: Slow reps with long rests: at the bottom the whole body lies on the floor for 1-2 s, at the top the hips are pushed up. Slit-scan and sheet agree. B: Slow, uneven tempo with holds: bottoms held at 2.0-3.4, 9.0-10.4 and 17.0-18.4 s, a long top hold at 14.0-16.6 s. Slit is cluttered but the sheet confirms every top and bottom. Body line straight at top and bottom; hips a touch high in the long top hold (about 0.2 torso thickness), below the mild bar. Head hangs forward.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

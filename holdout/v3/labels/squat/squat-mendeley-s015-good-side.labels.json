@@ -1,0 +1,66 @@
+{
+  "id": "squat-mendeley-s015-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 30733,
+    "reason": "Widest of the two labellers' windows. A: whole clip is squatting, with a short foot/stance adjustment at about 19-20.6 s B: squats throughout, except 19.0-20.7 s where the person steps and repositions"
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 10,
+      "repsAlt": [
+        10,
+        11
+      ],
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 11,
+      "bottomsS": [
+        3.0,
+        5.6,
+        8.1,
+        10.7,
+        13.1,
+        16.1,
+        18.8,
+        22.1,
+        24.5,
+        27.2,
+        29.8
+      ],
+      "confidence": "medium: both the first and the last cycle are borderline at the clip edges.",
+      "startsAtTop": false,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 10,
+      "bottomsS": [
+        3.0,
+        5.6,
+        8.1,
+        10.8,
+        13.2,
+        16.2,
+        22.0,
+        24.6,
+        27.2,
+        29.9
+      ],
+      "confidence": "low: three borderline cycles (start, 18.7 s, end) and the slit column misses the body at the top in the first half.",
+      "startsAtTop": false,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: First seven counted reps are shallow to moderate (thighs above parallel), hands at chin, forward lean, and between some reps he does not stand fully upright. At about 19-20.6 s he stands, steps and resets his stance closer to the camera; the last four reps are deep (hips below knee level). Two edge calls: the first cycle (bottom 0.65 s) is not counted because frame 0 is roughly a third to half way down; the last rep (bottom 29.8 s) is counted because the trace is back at top level about 1 s later, at the clip end. With the other calls the count would be 10 or 12. B: Two phases. 0-17 s: shallow half squats with a strong hip hinge (hips far back, torso about 45 degrees, thighs well above parallel). 21-30 s: deep squats below parallel with a rounded back. In phase 1 the slit column lies behind the standing body, so the body is only visible in the slit while squatting; counts there rest on the V shapes plus the sheet. Three borderline cycles: the first (not counted, clip starts mid-descent), the dip at 18.7 s (not counted), and the last (bottom 29.9 s, counted: the band is still rising at the last column but reaches about the height of earlier tops ~0.9 s after the bottom). Plausible range 9-12.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

@@ -1,0 +1,17 @@
+{
+  "id": "plank-dvids-832907-a",
+  "split": "holdout",
+  "inView": true,
+  "evaluate": [
+    {
+      "exercise": "plank",
+      "kind": "positive",
+      "holdMs": 4400,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "By eye on original video frames (PM, temporary, deleted): One airman holds a forearm plank, side view, whole body in frame, in a dim gym; the plank is held from the first to the last frame of the shot (71.03-75.70 s, cuts found by frame difference). Clip = 71.2-75.6 s. holdMs = whole clip; the clip starts mid-hold, so the engine must recognise an ongoing plank. Plank form faults not reviewed (out of M1-7 scope). The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3)",
+  "reviewed": false
+}

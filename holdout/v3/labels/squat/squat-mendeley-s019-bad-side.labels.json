@@ -1,0 +1,55 @@
+{
+  "id": "squat-mendeley-s019-bad-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 16600,
+    "reason": "Widest of the two labellers' windows. A: whole clip; he stands still from about 0.7 to 3.0 s between the first rise and the first counted rep B: 0-0.7 s is the end of an earlier rep, then a standing pause; continuous squats from about 2.8 s to the end"
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 7,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 7,
+      "bottomsS": [
+        3.6,
+        5.7,
+        8.0,
+        10.0,
+        11.5,
+        13.2,
+        15.2
+      ],
+      "confidence": "high",
+      "startsAtTop": false,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 7,
+      "bottomsS": [
+        3.5,
+        5.7,
+        8.0,
+        10.1,
+        11.5,
+        13.2,
+        15.2
+      ],
+      "confidence": "medium: irregular tempo and depth; the 8.0 s cycle (hand on the floor) and the quick 10.1/11.5 s pair could be judged differently.",
+      "startsAtTop": false,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: Depth varies a lot: shallow rep at 3.6 s, deeper ones later, very deep (hips near heels, back rounded) at 13.2 and 15.2 s. At about 8.0 s he drops very deep, tips forward and puts a hand on the floor before standing up again; counted as a rep because it is a full down-and-up cycle of the squat. B: Irregular reps. Depth varies a lot: quarter squat at 3.5 s, about half at 5.7 s, at 8.0 s the trunk folds forward and one hand touches the floor (counted as a rep: full down-up cycle), shallower at 10.1 and 11.5 s, very deep with rounded back at 13.2 and 15.2 s; heels appear to lift in the deepest reps. Between 10.1 and 11.5 s the return to the top is brief but reaches standing height in the slit.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

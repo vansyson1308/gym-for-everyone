@@ -1,0 +1,75 @@
+{
+  "id": "squat-mendeley-s021-bad-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 30200,
+    "reason": "Widest of the two labellers' windows. A: whole clip is squatting B: whole clip is squats; camera moves a lot from about 27.5 s to the end"
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 15,
+      "repsAlt": [
+        14,
+        15
+      ],
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 15,
+      "bottomsS": [
+        1.1,
+        3.1,
+        5.0,
+        7.2,
+        9.1,
+        11.1,
+        13.1,
+        15.0,
+        17.2,
+        19.3,
+        21.3,
+        23.3,
+        25.3,
+        27.3,
+        29.2
+      ],
+      "confidence": "medium: camera movement over the last 3 s and the last rep finishing right at the clip end.",
+      "startsAtTop": true,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 15,
+      "bottomsS": [
+        1.1,
+        3.1,
+        5.0,
+        7.2,
+        9.1,
+        11.1,
+        13.1,
+        15.0,
+        17.2,
+        19.2,
+        21.3,
+        23.3,
+        25.3,
+        27.3,
+        29.3
+      ],
+      "confidence": "medium: the last rep ends in the final ~0.2 s while the camera is moving, so 14 or 15.",
+      "startsAtTop": true,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: About 2.0 s per rep. Half squats with the heels raised (on the toes) and the knees travelling far forward, torso upright, arms crossed on the chest. Camera moves at about 27-29.5 s, which blurs the last two bottoms in the slit; the last bottom is at about 29.2 s and he looks back near the top at the clip end (30.2 s), so it is counted; without it the count is 14. B: 14 clear reps at a steady 2 s rhythm (slit and sheet agree). The 15th (bottom about 29.3 s) falls where the camera moves and the slit is unreliable; the 28.9 s frame shows the descent and the last sliver of the slit looks like standing height, so I counted it - if the return to the top is judged incomplete the count is 14. Shallow squats (quarter to half depth, thighs clearly above parallel), knees pushed forward, heels lifted / weight on the toes, torso fairly upright, arms crossed.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

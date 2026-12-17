@@ -1,0 +1,81 @@
+{
+  "id": "squat-mendeley-s009-bad-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 29733,
+    "reason": "Widest of the two labellers' windows. A: whole clip is squatting B: whole clip is squats; it opens and ends mid-rep"
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 18,
+      "repsAlt": [
+        18,
+        19
+      ],
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 18,
+      "bottomsS": [
+        1.5,
+        2.9,
+        4.5,
+        5.9,
+        7.5,
+        9.1,
+        10.5,
+        12.0,
+        13.6,
+        15.2,
+        16.7,
+        18.3,
+        19.8,
+        21.4,
+        23.0,
+        24.5,
+        26.1,
+        27.8
+      ],
+      "confidence": "medium: shallow reps, sheet sampling aliases with the tempo, and the last cycle ends right at the clip end.",
+      "startsAtTop": false,
+      "endsAtTop": false
+    },
+    "B": {
+      "reps": 18,
+      "bottomsS": [
+        1.6,
+        2.9,
+        4.5,
+        6.0,
+        7.5,
+        9.1,
+        10.6,
+        12.1,
+        13.8,
+        15.4,
+        16.9,
+        18.5,
+        19.9,
+        21.6,
+        23.1,
+        24.7,
+        26.3,
+        27.9
+      ],
+      "confidence": "medium: white-on-light slit is hard to read and the reps are shallow; count rests on the regular 1.55 s pattern.",
+      "startsAtTop": false,
+      "endsAtTop": false
+    }
+  },
+  "notes": "A: Shallow quarter squats: knees bend little, the hips go back and the trunk leans far forward (hip-hinge style); one clearly deeper rep at about 7.5 s. Fast tempo, about 1.55 s per rep. The contact sheet (one frame every 1.24 s) aliases with this tempo and looks like only about 5 slow reps; the count comes from the slit-scan (19 standing phases marked by the dark trouser stripe), and every sheet frame is consistent with it. The last cycle may just reach standing at the very end; if so the count is 19. B: Fast, shallow reps (about 1.55 s each). Most are 'good-morning' style: hips pushed back, torso folding forward, knees bending only a little, thighs far above parallel; the rep at 7.5 s is deeper (about half). Arms swing forward on the way down. The slit is hard to read (white clothes on a light background); I counted the 19 standing phases marked by the arm/black trouser stripe and the 18 dips between them, and the sheet frames match those times.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

@@ -361,6 +361,7 @@
     trim: null
     sha256: cf76f28800afa7657c5c2d2a51d4fe82fb36295e62997f3e86a533aa67a28d19
     split: holdout
+    excluded: byte-identical to pushup-mendeley-s019-good-side in the dataset (same sha256); one copy kept
 
   - id: squat-mendeley-s021-good-side
     url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/3878f11e-5e82-429e-99c1-6b9550d39fbd/file_downloaded
@@ -451,6 +452,7 @@
     trim: null
     sha256: d4ed8136eeced225d17dab210f1aee8a9f86824ed4aeda371be53d68a95eb87b
     split: holdout
+    excluded: byte-identical to squat-mendeley-s023-good-side in the dataset (same sha256); one copy kept
 
   - id: pushup-mendeley-s023-good-side
     url: https://data.mendeley.com/public-files/datasets/kgbb3yn47p/files/f6dc5318-f35a-44e1-be64-85b779c616f1/file_downloaded
@@ -480,4 +482,530 @@
     source_file: Dataset Exercise-wise/push_up/bad/side/subject_023_push_up_bad_side.mp4
     trim: null
     sha256: 8cb9191393384bec0ca3878c621f40fa825d409c1e8bdb23ae294dcf0b73307a
+    split: holdout
+
+# MM-Fit (zenodo 7672767, CC BY 4.0): sessions w00 and w12 of the authors' unseen-subject test set.
+# Sets follow wNN_labels.csv (-3.0 s / +1.5 s); gaps run from 3.0 s after a set to 3.5 s before the next one.
+
+  - id: squat-mmfit-w00-s1
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: squat
+    view: front
+    trim: [131.67, 151.5]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: squat-mmfit-w00-s2
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: squat
+    view: front
+    trim: [178.17, 199.1]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: squat-mmfit-w00-s3
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: squat
+    view: front
+    trim: [237.0, 257.67]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: pushup-mmfit-w00-s1
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: pushup
+    view: oblique
+    trim: [289.33, 308.07]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: pushup-mmfit-w00-s2
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: pushup
+    view: oblique
+    trim: [369.0, 387.7]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: pushup-mmfit-w00-s3
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: pushup
+    view: oblique
+    trim: [451.0, 468.17]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: lunge-mmfit-w00-s1
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: lunge
+    view: front
+    trim: [735.23, 767.83]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: lunge-mmfit-w00-s2
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: lunge
+    view: front
+    trim: [843.37, 875.7]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: lunge-mmfit-w00-s3
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: lunge
+    view: front
+    trim: [972.9, 1006.7]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: situp-mmfit-w00-s1
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: situp
+    view: side
+    trim: [1311.33, 1334.63]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: situp-mmfit-w00-s2
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: situp
+    view: side
+    trim: [1399.27, 1422.5]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: situp-mmfit-w00-s3
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: situp
+    view: side
+    trim: [1471.1, 1496.5]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: neg-mmfit-w00-gap1
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: _negative
+    view: side
+    trim: [153.0, 177.67]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: neg-mmfit-w00-gap2
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: _negative
+    view: side
+    trim: [200.6, 236.5]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: neg-mmfit-w00-gap3
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: _negative
+    view: side
+    trim: [259.17, 288.83]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: neg-mmfit-w00-gap4
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: _negative
+    view: side
+    trim: [309.57, 368.5]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: neg-mmfit-w00-gap5
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: _negative
+    view: side
+    trim: [389.2, 450.5]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: neg-mmfit-w00-gap6
+    url: https://zenodo.org/records/7672767/files/w00_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w00
+    exercise: _negative
+    view: side
+    trim: [469.67, 497.63]
+    sha256: 35428af7b19038f7e931f108c565a05c50f720af26152c38c22f90a6b8591e7f
+    split: holdout
+
+  - id: squat-mmfit-w12-s1
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: squat
+    view: front
+    trim: [190.73, 213.5]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: squat-mmfit-w12-s2
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: squat
+    view: front
+    trim: [237.43, 259.33]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: squat-mmfit-w12-s3
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: squat
+    view: front
+    trim: [295.83, 318.33]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: pushup-mmfit-w12-s1
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: pushup
+    view: oblique
+    trim: [363.47, 379.2]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: pushup-mmfit-w12-s2
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: pushup
+    view: oblique
+    trim: [409.33, 426.17]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: pushup-mmfit-w12-s3
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: pushup
+    view: oblique
+    trim: [456.2, 474.5]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: lunge-mmfit-w12-s1
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: lunge
+    view: front
+    trim: [733.03, 760.33]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: lunge-mmfit-w12-s2
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: lunge
+    view: front
+    trim: [827.27, 852.67]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: lunge-mmfit-w12-s3
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: lunge
+    view: front
+    trim: [934.27, 959.83]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: situp-mmfit-w12-s1
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: situp
+    view: side
+    trim: [1555.5, 1582.9]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: situp-mmfit-w12-s2
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: situp
+    view: side
+    trim: [1730.03, 1754.97]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: situp-mmfit-w12-s3
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: situp
+    view: side
+    trim: [1838.03, 1862.83]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: neg-mmfit-w12-gap1
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: _negative
+    view: side
+    trim: [215.0, 236.93]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: neg-mmfit-w12-gap2
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: _negative
+    view: side
+    trim: [260.83, 295.33]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: neg-mmfit-w12-gap3
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: _negative
+    view: side
+    trim: [319.83, 362.97]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: neg-mmfit-w12-gap4
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: _negative
+    view: side
+    trim: [380.7, 408.83]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: neg-mmfit-w12-gap5
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: _negative
+    view: side
+    trim: [427.67, 455.7]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+  - id: neg-mmfit-w12-gap6
+    url: https://zenodo.org/records/7672767/files/w12_rgb.mp4
+    license_page: https://zenodo.org/records/7672767
+    platform: zenodo
+    license: CC BY 4.0
+    author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
+    person: mmfit-w12
+    exercise: _negative
+    view: side
+    trim: [476.0, 494.3]
+    sha256: 73add1fcf36f3078056b7015c334da1ac13d8e635cbed0a624fc19750e241a40
+    split: holdout
+
+# DVIDS (U.S. Department of Defense), each page marked PUBLIC DOMAIN. People other than dvids-840093 / dvids-825280.
+
+  - id: plank-dvids-871026-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2301/DOD_109412801/DOD_109412801.mp4
+    license_page: https://www.dvidshub.net/video/871026/plank-instructional-video
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Cpl. Caden Phillips, Marine Corps Base Quantico (DVIDS video 871026)
+    person: dvids-871026
+    exercise: plank
+    view: side
+    trim: [48.7, 53.7]
+    sha256: 5b3576c32db0a84899df5b9166a25583dcf6a08b9ff614e20c6051ff14a68ee3
+    split: holdout
+
+  - id: plank-dvids-871026-b
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2301/DOD_109412801/DOD_109412801.mp4
+    license_page: https://www.dvidshub.net/video/871026/plank-instructional-video
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Cpl. Caden Phillips, Marine Corps Base Quantico (DVIDS video 871026)
+    person: dvids-871026
+    exercise: plank
+    view: side
+    trim: [66.7, 71.5]
+    sha256: 5b3576c32db0a84899df5b9166a25583dcf6a08b9ff614e20c6051ff14a68ee3
+    split: holdout
+    excluded: an on-screen arrow and caption lie across the body through the whole shot (seen in the video, before any engine run)
+
+  - id: plank-dvids-832907-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2203/DOD_108836665/DOD_108836665.mp4
+    license_page: https://www.dvidshub.net/video/832907/crush-those-crunches
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Airman Joshua Rosario, 59th Medical Wing (DVIDS video 832907)
+    person: dvids-832907
+    exercise: plank
+    view: side
+    trim: [71.2, 75.6]
+    sha256: 6b0f1072367112afaae65aaeb727f70bf17659783fd5dc3f133ac963741acd88
+    split: holdout
+
+  - id: plank-dvids-773312-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2011/DOD_108069288/DOD_108069288-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/773312/us-navy-plank-cfl-acfl-training-official
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Douglas Bedford, Navy Personnel Command (DVIDS video 773312)
+    person: dvids-773312
+    exercise: plank
+    view: oblique
+    trim: [110.0, 170.0]
+    sha256: 1f7e9adb5216f0ef0e1cf203ae03fa8242737df2868020d994ee425ad448dd17
     split: holdout

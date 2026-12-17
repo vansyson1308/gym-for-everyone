@@ -1,0 +1,17 @@
+{
+  "id": "plank-dvids-773312-a",
+  "split": "holdout",
+  "inView": false,
+  "evaluate": [
+    {
+      "exercise": "plank",
+      "kind": "positive",
+      "holdMs": 60000,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "By eye on original video frames (PM, temporary, deleted): One sailor holds a forearm plank on a mat for more than two minutes in a single shot (about 54-228 s, no cut by frame difference, mean frame difference about 0.1 grey level between 66 and 186 s). The camera is in front of the person at roughly 45 degrees, not side-on: reported apart from the M1-6 threshold. Clip = 110.0-170.0 s, mid-hold. holdMs = whole clip; the clip starts mid-hold, so the engine must recognise an ongoing plank. Plank form faults not reviewed (out of M1-7 scope). The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3)",
+  "reviewed": false
+}

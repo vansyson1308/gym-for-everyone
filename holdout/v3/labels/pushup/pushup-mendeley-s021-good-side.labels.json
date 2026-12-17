@@ -1,0 +1,73 @@
+{
+  "id": "pushup-mendeley-s021-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 15333,
+    "reason": "Widest of the two labellers' windows. A: push-ups from the first frame; after the last top (~14.3 s) the person stays up and starts to get up B: whole clip is exercise; ends holding the top"
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 16,
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 16,
+      "bottomsS": [
+        0.8,
+        1.7,
+        2.6,
+        3.5,
+        4.4,
+        5.3,
+        6.2,
+        7.1,
+        7.9,
+        8.7,
+        9.5,
+        10.3,
+        11.2,
+        12.1,
+        13.0,
+        13.9
+      ],
+      "confidence": "medium: reps are faster than the sheet sampling and a bystander crosses the slit column at ~9 s",
+      "startsAtTop": false,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 16,
+      "bottomsS": [
+        0.8,
+        1.8,
+        2.7,
+        3.6,
+        4.5,
+        5.4,
+        6.3,
+        7.2,
+        8.0,
+        8.8,
+        9.6,
+        10.3,
+        11.2,
+        12.1,
+        13.0,
+        13.9
+      ],
+      "confidence": "medium - fast reps, count rests on slit teeth; could be off by one around 7.5-8.5 s",
+      "startsAtTop": false,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: Fast reps (~0.9 s each), counted tooth by tooth on the slit-scan: 16 tops between 0.3 s and 13.4 s plus the final top at ~14.3 s. The sheet (1 s sampling) drifts through the phases exactly as this rhythm predicts (top at 3000, 4000 and 10000 ms; low at 6000-8000 and 12000-14000 ms). Body line straight; moderate depth, elbows to about 90 degrees. A bystander walks through the frame at 5-9 s, partly in front of the feet/slit column at ~9 s. B: Fast reps, about 0.9 s each. Slit tops read at 0.3, 1.3, 2.2, 3.1, 4.0, 4.9, 5.8, 6.7, 7.6, 8.4, 9.2, 9.9, 10.8, 11.65, 12.55, 13.4 and final top from 14.4; this phase drift matches the sheet (top at 3, 4, 10, 15 s; bottom at 7, 8, 12, 13 s). Hips a little under the line at the top (about 0.2 torso thickness), below the mild bar.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

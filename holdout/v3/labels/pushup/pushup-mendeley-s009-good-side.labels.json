@@ -1,0 +1,53 @@
+{
+  "id": "pushup-mendeley-s009-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 14300,
+    "reason": "Widest of the two labellers' windows. A: starts at the top; after the last top (~14 s) the person jumps the feet in and stands up B: exercise from first frame; top reached about 13.5-14.0 s, then the person tucks the feet in and gets up (squatting at 15.0 s)"
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 6,
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 6,
+      "bottomsS": [
+        1.2,
+        3.2,
+        5.4,
+        7.7,
+        10.1,
+        12.8
+      ],
+      "confidence": "high",
+      "startsAtTop": true,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 6,
+      "bottomsS": [
+        1.2,
+        3.2,
+        5.3,
+        7.6,
+        10.0,
+        12.8
+      ],
+      "confidence": "high",
+      "startsAtTop": true,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: Straight body line at top and bottom; full range, chest to the floor in the later reps. Slit-scan and sheet agree. B: Six clear dips in the slit, each matched by a bottom frame on the sheet (1, 3, 5, 10, 13 s) or a low frame (8 s). Straight body line, full range.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

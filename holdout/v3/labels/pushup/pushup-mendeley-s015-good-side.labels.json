@@ -1,0 +1,65 @@
+{
+  "id": "pushup-mendeley-s015-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 30600,
+    "reason": "Widest of the two labellers' windows. A: whole clip is push-ups, starts and ends at the top B: whole clip is exercise; back at the top in the last half second"
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 12,
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 12,
+      "bottomsS": [
+        2.6,
+        5.1,
+        7.5,
+        9.9,
+        12.2,
+        14.5,
+        17.0,
+        19.4,
+        21.9,
+        24.3,
+        26.7,
+        29.2
+      ],
+      "confidence": "medium: camera moves in the first seconds and bystanders cross the slit column, but the rhythm is regular",
+      "startsAtTop": true,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 12,
+      "bottomsS": [
+        2.7,
+        5.2,
+        7.4,
+        9.7,
+        12.2,
+        14.5,
+        16.9,
+        19.4,
+        21.8,
+        24.3,
+        26.7,
+        29.1
+      ],
+      "confidence": "medium - doubtful V in the first second and a last rep that finishes right at the clip end",
+      "startsAtTop": true,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: Regular ~2.4 s rhythm; chest goes to the floor and rests there briefly on every rep. Hips look slightly high at the top in the early reps (3.8, 6.4, 8.9 s), under half a torso thickness and within what I would call a normal line, so not graded. Bystanders pass behind the slit column (red shirt at 10-11 s, 16-18 s, 25-26 s). The top at ~11.0 s is only caught as a mid frame on the sheet; count relies on the slit-scan rhythm. B: Steady tempo about 2.4 s per rep. Lies on the floor at each bottom with the elbows up (hand-release style). Hips very slightly high at some tops (about 0.2 torso thickness), below the mild bar. The last rep (bottom 29.1 s) is back up only in the final 0.4 s.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

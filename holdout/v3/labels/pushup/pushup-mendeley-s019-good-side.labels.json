@@ -1,0 +1,53 @@
+{
+  "id": "pushup-mendeley-s019-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 5900,
+    "reason": "Widest of the two labellers' windows. A: starts at the top; from ~6.0 s the person is lying flat on the floor with legs relaxed B: exercise from first frame; after about 5.8 s the person lies on the floor"
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "fault",
+      "reps": 2,
+      "faults": [
+        {
+          "ruleId": "pushup.hipPike",
+          "fromMs": 0,
+          "toMs": 4500,
+          "grade": "mild",
+          "gradeReason": "Labeller A: mild; labeller B: mild. at the top (0, 2000, 4000 ms) the torso is almost horizontal while the legs slope down, hips a bit above the shoulder-ankle line but under half a torso thickness beyond a normal line; body is flat on the floor at the bottom | inverted V visible at all three tops (0, 2, 4 s): torso about horizontal, legs sloping down; hips about 0.3-0.5 torso thickness above the shoulder-ankle line; borderline to clear, lower grade chosen"
+        }
+      ],
+      "faultsComplete": true
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 2,
+      "bottomsS": [
+        0.9,
+        2.7
+      ],
+      "confidence": "medium: the count depends on judging that the third cycle does not get back to the top",
+      "startsAtTop": true,
+      "endsAtTop": false
+    },
+    "B": {
+      "reps": 2,
+      "bottomsS": [
+        0.8,
+        2.7
+      ],
+      "confidence": "medium - only 2 completed cycles are clear; the third is cut by lying down",
+      "startsAtTop": true,
+      "endsAtTop": false
+    }
+  },
+  "notes": "The dataset publishes this same file (identical sha256) as both the good and the bad clip of this subject; the bad copy is excluded and the dataset form label of this clip is ambiguous. A: The slit-scan and contact sheet of this clip look IDENTICAL to those of pushup-mendeley-s019-bad-side (same frames, same background people): the two ids appear to be the same video. Chest goes all the way to the floor at each bottom. B: Slit and contact sheet look identical to pushup-mendeley-s019-bad-side (same frames, same slit) - possibly the same video under both labels; judged on what is visible, not on the dataset label. Body rests on the floor at each bottom.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

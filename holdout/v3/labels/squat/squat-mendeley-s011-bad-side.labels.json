@@ -1,0 +1,72 @@
+{
+  "id": "squat-mendeley-s011-bad-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 28400,
+    "reason": "Widest of the two labellers' windows. A: squatting until about 28.3 s; after that the person stands and moves off B: squats until about 28.3 s; in the last ~0.6 s the person turns/moves toward the camera"
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 13,
+      "repsAlt": [
+        13,
+        14
+      ],
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 14,
+      "bottomsS": [
+        2.0,
+        3.6,
+        5.3,
+        7.1,
+        8.8,
+        10.6,
+        12.6,
+        14.6,
+        16.6,
+        18.1,
+        20.1,
+        22.4,
+        24.8,
+        27.0
+      ],
+      "confidence": "medium: one rep around 16.6 s is hidden by a camera move.",
+      "startsAtTop": false,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 13,
+      "bottomsS": [
+        2.0,
+        3.5,
+        5.3,
+        7.1,
+        8.9,
+        10.7,
+        12.7,
+        14.5,
+        17.9,
+        20.1,
+        22.4,
+        24.8,
+        27.0
+      ],
+      "confidence": "medium: the 16-18.5 s stretch is disturbed by camera movement (one rep or two) and the 22.4 s rep is shallow.",
+      "startsAtTop": false,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: Tempo slows through the clip (about 1.7 s per rep early, 2.3 s late). Depth varies: some reps deep, several shallower. Backlit and dark, heels and back hard to judge. Between 16.5 and 18 s the camera moves and the slit trace is unclear: I read a shallower bottom at about 16.6 s and a deep one at 18.1 s (sheet frame 16877 ms shows a partial squat, 18083 ms a deep squat), but it could be one slow rep, in which case the count is 13. B: About 1.8 s per rep until 14.5 s. Then one slow rep (descent from 16.1 s, bottom about 17.9 s) during which the camera is bumped and the hips leave the slit column for about a second - I read it as ONE cycle (no return to the top in between) although the earlier rhythm would fit two. The rep at 22.4 s is shallow (about 40% of the others) but a clear down-up. Depth otherwise half to deep, torso leaning far forward with a rounded back, heels appear to come up in the deepest reps.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

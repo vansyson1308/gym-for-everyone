@@ -1,0 +1,58 @@
+{
+  "id": "pushup-mendeley-s005-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 17400,
+    "reason": "Widest of the two labellers' windows. A: exercise from the first frame; after the last top (~17.3 s) the person gets up to the knees and stands B: exercise from first frame; from about 16.6 s the person pushes back and gets up"
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 6,
+      "repsAlt": [
+        6,
+        7
+      ],
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 7,
+      "bottomsS": [
+        2.4,
+        4.3,
+        6.5,
+        8.8,
+        11.0,
+        13.2,
+        15.9
+      ],
+      "confidence": "medium: hand-held camera moves in the first 8 s and the last top runs straight into standing up",
+      "startsAtTop": false,
+      "endsAtTop": true
+    },
+    "B": {
+      "reps": 6,
+      "bottomsS": [
+        2.5,
+        4.3,
+        6.5,
+        8.8,
+        10.9,
+        13.2
+      ],
+      "confidence": "medium - cluttered slit in the first 6 s (rep at 2.5 s less sure) and a last cycle that ends in getting up",
+      "startsAtTop": false,
+      "endsAtTop": false
+    }
+  },
+  "notes": "A: Body line looks straight at tops and bottoms. From ~8 s on the chest goes all the way to the floor (lies flat at the bottom); the first three counted reps look a little shallower. The last top (~17.3 s) merges into getting up (hips lift at 17.0 s). Camera is hand-held and moves/zooms, which distorts the slit-scan in the first 8 s. B: Tempo about 2.0-2.5 s per rep. From 9 s on the body lies on the floor at each bottom with the elbows up (hand-release style). Straight line at the tops. The first 6 s of the slit are cluttered by people passing behind and by camera movement; tops there are read from the floor showing under the chest (1.5, 3.5, 5.4 s). The sheet at 2-4 s (mid, mid-low, low) could also be read as one slow descent, which would make the count 5.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}

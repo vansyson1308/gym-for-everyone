@@ -1,0 +1,59 @@
+{
+  "id": "squat-mendeley-s009-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 30667,
+    "reason": "Widest of the two labellers' windows. A: whole clip is squatting B: squats until about 28.6 s, then standing/adjusting until the end (30.7 s)"
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 9,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "labellers": {
+    "A": {
+      "reps": 9,
+      "bottomsS": [
+        3.5,
+        6.4,
+        9.3,
+        12.5,
+        15.4,
+        18.4,
+        21.6,
+        24.6,
+        27.5
+      ],
+      "confidence": "high",
+      "startsAtTop": false,
+      "endsAtTop": false
+    },
+    "B": {
+      "reps": 9,
+      "bottomsS": [
+        3.5,
+        6.4,
+        9.9,
+        12.5,
+        15.6,
+        18.5,
+        21.6,
+        24.8,
+        27.5
+      ],
+      "confidence": "high",
+      "startsAtTop": false,
+      "endsAtTop": true
+    }
+  },
+  "notes": "A: Slow tempo, about 3.0 s per rep with a clear standing pause of about 1 s between reps. Depth to about thighs parallel on the deepest frames; forward torso lean; heels down; arms swing forward on the way down. Slit-scan is cluttered (white clothes) but the standing blocks and U shapes match the sheet. B: Slit and sheet agree: slow reps, about 3 s each with a standing pause of about 1 s between them. Depth about parallel at 6.4, 12.5, 15.6 and 21.6 s, shallower (hip hinge) in the others; torso leans far forward, arms swing forward, heels down.",
+  "method": "By eye on images of the original video (rendered on a CI runner, deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks, heads pixelated) to count cycles, and a 24-frame contact sheet (heads pixelated) for the clip edges and the body line. Two labellers worked independently and blind to each other, without any pose engine; landmarks were used only to place the slit column and the pixelation. Counting rule (same as dev): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `reps` is the value both labellers gave, or the smaller one when they differ; `repsAlt` lists every count a labeller gave or named as a plausible alternative. Push-up faults graded against docs/FAULT_TAXONOMY.md (clear/mild); when the labellers differ by one grade the lower grade is kept, when they differ by two grades the PM looked at the sheet and the median of the three votes is kept. The engine was not run on this clip.",
+  "labeledBy": "PM (QC-R13, sealed holdout v3): two independent blind labellers (A, B) on slit-scans and contact sheets, PM adjudication",
+  "reviewed": false
+}
