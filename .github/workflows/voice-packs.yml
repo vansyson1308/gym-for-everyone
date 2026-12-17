@@ -94,4 +94,7 @@ jobs:
           git add apps/web-demo/public/voice docs/voice-asr.md
           git commit -m "chore(voice): regenerate the pack through the listening gate" \
             -m "voice-packs run ${{ github.run_id }}; report in docs/voice-asr.md."
+          # The branch may have moved while the pack was generated: put
+          # this commit on top (it only touches the pack and the report).
+          git pull --rebase origin ${{ github.ref_name }}
           git push origin HEAD:${{ github.ref_name }}
