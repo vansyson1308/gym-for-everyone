@@ -78,6 +78,7 @@ export function App() {
     rest: num(q, 'rest'),
     drive: q.get('drive') === '1',
     go: q.get('go') === '1',
+    c: q.get('c') ?? undefined,
   };
   const nav: Array<[Route, MessageKey]> = [
     ['home', 'nav.home'],

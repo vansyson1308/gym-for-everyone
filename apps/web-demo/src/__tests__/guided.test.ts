@@ -10,6 +10,26 @@ import { gunzipSync } from 'node:zlib';
 import { EXERCISES } from '../lib/content';
 import { GuidedRun, type GuidedEvent } from '../lib/guidedRun';
 import { ReplaySource } from '../lib/sources';
+import {
+  cardPose,
+  checkShareInput,
+  clipWindow,
+  CLIP_MAX_MS,
+  CLIP_MIN_MS,
+  type ShareStats,
+} from '../lib/share/reel';
+
+const STATS: ShareStats = {
+  exercise: 'squat',
+  name: 'Squat',
+  counted: 8,
+  goodForm: 8,
+  heldSec: null,
+  tempo: { downMs: 1200, upMs: 900 },
+  sets: 2,
+  link: 'https://vansyson1308.github.io/gym-for-everyone/',
+  challenge: null,
+};
 
 const APP = path.resolve(__dirname, '../..');
 const ROOT = path.resolve(APP, '../..');
@@ -113,6 +133,22 @@ describe('guided workout with the replay camera', () => {
     // the latest number. Each set ends with its last count.
     const texts = counts.map((e) => (e.kind === 'line' ? e.line.text : ''));
     expect(texts.filter((x) => x.startsWith('Bốn.'))).toHaveLength(2);
+
+    // R14-web MS-16: each set left its joint numbers and reps for the card.
+    const reels = run.reels();
+    expect(reels).toHaveLength(2);
+    for (const r of reels) {
+      expect(r.reps).toHaveLength(4);
+      expect(r.frames.length).toBeGreaterThan(100);
+      expect(
+        r.frames.every((f) => f.xyv.every((x) => typeof x === 'number'))
+      ).toBe(true);
+      const win = clipWindow(r)!;
+      expect(win.to - win.from).toBeGreaterThanOrEqual(CLIP_MIN_MS - 1);
+      expect(win.to - win.from).toBeLessThanOrEqual(CLIP_MAX_MS);
+      expect(cardPose(r)).not.toBeNull();
+      expect(() => checkShareInput({ reel: r, stats: STATS })).not.toThrow();
+    }
   });
 
   it('skip and stop work at every step', () => {

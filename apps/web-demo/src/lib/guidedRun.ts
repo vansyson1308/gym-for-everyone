@@ -20,6 +20,7 @@ import {
 import { SESSION_CONTENT } from './content';
 import { LUMA_MIN } from './light';
 import { Runner } from './runner';
+import { ReelRecorder, type Reel } from './share/reel';
 import type { FrameSource } from './sources';
 
 /** Start pose held this long ends the precheck (DESIGN §6.8 step 3). */
@@ -64,6 +65,9 @@ export class GuidedRun {
   private heldMs = 0;
   private finishAt: number | null = null;
   private spoken = 0;
+  /** Joint numbers of the current set, for the result card and clip. */
+  private recorder: ReelRecorder | null = null;
+  private readonly reelList: Reel[] = [];
 
   constructor(private readonly o: GuidedOptions) {
     this.workout = new Workout(o.def, o.plan);
@@ -88,6 +92,7 @@ export class GuidedRun {
     this.session = null;
     this.spoken = 0;
     this.finishAt = null;
+    this.recorder = new ReelRecorder(this.o.def.id, this.o.def.mode);
   }
 
   /** Applies flow cues: entering a countdown readies a set, "go" arms it. */
@@ -145,6 +150,8 @@ export class GuidedRun {
     const final = r.session.finish(now);
     this.speak(final, now);
     this.lastSet = final;
+    if (this.recorder) this.reelList.push(this.recorder.finish());
+    this.recorder = null;
     this.session = null;
     this.runner = null;
     this.finishAt = null;
@@ -174,6 +181,13 @@ export class GuidedRun {
         continue;
       const res = r.feed(s.frame, s.t);
       this.session = res.state;
+      if (this.recorder && (step === 'set' || step === 'countdown')) {
+        if (s.frame) this.recorder.push(s.frame);
+        for (const e of res.events) {
+          if (e.type === 'REP_DONE') this.recorder.rep(e.rep);
+          if (e.type === 'HOLD_START') this.recorder.holdStart(e.t);
+        }
+      }
       if (step === 'set') {
         this.speak(res.state, s.t);
         const st = res.state;
@@ -217,6 +231,11 @@ export class GuidedRun {
       if (this.finishAt !== null && now >= this.finishAt)
         this.endSet(now, false);
     }
+  }
+
+  /** Joint numbers of each finished set (result card and clip, MS-16). */
+  reels(): readonly Reel[] {
+    return this.reelList;
   }
 
   snapshot(): GuidedSnapshot {

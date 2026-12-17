@@ -1,0 +1,304 @@
+/**
+ * What a result card and an avatar clip are made from (R14-web, MS-16).
+ * Pure TypeScript, no DOM: tested in Node.
+ *
+ * Privacy by type: a `Reel` holds joint coordinates as plain numbers and
+ * rep times, nothing else. `ReelRecorder.push` copies x, y, visibility out
+ * of a pose frame; it never keeps the frame, an image, a video element or a
+ * camera track. `checkShareInput` re-checks this at run time before any
+ * drawing (tests feed it a video-like object and expect a refusal).
+ */
+import { LANDMARK_COUNT, type PoseFrame, type RepRecord } from '@gfe/core';
+
+/** One frame: time (ms) and 33 × (x, y, visibility), numbers only. */
+export type JointFrame = {
+  readonly t: number;
+  readonly xyv: readonly number[];
+};
+
+export type ReelRep = {
+  /** When it was counted, and the movement's start and end, ms. */
+  countT: number;
+  startT: number;
+  endT: number;
+  /** Engine score 0..100. */
+  score: number;
+  /** Middle of the bottom phase (the pose shown on the card), ms. */
+  bottomT: number;
+};
+
+export type Reel = {
+  exercise: string;
+  mode: 'rep' | 'hold';
+  /** Frame width / height. */
+  aspect: number;
+  /** Drawn as a mirror (front camera). */
+  mirrored: boolean;
+  frames: JointFrame[];
+  reps: ReelRep[];
+  /** Hold exercises: when the hold started being timed (ms), if it did. */
+  holdFromT: number | null;
+};
+
+/** The numbers on a card. No body measures, no name, no place (rule 5). */
+export type ShareStats = {
+  exercise: string;
+  name: string;
+  counted: number;
+  /** null when form is not judged. */
+  goodForm: number | null;
+  heldSec: number | null;
+  tempo: { downMs: number; upMs: number } | null;
+  sets: number;
+  /** The link printed on the card (the demo, or the challenge link). */
+  link: string;
+  /** "Thử thách 20 squat" when the session was a challenge. */
+  challenge: string | null;
+};
+
+export type ShareInput = { reel: Reel; stats: ShareStats };
+
+const STATS_KEYS = new Set([
+  'exercise',
+  'name',
+  'counted',
+  'goodForm',
+  'heldSec',
+  'tempo',
+  'sets',
+  'link',
+  'challenge',
+]);
+
+/** Keeps the last `maxMs` of a set's joints (≈ 2 MB at 30 fps) and its reps. */
+export class ReelRecorder {
+  private frames: JointFrame[] = [];
+  private reps: RepRecord[] = [];
+  private aspect = 9 / 16;
+  private mirrored = false;
+  private holdFromT: number | null = null;
+
+  constructor(
+    private readonly exercise: string,
+    private readonly mode: 'rep' | 'hold',
+    private readonly maxMs = 90_000
+  ) {}
+
+  push(f: PoseFrame): void {
+    const xyv: number[] = new Array(LANDMARK_COUNT * 3);
+    for (let i = 0; i < LANDMARK_COUNT; i++) {
+      const p = f.lm[i];
+      xyv[3 * i] = p ? +p.x : NaN;
+      xyv[3 * i + 1] = p ? +p.y : NaN;
+      xyv[3 * i + 2] = p ? +p.v : 0;
+    }
+    this.aspect = f.width / f.height;
+    this.mirrored = f.mirrored === true;
+    this.frames.push({ t: +f.t, xyv });
+    const cut = f.t - this.maxMs;
+    while (this.frames.length && this.frames[0]!.t < cut) this.frames.shift();
+  }
+
+  /**
+   * A counted rep. Kept by reference until `finish`: with `countAt: peak`
+   * the engine completes the record (tempo, score) after counting it.
+   */
+  rep(r: RepRecord): void {
+    if (!this.reps.includes(r)) this.reps.push(r);
+  }
+
+  holdStart(t: number): void {
+    this.holdFromT ??= t;
+  }
+
+  finish(): Reel {
+    return {
+      exercise: this.exercise,
+      mode: this.mode,
+      aspect: this.aspect,
+      mirrored: this.mirrored,
+      frames: [...this.frames],
+      reps: this.reps.map(toReelRep),
+      holdFromT: this.holdFromT,
+    };
+  }
+}
+
+function toReelRep(r: RepRecord): ReelRep {
+  const tempo = r.tempo;
+  const bottomT = tempo
+    ? r.startT + tempo.downMs + tempo.bottomMs / 2
+    : (r.startT + r.endT) / 2;
+  return {
+    countT: +r.countT,
+    startT: +r.startT,
+    endT: +r.endT,
+    score: +r.formScore,
+    bottomT: +bottomT,
+  };
+}
+
+/** The frame closest to time t (frames sorted by time). */
+export function frameAt(reel: Reel, t: number): JointFrame | null {
+  const f = reel.frames;
+  if (!f.length) return null;
+  let lo = 0;
+  let hi = f.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (f[mid]!.t < t) lo = mid + 1;
+    else hi = mid;
+  }
+  const a = f[Math.max(0, lo - 1)]!;
+  const b = f[lo]!;
+  return Math.abs(a.t - t) <= Math.abs(b.t - t) ? a : b;
+}
+
+/**
+ * The best rep still in the recording: highest score, the latest one on
+ * a tie.
+ */
+export function bestRep(reel: Reel): ReelRep | null {
+  const first = reel.frames[0]?.t ?? Infinity;
+  let best: ReelRep | null = null;
+  for (const r of reel.reps)
+    if (r.startT >= first - 500 && (!best || r.score >= best.score)) best = r;
+  return best;
+}
+
+/**
+ * The pose for the card: the bottom of the best rep (what the exercise
+ * looks like), or the middle of a hold, or the last frame.
+ */
+export function cardPose(reel: Reel): JointFrame | null {
+  const b = bestRep(reel);
+  if (b) return frameAt(reel, b.bottomT);
+  const f = reel.frames;
+  if (!f.length) return null;
+  if (reel.mode === 'hold') {
+    const from = reel.holdFromT ?? f[0]!.t;
+    return frameAt(reel, (from + f[f.length - 1]!.t) / 2);
+  }
+  return f[f.length - 1]!;
+}
+
+export const CLIP_MIN_MS = 5000;
+export const CLIP_MAX_MS = 8000;
+
+/**
+ * The clip's time window: the last three reps (or the best rep when the
+ * last three are longer than 8 s), stretched to at least 5 s, never past
+ * the recorded frames. Holds: the last 6 s.
+ */
+export function clipWindow(reel: Reel): { from: number; to: number } | null {
+  const f = reel.frames;
+  if (f.length < 2) return null;
+  const first = f[0]!.t;
+  const last = f[f.length - 1]!.t;
+  let from: number;
+  let to: number;
+  const reps = reel.reps;
+  if (reel.mode === 'rep' && reps.length) {
+    const tail = reps.slice(-3);
+    from = tail[0]!.startT - 300;
+    to = tail[tail.length - 1]!.endT + 600;
+    if (to - from > CLIP_MAX_MS) {
+      const b = bestRep(reel)!;
+      from = b.startT - 400;
+      to = b.endT + 600;
+    }
+  } else {
+    to = last;
+    from = last - 6000;
+  }
+  to = Math.min(to, last);
+  if (to - from > CLIP_MAX_MS) from = to - CLIP_MAX_MS;
+  if (to - from < CLIP_MIN_MS) {
+    const need = CLIP_MIN_MS - (to - from);
+    // Before first, then after (still inside the recording).
+    const back = Math.min(need, from - first);
+    from -= Math.max(0, back);
+    to = Math.min(last, to + (need - Math.max(0, back)));
+  }
+  from = Math.max(first, from);
+  return to > from ? { from, to } : null;
+}
+
+/** The number shown at time t of the clip: reps counted so far, or seconds held. */
+export function countAt(reel: Reel, t: number): number {
+  if (reel.mode === 'hold') {
+    const from = reel.holdFromT;
+    return from === null || t < from ? 0 : Math.floor((t - from) / 1000);
+  }
+  let n = 0;
+  for (const r of reel.reps) if (r.countT <= t) n++;
+  return n;
+}
+
+/** Points of a joint frame as landmarks (for the avatar). */
+export function toLandmarks(
+  f: JointFrame
+): { x: number; y: number; v: number }[] {
+  const out = [];
+  for (let i = 0; i < LANDMARK_COUNT; i++)
+    out.push({ x: f.xyv[3 * i]!, y: f.xyv[3 * i + 1]!, v: f.xyv[3 * i + 2]! });
+  return out;
+}
+
+const plainNumber = (n: unknown) => typeof n === 'number';
+
+/**
+ * Run-time check that a share input is only numbers and text (MS-16 d):
+ * throws on anything else (an element, a stream, an image, a canvas, an
+ * unexpected field such as a weight).
+ */
+export function checkShareInput(x: unknown): ShareInput {
+  const fail = (why: string): never => {
+    throw new Error(`share input refused: ${why}`);
+  };
+  if (!x || typeof x !== 'object') fail('not an object');
+  const { reel, stats } = x as { reel?: unknown; stats?: unknown };
+  const keys = Object.keys(x as object);
+  if (keys.some((k) => k !== 'reel' && k !== 'stats'))
+    fail(`unexpected field ${keys.join(',')}`);
+  if (
+    !reel ||
+    typeof reel !== 'object' ||
+    Object.getPrototypeOf(reel) !== Object.prototype
+  )
+    fail('reel is not a plain object');
+  const r = reel as Reel;
+  if (!Array.isArray(r.frames) || !Array.isArray(r.reps)) fail('reel shape');
+  for (const f of r.frames) {
+    if (Object.getPrototypeOf(f) !== Object.prototype) fail('frame type');
+    if (!plainNumber(f.t) || !Array.isArray(f.xyv)) fail('frame fields');
+    if (f.xyv.length !== LANDMARK_COUNT * 3 || !f.xyv.every(plainNumber))
+      fail('frame values');
+    if (Object.keys(f).length !== 2) fail('frame extra fields');
+  }
+  for (const k of Object.keys(r))
+    if (
+      ![
+        'exercise',
+        'mode',
+        'aspect',
+        'mirrored',
+        'frames',
+        'reps',
+        'holdFromT',
+      ].includes(k)
+    )
+      fail(`reel field ${k}`);
+  if (!stats || typeof stats !== 'object') fail('stats');
+  for (const k of Object.keys(stats as object))
+    if (!STATS_KEYS.has(k)) fail(`stats field ${k}`);
+  for (const v of Object.values(stats as object)) {
+    if (v === null) continue;
+    if (typeof v === 'object') {
+      if (Object.getPrototypeOf(v) !== Object.prototype) fail('stats value');
+      if (!Object.values(v).every(plainNumber)) fail('stats value');
+    } else if (typeof v !== 'string' && typeof v !== 'number')
+      fail('stats value');
+  }
+  return x as ShareInput;
+}

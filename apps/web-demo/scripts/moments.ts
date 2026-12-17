@@ -87,7 +87,7 @@ const moments: Record<string, Moment> = {
     set: 'pushup-hips',
     at: first('pushup-hips', (s) => s.correction?.kind === 'form'),
   },
-  summary: { set: 'pushup-slowing', at: 999_999, rest: 20_000 },
+  summary: { set: 'pushup-hips', at: 999_999, rest: 20_000 },
   timer: {
     set: 'squat-clean',
     fps: 5,

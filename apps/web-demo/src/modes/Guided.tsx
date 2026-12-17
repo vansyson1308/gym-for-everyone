@@ -9,6 +9,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -19,6 +20,7 @@ import {
   normalizePlan,
   PLAN_LIMITS,
   type WorkoutPlan,
+  type WorkoutSummary,
 } from '@gfe/session';
 import { CameraError, CameraSource } from '../lib/cameraSource';
 import { EXERCISES, EXERCISE_IDS, type ExerciseId } from '../lib/content';
@@ -34,6 +36,14 @@ import { PrecheckList } from '../components/PrecheckList';
 import { SetupGuide } from '../components/SetupGuide';
 import { StatusIcon } from '../components/StatusIcon';
 import { WorkoutScreen, type ProcessorInfo } from '../components/WorkoutScreen';
+import { SharePanel } from '../components/SharePanel';
+import {
+  challengeUrl,
+  challengeWhat,
+  DEMO_URL,
+  parseChallenge,
+} from '../lib/share/link';
+import type { Reel, ShareInput } from '../lib/share/reel';
 
 export type GuidedParams = {
   exercise?: string;
@@ -46,6 +56,8 @@ export type GuidedParams = {
   drive?: boolean;
   /** Skip the choose screen (go straight to the setup guide). */
   go?: boolean;
+  /** Challenge code (`squat-20x1`, MS-17 b): printed on the result card. */
+  c?: string;
 };
 
 const HISTORY_KEY = 'gfe.history.v1';
@@ -119,6 +131,52 @@ function Stepper({
   );
 }
 
+/** The reel with the most reps (the last one on a tie). */
+export function pickReel(reels: readonly Reel[]): Reel | null {
+  let best: Reel | null = null;
+  for (const r of reels)
+    if (r.frames.length && (!best || r.reps.length >= best.reps.length))
+      best = r;
+  return best;
+}
+
+function SummaryShare({
+  reels,
+  summary,
+  name,
+  mode,
+  challenge,
+}: {
+  reels: readonly Reel[];
+  summary: WorkoutSummary;
+  name: string;
+  mode: 'rep' | 'hold';
+  challenge: { text: string; url: string } | null;
+}) {
+  const input = useMemo<ShareInput | null>(() => {
+    const reel = pickReel(reels);
+    if (!reel) return null;
+    return {
+      reel,
+      stats: {
+        exercise: reel.exercise,
+        name,
+        counted: summary.counted,
+        goodForm: mode === 'rep' ? summary.goodForm : null,
+        heldSec:
+          mode === 'hold' ? Math.round((summary.heldMs ?? 0) / 1000) : null,
+        tempo: summary.avgTempo
+          ? { downMs: summary.avgTempo.downMs, upMs: summary.avgTempo.upMs }
+          : null,
+        sets: summary.sets.length,
+        link: challenge?.url ?? DEMO_URL,
+        challenge: challenge?.text ?? null,
+      },
+    };
+  }, [reels, summary, name, mode, challenge]);
+  return input ? <SharePanel input={input} /> : null;
+}
+
 export function Guided({ params }: { params: GuidedParams }) {
   const { t, locale } = useI18n();
   const voiceState = useVoice();
@@ -149,6 +207,17 @@ export function Guided({ params }: { params: GuidedParams }) {
     typeof localStorage === 'undefined' ? [] : readHistory()
   );
   const [errorText, setErrorText] = useState('');
+  const challenge = useMemo(() => {
+    const c = parseChallenge(params.c, EXERCISES);
+    if (!c || c.exercise !== exercise) return null;
+    const d = EXERCISES[c.exercise]!;
+    return {
+      text: fillSlots(t('challenge.title'), {
+        what: challengeWhat(c, d.name[locale], d.mode, locale),
+      }),
+      url: challengeUrl(c),
+    };
+  }, [params.c, exercise, t, locale]);
 
   const replayId = params.src?.startsWith('replay:')
     ? params.src.slice('replay:'.length)
@@ -590,6 +659,7 @@ export function Guided({ params }: { params: GuidedParams }) {
     );
   } else if (w?.step === 'summary' && w.summary) {
     const s = w.summary;
+    const reels = runRef.current?.reels() ?? [];
     overlay = (
       <div className="wsOverlay scroll">
         <section className="wsSheet" data-testid="workout-summary">
@@ -644,6 +714,13 @@ export function Guided({ params }: { params: GuidedParams }) {
               )}
             </div>
           </div>
+          <SummaryShare
+            reels={reels}
+            summary={s}
+            name={title}
+            mode={def.mode}
+            challenge={challenge}
+          />
           <label className="check">
             <input
               type="checkbox"

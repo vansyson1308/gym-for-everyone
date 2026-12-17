@@ -73,6 +73,33 @@ test('no request leaves the page origin in any mode', async ({
     timeout: 30_000,
   });
 
+  // Result card and avatar clip (R14-web MS-16 d): a whole guided session
+  // on joint data, then both card sizes, a download and the clip.
+  net.mode = 'share';
+  await page.goto(
+    './#/train?src=replay:squat-clean&exercise=squat&reps=4&sets=1&drive=1&go=1&c=squat-4x1'
+  );
+  await page.getByTestId('setup-start').click();
+  await page.waitForFunction(() => typeof window.__gfeSeek === 'function');
+  for (let t = 500; t < 120_000; t += 500) {
+    await page.evaluate((ms) => window.__gfeSeek!(ms), t);
+    const s = await page.getByTestId('guided').getAttribute('data-step');
+    if (s === 'summary') break;
+  }
+  await expect(page.getByTestId('card-img')).toBeVisible();
+  await page.getByTestId('card-square').click();
+  await expect
+    .poll(() => page.evaluate(() => window.__gfeShare?.card?.size))
+    .toBe('square');
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('card-download').click(),
+  ]);
+  await dl.path();
+  await page.getByTestId('clip-make').click();
+  await expect(page.getByTestId('clip-video')).toBeVisible({ timeout: 30_000 });
+  const share = await page.evaluate(() => window.__gfeShare);
+
   // Camera: model + wasm load, GPU/CPU pick, detection on the fake camera.
   net.mode = 'camera';
   await page.goto('./#/train?go=1');
@@ -138,6 +165,16 @@ test('no request leaves the page origin in any mode', async ({
   const report = {
     origin,
     requests: net.entries.length,
+    // Every mode, with 0 when it made no request (the card step: MS-16 d).
+    perMode: Object.fromEntries(
+      ['load', 'preview', 'guided', 'share', 'camera', 'video'].map((m) => [
+        m,
+        {
+          all: net.entries.filter((e) => e.mode === m).length,
+          outside: net.outside().filter((e) => e.mode === m).length,
+        },
+      ])
+    ),
     outside: net.outside(),
     cspViolations: violations,
     cookies: cookies.length,
@@ -149,6 +186,7 @@ test('no request leaves the page origin in any mode', async ({
       note: 'headless Chromium, fake camera device, report only',
     },
     video,
+    share,
     pageErrors: errors,
   };
   writeFileSync(
@@ -165,4 +203,6 @@ test('no request leaves the page origin in any mode', async ({
   expect(stored).toEqual({ local: 0, session: 0, cookie: '' });
   expect(errors).toEqual([]);
   expect(video.frames).toBeGreaterThan(30);
+  expect(share?.card?.size).toBe('square');
+  expect(share?.clip?.bytes ?? 0).toBeGreaterThan(0);
 });

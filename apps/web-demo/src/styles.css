@@ -421,3 +421,38 @@ body.wsOpen .updateBanner { display: none; }
 .ws.wsStaged .wsProv { position: absolute; left: 0; bottom: calc(100% + 6px); background: var(--scrim); }
 .wsTitle .wsNoForm { color: var(--c-attention); font-size: 14px; font-weight: 700; }
 .ws.wsStaged { --ws-big: clamp(96px, 18dvh, 200px); }
+
+/* R14-web, MS-16: result card and avatar clip. */
+.share {
+  display: grid;
+  gap: var(--s-sm);
+  margin: var(--s-md) 0;
+  padding-top: var(--s-md);
+  border-top: 1px solid var(--c-border);
+}
+.share h3,
+.share h4 {
+  margin: 0;
+}
+.share button[aria-pressed='true'] {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+.shareCard,
+.shareClip {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--r-md);
+  background: var(--c-background);
+}
+.shareCard.portrait,
+.shareClip {
+  max-height: 52dvh;
+  width: auto;
+  justify-self: center;
+}
+.shareCard.square {
+  max-height: 40dvh;
+  width: auto;
+  justify-self: center;
+}
