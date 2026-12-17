@@ -13,7 +13,7 @@ MS-13 yêu cầu trang cài được lên màn hình chính, chạy offline sau 
 cách cập nhật phiên bản. Trang có hai nhóm file rất khác nhau:
 
 - phần lõi (HTML, JS, CSS, dữ liệu khớp của bản xem thử, gói giọng, icon): khoảng 2,4 MB;
-- phần camera (model `pose_landmarker_full.task` 9,4 MB và hai bộ wasm MediaPipe, mỗi bộ khoảng 11 MB): khoảng 32 MB.
+- phần camera (model `pose_landmarker_full.task` 9,4 MB và hai bộ wasm MediaPipe, mỗi bộ khoảng 11 MB): khoảng 32 MB trong `dist`, nhưng một trình duyệt chỉ tải model, một bộ wasm (bản SIMD hoặc bản không SIMD) và file JS của nó: khoảng 21 MB.
 
 Thư viện có sẵn (Workbox, vite-plugin-pwa) là Apache-2.0/MIT, dùng được về license, nhưng kéo thêm nhiều phụ thuộc và sinh
 mã khó soát cho một trang có cam kết "không gửi gì ra ngoài". Đề bài R13 cũng yêu cầu service worker tự viết.
@@ -26,9 +26,9 @@ mã khó soát cho một trang có cam kết "không gửi gì ra ngoài". Đề
    - *core*: tải và cache ngay khi cài. Mỗi file tải lại không qua cache HTTP (`cache: 'no-cache'`) rồi so sha256; lệch
      một file thì việc cài thất bại và bản cũ vẫn chạy. Như vậy một lần deploy dở dang (CDN của Pages còn giữ file cũ) không
      thể ghép hai phiên bản vào cùng một cache.
-   - *camera*: không tải khi cài (32 MB, người chỉ xem thử không cần). Lần đầu chế độ camera xin model/wasm, worker tải,
+   - *camera*: không tải khi cài (khoảng 21 MB thực tải, người chỉ xem thử không cần). Lần đầu chế độ camera xin model/wasm, worker tải,
      so sha256, đúng mới cache; sai thì trả lỗi 502 và không cache. Trang vẫn kiểm sha256 của model lần nữa như R12.
-     Cache camera đặt khoá theo sha256 nên bản mới dùng cùng model/wasm không tải lại 32 MB.
+     Cache camera đặt khoá theo sha256 nên bản mới dùng cùng model/wasm không tải lại model và wasm.
    - *bỏ qua*: `sw.js`, `measure.html` và script riêng của nó (trang đo trong CI, không liên kết), `og.png` (chỉ trình xem
      trước liên kết tải).
 3. **Chỉ trả lời yêu cầu GET trong phạm vi của nó.** Yêu cầu khác đi thẳng ra mạng như không có worker. Worker không gọi
@@ -43,7 +43,7 @@ mã khó soát cho một trang có cam kết "không gửi gì ra ngoài". Đề
 5. **Chỉ đăng ký ở bản build** (`import.meta.env.PROD`): máy chủ dev phục vụ file nguồn mà danh sách không biết.
 6. **Manifest và icon:** `manifest.webmanifest` tĩnh trong `brand/`, đường dẫn tương đối (chạy được ở `./` lẫn
    `/gym-for-everyone/`), `display: standalone`, icon 192/512, icon maskable 512 (hình nằm trong vùng an toàn 80%),
-   `apple-touch-icon` 180, favicon SVG. Mọi hình tự vẽ: avatar không mặt trên nền tối, vòng đếm màu xanh.
+   `apple-touch-icon` 180, favicon SVG, `orientation: portrait` (màn dọc là màn chính; chỉ khoá khi chạy như app đã cài, tab trình duyệt vẫn xoay được). Mọi hình tự vẽ: avatar không mặt trên nền tối, vòng đếm màu xanh.
 7. **Ảnh chia sẻ `og.png`** 1200×630 chụp từ chính trang (bản xem thử `pushup-hips`, rep 7/14, thẻ sửa form), chỉ có avatar
    và giao diện. `og:image` là URL tuyệt đối khi build biết nơi đăng (`GFE_BASE`, gốc `GFE_ORIGIN`), nếu không thì tương đối.
 

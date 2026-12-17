@@ -62,7 +62,7 @@ yarn showcase
 - **Điểm form mới là luật của dự án.** Ví dụ bộ mẫu push-up trong clip: cả 10 rep đều bị trừ vì hông thấp hơn ngưỡng;
   dữ liệu nguồn không có nhãn form nên chưa biết đó là lỗi thật hay do góc máy.
 - **Giọng HLV chỉ có tiếng Việt** (VieNeu-TTS, giọng "Hải Đăng", 50 câu tải sẵn). Bản tiếng Anh của trang hiện chữ.
-- **Chế độ camera chạy offline sau khi đã mở camera một lần khi có mạng** (lúc đó model và wasm, 32 MB, mới được lưu).
+- **Chế độ camera chạy offline sau khi đã mở camera một lần khi có mạng** (lúc đó model và wasm, khoảng 21 MB, mới được lưu).
 - Dữ liệu buổi mẫu và tab Xem thử là toạ độ khớp trích từ video công khai CC BY, chỉ có khung xương (nguồn ở trang "Nguồn
   dữ liệu" của demo và [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md)).
 
@@ -214,5 +214,5 @@ Nothing has run on a real phone yet: the web demo is tested automatically in Chr
 desktop sizes, and WebKit only approximates Safari on iPhone. Form scores follow the project's own rules (in the push-up
 sample of the clip all 10 reps lose points for low hips; the source data has no form labels, so whether that is a real
 fault or the camera angle is unknown). The coach voice is Vietnamese only. Camera mode works offline once the camera has
-been opened online (that is when the 32 MB model and wasm are stored). The mobile app is not released; the web demo is a
+been opened online (that is when the model and wasm, about 21 MB, are stored). The mobile app is not released; the web demo is a
 showcase. The sample data is joint coordinates from public CC BY videos (skeleton only).

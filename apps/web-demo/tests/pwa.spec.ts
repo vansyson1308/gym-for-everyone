@@ -203,10 +203,12 @@ test('manifest, icons and share image (MS-13, MS-14)', async ({ page }) => {
     name: string;
     start_url: string;
     display: string;
+    orientation: string;
     icons: Array<{ src: string; sizes: string; purpose: string }>;
   };
   expect(m.name).toBe('Gym for Everyone');
   expect(m.display).toBe('standalone');
+  expect(m.orientation).toBe('portrait');
   expect(m.icons.some((i) => i.purpose === 'maskable')).toBe(true);
   for (const icon of m.icons) {
     const url = new URL(icon.src, manifestUrl).href;

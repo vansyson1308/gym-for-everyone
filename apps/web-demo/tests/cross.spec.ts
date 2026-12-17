@@ -92,7 +92,8 @@ test('guided session on the fake camera: 2 sets, rest, summary', async ({
   await expect(page.getByTestId('setup-sentence')).toContainText('2,5 m');
   await page.getByTestId('setup-start').click();
   await page.waitForFunction(() => typeof window.__gfeSeek === 'function');
-  expect(await step(page)).toBe('precheck');
+  // The camera opens asynchronously ('starting' first); WebKit can be slower.
+  await expect.poll(() => step(page), { timeout: 15_000 }).toBe('precheck');
   await expect(page.getByTestId('precheck')).toBeVisible();
   let t = await driveTo(page, 'countdown');
   await expect(page.getByTestId('countdown')).toHaveText(/[1-3]/);
