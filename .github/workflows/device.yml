@@ -328,12 +328,25 @@ jobs:
       # The step limit sits below the job limit: on a slow source the step
       # fails instead of the whole job being cancelled, so the clips cut so
       # far are still saved below.
+      # R13 part E a: cut with the pinned image (tools/device/cut-tools.env),
+      # not with the runner's ffmpeg.
+      - name: Build pinned cut image (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        run: bash tools/device/cut-image.sh gfe-cut:pinned
+
       - name: Download sources and cut clips (cache miss only)
         if: steps.clips.outputs.cache-hit != 'true'
         timeout-minutes: 105
         env:
           CLIP_RETRIES: '15'
+          CUT_IMAGE: gfe-cut:pinned
         run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work
+
+      # Bytes differ from the committed table: red, and the set is not saved
+      # under the plan's key.
+      - name: Check clip digests (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        run: bash tools/device/check-clip-digests.sh .cache/replay/plan.json .cache/replay-clips
 
       - name: Save clips
         if: steps.clips.outputs.cache-hit != 'true'
@@ -404,6 +417,8 @@ jobs:
           yarn tsx tools/device/replay.ts shard .cache/replay/plan.json ${{ matrix.shard }} .cache/replay/shard.json
           echo "runs in shard: $(jq length .cache/replay/shard.json)"
           bash tools/device/prepare-clips.sh --verify .cache/replay/shard.json .cache/replay-clips
+          # R13 part E a: the clip bytes must be the committed digests.
+          bash tools/device/check-clip-digests.sh .cache/replay/shard.json .cache/replay-clips
           echo "RUNS=$(jq .runs tools/device/replay-clips.json)" >> "$GITHUB_ENV"
 
       - name: Enable KVM

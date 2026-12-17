@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Checks every clip of a plan against the committed digest table
+# tools/device/clips.sha256 (R13 part E a): a clip whose bytes differ from
+# the table, or that the table does not list, fails the job. The table
+# holds digests only; no video is stored anywhere.
+#
+#   bash tools/device/check-clip-digests.sh <plan.json> <clips-dir>
+# A changed or new clip: take its line from the job log (printed below) or
+# from the clips.sha256 in the device-replay artifact, and update the table
+# in the same change as the plan.
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+TABLE="$HERE/clips.sha256"
+PLAN=$1
+DIR=$2
+bad=0
+n=0
+for f in $(jq -r '.[].file' "$PLAN" | sort -u); do
+  n=$((n + 1))
+  want=$(awk -v f="$f" '$2 == f { print $1 }' "$TABLE")
+  if [ ! -s "$DIR/$f" ]; then
+    echo "missing clip $f"
+    bad=$((bad + 1))
+    continue
+  fi
+  got=$(sha256sum -- "$DIR/$f" | cut -d' ' -f1)
+  if [ -z "$want" ]; then
+    echo "not in the table: $got  $f"
+    bad=$((bad + 1))
+  elif [ "$got" != "$want" ]; then
+    echo "digest differs: $f table $want, cut $got"
+    bad=$((bad + 1))
+  fi
+done
+if [ "$bad" -gt 0 ]; then
+  echo "clip digests: $bad of $n differ from tools/device/clips.sha256"
+  exit 1
+fi
+echo "clip digests: $n of $n match tools/device/clips.sha256"

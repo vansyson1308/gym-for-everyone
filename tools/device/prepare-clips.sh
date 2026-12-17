@@ -21,6 +21,9 @@
 # clean clip is cut again.
 # Licences are checked by the planner (CC0, CC BY, public domain only).
 # Videos are never committed nor uploaded as artifacts.
+# R13 part E a: with CUT_IMAGE set (tools/device/cut-image.sh), ffmpeg runs
+# in that pinned image instead of the runner's, and the workflow checks the
+# result against tools/device/clips.sha256 (check-clip-digests.sh).
 #
 #   bash tools/device/prepare-clips.sh <plan.json> <clips-dir> <work-dir>
 #   ALLOW_MISSING_SOURCES=1 bash tools/device/prepare-clips.sh ...
@@ -71,7 +74,18 @@ mv "$CUTS.tmp" "$CUTS"
 # length matches the planned cut within 0.15 s. A changed window changes the
 # length, so it is cut again.
 need_ffmpeg() {
+  [ -n "${CUT_IMAGE:-}" ] && return
   command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+}
+# The encoder that cuts: the pinned image when CUT_IMAGE is set (paths are
+# relative to the working directory, mounted at the same place).
+cut_ffmpeg() {
+  if [ -n "${CUT_IMAGE:-}" ]; then
+    docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" \
+      "$CUT_IMAGE" ffmpeg "$@"
+  else
+    ffmpeg "$@"
+  fi
 }
 # R12 part D (QC-R11 "Còn hở" 1): the landmarks follow the clip bytes, and
 # the bytes follow the encoder build that cut them. Record, once per run
@@ -82,7 +96,12 @@ record_tools() {
   recorded_tools=1
   {
     echo "# cut $(date -u +%FT%TZ) on ${ImageOS:-?} ${ImageVersion:-?}, $(uname -m), $(lscpu 2> /dev/null | sed -n 's/^Model name:[[:space:]]*//p' | head -1)"
-    dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' ffmpeg 'libx264-*' 'libswscale[0-9]*' 'libavcodec[0-9]*' 2> /dev/null || true
+    if [ -n "${CUT_IMAGE:-}" ]; then
+      echo "# in image $CUT_IMAGE ($(docker image inspect -f '{{.Id}}' "$CUT_IMAGE"))"
+      docker run --rm "$CUT_IMAGE" dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' ffmpeg 'libx264-*' 'libswscale[0-9]*' 'libavcodec[0-9]*' 2> /dev/null || true
+    else
+      dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' ffmpeg 'libx264-*' 'libswscale[0-9]*' 'libavcodec[0-9]*' 2> /dev/null || true
+    fi
   } >> "$DIR/cut-tools.txt"
 }
 unrecorded=0
@@ -173,7 +192,7 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
       if [ "$start" != "null" ]; then
         args=(-ss "$start" -t "$(echo "$end - $start" | bc -l)")
       fi
-      ffmpeg -nostdin -loglevel error -y "${args[@]}" -i "$src" -an \
+      cut_ffmpeg -nostdin -loglevel error -y "${args[@]}" -i "$src" -an \
         -vf "scale=w='min(640,iw)':h='min(640,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
         -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
         "$DIR/$file"
@@ -197,7 +216,7 @@ while IFS=$'\t' read -r file clip sha start end profile vf; do
   fi
   need_ffmpeg
   record_tools
-  ffmpeg -nostdin -loglevel error -y -i "$DIR/$clip.mp4" -an -vf "$vf" \
+  cut_ffmpeg -nostdin -loglevel error -y -i "$DIR/$clip.mp4" -an -vf "$vf" \
     -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
     "$DIR/$file"
   grep -v "^$file " "$CUTS" > "$CUTS.tmp" || true
