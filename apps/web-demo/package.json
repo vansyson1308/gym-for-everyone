@@ -13,7 +13,8 @@
     "scan-preview": "yarn run -T tsx scripts/scan-preview.ts",
     "e2e": "yarn run -T tsx scripts/moments.ts && playwright test",
     "moments": "yarn run -T tsx scripts/moments.ts",
-    "showcase": "yarn build && yarn run -T tsx scripts/moments.ts && yarn run -T tsx scripts/showcase.ts"
+    "showcase": "yarn build && yarn run -T tsx scripts/showcase.ts",
+    "brand": "yarn build && yarn run -T tsx scripts/brand.ts"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.32",

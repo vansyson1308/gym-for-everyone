@@ -1,0 +1,89 @@
+{
+ "set": "pushup-slowing",
+ "fps": 15,
+ "windows": [
+  {
+   "from": 0,
+   "to": 4800,
+   "at": 4800
+  },
+  {
+   "from": 4800,
+   "to": 8800,
+   "at": 9600
+  },
+  {
+   "from": 11600,
+   "to": 16100,
+   "at": 13600
+  },
+  {
+   "from": 26500,
+   "to": 30400,
+   "at": 18133.333333333332
+  },
+  {
+   "from": 30400,
+   "to": 33900,
+   "at": 22066.666666666668
+  }
+ ],
+ "clips": [
+  {
+   "clip": "num.3",
+   "ms": 6133
+  },
+  {
+   "clip": "num.2",
+   "ms": 7133
+  },
+  {
+   "clip": "num.1",
+   "ms": 8133
+  },
+  {
+   "clip": "flow.go",
+   "ms": 9133
+  },
+  {
+   "clip": "num.2",
+   "ms": 13833
+  },
+  {
+   "clip": "sfx.session.count.plain.03",
+   "ms": 14217
+  },
+  {
+   "clip": "num.3",
+   "ms": 15766
+  },
+  {
+   "clip": "sfx.session.count.plain.04",
+   "ms": 16198
+  },
+  {
+   "clip": "num.4",
+   "ms": 17766
+  },
+  {
+   "clip": "num.9",
+   "ms": 18366
+  },
+  {
+   "clip": "sfx.session.slowing.near.01.left1",
+   "ms": 18846
+  },
+  {
+   "clip": "num.10",
+   "ms": 21333
+  },
+  {
+   "clip": "sfx.session.done.02",
+   "ms": 21765
+  },
+  {
+   "clip": "flow.workoutDone",
+   "ms": 22806
+  }
+ ]
+}

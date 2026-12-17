@@ -8,24 +8,29 @@ Camera điện thoại theo dõi tư thế, đếm rep, chấm form; huấn luy�
 ## Xem nhanh
 
 <p align="center">
-  <img src="docs/showcase/showcase.gif" width="300" alt="Clip trưng bày: số rep lớn, nhịp từng rep, cảnh báo đang chậm lại, tổng kết có một lời sửa kèm số đo">
+  <img src="docs/showcase/showcase.gif" width="300" alt="Clip trưng bày: đặt máy, đếm ngược 3-2-1, thẻ sửa form có số đo, HLV đếm rep bằng giọng nói, cảnh báo đang chậm lại, tổng kết sau hiệp">
 </p>
 
-- **Bản demo web:** https://vansyson1308.github.io/gym-for-everyone/ (điện thoại hoặc máy tính, không cài gì).
-- **Clip đầy đủ:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (dọc 9:16, 22 giây). Ảnh màn hình:
-  [`docs/showcase/`](docs/showcase/).
+- **Bản demo web:** https://vansyson1308.github.io/gym-for-everyone/ (điện thoại hoặc máy tính, không cài gì). Có thể
+  "Thêm vào màn hình chính" như một ứng dụng; mở một lần khi có mạng là dùng được cả khi máy bay.
+- **Nghe giọng HLV:** https://vansyson1308.github.io/gym-for-everyone/voice.html (từng câu của gói giọng VieNeu-TTS).
+- **Clip đầy đủ, có tiếng:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (dọc 1080×1920, 28,6 giây; GIF
+  phía trên không có tiếng). Ảnh màn hình: [`docs/showcase/`](docs/showcase/).
 
 Ba điểm mạnh:
 
-1. **Đọc được từ 2–3 m.** Một con số lớn là số rep đã xác nhận; rep đang chờ xác nhận hiện riêng, viền nét đứt. Kèm nhịp
-   từng rep (hạ · dừng · lên), biên độ và một câu HLV ngắn.
-2. **Sửa form có số đo.** Mỗi lúc chỉ một lời nhắc, an toàn trước; lời sửa ghi số đo và mục tiêu (vd. "22°, nên ≤ 15°").
-   Nhận ra khi bạn chậm dần và nói rõ chậm bao nhiêu so với đầu hiệp.
+1. **Một buổi tập có người dẫn.** Chọn bài và số hiệp → hình hướng dẫn đặt máy → kiểm tra khung hình → đếm ngược 3-2-1 →
+   hiệp → nghỉ → hiệp sau → tổng kết. HLV nói tiếng Việt: đếm từng rep, nhắc giữa hiệp, báo nghỉ. Dừng hoặc bỏ qua được ở
+   mọi bước.
+2. **Đọc được từ 2–3 m, sửa form có số đo.** Một con số lớn là số rep đã xác nhận; "đếm được" và "đạt form" là hai số riêng.
+   Mỗi lúc chỉ một lời nhắc, an toàn trước; lời sửa ghi số đo và mục tiêu (vd. "đo được 19° · nên ≤ 15°"). Nhận ra khi
+   bạn chậm dần và nói rõ chậm bao nhiêu so với đầu hiệp.
 3. **Riêng tư thật.** Mọi xử lý chạy trên máy: không tài khoản, không đám mây, hình ảnh không rời máy. Trang demo có test
-   tự động ghi lại mọi yêu cầu mạng và báo lỗi nếu có yêu cầu nào ra ngoài nguồn của trang.
+   tự động ghi lại mọi yêu cầu mạng (cả khi offline) và báo lỗi nếu có yêu cầu nào ra ngoài nguồn của trang.
 
-Bản demo có ba chế độ: **Xem thử** (phát lại toạ độ khớp, không cần camera), **Tập thử** (camera của bạn, cùng model
-MediaPipe với app Android) và **Chấm video** (video của bạn, xử lý ngay trong trình duyệt, không tải lên).
+Bản demo có ba chế độ: **Tập** (buổi tập nhiều hiệp với camera của bạn, cùng model MediaPipe với app Android; hoặc phát
+lại một buổi mẫu không cần camera), **Xem thử** (phát lại toạ độ khớp, xem từng rep) và **Chấm video** (video của bạn, xử
+lý ngay trong trình duyệt, không tải lên).
 
 Chạy demo tại máy:
 
@@ -37,18 +42,29 @@ yarn install
 yarn workspace @gfe/web-demo build && yarn workspace @gfe/web-demo preview
 ```
 
-Rồi mở http://localhost:4173. Dựng lại clip trưng bày: `yarn showcase` (cần ffmpeg).
+Rồi mở http://localhost:4173. Dựng lại clip trưng bày (cần ffmpeg):
+
+```bash
+yarn showcase
+```
 
 ## Tình trạng dự án
 
 - **Mới đo trên tập dev.** Bộ đếm (TypeScript, dùng chung cho app và web) đếm đúng chính xác 47/48 clip lõi (squat,
   push-up, plank) ở tốc độ gốc với MediaPipe Pose Landmarker full, 0 rep ảo
-  ([`docs/rounds/R11.md`](docs/rounds/R11.md), [`docs/qc/QC-R11.md`](docs/qc/QC-R11.md)). Video phòng tối và video mờ
-  làm mất rep (38/48 và 37/48), không sinh rep ảo.
+  ([`docs/rounds/R11.md`](docs/rounds/R11.md), [`docs/qc/QC-R11.md`](docs/qc/QC-R11.md)). Video làm tối và video mờ
+  làm mất rep trên app Android chạy emulator (38/48 và 37/48), không sinh rep ảo; cùng file video làm tối, bản web đếm
+  đúng 46/48 ([`docs/rounds/R12.md`](docs/rounds/R12.md), [`docs/qc/QC-R12.md`](docs/qc/QC-R12.md)). Nguyên nhân chênh
+  lệch đang được đo, chưa sửa.
 - **Tập kiểm tra niêm phong (holdout) chưa đo** trên engine hiện tại. Số dev không phải độ chính xác ngoài đời thật.
-- **App mobile chưa phát hành.** Trang demo web là bản trưng bày.
-- Dữ liệu tab Xem thử là toạ độ khớp trích từ video công khai CC BY, chỉ có khung xương (nguồn ở trang "Nguồn dữ liệu"
-  của demo và [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md)).
+- **Chưa thử trên điện thoại thật.** Bản web đã chạy tự động trên Chromium, WebKit và Firefox (cỡ điện thoại và máy
+  tính); WebKit trong phòng thử chỉ gần đúng Safari trên iPhone. App mobile chưa phát hành; trang demo web là bản trưng bày.
+- **Điểm form mới là luật của dự án.** Ví dụ bộ mẫu push-up trong clip: cả 10 rep đều bị trừ vì hông thấp hơn ngưỡng;
+  dữ liệu nguồn không có nhãn form nên chưa biết đó là lỗi thật hay do góc máy.
+- **Giọng HLV chỉ có tiếng Việt** (VieNeu-TTS, giọng "Hải Đăng", 50 câu tải sẵn). Bản tiếng Anh của trang hiện chữ.
+- **Chế độ camera chạy offline sau khi đã mở camera một lần khi có mạng** (lúc đó model và wasm, 32 MB, mới được lưu).
+- Dữ liệu buổi mẫu và tab Xem thử là toạ độ khớp trích từ video công khai CC BY, chỉ có khung xương (nguồn ở trang "Nguồn
+  dữ liệu" của demo và [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md)).
 
 Lộ trình: [`docs/MILESTONES.md`](docs/MILESTONES.md).
 
@@ -165,29 +181,38 @@ counts reps and scores form; a virtual coach speaks Vietnamese; a hand-drawn ava
 ads, and no images leave your device.
 
 <p align="center">
-  <img src="docs/showcase/showcase.gif" width="300" alt="Showcase clip: a large rep count, tempo per rep, a slowing-down warning and a set summary with one measured correction">
+  <img src="docs/showcase/showcase.gif" width="300" alt="Showcase clip: phone placement, a 3-2-1 countdown, a form correction with its measurement, the coach counting reps aloud, a slowing-down warning and the set summary">
 </p>
 
-- **Web demo:** https://vansyson1308.github.io/gym-for-everyone/ (phone or desktop, nothing to install; add `?lang=en`
-  after `#/preview` for English, or use the language button).
-- **Full clip:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (vertical 9:16, 22 s). Screenshots:
-  [`docs/showcase/`](docs/showcase/).
+- **Web demo:** https://vansyson1308.github.io/gym-for-everyone/ (phone or desktop, nothing to install; use the language
+  button for English). It can be added to the home screen like an app and works offline after one visit online.
+- **Coach voice:** https://vansyson1308.github.io/gym-for-everyone/voice.html (every line of the VieNeu-TTS voice pack).
+- **Full clip, with sound:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (vertical 1080×1920, 28.6 s;
+  the GIF above has no sound). Screenshots: [`docs/showcase/`](docs/showcase/).
 
 Three strengths:
 
-1. **Readable from 2–3 m.** One large number is the confirmed rep count; a rep still being confirmed is shown apart, in a
-   dashed box. Tempo per rep (down · hold · up), range of motion and one short coach line.
-2. **Form corrections with numbers.** One message at a time, safety first; a correction gives the measurement and the
-   target (e.g. "22°, aim for ≤ 15°"). It notices when you slow down and says by how much against the start of the set.
+1. **A guided workout.** Pick an exercise and the number of sets → a picture of where to put the phone → a framing check
+   → 3-2-1 → set → rest → next set → summary. The coach speaks Vietnamese: counts each rep, encourages mid-set, calls the
+   rest. Stop or skip at every step.
+2. **Readable from 2–3 m, corrections with numbers.** One large number is the confirmed rep count; "counted" and "good
+   form" are two separate numbers. One message at a time, safety first; a correction gives the measurement and the target
+   (e.g. "19°, aim for ≤ 15°"). It notices when you slow down and says by how much against the start of the set.
 3. **Private for real.** Everything runs on the device: no account, no cloud, images never leave it. The demo has an
-   automated test that logs every network request and fails if any request leaves the page's own origin.
+   automated test that logs every network request (offline too) and fails if any request leaves the page's own origin.
 
 Run the demo locally: `yarn install`, then `yarn workspace @gfe/web-demo build && yarn workspace @gfe/web-demo preview`,
 and open http://localhost:4173. Rebuild the showcase clip with `yarn showcase` (needs ffmpeg).
 
 **Project status.** Measured on the development set only: the TypeScript counter (shared by the app and the web demo)
 counts 47 of 48 core clips (squat, push-up, plank) exactly at native speed with MediaPipe Pose Landmarker full, with 0
-phantom reps ([`docs/rounds/R11.md`](docs/rounds/R11.md), [`docs/qc/QC-R11.md`](docs/qc/QC-R11.md)); dark and blurred
-videos lose reps (38/48 and 37/48) but add none. The sealed test set has not been measured on the current engine, so
-these numbers are not real-world accuracy. The mobile app is not released; the web demo is a showcase. The preview
-data is joint coordinates from public CC BY videos (skeleton only).
+phantom reps ([`docs/rounds/R11.md`](docs/rounds/R11.md), [`docs/qc/QC-R11.md`](docs/qc/QC-R11.md)). Darkened and
+blurred videos lose reps in the Android app on the emulator (38/48 and 37/48) but add none; on the same darkened files
+the web demo counts 46/48 ([`docs/rounds/R12.md`](docs/rounds/R12.md)); the cause of the gap is being measured, not yet
+fixed. The sealed test set has not been measured on the current engine, so these numbers are not real-world accuracy.
+Nothing has run on a real phone yet: the web demo is tested automatically in Chromium, WebKit and Firefox at phone and
+desktop sizes, and WebKit only approximates Safari on iPhone. Form scores follow the project's own rules (in the push-up
+sample of the clip all 10 reps lose points for low hips; the source data has no form labels, so whether that is a real
+fault or the camera angle is unknown). The coach voice is Vietnamese only. Camera mode works offline once the camera has
+been opened online (that is when the 32 MB model and wasm are stored). The mobile app is not released; the web demo is a
+showcase. The sample data is joint coordinates from public CC BY videos (skeleton only).
