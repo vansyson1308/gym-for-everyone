@@ -9,10 +9,16 @@
 import { useSyncExternalStore } from 'react';
 
 let waiting: ServiceWorker | null = null;
+/** Set by `applyUpdate`: the page reloads only after the person tapped. */
+let asked = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 function offer(w: ServiceWorker): void {
+  // The worker that already controls this page is not an update: WebKit
+  // can report the first install's 'installed' state after the page has
+  // been claimed.
+  if (w === navigator.serviceWorker.controller) return;
   waiting = w;
   emit();
 }
@@ -23,8 +29,8 @@ export function registerServiceWorker(): void {
   let reloading = false;
   sw.addEventListener('controllerchange', () => {
     // Only after the person asked for the new version: the first install
-    // also takes control (clients.claim) and must not reload the page.
-    if (!waiting || reloading) return;
+    // also takes control (clients.claim) and must never reload the page.
+    if (!asked || reloading) return;
     reloading = true;
     location.reload();
   });
@@ -49,7 +55,9 @@ export function registerServiceWorker(): void {
 }
 
 export function applyUpdate(): void {
-  waiting?.postMessage({ type: 'SKIP_WAITING' });
+  if (!waiting) return;
+  asked = true;
+  waiting.postMessage({ type: 'SKIP_WAITING' });
 }
 
 export function useUpdate(): boolean {

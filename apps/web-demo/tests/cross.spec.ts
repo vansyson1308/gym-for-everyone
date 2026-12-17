@@ -179,6 +179,10 @@ test('voice page: the whole VieNeu pack decodes here (sha256 checked)', async ({
     await page.request.get('./voice/manifest.json')
   ).json()) as { clips: Record<string, unknown> };
   const n = Object.keys(manifest.clips).length;
+  // A reload would lose this marker (and the loaded pack with it).
+  await page.evaluate(() => {
+    (window as unknown as { __first: boolean }).__first = true;
+  });
   await page.getByTestId('voice-load').click();
   await expect(page.getByTestId('voice-engine')).toHaveAttribute(
     'data-engine',
@@ -186,6 +190,11 @@ test('voice page: the whole VieNeu pack decodes here (sha256 checked)', async ({
     { timeout: 60_000 }
   );
   await expect(page.getByTestId('voice-engine')).toContainText(`${n} câu`);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __first?: boolean }).__first
+    )
+  ).toBe(true);
   await page.getByTestId('voice-clip-num.15').click();
   await expect
     .poll(() =>
