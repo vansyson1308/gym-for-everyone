@@ -94,6 +94,11 @@ Không thay cho M2–M6 và không thay cho lần cài APK ở M6-6.
 | MS-7 🤖 | Độ chính xác của bộ nhận dạng trên web được đo: cho bản web chạy nhóm clip lõi trong CI, báo độ lệch landmark so với fixture `mp-full` và bảng G1. Chỉ báo cáo |
 | MS-8 | Demo tự báo khi máy ngoài vùng hỗ trợ: hiện khung/s thật; dưới f_min thì chuyển chế độ hẹn giờ và nói rõ |
 | MS-9 | Anh Sơn mở link trên điện thoại và máy tính, xem và thử. Đây không phải lần cài APK |
+| MS-10 | (Thêm ở QC-R12) Màn tập toàn màn hình: hình camera hoặc avatar chiếm trọn màn, giao diện đè lên trên; avatar thân người tự vẽ (không mặt) thay khung xương mảnh, khớp lỗi đổi màu |
+| MS-11 | (Thêm ở QC-R12) Buổi tập thử có hướng dẫn trên web: chọn bài, hướng dẫn đặt máy, kiểm tra trước khi tập, đếm ngược, 2–3 hiệp có nghỉ, tổng kết buổi. Chạy tốt trên trình duyệt điện thoại (camera trước, soi gương, giữ màn hình sáng) |
+| MS-12 🎧 | (Thêm ở QC-R12) HLV có tiếng trong demo: gói giọng nhỏ VieNeu cho số đếm và các câu của hiệp, hoặc giọng tạm của trình duyệt nếu chưa tạo được; có trang nghe thử từng câu để anh Sơn duyệt |
+| MS-13 | (Thêm ở QC-R12) Cài được lên màn hình chính từ trình duyệt và chạy không cần mạng sau lần tải đầu; test riêng tư MS-3 vẫn xanh |
+| MS-14 | (Thêm ở QC-R12) Clip trưng bày bản 2 (dọc 1080×1920, 20–30 giây, có tiếng nếu MS-12 đạt) quay từ màn tập mới; README cập nhật |
 
 ## M2 — Trình tập MVP (branch `m2-workout-player`)
 
