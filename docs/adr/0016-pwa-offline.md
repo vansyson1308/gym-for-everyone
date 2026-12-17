@@ -43,7 +43,7 @@ mã khó soát cho một trang có cam kết "không gửi gì ra ngoài". Đề
 5. **Chỉ đăng ký ở bản build** (`import.meta.env.PROD`): máy chủ dev phục vụ file nguồn mà danh sách không biết.
 6. **Manifest và icon:** `manifest.webmanifest` tĩnh trong `brand/`, đường dẫn tương đối (chạy được ở `./` lẫn
    `/gym-for-everyone/`), `display: standalone`, icon 192/512, icon maskable 512 (hình nằm trong vùng an toàn 80%),
-   `apple-touch-icon` 180, favicon SVG. Mọi hình tự vẽ: avatar không mặt trên nền tối, vòng đếm màu xanh.
+   `apple-touch-icon` 180, favicon SVG, `orientation: portrait` (màn dọc là màn chính; chỉ khoá khi chạy như app đã cài, tab trình duyệt vẫn xoay được). Mọi hình tự vẽ: avatar không mặt trên nền tối, vòng đếm màu xanh.
 7. **Ảnh chia sẻ `og.png`** 1200×630 chụp từ chính trang (bản xem thử `pushup-hips`, rep 7/14, thẻ sửa form), chỉ có avatar
    và giao diện. `og:image` là URL tuyệt đối khi build biết nơi đăng (`GFE_BASE`, gốc `GFE_ORIGIN`), nếu không thì tương đối.
 
