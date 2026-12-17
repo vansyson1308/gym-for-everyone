@@ -177,7 +177,7 @@ function matcher(frames: readonly PoseFrame[]) {
     let lo = 0;
     let hi = s.length;
     while (lo < hi) {
-      const mid = (lo + hi) >> 1;
+      const mid = Math.floor((lo + hi) / 2);
       if (s[mid]!.t < t) lo = mid + 1;
       else hi = mid;
     }
