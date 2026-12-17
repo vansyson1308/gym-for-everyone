@@ -346,8 +346,16 @@ internal class MediaPipePose(
     if (mode != MediaPipeMode.VIDEO) return "skipped: not VIDEO mode"
     return try {
       val mpImage = com.google.mediapipe.framework.image.MediaImageBuilder(image).build()
-      val r = worker.submit(Callable { ensure().detectForVideo(mpImage, videoTimestampMs) })
-        .get(10, TimeUnit.SECONDS)
+      // A landmarker of its own: VIDEO mode tracks from frame to frame, and
+      // this extra call must not change the replay's landmarks.
+      val r = worker.submit(Callable {
+        val lm = create(MediaPipeDelegate.CPU)
+        try {
+          lm.detectForVideo(mpImage, videoTimestampMs)
+        } finally {
+          lm.close()
+        }
+      }).get(30, TimeUnit.SECONDS)
       "ok: ${r.landmarks().size} poses"
     } catch (e: Throwable) {
       val c = (e as? java.util.concurrent.ExecutionException)?.cause ?: e

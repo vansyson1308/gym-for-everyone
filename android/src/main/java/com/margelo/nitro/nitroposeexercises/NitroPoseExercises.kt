@@ -295,9 +295,10 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
               colourBench?.frame(decoded.index, decoded.ptsUs / 1000, decoder.rotation, image, fmt, mp.colour.last)
               if (decoded.index == 0) {
                 // Option 2a once per clip: MediaPipe given the YUV Image itself.
-                lastReplayTs += 1
+                // Its own landmarker (MediaPipePose.tryMediaImage): the replay's
+                // timestamps and tracking are not touched.
                 Log.i(FRAMESTATS_TAG, "{\"file\":\"$replayFile\",\"leg\":\"opt2a\",\"open\":$replayOpens," +
-                  "\"result\":\"${mp.tryMediaImage(image, lastReplayTs).replace("\"", "'")}\"}")
+                  "\"result\":\"${mp.tryMediaImage(image, 0L).replace("\"", "'")}\"}")
               }
             }
             if (decoded.index == 0) Log.i(TAG, "replay input: MediaPipe ${mp.variant} (VIDEO)")
