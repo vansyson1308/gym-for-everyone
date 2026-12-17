@@ -35,6 +35,9 @@ internal class ReplayDecoder(path: String) : Closeable {
   private var outputDone = false
   private var decodedCount = 0
 
+  /** The container's (KEY_COLOR_RANGE, KEY_COLOR_STANDARD), -1 when unset. */
+  private val trackColour: Pair<Int, Int>
+
   /** Rotation stored in the container (applied by the detector, not here). */
   val rotation: Int
   val info: ReplayInfo
@@ -51,6 +54,7 @@ internal class ReplayDecoder(path: String) : Closeable {
     extractor.selectTrack(track)
     val format = extractor.getTrackFormat(track)
     val mime = format.getString(MediaFormat.KEY_MIME)!!
+    trackColour = Pair(intKey(format, MediaFormat.KEY_COLOR_RANGE), intKey(format, MediaFormat.KEY_COLOR_STANDARD))
 
     val meta = MediaMetadataRetriever()
     rotation = try {
@@ -138,6 +142,21 @@ internal class ReplayDecoder(path: String) : Closeable {
       "\"transfer\":${key(MediaFormat.KEY_COLOR_TRANSFER)}}"
   }
 
+  /**
+   * (KEY_COLOR_RANGE, KEY_COLOR_STANDARD) of the frames (ADR-0017): the
+   * decoder's output format, else the container's track format, each key on
+   * its own; -1 when neither says.
+   */
+  fun declaredColour(): Pair<Int, Int> {
+    val f = try { codec.outputFormat } catch (e: Exception) { null }
+    val range = f?.let { intKey(it, MediaFormat.KEY_COLOR_RANGE) } ?: -1
+    val standard = f?.let { intKey(it, MediaFormat.KEY_COLOR_STANDARD) } ?: -1
+    return Pair(
+      if (range > 0) range else trackColour.first,
+      if (standard > 0) standard else trackColour.second,
+    )
+  }
+
   /** Returns the frame's buffer to the codec; the Image is invalid afterwards. */
   fun release(decoded: Decoded) {
     decoded.image.close()
@@ -151,6 +170,9 @@ internal class ReplayDecoder(path: String) : Closeable {
   }
 
   companion object {
+    private fun intKey(f: MediaFormat, k: String): Int =
+      try { if (f.containsKey(k)) f.getInteger(k) else -1 } catch (e: Exception) { -1 }
+
     private const val DEQUEUE_TIMEOUT_US = 10_000L
     private const val MAX_IDLE_LOOPS = 500
   }

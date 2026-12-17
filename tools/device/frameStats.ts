@@ -31,6 +31,13 @@ import {
   type RgbStats,
 } from '../../apps/web-demo/src/lib/frameStats';
 import { isSwap, MATCH_TOL_MS, seesPerson } from '../fixtures/degrade';
+import {
+  coeffs,
+  outShare,
+  RangeRule,
+  toRgbaWith,
+  type Matrix as ColourMatrix,
+} from './colourRange';
 import { readJsonMaybeGz } from '../fixtures/evalLib';
 
 const LIST = path.join(__dirname, 'frame-stats.json');
@@ -117,7 +124,7 @@ function uvSums(u: Uint8Array, v: Uint8Array): [number, number, number] {
 
 export type StatsLine = {
   file: string;
-  leg: 'android' | 'web' | 'ffmpeg' | 'meta';
+  leg: 'android' | 'web' | 'ffmpeg' | 'meta' | 'opt2a';
   /** leg meta: the file's stream tags (ffprobe). */
   meta?: StreamMeta;
   /** android: the decoder's output format (MediaFormat color keys, -1 unset). */
@@ -133,18 +140,62 @@ export type StatsLine = {
   /** ffmpeg only: the two other candidate conversions. */
   rgb601full?: RgbStats;
   rgb709?: RgbStats;
+  /**
+   * ffmpeg only (R14, ADR-0017): the app's R14 formula with the range and
+   * matrix the file declares (rule c when it declares none), and that choice.
+   */
+  rgbRef?: RgbStats;
+  ref?: string;
+  /** android: the coefficients used, how they were chosen, conversion ms. */
+  conv?: string;
+  how?: string;
+  ms?: number;
   y?: PlaneStats;
   uv?: [number, number, number];
 };
 
 /** One decoded yuv420p frame → its ffmpeg-leg line. */
+/** Range and matrix a file declares (ffprobe tags); null range = undeclared. */
+export function declared(meta: StreamMeta | undefined): {
+  full: boolean | null;
+  matrix: ColourMatrix;
+} {
+  const r = meta?.color_range;
+  const full = r === 'pc' ? true : r === 'tv' ? false : null;
+  const cs = meta?.color_space ?? '';
+  const matrix: ColourMatrix = cs.startsWith('bt709')
+    ? 'bt709'
+    : cs.startsWith('bt2020')
+      ? 'bt2020'
+      : 'bt601';
+  return { full, matrix };
+}
+
+/** The reference choice of one frame: declared, else rule (c) in frame order. */
+export function refChoice(
+  meta: StreamMeta | undefined,
+  rule: RangeRule,
+  y: Uint8Array,
+  w: number,
+  h: number
+): { full: boolean; matrix: ColourMatrix; label: string } {
+  const d = declared(meta);
+  const full = d.full ?? rule.observe(outShare(y, w, h));
+  return {
+    full,
+    matrix: d.matrix,
+    label: `${d.matrix}-${full ? 'full' : 'limited'}${d.full === null ? ' (rule)' : ''}`,
+  };
+}
+
 export function ffmpegLine(
   file: string,
   i: number,
   t: number,
   w: number,
   h: number,
-  frame: Uint8Array
+  frame: Uint8Array,
+  ref?: { full: boolean; matrix: ColourMatrix; label: string }
 ): StatsLine {
   const ys = w * h;
   const cs = (w >> 1) * (h >> 1);
@@ -161,6 +212,14 @@ export function ffmpegLine(
     rgb: rgbaStats(toRgbaApp(y, u, v, w, h)),
     rgb601full: rgbaStats(toRgba(y, u, v, w, h, BT601_FULL)),
     rgb709: rgbaStats(toRgba(y, u, v, w, h, BT709_LIMITED)),
+    ...(ref
+      ? {
+          rgbRef: rgbaStats(
+            toRgbaWith(y, u, v, w, h, coeffs(ref.full, ref.matrix))
+          ),
+          ref: ref.label,
+        }
+      : {}),
     y: planeStats(y, w, h),
     uv: uvSums(u, v),
   };
@@ -249,6 +308,7 @@ export async function ffmpegLeg(file: string, out: string): Promise<number> {
   );
   let buf = Buffer.alloc(0);
   let i = 0;
+  const rule = new RangeRule();
   for await (const chunk of proc.stdout) {
     buf = Buffer.concat([buf, chunk as Buffer]);
     while (buf.length >= size) {
@@ -256,7 +316,17 @@ export async function ffmpegLeg(file: string, out: string): Promise<number> {
       buf = buf.subarray(size);
       appendFileSync(
         out,
-        JSON.stringify(ffmpegLine(name, i, times[i] ?? -1, w, h, frame)) + '\n'
+        JSON.stringify(
+          ffmpegLine(
+            name,
+            i,
+            times[i] ?? -1,
+            w,
+            h,
+            frame,
+            refChoice(meta, rule, frame.subarray(0, w * h), w, h)
+          )
+        ) + '\n'
       );
       i++;
     }
@@ -408,9 +478,126 @@ function androidRun(ls: readonly StatsLine[]): StatsLine[] {
   return best.sort((a, b) => a.i - b.i);
 }
 
+/** Option names of the ADR-0017 measurement, in table order. */
+export const COLOUR_OPTIONS: ReadonlyArray<[string, string]> = [
+  ['mediapipe', 'bitmap thật vào MediaPipe (R14)'],
+  ['opt0-bt601-limited', '0: luôn BT.601 limited (trước R14)'],
+  ['opt1-range', '1: bộ đổi của dự án theo dải/ma trận'],
+  ['opt2c-mmr', '2c: MediaMetadataRetriever (nền tảng)'],
+];
+
+export type ColourRow = {
+  file: string;
+  option: string;
+  conv: string;
+  frames: number;
+  meanDiff: number;
+  maxDiff: number;
+  /** Frames whose mean luma is within 1 level of the reference. */
+  within1: number;
+  msMedian: number;
+  msP95: number;
+};
+
+const quantile = (xs: number[], q: number) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length
+    ? s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)]!
+    : NaN;
+};
+
+/**
+ * ADR-0017: each option's bitmap against the ffmpeg reference decode with
+ * the correct formula (rgbRef), frame by frame (same index): |mean luma
+ * difference|, and the option's conversion time.
+ */
+export function colourRows(lines: readonly StatsLine[]): ColourRow[] {
+  const rows: ColourRow[] = [];
+  const files = [
+    ...new Set(lines.filter((l) => l.leg === 'ffmpeg').map((l) => l.file)),
+  ].sort();
+  for (const file of files) {
+    const ref = new Map(
+      lines
+        .filter((l) => l.file === file && l.leg === 'ffmpeg' && l.rgbRef)
+        .map((l) => [l.i, l])
+    );
+    const android = lines.filter((l) => l.file === file && l.leg === 'android');
+    for (const [option] of COLOUR_OPTIONS) {
+      const ls = androidRun(
+        android.filter((l) =>
+          option === 'mediapipe'
+            ? !l.variant?.startsWith('opt')
+            : l.variant === option
+        )
+      );
+      const diffs: number[] = [];
+      for (const a of ls) {
+        const r = ref.get(a.i);
+        if (r?.rgbRef)
+          diffs.push(Math.abs(lumaMean(a.rgb) - lumaMean(r.rgbRef)));
+      }
+      const ms = ls.filter((l) => typeof l.ms === 'number').map((l) => l.ms!);
+      rows.push({
+        file,
+        option,
+        conv: [...new Set(ls.map((l) => l.conv ?? '?'))].join(', '),
+        frames: diffs.length,
+        meanDiff: diffs.length
+          ? diffs.reduce((x, y) => x + y, 0) / diffs.length
+          : NaN,
+        maxDiff: diffs.length ? Math.max(...diffs) : NaN,
+        within1: diffs.filter((d) => d <= 1).length,
+        msMedian: quantile(ms, 0.5),
+        msP95: quantile(ms, 0.95),
+      });
+    }
+  }
+  return rows;
+}
+
+export function colourMarkdown(lines: readonly StatsLine[]): string {
+  const label = new Map(COLOUR_OPTIONS);
+  const refs = new Map<string, string>();
+  for (const l of lines)
+    if (l.leg === 'ffmpeg' && l.ref) {
+      const prev = refs.get(l.file);
+      if (!prev?.split(', ').includes(l.ref))
+        refs.set(l.file, prev ? `${prev}, ${l.ref}` : l.ref);
+    }
+  const out = [
+    '### ADR-0017: độ đúng màu và thời gian đổi màu của từng phương án (emulator)',
+    '',
+    'Tham chiếu: giải mã ffmpeg cùng file, đổi bằng công thức đúng với thẻ màu của file (không khai báo: luật c). Lệch = |độ sáng TB của bitmap − độ sáng TB của tham chiếu| từng khung (ghép theo thứ tự khung). Đạt khi mọi khung ≤ 1 mức. Thời gian: một lần đổi trên emulator (2c: thời gian một lô 30 khung chia số khung, gồm cả giải mã).',
+    '',
+    '| Clip | Tham chiếu | Phương án | Công thức dùng | Khung | Lệch TB | Lệch lớn nhất | Khung ≤ 1 mức | Thời gian trung vị / p95 (ms) |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+  ];
+  for (const r of colourRows(lines)) {
+    out.push(
+      `| ${r.file} | ${refs.get(r.file) ?? '—'} | ${label.get(r.option)} | ${r.conv} | ${r.frames} | ${f2(r.meanDiff)} | ${f2(r.maxDiff)} | ${r.within1}/${r.frames} | ${f2(r.msMedian)} / ${f2(r.msP95)} |`
+    );
+  }
+  const tries = lines.filter((l) => l.leg === 'opt2a');
+  if (tries.length) {
+    out.push(
+      '',
+      'Phương án 2a (MediaImageBuilder với Image YUV của bộ giải mã), một lần mỗi clip:',
+      ''
+    );
+    for (const t of tries)
+      out.push(`- ${t.file}: ${(t as unknown as { result: string }).result}`);
+  }
+  return out.join('\n') + '\n';
+}
+
 export function report(lines: readonly StatsLine[]): string {
   const files = [
-    ...new Set(lines.filter((l) => l.leg !== 'meta').map((l) => l.file)),
+    ...new Set(
+      lines
+        .filter((l) => l.leg !== 'meta' && l.leg !== 'opt2a')
+        .map((l) => l.file)
+    ),
   ].sort();
   const tags: string[] = [];
   const out = [
@@ -425,7 +612,9 @@ export function report(lines: readonly StatsLine[]): string {
   for (const file of files) {
     const of = (leg: string) =>
       lines.filter((l) => l.file === file && l.leg === leg);
-    const android = androidRun(of('android'));
+    const android = androidRun(
+      of('android').filter((l) => !l.variant?.startsWith('opt'))
+    );
     const meta = of('meta')[0]?.meta;
     const fmt = android[0]?.fmt;
     tags.push(
@@ -506,7 +695,8 @@ export function report(lines: readonly StatsLine[]): string {
     '| Clip | ffprobe | MediaCodec |',
     '| --- | --- | --- |',
     ...tags,
-    ''
+    '',
+    colourMarkdown(lines)
   );
   return out.join('\n');
 }

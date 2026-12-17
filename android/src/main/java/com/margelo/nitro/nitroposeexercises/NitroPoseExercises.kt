@@ -220,6 +220,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   private var lastReplayTs = -1L
   /** Frame statistics for this clip (R13 part E b, FrameStats.kt). */
   private var replayStats = false
+  /** ADR-0017 colour options, measured on the frame-stats clips. */
+  private var colourBench: ColourBench? = null
   private var replayFile = ""
   private var replayOpens = 0
 
@@ -232,6 +234,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         replay?.close()
         replayMediaPipe?.close()
         replayMediaPipe = null
+        colourBench?.close()
+        colourBench = null
         val variant = variantOf(synchronized(lock) { currentModel })
         if (variant != null) {
           // VIDEO mode: every frame in order, never dropped (ADR-0006).
@@ -243,6 +247,7 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         replayOpens++
         replayFile = java.io.File(path).name
         replayStats = FrameStats.wanted(path)
+        if (replayStats && replayMediaPipe != null) colourBench = ColourBench(path, replayFile, replayOpens)
         replayInput = ReplayInput.MEDIA_IMAGE
         loggedCause = false
         synchronized(lock) { source = FrameSourceKind.REPLAY }
@@ -273,13 +278,27 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
             // Strictly increasing timestamps, from the frame's own time.
             val ts = maxOf(decoded.ptsUs / 1000, lastReplayTs + 1)
             lastReplayTs = ts
+            // ADR-0017: the decoder's declared range and matrix (rule c when unset).
+            mp.declaredColour = decoder.declaredColour()
             val pose = mp.detect(image, decoder.rotation, false, ts, REPLAY_TIMEOUT_MS)
             val shown = mp.lastBitmap
+            if (decoded.index == 0) {
+              Log.i(TAG, "replay colour: ${decoder.colorFormat()} -> ${mp.colour.last.label} (${mp.colour.how})")
+            }
             if (replayStats && shown != null) {
+              val fmt = decoder.colorFormat()
               FrameStats.log(
                 replayFile, replayOpens, decoded.index, decoded.ptsUs / 1000,
-                mp.variant.toString(), decoder.colorFormat(), image, shown,
+                mp.variant.toString(), fmt, image, shown,
+                ",\"conv\":\"${mp.colour.last.label}\",\"how\":\"${mp.colour.how}\"",
               )
+              colourBench?.frame(decoded.index, decoded.ptsUs / 1000, decoder.rotation, image, fmt, mp.colour.last)
+              if (decoded.index == 0) {
+                // Option 2a once per clip: MediaPipe given the YUV Image itself.
+                lastReplayTs += 1
+                Log.i(FRAMESTATS_TAG, "{\"file\":\"$replayFile\",\"leg\":\"opt2a\",\"open\":$replayOpens," +
+                  "\"result\":\"${mp.tryMediaImage(image, lastReplayTs).replace("\"", "'")}\"}")
+              }
             }
             if (decoded.index == 0) Log.i(TAG, "replay input: MediaPipe ${mp.variant} (VIDEO)")
             return@async ReplayFrame(
@@ -346,6 +365,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
       replay = null
       replayMediaPipe?.close()
       replayMediaPipe = null
+      colourBench?.close()
+      colourBench = null
     }
   }
 
@@ -369,6 +390,7 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
 
   companion object {
     private const val TAG = "NitroPoseExercises"
+    private const val FRAMESTATS_TAG = "GFE_FRAMESTATS"
     /**
      * Upper bound for one camera detection. The async runner drops camera
      * frames while it waits, so a long wait never blocks the camera; a short

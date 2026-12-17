@@ -1,8 +1,11 @@
 {
-  "note": "R13 part E b: the 3 dark clips where the app (emulator) and the web detector disagree most, by `frameStats.ts rank` on Device run 49967613338 (R12 head 7792968): share of time-matched frames where only one detector sees a person or both see one with left and right swapped.",
+  "note": "R13 part E b: the 3 dark clips where the app (emulator) and the web detector disagree most, by `frameStats.ts rank` on Device run 49967613338 (R12 head 7792968): share of time-matched frames where only one detector sees a person or both see one with left and right swapped. R14 part A d (ADR-0017): 3 clean clips added, one per colour group of the dev sources (tools/device/probeSources.ts): Mendeley (declared full, pc), MM-Fit w16 (declared limited, tv), MM-Fit w05 (no range declared, rule c).",
   "files": [
     "squat-mendeley-s001-bad-side.dark.mp4",
     "squat-mendeley-s003-bad-side.dark.mp4",
-    "pushup-mendeley-s004-bad-side.dark.mp4"
+    "pushup-mendeley-s004-bad-side.dark.mp4",
+    "squat-mendeley-s001-bad-side.mp4",
+    "squat-mmfit-w16-s1.mp4",
+    "squat-mmfit-w05-s1.mp4"
   ]
 }

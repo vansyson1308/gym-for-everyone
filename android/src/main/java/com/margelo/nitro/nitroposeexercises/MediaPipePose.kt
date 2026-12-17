@@ -192,13 +192,27 @@ internal class MediaPipePose(
   var lastBitmap: Bitmap? = null
     private set
 
+  /** Colour range and matrix of this detector's stream (ADR-0017). */
+  val colour = FrameColour()
+
+  /**
+   * Replay: the decoder's (KEY_COLOR_RANGE, KEY_COLOR_STANDARD), -1 when
+   * unset. Null for the camera, whose frames carry their own dataspace.
+   */
+  @Volatile var declaredColour: Pair<Int, Int>? = null
+
   /** YUV → upright ARGB bitmap, never into [avoid]. */
-  private fun convert(image: android.media.Image, rotation: Int, avoid: Bitmap?): Bitmap =
-    if (options.converter == ImageConverter.PERPIXEL) {
-      converter.convertPerPixel(image, rotation, timings) // a new bitmap each time
+  private fun convert(image: android.media.Image, rotation: Int, avoid: Bitmap?): Bitmap {
+    val t = SystemClock.elapsedRealtimeNanos()
+    val d = declaredColour
+    val k = if (d != null) colour.coeffs(image, d.first, d.second) else colour.coeffsForCamera(image)
+    YuvToArgb.lap(timings, "range", t)
+    return if (options.converter == ImageConverter.PERPIXEL) {
+      converter.convertPerPixel(image, rotation, timings, k) // a new bitmap each time
     } else {
-      converter.convertBulk(image, rotation, timings, avoid)
+      converter.convertBulk(image, rotation, timings, k, avoid)
     }
+  }
 
   // ---- Camera worker mode (R10, docs/adr/0006-pose-detector.md round 4) ----
   //
@@ -320,6 +334,24 @@ internal class MediaPipePose(
           Log.w(TAG, "camera worker detection failed: ${e.javaClass.simpleName}: ${e.message}", e)
         }
       }
+    }
+  }
+
+  /**
+   * ADR-0017 option 2a (measurement only): MediaPipe given the YUV [image]
+   * itself through MediaImageBuilder, no conversion of ours. VIDEO mode.
+   * Returns "ok: <n> poses" or the error MediaPipe raised.
+   */
+  fun tryMediaImage(image: android.media.Image, videoTimestampMs: Long): String {
+    if (mode != MediaPipeMode.VIDEO) return "skipped: not VIDEO mode"
+    return try {
+      val mpImage = com.google.mediapipe.framework.image.MediaImageBuilder(image).build()
+      val r = worker.submit(Callable { ensure().detectForVideo(mpImage, videoTimestampMs) })
+        .get(10, TimeUnit.SECONDS)
+      "ok: ${r.landmarks().size} poses"
+    } catch (e: Throwable) {
+      val c = (e as? java.util.concurrent.ExecutionException)?.cause ?: e
+      "${c.javaClass.simpleName}: ${c.message}"
     }
   }
 

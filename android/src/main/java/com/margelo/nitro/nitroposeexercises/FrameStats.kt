@@ -118,13 +118,13 @@ internal object FrameStats {
    */
   fun log(
     file: String, open: Int, index: Int, tMs: Long, variant: String,
-    fmt: String, image: Image, bitmap: Bitmap,
+    fmt: String, image: Image, bitmap: Bitmap, extra: String = "",
   ) {
     try {
       Log.i(
         TAG,
         "{\"file\":\"$file\",\"leg\":\"android\",\"open\":$open,\"variant\":\"$variant\"," +
-          "\"fmt\":$fmt,\"i\":$index,\"t\":$tMs,${rgb(bitmap)},${yuv(image)}}",
+          "\"fmt\":$fmt,\"i\":$index,\"t\":$tMs,${rgb(bitmap)},${yuv(image)}$extra}",
       )
     } catch (e: Exception) {
       Log.w(TAG, "frame stats failed: $e")
