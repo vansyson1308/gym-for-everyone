@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { PoseFrame } from '@gfe/core';
 import type { SessionState } from '@gfe/session';
 import { EXERCISES, EXERCISE_IDS, type ExerciseId } from '../lib/content';
+import { delegateWithoutBench, webglRenderer } from '../lib/delegate';
 import { createDetector, type Detector } from '../lib/detector';
 import { useI18n } from '../lib/i18n';
 import { scoreVideo, type VideoResult } from '../lib/videoScore';
@@ -66,7 +67,9 @@ export function VideoScore({ params = {} }: { params?: VideoParams }) {
       video.muted = true;
       // A fresh detector per video: VIDEO mode needs increasing timestamps.
       detRef.current?.close();
-      detRef.current = await createDetector(params.delegate ?? 'GPU');
+      detRef.current = await createDetector(
+        params.delegate ?? delegateWithoutBench(webglRenderer())
+      );
       const r = await scoreVideo({
         video,
         detector: detRef.current,

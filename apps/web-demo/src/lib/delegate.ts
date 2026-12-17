@@ -37,6 +37,15 @@ export function chooseDelegate(b: DelegateBench): DelegateChoice {
   };
 }
 
+/**
+ * The delegate without a benchmark (scoring a video file, where no live
+ * frame is there yet to time): the GPU unless there is none or it is a
+ * software one.
+ */
+export function delegateWithoutBench(renderer: string | null): DelegateName {
+  return renderer === null || isSoftwareRenderer(renderer) ? 'CPU' : 'GPU';
+}
+
 export function median(xs: readonly number[]): number | null {
   if (xs.length === 0) return null;
   const s = [...xs].sort((a, b) => a - b);

@@ -1,7 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 import { numberWords } from '@gfe/session';
 import { CUES, FLOW_LINES, SAFETY_CUES, SESSION_CONTENT } from '../lib/content';
-import { chooseDelegate, isSoftwareRenderer, median } from '../lib/delegate';
+import {
+  chooseDelegate,
+  delegateWithoutBench,
+  isSoftwareRenderer,
+  median,
+} from '../lib/delegate';
 import { angleKey, splitMessage } from '../lib/messages';
 import {
   clipTexts,
@@ -78,6 +83,14 @@ describe('GPU or CPU (MS-11 e)', () => {
     expect(chooseDelegate({ renderer: r, gpuMs: 21, cpuMs: 20 }).delegate).toBe(
       'GPU'
     );
+  });
+
+  it('scoring a video file: GPU only when it is a real one', () => {
+    expect(delegateWithoutBench(null)).toBe('CPU');
+    expect(delegateWithoutBench('llvmpipe (LLVM 15.0.7, 256 bits)')).toBe(
+      'CPU'
+    );
+    expect(delegateWithoutBench('Adreno 640')).toBe('GPU');
   });
 
   it('falls back when one side cannot start', () => {
