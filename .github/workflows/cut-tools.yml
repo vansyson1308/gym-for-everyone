@@ -43,8 +43,26 @@ jobs:
             .cache/replay/full.json > .cache/replay/plan.json
           jq -r '.[].file' .cache/replay/plan.json | sort -u
 
+      # The built image is cached per pin (cut-image.sh): snapshot.ubuntu.com
+      # failed whole runs with 500/503 on 17/12 (R14).
+      - name: Restore pinned cut image
+        id: cutimg
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/cut-image/gfe-cut.tar.gz
+          key: cut-image-${{ hashFiles('tools/device/cut-tools.env', 'tools/device/cut-image.sh') }}
+
       - name: Build pinned cut image
+        env:
+          CUT_IMAGE_TAR: .cache/cut-image/gfe-cut.tar.gz
         run: bash tools/device/cut-image.sh gfe-cut:pinned
+
+      - name: Save pinned cut image
+        if: steps.cutimg.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/cut-image/gfe-cut.tar.gz
+          key: cut-image-${{ hashFiles('tools/device/cut-tools.env', 'tools/device/cut-image.sh') }}
 
       - name: Cut in the pinned image
         env:
