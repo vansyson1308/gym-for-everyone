@@ -16,6 +16,9 @@
       ],
       "@gfe/tokens": [
         "./packages/tokens/src/index"
+      ],
+      "@gfe/avatar": [
+        "./packages/avatar/src/index"
       ]
     },
     "allowUnreachableCode": false,

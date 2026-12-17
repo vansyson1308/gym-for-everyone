@@ -28,6 +28,7 @@ export default defineConfig({
   plugins: [csp()],
   resolve: {
     alias: {
+      '@gfe/avatar': path.join(root, 'packages/avatar/src/index.ts'),
       '@gfe/core': path.join(root, 'packages/core/src/index.ts'),
       '@gfe/session': path.join(root, 'packages/session/src/index.ts'),
       '@gfe/tokens': path.join(root, 'packages/tokens/src/index.ts'),
