@@ -62,7 +62,7 @@ Nếu môi trường cloud không có Android SDK/macOS, build qua GitHub Action
 ## Git
 
 - Mỗi milestone một branch: `m<số>-<slug>` (vd. `m0-foundation`). Commit nhỏ, theo Conventional Commits.
-- Cuối round: push branch, mở hoặc cập nhật PR vào `main`. **Không tự merge** — anh Sơn merge sau khi QC nghiệm thu.
+- Cuối round: push branch, mở hoặc cập nhật PR vào `main`. **Builder không tự merge.** QC gộp vào `main` sau khi nhận round và CI xanh (anh Sơn uỷ quyền ngày 18/12/2026). Gộp không có nghĩa milestone đã nghiệm thu; trạng thái milestone ghi trong `docs/qc/`.
 - Không commit secrets, video, file > 5 MB (trừ voice pack lõi theo `docs/VOICE_PIPELINE.md`).
 
 ## Kết round

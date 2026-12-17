@@ -21,6 +21,8 @@ Anh Sơn chỉ cài APK **một lần, ở M6-6**, khi app đã hoàn chỉnh. M
 
 - Mendeley Multi-View Fitness: mọi người **ngoài** s001, s002, s003, s004, s007, s010, s013, s016;
 - MM-Fit: các buổi w00, w12, w13.
+- DVIDS (plank): video 871026, 832907, 773312 (thêm ở QC-R13);
+- nhánh `data/holdout-v3` và mọi artifact của workflow "Holdout sheets (PM)".
 
 ## M0 — Nền móng (branch `m0-foundation`)
 
@@ -99,6 +101,10 @@ Không thay cho M2–M6 và không thay cho lần cài APK ở M6-6.
 | MS-12 🎧 | (Thêm ở QC-R12) HLV có tiếng trong demo: gói giọng nhỏ VieNeu cho số đếm và các câu của hiệp, hoặc giọng tạm của trình duyệt nếu chưa tạo được; có trang nghe thử từng câu để anh Sơn duyệt |
 | MS-13 | (Thêm ở QC-R12) Cài được lên màn hình chính từ trình duyệt và chạy không cần mạng sau lần tải đầu; test riêng tư MS-3 vẫn xanh |
 | MS-14 | (Thêm ở QC-R12) Clip trưng bày bản 2 (dọc 1080×1920, 20–30 giây, có tiếng nếu MS-12 đạt) quay từ màn tập mới; README cập nhật |
+| MS-15 | (Thêm ở QC-R13) Sân khấu và tự căn khung: avatar đứng cao 60–75% màn hình, avatar nằm dài ≥ 80% bề ngang; vạch sàn, bóng đổ; hình "Đặt máy" đúng tư thế trên vạch sàn; bộ mẫu chính dùng dữ liệu có nhãn form đã kiểm, quay đúng góc của bài |
+| MS-16 | (Thêm ở QC-R13) Khoe kết quả không lộ mặt: thẻ kết quả PNG và clip phát lại bằng avatar, dựng trong máy từ toạ độ khớp, chia sẻ qua Web Share hoặc tải về; không tải lên đâu; test riêng tư phủ cả bước này |
+| MS-17 | (Thêm ở QC-R13) Vào tập trong một chạm ("Thử ngay 5 squat") và link thử thách `?c=<bài>-<rep>x<hiệp>` không chứa dữ liệu cá nhân; đo thời gian từ chạm tới rep đầu tiên |
+| MS-18 🎧 | (Thêm ở QC-R13) Gói giọng qua cổng nghe máy: mỗi clip có lời chép khớp câu gốc, hoặc nằm trong danh sách "còn nghi" để anh Sơn nghe; góp ý nghe của anh Sơn được sửa |
 
 ## M2 — Trình tập MVP (branch `m2-workout-player`)
 
