@@ -202,4 +202,34 @@ G6 44/48 ở 10 khung/s; G7 kiểm trên CI. Test đi lùi liên tục từ ×2,
 
 **Luật dừng.** Luật trên không đạt A8 mà không làm lùi một cổng: ghi số, không chỉnh hằng số theo clip, không thêm luật.
 
-**Kết quả:** điền sau khi đo.
+**Kết quả** (đo sau commit sửa `aaa301b`; trước = `b07ff4f`).
+
+Kịch bản A8 (thân mô phỏng, 30 khung/s, nhiễu landmark σ 0,002, cả người luôn trong khung; hết rep 1 = 6,0 s):
+
+| Kịch bản | Trước: đếm · số đầu giữ được | Sau: đếm · số đầu |
+|---|---|---|
+| Squat góc ngang, seed 3 | 2/6 · số tạm 5,7 s bị huỷ ở 8,3 s, số tiếp theo 16,1 s (trễ 10,1 s) | **6/6 · 5,7 s (sớm 0,3 s)**, không huỷ |
+| Squat góc ngang, seed 1/2/4/5 × σ 0 và 0,004 | 0–2/6 | **6/6 · sớm 0,27–0,33 s** ở cả 8 lượt |
+| Squat góc ngang, 10 khung/s | 2/6 | **6/6 · sớm 0,2 s** |
+| Squat góc trước, seed 1–5 × σ 0–0,004, 10 khung/s | 2/6 · số đầu 16,1 s (trễ 10,1 s) | **6/6 · 6,97–7,0 s (trễ 0,97–1,0 s)**, không huỷ |
+
+- **Góc ngang đạt A8.** Góc trước đạt số đếm nhưng **không đạt** trễ ≤ 0,5 s. Phần trễ còn lại không do đơn vị: tắt cả hai
+  kiểm tra tư thế bắt đầu (ADR-0011 và ADR-0021), số đầu vẫn ở 6,97 s, trên code trước lẫn sau. Tín hiệu độ cao hông
+  (`scale: rest`) tự tụt một nửa lúc người lùi ra; bộ đếm lấy cú tụt đó làm đầu chu kỳ rep 1 và chỉ kết thúc chu kỳ khi mức
+  nghỉ mới ổn định (6,63 s). Đó là cơ chế khác (bộ đếm với bước nhảy mức nghỉ), ngoài phụ lục này; không sửa.
+- Đi lùi liên tục từ ×2,5 trong 2 s: vẫn 8/8 (test). Luật chạy trên dev `mp-full` tốc độ gốc: kích hoạt 5 lần, chỉ trên 2
+  clip âm (người cúi xuống sàn, người đi lại lúc nghỉ); không đổi kết quả nào.
+- **Cổng dev** (`bun run tools/fixtures/eval.ts --detector mp-full --gates` và `--g6`), trước và sau **giống hệt từng dòng**:
+
+| Cổng | Trước | Sau |
+|---|---|---|
+| G1 | lõi 46/48, 0 rep ảo, precision push-up 17/18 | như trước |
+| G2 | f_min 7,5 (15 ✓, 10 ✓, 7,5 ✓, 5 ✗) | như trước |
+| G3 | 94% · 10 khung/s 95% | như trước |
+| G5 | đạt, 0 rep ảo ở cả 12 ô | như trước |
+| G6 | 10 khung/s 44/48, 0 rep ảo, đạt | như trước |
+| G7 | không chạy được tại máy (landmark suy giảm chỉ có trong artifact Device) | kiểm trên CI |
+
+Hệ quả: chu kỳ có đỉnh đọc trước khi cửa sổ bắt đầu lại được chấm bằng độ cao lớn nhất của đỉnh đó chia đơn vị thân mới; nếu
+đỉnh có cả khung trước lúc lùi, tỉ lệ đọc lớn hơn thật (dễ dãi hơn) cho riêng chu kỳ đó. Ngay sau khi bắt đầu lại, đơn vị là
+`NaN` dưới 1 s (cho qua, như luật sẵn có).

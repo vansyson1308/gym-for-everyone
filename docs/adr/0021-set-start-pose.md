@@ -225,7 +225,7 @@ trong `startRise.test.ts`): người đứng thẳng 3 s rồi cúi cố định
   squat → đếm 3, số đầu hiện trễ 7,8 s. Đi lùi liên tục từ ×2,5 về chỗ tập trong 2 s rồi tập sau 1 s: 8/8, không trễ (có
   test). Kiểm tra tư thế bắt đầu sẵn có của ADR-0011 (squat góc trước, push-up, ngưỡng 0,60) có cùng giới hạn và nặng hơn:
   cùng kịch bản gần ×1,3 → xa ×0,65, squat góc trước đếm 2/6 trên code trước round này. Đây là giới hạn của `BodyUnits`, cần
-  một quyết định riêng.
+  một quyết định riêng. Đã sửa ở ADR-0011, phụ lục R15-A8 (đơn vị bắt đầu lại khi cả người thu nhỏ).
 
 **Thông tin cho PM, không phải lựa chọn của ADR này.** Cơ chế A tách hai nhóm rõ hơn trên dev (hiệp thật ≤ 24°, chu kỳ ảo
 ≥ 47°) và chặn cả dải 45–58° trong thử tổng hợp. Nó bị loại vì luật đặt ngưỡng theo p99 không đứng vững khi bỏ một người,
