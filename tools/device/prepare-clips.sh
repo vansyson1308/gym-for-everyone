@@ -290,7 +290,7 @@ if [ -n "${GEN_B_DIR:-}" ]; then
   total=$(wc -l < "$GEN_B_DIR/clips.sha256")
   echo "generation B: $same of $total clips byte-identical to generation A"
   {
-    echo "# generation B: runner ffmpeg on ${ImageOS:-?} ${ImageVersion:-?}, $(uname -m)"
+    echo "# generation B: runner ffmpeg on ${ImageOS:-?} ${ImageVersion:-?}, $(uname -m), $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')"
     echo "# re-encoded from the generation A clean clips; byte-identical to A: $same of $total"
     dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' ffmpeg 'libx264-*' 'libswscale[0-9]*' 'libavcodec[0-9]*' 2> /dev/null || true
   } > "$GEN_B_DIR/cut-tools.txt"
