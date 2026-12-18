@@ -1,6 +1,7 @@
 # ADR-0023: Cắt clip cho cùng byte trên mọi CPU của runner
 
-- Trạng thái: **Đã quyết định** (R15). Quy trình lập lại bảng digest bên dưới viết trước khi chạy.
+- Trạng thái: **Đã quyết định** (R15). Quy trình lập lại bảng digest bên dưới viết trước khi chạy; kết quả và một quyết định
+  sau khi đo ở mục Đo.
 - Liên quan: R12 phần D (byte clip đi theo bộ mã hoá), R13 phần E a (image ghim `tools/device/cut-tools.env`, bảng
   `tools/device/clips.sha256`), R14 mục 4.6 (chẩn đoán AVX-512 / AVX2), ADR-0005 (device lab).
 - Code: `tools/device/prepare-clips.sh` (`CUT_GLOBAL`, `CUT_ENCODE`), `tools/device/replayLib.ts` (`CUT_SPEC`),
@@ -62,6 +63,44 @@ từ phiên làm việc này. Điều kiện ở bước 3 bảo đảm các c�
 - Cột thứ hai trong bảng không cần nữa; `check-clip-digests.sh` vẫn nhận nhiều dòng cho một clip nhưng quy trình trên chỉ
   ghi một.
 
-## Đo
+## Đo (19/12/2026)
 
-Điền sau khi chạy (bước 2–4).
+**Bước 2.** Device dispatch `candidate_digests` [50403453679](https://github.com/vansyson1308/gym-for-everyone/actions/runs/50403453679)
+(commit `2d4bbcf`): 342/342 clip in dòng "candidate". Lần dispatch trước (50385074634) hết 105 phút ở bước cắt (cắt không
+SIMD chậm hơn) và lưu bộ cắt dở; lần này lấy lại phần đó rồi cắt nốt trên AMD EPYC 7763. 342 digest trùng từng dòng với lần
+chạy PR chặt [50385071556](https://github.com/vansyson1308/gym-for-everyone/actions/runs/50385071556), lần này tự cắt cả 342
+clip.
+
+**Bước 4.** Cut tools `candidate`, 4 nguồn, 21 clip, 12 lần cắt: 50385086368 (Xeon Platinum 8573C), 50388077102 và
+50389653260 (EPYC 9V74), 50390960973 (Xeon 6975P-C), 50400604951 tám bản song song (Xeon 6975P-C ×3, EPYC 9V74, EPYC 9V45,
+**EPYC 7763 ×3, không AVX-512**). 12/12 lần cho cùng 21 digest, và 21 digest này trùng dòng "candidate" của bước 2. EPYC 9V45
+là CPU đã cho biến thể byte thứ ba ở R14. → **Đạt.**
+
+**Bước 3.**
+
+- Landmark: 0/114 clip giống hệt fixture đã commit (trước PR: 114/114). Đúng như dự đoán: byte mới thì landmark mới; độ lệch
+  p50 / p90 trung vị theo nguồn 0,015–0,023 / 0,032–0,048.
+- G7 trên landmark của lần chạy: **ĐẠT**, 0 rep ảo ở cả ba hồ sơ. Lần gần nhất trước PR (50225844353, `3fceef8`):
+  **CHƯA ĐẠT**, tối 3 rep ảo. Lõi đúng: mờ 41/48 (trước 40), tối 44/48 (trước 41), thấp 45/48 (trước 43). Không lùi.
+- `replay-gates` so với `dev-gates` của CI cùng commit ([50400595776](https://github.com/vansyson1308/gym-for-everyone/actions/runs/50400595776)):
+
+  | Cổng | dev-gates (fixture đã commit) | replay-gates (landmark byte mới) |
+  |---|---|---|
+  | G1 | lõi 46/48, sai số 3/581, 0 rep ảo, cùng hai clip sai; push-up 17/18 | lõi 46/48, sai số 3/581, 0 rep ảo, cùng hai clip sai; push-up 18/19 |
+  | G2 | ĐẠT; f_min 7,5 (5 trượt: p10 43) | ĐẠT; f_min 10 (7,5 cam 15 / L 78 trượt: p10 43, 5 đạt) |
+  | G3 | 94% / 95% | 95% / 94% |
+  | G5 | CHƯA ĐẠT (σ 0,004 cam 15: 3 rep ảo `neg-mmfit-w20-chair-bends`) | ĐẠT (3 rep ảo đó chuyển sang hai ô chỉ báo cáo AR(1)) |
+  | G6 | ĐẠT; 10 khung/s thật 44/48 | ĐẠT; 10 khung/s thật 45/48 |
+
+  Điều kiện như đã viết ("trùng") **không đạt**: số dao động ở mức một clip, theo cả hai chiều. Không cổng nào đổi từ đạt sang
+  trượt; G5 và G7 đổi từ trượt sang đạt. Chỉ số f_min của G2 trên landmark mới là 10 thay vì 7,5 (một ô, p10 43 so với ngưỡng
+  44), còn mức 5 khung/s đổi chiều ngược lại.
+
+**Quyết định sau khi đo (PM).** Điều kiện "trùng" ở bước 3 không thể đạt với bất kỳ lần cắt lại nào: mọi byte đổi thì mọi
+landmark đổi, và các ô sát ngưỡng lật theo cả hai chiều như dao động seed. Giữ byte cũ nghĩa là bảng theo từng CPU, đúng cái
+ADR này bỏ. Vì vậy nhận bảng với điều kiện yếu hơn, ghi rõ ở đây: không cổng G1–G7 nào từ đạt thành trượt, không thêm rep ảo,
+số đếm lõi không lùi. Cổng CI vẫn chấm trên fixture đã commit, không đổi ngưỡng nào. Fixture `mp-full` chưa sinh lại từ byte
+mới (artifact không tải được ở phiên này); việc đó để vòng sau, và từ đây bước so landmark sẽ báo 0/114 giống hệt cho tới khi
+sinh lại. Nếu không nhận điều kiện yếu hơn này thì revert commit bảng.
+
+**Bước 5.** Bảng ghi một dòng cho mỗi clip, lấy từ log bước 2.
