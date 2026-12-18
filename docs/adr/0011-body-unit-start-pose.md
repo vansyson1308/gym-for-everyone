@@ -167,3 +167,39 @@ Kết quả (`yarn tsx tools/fixtures/chairBends.ts`, dev, `mp-full` + `mediapip
   chọn không có rep ảo squat nào để chọn theo.
 - Hệ quả: G5 σ 0,004 có thể vẫn có rep squat ảo trên clip này; được phép nếu ghi rõ (QC-R10 "Quyết định PM" mục 5).
   Hướng sau: dữ liệu âm ngồi ghế nhiều hơn (để có rep ảo trong dữ liệu chọn), hoặc phân loại tư thế cả người (R11 4e).
+
+## Phụ lục R15-A8: đơn vị theo kịp khi người tập lùi ra xa (sửa lỗi, viết trước khi đo)
+
+Viết ngày 18/12/2026, trước khi sửa engine và trước mọi phép đo của phụ lục này. Đây là sửa lỗi của cơ chế `BodyUnits`
+ở trên, không phải cơ chế mới.
+
+**Lỗi.** Đơn vị = p90 trong cửa sổ 10 s. Người đứng gần máy (cỡ ×1,3) rồi lùi ra (×0,65) và tập ngay: các mẫu "gần" còn
+trong cửa sổ nên đơn vị lớn gấp khoảng 2 lần thật. Đỉnh đứng thẳng đọc ra khoảng 0,5 (ngưỡng thân 0,55 của ADR-0021, ngưỡng
+chân 0,60 ở trên) và bị từ chối tới khi mẫu "gần" rời cửa sổ. Thử tổng hợp ở ADR-0021: 6 squat đếm 2–3, số đầu hiện trễ
+khoảng 8 s.
+
+**Luật (một luật chung, chốt trước khi đo).**
+
+1. *Phát hiện thu nhỏ.* Mỗi khung, với mỗi đoạn xương có ≥ `BODY_UNIT_MIN_SAMPLES` mẫu trong 1 s gần nhất
+   (`BODY_UNIT_MIN_SPAN_MS`, khoảng ngắn nhất một ước lượng được phép dựa vào), lấy tỉ lệ p90(1 s gần nhất) ÷ p90(cửa sổ).
+   Nếu có **ít nhất 3 đoạn** đo được tỉ lệ và **mọi** đoạn đo được đều dưới **0,75**, cả người trông nhỏ đi ít nhất một
+   phần tư suốt 1 s: đó là người lùi xa máy, không phải co ngắn phối cảnh.
+2. *Bắt đầu lại cửa sổ.* Khi đó mọi đoạn quên các mẫu cũ hơn 1 s; đơn vị ước lượng lại từ chỗ đứng mới (chưa đủ 1 s mẫu thì
+   `NaN`, cho qua như luật sẵn có).
+3. *Chu kỳ đang dở.* Đỉnh của chu kỳ đã được đo (ADR-0021) trước khi cửa sổ bắt đầu lại thì, lúc chấm chu kỳ, được tính lại
+   bằng đơn vị thân hiện tại (giữ độ cao vai trên hông theo đơn vị ảnh). Tỉ lệ tư thế bắt đầu ở trên đã dùng đơn vị lúc chấm.
+
+Lý do các số: co ngắn phối cảnh chỉ làm ngắn từng đoạn chỉ về phía máy (đùi khi squat góc trước, thân khi cúi), không làm
+ngắn mọi đoạn cùng lúc trong cả giây; vì vậy luật đòi đồng thuận của mọi đoạn đo được. Đơn vị cũ chỉ gây hại khi lớn hơn thật
+khoảng 1,7–1,8 lần (ngưỡng 0,60 và 0,55); 0,75 bắt được từ xa trước mức đó và vẫn trên nhiễu của p90 (< 8%). Thu nhỏ chậm
+hơn (đi lùi dần) vẫn do cửa sổ trượt lo như cũ. Phóng to (lại gần) không cần luật: p90 theo kịp khi 10% mẫu là mẫu mới.
+
+**Tiêu chí nghiệm thu A8.** Thân mô phỏng, đứng ở cỡ ×1,3 trong 4 s rồi ×0,65 và squat ngay → đếm đủ **6/6**, số đầu (số tạm
+hoặc số chính thức) hiện **trễ ≤ 0,5 s** so với hết rep 1. Kiểm cả squat góc ngang và góc trước.
+
+**Không được lùi.** G1 lõi 46/48, 0 rep ảo trên clip âm; G2 f_min 7,5; G3 ≥ 94% (10 khung/s: ≥ 95%); G5 mọi ô đạt, 0 rep ảo;
+G6 44/48 ở 10 khung/s; G7 kiểm trên CI. Test đi lùi liên tục từ ×2,5 trong 2 s vẫn 8/8.
+
+**Luật dừng.** Luật trên không đạt A8 mà không làm lùi một cổng: ghi số, không chỉnh hằng số theo clip, không thêm luật.
+
+**Kết quả:** điền sau khi đo.
