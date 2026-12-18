@@ -75,6 +75,7 @@ export function App() {
     at: num(q, 'at'),
     speed: num(q, 'speed'),
     fps: num(q, 'fps'),
+    freeze: num(q, 'freeze'),
     end: q.get('end') === '0' ? false : undefined,
     rest: num(q, 'rest'),
     drive: q.get('drive') === '1',

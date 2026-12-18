@@ -10,7 +10,13 @@ import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { OUT_DIR } from './paths';
 
-type Moment = { set: string; at: number; fps?: number; rest?: number };
+type Moment = {
+  set: string;
+  at: number;
+  fps?: number;
+  rest?: number;
+  freeze?: number;
+};
 const moments = JSON.parse(
   readFileSync(path.join(OUT_DIR, 'moments.json'), 'utf8')
 ) as Record<string, Moment>;
@@ -25,6 +31,7 @@ function previewUrl(m: Moment, lang = 'vi'): string {
   const q = new URLSearchParams({ set: m.set, at: String(m.at) });
   if (m.fps !== undefined) q.set('fps', String(m.fps));
   if (m.rest !== undefined) q.set('rest', String(m.rest));
+  if (m.freeze !== undefined) q.set('freeze', String(m.freeze));
   if (lang !== 'vi') q.set('lang', lang);
   return `./#/preview?${q.toString()}`;
 }
@@ -33,6 +40,8 @@ function previewUrl(m: Moment, lang = 'vi'): string {
 const STATES: Array<{ id: string; must: string[]; lang?: string }> = [
   { id: 'counting', must: ['count', 'coach-line'] },
   { id: 'provisional', must: ['count', 'provisional'] },
+  // ADR-0020: one rep, then the person stops; the number was taken back.
+  { id: 'recount', must: ['count', 'recount'] },
   { id: 'correction', must: ['count', 'correction'] },
   { id: 'slowing', must: ['count', 'slowdown'] },
   { id: 'summary', must: ['summary', 'main-correction'] },
@@ -70,15 +79,20 @@ test.describe('avatar', () => {
       const canvas = page.locator('canvas.wsAvatar');
       await expect(canvas).toBeVisible();
       // Something is drawn: enough non-empty pixels, all of them finite.
-      const painted = await canvas.evaluate((c: HTMLCanvasElement) => {
-        const d = c
-          .getContext('2d')!
-          .getImageData(0, 0, c.width, c.height).data;
-        let n = 0;
-        for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++;
-        return n / (c.width * c.height);
-      });
-      expect(painted).toBeGreaterThan(0.01);
+      // R15-web: the canvas is in the page before the set's joint data has
+      // loaded, so one reading right after it appears could be of an empty
+      // canvas (4 of 60 runs on this branch and on its base). Same check,
+      // read until the first drawn frame.
+      const painted = () =>
+        canvas.evaluate((c: HTMLCanvasElement) => {
+          const d = c
+            .getContext('2d')!
+            .getImageData(0, 0, c.width, c.height).data;
+          let n = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) n++;
+          return n / (c.width * c.height);
+        });
+      await expect.poll(painted).toBeGreaterThan(0.01);
       mkdirSync(path.join(OUT_DIR, 'screens'), { recursive: true });
       await canvas.screenshot({
         path: path.join(OUT_DIR, 'screens', `avatar-${a.name}.png`),
@@ -111,6 +125,25 @@ for (const size of SIZES) {
           await expect(el).toBeInViewport({
             ratio: id === 'summary' ? 0.3 : 0.9,
           });
+        }
+        if (s.id === 'provisional') {
+          // The big number is the rep just done, not 0 (ADR-0020).
+          await expect(page.getByTestId('count')).toHaveText(/^1\//);
+          await expect(page.getByTestId('count')).toHaveAttribute(
+            'data-confirmed',
+            '0'
+          );
+        }
+        if (s.id === 'recount') {
+          // Back to the confirmed count, in neutral words, no warning card.
+          await expect(page.getByTestId('count')).toHaveText(/^0\//);
+          await expect(page.getByTestId('recount')).toHaveText(
+            'Chưa rõ nhịp, mình đếm lại nhé.'
+          );
+          await expect(page.getByTestId('provisional')).toHaveCount(0);
+          await expect(page.getByTestId('correction')).toHaveCount(0);
+          // The count that was taken back is not left on the coach strip.
+          await expect(page.getByTestId('coach-line')).not.toContainText('Một');
         }
         await shot(page, `${size.name}-${label}.png`);
       });

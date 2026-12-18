@@ -80,6 +80,25 @@ export function decimate(
 }
 
 /**
+ * The person stops moving at clip time `ms`: every later frame repeats the
+ * pose of the last frame at or before `ms`, at its own time. For the
+ * screenshot of the "counting again" note (ADR-0020): a rep, then nothing.
+ */
+export function freezeAt(
+  frames: readonly PoseFrame[],
+  ms: number
+): PoseFrame[] {
+  let still: PoseFrame | null = null;
+  return frames.map((f) => {
+    if (f.t <= ms || !still) {
+      still = f;
+      return f;
+    }
+    return { ...still, t: f.t };
+  });
+}
+
+/**
  * The region the body occupies over the whole clip (2nd to 98th percentile
  * of seen body joints, padded), for a steady zoom on the dark stage.
  */
