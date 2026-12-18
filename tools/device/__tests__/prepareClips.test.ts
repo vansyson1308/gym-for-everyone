@@ -544,6 +544,26 @@ describe('check-clip-digests.sh (R13 part E a)', () => {
     });
   });
 
+  it('accepts any listed line of a clip and skips comments (R14)', () => {
+    const table =
+      `# comment  a.dark.mp4\n${sha('aaa')}  a.mp4\n` +
+      `${sha('bbb')}  a.dark.mp4\n${sha('ccc')}  a.dark.mp4\n`;
+    expect(
+      run({ 'a.mp4': 'aaa', 'a.dark.mp4': 'ccc' }, table, [
+        'a.mp4',
+        'a.dark.mp4',
+      ]).code
+    ).toBe(0);
+    const r = run({ 'a.mp4': 'aaa', 'a.dark.mp4': 'ddd' }, table, [
+      'a.mp4',
+      'a.dark.mp4',
+    ]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(
+      `digest differs: a.dark.mp4 table ${sha('bbb')} ${sha('ccc')}, cut ${sha('ddd')}`
+    );
+  });
+
   it('fails on one changed byte, a clip the table lacks, or a missing clip', () => {
     const r = run(
       { 'a.mp4': 'aab', 'b.mp4': 'ccc' },

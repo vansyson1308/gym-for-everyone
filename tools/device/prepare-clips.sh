@@ -87,9 +87,9 @@ if [ -n "${CLIP_DIGESTS:-}" ]; then
   for f in "$DIR"/*.mp4; do
     [ -e "$f" ] || continue
     b=$(basename "$f")
-    want=$(awk -v f="$b" '$2 == f { print $1 }' "$CLIP_DIGESTS")
+    want=$(awk -v f="$b" '$1 !~ /^#/ && $2 == f { print $1 }' "$CLIP_DIGESTS")
     [ -n "$want" ] || continue
-    if [ "$(sha256sum -- "$f" | cut -d' ' -f1)" != "$want" ]; then
+    if ! grep -qxF "$(sha256sum -- "$f" | cut -d' ' -f1)" <<< "$want"; then
       rm -f "$f"
       grep -v "^$b " "$CUTS" > "$CUTS.tmp" || true
       mv "$CUTS.tmp" "$CUTS"

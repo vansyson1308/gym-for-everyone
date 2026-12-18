@@ -8,6 +8,10 @@
 # A changed or new clip: take its line from the job log (printed below) or
 # from the clips.sha256 in the device-replay artifact, and update the table
 # in the same change as the plan.
+# R14: a clip may have more than one line, one per runner CPU model whose
+# cut gave other bytes (the degraded `dark` and `blur` clips; see the
+# comment in the table). Any listed digest is accepted; lines starting with
+# `#` are comments.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # GFE_CLIP_DIGESTS: another table, for the tests only.
@@ -18,7 +22,7 @@ bad=0
 n=0
 for f in $(jq -r '.[].file' "$PLAN" | sort -u); do
   n=$((n + 1))
-  want=$(awk -v f="$f" '$2 == f { print $1 }' "$TABLE")
+  want=$(awk -v f="$f" '$1 !~ /^#/ && $2 == f { print $1 }' "$TABLE")
   if [ ! -s "$DIR/$f" ]; then
     echo "missing clip $f"
     bad=$((bad + 1))
@@ -28,8 +32,8 @@ for f in $(jq -r '.[].file' "$PLAN" | sort -u); do
   if [ -z "$want" ]; then
     echo "not in the table: $got  $f"
     bad=$((bad + 1))
-  elif [ "$got" != "$want" ]; then
-    echo "digest differs: $f table $want, cut $got"
+  elif ! grep -qxF "$got" <<< "$want"; then
+    echo "digest differs: $f table $(echo $want), cut $got"
     bad=$((bad + 1))
   fi
 done
