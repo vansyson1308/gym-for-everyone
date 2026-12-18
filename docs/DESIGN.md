@@ -111,8 +111,8 @@ Tự thiết kế: không chép bố cục, màu, chữ hay hình của ba video
 
 | Tầng | Khi nào thấy | Nội dung | Vị trí (điện thoại dọc) |
 | --- | --- | --- | --- |
-| 1 | Luôn hiện | Số rep đã xác nhận thật lớn và mục tiêu (`7/10`; bài giữ: giây đã giữ / mục tiêu); **một** dòng lời HLV | Số ở góc dưới bên trái, cao ≥ 16% chiều cao màn; dòng HLV là dải ngang ở đáy |
-| 2 | Chỉ khi có việc | Lời an toàn (thay mọi thứ khác), lời sửa có số, "Đang chậm lại", số tạm (cạnh số lớn, viền nét đứt), cảnh báo chế độ hẹn giờ | Một thẻ dưới thanh trên; số tạm cạnh số lớn |
+| 1 | Luôn hiện | **Số hiện** thật lớn và mục tiêu (`7/10`; bài giữ: giây đã giữ / mục tiêu); **một** dòng lời HLV. Số hiện = số đã xác nhận + số đang giữ (§6.14, sửa ở R15-web) | Số ở góc dưới bên trái, cao ≥ 16% chiều cao màn; dòng HLV là dải ngang ở đáy |
+| 2 | Chỉ khi có việc | Lời an toàn (thay mọi thứ khác), lời sửa có số, "Đang chậm lại", nhãn "đang xác nhận" và dòng "đếm lại" (cạnh số lớn, §6.14), cảnh báo chế độ hẹn giờ | Một thẻ dưới thanh trên; nhãn cạnh số lớn |
 | 3 | Sau một lần chạm (nút "Chi tiết" hoặc chạm vào số lớn) | Nhịp rep vừa xong, độ sâu, điểm từng rep kèm danh sách kiểm, đường tín hiệu, khung/s và bộ xử lý (GPU/CPU) | Ngăn kéo từ đáy, che tối đa 60% màn; chạm lần nữa để đóng |
 
 Thanh trên (mỏng, luôn hiện): tên bài, "Hiệp 1/2", nút tắt/bật tiếng, nút "Chi tiết", nút thoát. Tầng 2 chỉ hiện **một
@@ -137,7 +137,8 @@ cao màn < 480 px thì số lớn cao 28% chiều cao.
 
 ### 6.4 "Đếm được" khác "đạt form" (sửa lỗi QC-R12)
 
-- **Đếm được**: rep engine đã xác nhận (`REP_DONE`). Số lớn là số này. Rep vẫn đếm được khi form chưa tốt (engine chỉ
+- **Đếm được**: rep engine đã xác nhận (`REP_DONE`). Tổng kết dùng số này. Trong hiệp, số lớn còn cộng thêm các rep engine
+  đang giữ chờ mở hiệp (§6.14). Rep vẫn đếm được khi form chưa tốt (engine chỉ
   loại rep có lỗi nguy hiểm hoặc chưa đủ biên độ tối thiểu theo luật đếm).
 - **Đạt form**: rep đếm được **và** mọi mục trong danh sách kiểm của rep đều đạt: đủ độ sâu (≥ `rom.minPct`) và không
   dính lỗi nào trong các luật được hiện (luật nói thành lời, mức `warn` hoặc `danger`).
@@ -190,8 +191,9 @@ Các bước, mỗi bước có nút **Dừng** (về chọn bài) và **Bỏ qu
 ### 6.10 Tiếng HLV
 
 - Hàng đợi theo `priority`: an toàn > cao > thường. Câu an toàn ngắt mọi câu đang phát.
-- Mỗi rep tối đa một câu (số + câu phụ). Số đếm không được trễ quá rep kế tiếp: khi rep mới được xác nhận mà câu phụ của
-  rep trước còn đang phát hoặc đang chờ, bỏ câu phụ, phát ngay số mới.
+- Mỗi rep tối đa một câu (số + câu phụ). Số đếm không được trễ quá rep kế tiếp: khi số hiện tăng mà câu phụ của
+  rep trước còn đang phát hoặc đang chờ, bỏ câu phụ, phát ngay số mới. Rep đang giữ chỉ đọc số ("Một.", "Hai."), không
+  đọc lại khi được xác nhận (§6.14).
 - Toàn bộ clip tải trước khi bắt đầu buổi, không tải giữa lúc tập. Clip nằm cùng nguồn với trang.
 
 ## 6.11–6.13 Sân khấu và chia sẻ (R14-web, MS-15…MS-17)
@@ -215,7 +217,8 @@ Các bước, mỗi bước có nút **Dừng** (về chọn bài) và **Bỏ qu
 
 - Dựng **chỉ từ số liệu**: toạ độ khớp đã ghi trong buổi (`ReelRecorder`, tối đa 90 s mỗi hiệp) và số đếm. Không có
   frame camera, không có cân nặng, chiều cao, tên, nơi chốn. Hàm `checkShareInput` từ chối mọi trường lạ (test).
-- **Thẻ PNG** 1080×1920 (dọc) và 1080×1080 (vuông): tên bài, avatar ở tư thế rep tốt nhất trên sân khấu, số đếm được,
+- **Thẻ PNG** 1080×1920 (dọc) và 1080×1080 (vuông): tên bài, avatar ở **đỉnh** của rep tốt nhất (khung có vai cao nhất
+  quanh rep đó: đứng thẳng với squat, tay duỗi với push-up; R15-web, ADR-0020) trên sân khấu, số đếm được,
   "đạt form a/b" (nếu bài có chấm form), nhịp xuống · lên hoặc giây giữ, số hiệp, dòng thách đấu và liên kết.
 - **Clip** 5–8 s (720×1280, 30 khung/s): ba rep cuối hoặc rep tốt nhất; bài giữ lấy 6 s cuối. Vẽ lại avatar lên canvas và
   ghi bằng `MediaRecorder` (mp4 nếu trình duyệt có, không thì webm). Trình duyệt không ghi được thì ẩn nút clip, thẻ vẫn có.
@@ -232,3 +235,49 @@ Các bước, mỗi bước có nút **Dừng** (về chọn bài) và **Bỏ qu
   worker cho phép điều hướng có chuỗi truy vấn). Trang chủ hiện "Bạn được thách …" và nút bắt đầu.
 - **Gợi ý cài** sau buổi tập đầu tiên đã hoàn tất, chỉ khi trình duyệt cho cài, **một lần**, có nút "Để sau". Chỉ lưu một
   cờ trong máy khi người dùng bấm.
+- **iPhone/iPad (R15-web, ADR-0020):** Safari không có sự kiện cài. Cũng sau buổi tập đầu tiên, một lần, hiện gợi ý bằng
+  chữ, bỏ được: "Bấm nút Chia sẻ → Thêm vào Màn hình chính". Nhận biết bằng user-agent; đã cài (`display-mode:
+  standalone`) thì không hiện.
+
+## 6.14 Đếm từ rep đầu tiên (R15-web, ADR-0020)
+
+Viết **trước khi** code, theo QC-R14 ("0 nhảy lên 3"). Engine không đổi: nó vẫn giữ 2–3 chu kỳ đầu rồi mới xác nhận
+(ADR-0010). Thứ đổi là con số người tập **thấy và nghe**.
+
+### Số hiện
+
+- **Số hiện** = số đã xác nhận + số chu kỳ engine đang giữ. Số lớn, hiệu ứng nảy và giọng đếm đều theo số hiện. Rep đầu
+  xong là màn hình lên `1` và HLV đọc "Một.".
+- Trong lúc còn rep đang giữ, cạnh số lớn có nhãn nhỏ "đang xác nhận" (chỗ của số tạm cũ; không còn con số thứ hai).
+- Mục tiêu (`3/5`) so với số hiện; hiệp tự kết khi số **đã xác nhận** đủ mục tiêu.
+
+### Giọng đếm
+
+| Tình huống | HLV đọc |
+| --- | --- |
+| Số hiện tăng, rep còn đang giữ | chỉ con số: "Một.", "Hai." (clip `num.1`, `num.2` đã có) |
+| Số hiện tăng và mọi rep đã xác nhận | câu theo ngữ cảnh như trước: "Ba. Còn hai.", "Năm. Xong hiệp!" |
+| Engine xác nhận các rep đang giữ, số hiện không tăng | không đọc gì (không đọc hai lần) |
+| Số hiện bị rút | không đọc gì |
+| Câu an toàn cùng khung | chỉ câu an toàn |
+
+### Khi số bị rút
+
+- Engine huỷ lần mở hiệp không làm số tụt ngay. Người tập làm tiếp thì số đứng yên một rep rồi tăng tiếp.
+- Nếu **2,8 giây** không có dấu hiệu đang tập (không có chu kỳ mới được giữ hay xác nhận, và người tập chưa xuống tới pha
+  giữa của chu kỳ kế), số hiện lùi về số đã xác nhận.
+- Lúc đó, ngay trên số lớn hiện **một dòng trung tính trong 3 giây**: "Chưa rõ nhịp, mình đếm lại nhé." Không giọng,
+  không màu cảnh báo, không chê. Dòng này dùng chỗ của nhãn "đang xác nhận".
+
+### Tổng kết, chi tiết, chia sẻ
+
+- Tổng kết hiệp và buổi chỉ dùng số đã xác nhận. Hiệp kết thúc khi còn rep đang giữ thì tổng kết có thêm một dòng nhỏ:
+  "2 rep cuối chưa đủ chắc nên chưa tính."
+- Điểm, nhịp, độ sâu, danh sách kiểm của một rep chỉ hiện khi engine xác nhận rep đó. Trên đường tín hiệu, rep đang giữ là
+  vạch nét đứt có số.
+- Clip phát lại đếm mỗi rep ở thời điểm của chính rep đó, nên cũng lên 1, 2, 3 từ rep đầu.
+
+### Đo
+
+`yarn workspace @gfe/web-demo scan-count-ux` (A3–A6 của `docs/MVP_CHECKLIST.md`); test Jest chặn A3 > 0, A4 < 100%,
+A5 > 0 trên clip dev.
