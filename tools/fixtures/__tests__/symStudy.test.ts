@@ -8,6 +8,7 @@ import {
   leaveOnePersonOut,
   personOf,
   swapEpisodes,
+  withNoiseRule,
   withPool,
   type Candidate,
 } from '../symStudy';
@@ -40,6 +41,28 @@ describe('withPool', () => {
         expect(x.points).not.toContain('mid_shoulder');
       }
     }
+  });
+});
+
+describe('withNoiseRule', () => {
+  it('leaves the committed content as it is (content follows the rule)', () => {
+    const { defs: out, changes } = withNoiseRule(defs);
+    expect(changes).toEqual([]);
+    for (const id of ['squat', 'pushup', 'situp'])
+      expect(out.get(id)).toBe(defs.get(id));
+  });
+
+  it('moves a signal back to the rule value and names the change', () => {
+    const off = new Map(defs);
+    const squat = JSON.parse(JSON.stringify(defs.get('squat')));
+    const want = squat.counter.signals.side[0].minAmplitude;
+    squat.counter.signals.side[0].minAmplitude = want + 10;
+    off.set('squat', squat);
+    const { defs: out, changes } = withNoiseRule(off);
+    expect(changes).toEqual([`squat/side/knee ${want + 10} → ${want}`]);
+    expect(out.get('squat')!.counter!.signals.side![0]!.minAmplitude).toBe(
+      want
+    );
   });
 });
 

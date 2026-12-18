@@ -154,8 +154,12 @@ function runs(s: Series, gapMs = 200): Series[] {
   return out;
 }
 
-export function measureNoise(factor: number, detector?: string): NoiseRow[] {
-  const defs = loadDefs(path.join(ROOT, 'content/exercises'));
+export function measureNoise(
+  factor: number,
+  detector?: string,
+  defsIn?: ReadonlyMap<string, ExerciseDef>
+): NoiseRow[] {
+  const defs = defsIn ?? loadDefs(path.join(ROOT, 'content/exercises'));
   const views = readManifestViews(
     path.join(ROOT, 'tools/fixtures/manifest.yaml')
   );

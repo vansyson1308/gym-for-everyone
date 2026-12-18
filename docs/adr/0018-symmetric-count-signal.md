@@ -61,6 +61,10 @@ Với bài **đối xứng hai bên**, tín hiệu đếm là **hàm đối xứ
   trên p.
 - Cách gộp cuối cùng: cách được chọn ở nhiều lượt nhất; hoà thì số nhỏ hơn. Báo cáo kèm điểm từng cách trên toàn dev và
   tổng điểm "bỏ một người" (rep mất trên người bị bỏ ra).
+- `minAmplitude` của mỗi cách: theo luật nhiễu đang dùng (R06, R07, R09: 3 × nền nhiễu `mp-full` trên khung nghỉ của
+  dev, `tools/fixtures/noise.ts`), tính lại trên tín hiệu đã gộp, vì gộp đổi tín hiệu nên đổi cả nền nhiễu
+  (`withNoiseRule` trong `symStudy.ts`). Ghi thêm ở R14 sau khi sinh lại landmark ở phần A và trước lần đo ba cách:
+  bản đầu của ADR chưa nói rõ điểm này, và nội dung cuối cùng phải qua test của luật nhiễu.
 - Cổng chỉ đo được trên thiết bị (G4, đường ảnh): đo ở lần chạy Device cuối với cách đã chọn.
 - **Luật dừng**: nếu không cách nào đạt mọi cổng thì ghi lại, dừng, giữ code cũ (`best`), không thêm luật nào khác.
 

@@ -37,6 +37,13 @@ import {
 import { g6Detector, g6Report } from './g6';
 import { gateReport, type G5Cell } from './gatesReport';
 import { diagnose, type Category } from './lostReps';
+import {
+  measureNoise,
+  MIN_AMPLITUDE_EXCEPTIONS,
+  MIN_NOISE_FRAMES,
+  NOISE_FACTOR,
+  recommendedMinAmplitude,
+} from './noise';
 import { subjectOf } from './simulate';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -113,6 +120,48 @@ export function withPool(
     out.set(id, copy);
   }
   return out;
+}
+
+/**
+ * The standing noise rule (R06, R07, R09: minAmplitude = 3 x the mp-full
+ * noise floor on dev rest frames, tools/fixtures/noise.ts) applied to a
+ * candidate: pooling changes a signal, so its floor too. Repeated until the
+ * values no longer move (at most 3 passes). Returns the changes made.
+ */
+export function withNoiseRule(defs: ReadonlyMap<string, ExerciseDef>): {
+  defs: Map<string, ExerciseDef>;
+  changes: string[];
+} {
+  const out = new Map(defs);
+  const changes = new Map<string, string>();
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false;
+    for (const r of measureNoise(NOISE_FACTOR, DETECTOR, out)) {
+      const key = `${r.exercise}/${r.view}/${r.measure}`;
+      if (r.frames < MIN_NOISE_FRAMES || MIN_AMPLITUDE_EXCEPTIONS[key])
+        continue;
+      const want = recommendedMinAmplitude(r);
+      const def = out.get(r.exercise)!;
+      const view = r.view as 'side';
+      const sig = def.counter!.signals[view]!.find(
+        (x) => x.measure === r.measure
+      )!;
+      if (sig.minAmplitude === want) continue;
+      const copy = JSON.parse(JSON.stringify(def)) as ExerciseDef;
+      copy.counter!.signals[view]!.find(
+        (x) => x.measure === r.measure
+      )!.minAmplitude = want;
+      out.set(r.exercise, copy);
+      const first = changes.get(key)?.split(' → ')[0] ?? sig.minAmplitude;
+      changes.set(key, `${first} → ${want}`);
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return {
+    defs: out,
+    changes: [...changes].map(([k, v]) => `${k} ${v}`),
+  };
 }
 
 /** Person of a clip (Mendeley sNNN, MM-Fit wNN, one per other source). */
@@ -355,8 +404,12 @@ function study(dir: string, quick: boolean): string {
   const swaps = new Map<Candidate, Map<string, number>>();
   const gateRows: string[] = [];
   const eligible: Candidate[] = [];
+  const noiseNotes: string[] = [];
   for (const c of CANDIDATES) {
-    const defs = withPool(base, c);
+    const { defs, changes } = withNoiseRule(withPool(base, c));
+    noiseNotes.push(
+      `${NUMBER[c]} ${c}: ${changes.length ? changes.join(', ') : 'không đổi'}`
+    );
     const { rows } = diagnose(dir, profiles, defs, clips);
     for (const p of profiles) {
       const byP = lostByPerson(rows, [p]);
@@ -382,6 +435,10 @@ function study(dir: string, quick: boolean): string {
       );
     } else if (c !== 'best') eligible.push(c);
   }
+  out.push(
+    '',
+    `minAmplitude theo luật nhiễu (3 × nền nhiễu mp-full, R06) cho từng cách: ${noiseNotes.join(' · ')}.`
+  );
   if (gateRows.length) {
     out.push(
       '',
