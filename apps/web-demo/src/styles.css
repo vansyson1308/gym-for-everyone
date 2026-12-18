@@ -494,3 +494,4 @@ body.wsOpen .updateBanner { display: none; }
   border-radius: var(--r-md);
   background: var(--c-surface-alt);
 }
+.installSteps { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }

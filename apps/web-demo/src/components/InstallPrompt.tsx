@@ -1,7 +1,8 @@
 /**
  * "Thêm vào màn hình chính?" (R14-web, MS-17 c): shown after a finished
- * workout, once, with a button to say no. iPhone Safari has no install
- * event: it gets the two-step instruction instead.
+ * workout, once, with a button to say no. iPhone and iPad Safari have no
+ * install event: they get the written steps instead (R15-web, ADR-0020:
+ * "Chia sẻ → Thêm vào Màn hình chính"), with a button to dismiss them.
  */
 import { useState } from 'react';
 import { useI18n } from '../lib/i18n';
@@ -27,11 +28,19 @@ export function InstallPrompt() {
       role="dialog"
       aria-label={t('install.title')}
       data-testid="install-prompt"
+      data-kind={offer}
     >
       <strong>{t('install.title')}</strong>
-      <p className="note">
-        {offer === 'ios' ? t('install.ios') : t('install.body')}
-      </p>
+      {offer === 'ios' ? (
+        <>
+          <p className="note">{t('install.body')}</p>
+          <p className="installSteps" data-testid="install-ios">
+            {t('install.ios')}
+          </p>
+        </>
+      ) : (
+        <p className="note">{t('install.body')}</p>
+      )}
       <div className="row">
         {offer === 'prompt' && (
           <button
@@ -48,7 +57,7 @@ export function InstallPrompt() {
           onClick={() => answer(false)}
           data-testid="install-no"
         >
-          {t('install.no')}
+          {offer === 'ios' ? t('install.ios.ok') : t('install.no')}
         </button>
       </div>
     </section>

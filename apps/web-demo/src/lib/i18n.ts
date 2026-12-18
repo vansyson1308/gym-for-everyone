@@ -88,7 +88,8 @@ const vi = {
   'install.yes': 'Thêm',
   'install.no': 'Bỏ qua',
   'install.ios':
-    'Trên iPhone: bấm nút Chia sẻ của Safari, chọn "Thêm vào MH chính".',
+    'Trên iPhone hoặc iPad, trong Safari: bấm nút Chia sẻ (ô vuông có mũi tên lên) → chọn "Thêm vào Màn hình chính".',
+  'install.ios.ok': 'Đã hiểu',
   'dataNote':
     'Dữ liệu: toạ độ khớp đã trích từ video công khai (không có hình người). Xem "Nguồn dữ liệu".',
   'camera.intro': 'Camera chạy trên máy bạn. Không ghi hình, không gửi đi đâu.',
@@ -329,7 +330,8 @@ const en: Record<MessageKey, string> = {
   'install.yes': 'Add',
   'install.no': 'Not now',
   'install.ios':
-    'On iPhone: tap Safari\'s Share button, then "Add to Home Screen".',
+    'On an iPhone or iPad, in Safari: tap the Share button (a square with an arrow pointing up) → choose "Add to Home Screen".',
+  'install.ios.ok': 'Got it',
   'dataNote':
     'Data: joint coordinates extracted from public videos (no images of people). See "Data sources".',
   'camera.intro':
