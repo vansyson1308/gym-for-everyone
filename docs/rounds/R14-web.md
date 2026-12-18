@@ -121,7 +121,7 @@ bắt buộc. Không Firebase Test Lab, không gửi APK.
   đúng cảnh (rep 3 và 4 ở cảnh 1, rep 8 ở cảnh 2). Chữ của liên kết tắt `calt`/`liga` để "20x1" không bị vẽ thành "20×1".
 - README vi/en: GIF mới, alt mới, độ dài 16,5 s, một dòng "Chia sẻ không lộ mặt" kèm link thử thách; đoạn "Điểm form" viết lại
   theo bộ mẫu có nhãn (một clip khớp nhãn chưa phải độ chính xác). Không thêm con số độ chính xác nào.
-- `docs/DESIGN.md` §6.11–6.13, ADR-0017.
+- `docs/DESIGN.md` §6.11–6.13, ADR-0019 (số cũ 0017, đổi ở R15-web vì trùng số).
 
 ## 3. Trạng thái AC của milestone
 
@@ -137,7 +137,7 @@ bắt buộc. Không Firebase Test Lab, không gửi APK.
 | MS-16 test riêng tư phủ bước thẻ + clip | **PASS** | `privacy.spec.ts`, bảng 4.2 |
 | MS-17 một chạm tới rep đầu, có đo | **PASS** | `viral.spec.ts`, bảng 4.3 |
 | MS-17 link thử thách: hiện, bắt đầu, in trên thẻ, bỏ qua mã sai, offline | **PASS** | `viral.spec.ts` (2 test), `pwa.spec.ts` bước `offline-challenge`, thẻ mẫu có `?c=squat-6x1` |
-| MS-17 gợi ý cài sau buổi đầu, một lần, có "Để sau" | **PASS** (Chromium) | `viral.spec.ts` "install offer … once, with a no"; Safari không có `beforeinstallprompt` nên không hiện (ADR-0017) |
+| MS-17 gợi ý cài sau buổi đầu, một lần, có "Để sau" | **PASS** (Chromium) | `viral.spec.ts` "install offer … once, with a no"; Safari không có `beforeinstallprompt` nên không hiện (ADR-0019) |
 | MS-18 🎧 cổng nghe máy trong `tools/voice` và CI | **PASS** | `asr.py`, `build.py --asr`, `voice-packs.yml`; run 50179566903 (chạy tay, commit `15cde2b`), run 50179562240 (PR, chỉ kiểm): xanh |
 | MS-18 🎧 bảng tỉ lệ khớp, câu đổi, câu còn nghi | **PASS** | `docs/voice-asr.md`, mục 4.4 |
 | MS-18 🎧 câu không khớp thử viết lại qua `gfe-coach-lines` | **Không áp dụng được** | Câu duy nhất còn nghi là `num.2` ("Hai."): tiếng đếm số, không có cách viết lại nào giữ nghĩa (mục 4.4) |
@@ -283,7 +283,7 @@ Không có APK, không có yêu cầu thử máy (QC-R05). Hai việc chỉ cầ
 
 ## 7. Quyết định & ADR mới
 
-- **ADR-0017** (`docs/adr/0017-share-from-joints.md`): thẻ và clip dựng lại từ toạ độ khớp đã có trong máy, không từ frame
+- **ADR-0019** (`docs/adr/0019-share-from-joints.md`; số cũ 0017): thẻ và clip dựng lại từ toạ độ khớp đã có trong máy, không từ frame
   camera; không làm mờ mặt, không máy chủ. Mã hoá thẻ bằng `toDataURL` đồng bộ vì trong Chromium headless `toBlob` và
   `convertToBlob` có lúc không bao giờ gọi lại ở thẻ thứ hai (test treo). Clip bằng `MediaRecorder` trên `captureStream`, ưu tiên
   mp4. Link thử thách không mang tên hay mã định danh người gửi.
