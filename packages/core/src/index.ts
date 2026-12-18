@@ -81,6 +81,7 @@ export {
   type PendingChange,
   type EvidenceParams,
 } from './counter';
+export { SPIKE_FRACTION, despike, isSpike } from './spike';
 export {
   BodyUnits,
   BODY_UNITS,

@@ -54,6 +54,7 @@ import {
   type GateState,
 } from './posture';
 import { LandmarkSmoother, type OneEuroParams } from './smoothing';
+import { despike } from './spike';
 import { ViewMonitor } from './view';
 
 export type EngineEvent =
@@ -200,6 +201,21 @@ type CounterFrame = {
   lm: readonly Landmark[];
   aspect: number;
   angles: AngleValues;
+  /** Number of the `process` call that read this frame (ADR-0022). */
+  seq: number;
+};
+
+/** A counter step held back one fed frame (ADR-0022). */
+type LaggedFeed = {
+  f: CounterFrame;
+  sig: CounterSignal;
+  v: number;
+  /** Signal key the value was read on. */
+  key: string | null;
+  /** Active faults of the frame (live frames only). */
+  faults: Array<[string, Severity]> | null;
+  /** Raw value of the fed frame just before, when it was the frame before. */
+  before: number | null;
 };
 
 /** Angles within this many degrees of the deepest point count as "bottom". */
@@ -616,6 +632,17 @@ export class ExerciseEngine {
   /** Frames the counter read, for a late signal switch. */
   private recent: CounterFrame[] = [];
   private noisyKeys = new Set<string>();
+  /** `process` calls so far: frames are neighbours when consecutive. */
+  private seq = 0;
+  /**
+   * ADR-0022: the counter reads each value one fed frame late, so that a
+   * single-frame spike can be replaced once its next neighbour is known.
+   */
+  private lagged: LaggedFeed | null = null;
+  /** Counts drops of the held step (a cycle abandoned meanwhile). */
+  private lagDrops = 0;
+  /** Events of a held step fed between two `process` calls. */
+  private carry: EngineEvent[] = [];
 
   private records: RepRecord[] = [];
   private holdFaults: Array<{ ruleId: string; severity: Severity }> = [];
@@ -711,6 +738,19 @@ export class ExerciseEngine {
   }
 
   process(frame: PoseFrame | null, tIfMissing?: number): EngineEvent[] {
+    this.seq += 1;
+    const events = this.carry;
+    this.carry = [];
+    events.push(...this.step(frame, tIfMissing));
+    // ADR-0022: the frame read now did not reach the counter, so the held
+    // step has no next neighbour: it is fed as it is.
+    if (this.lagged && this.lagged.f.seq !== this.seq) {
+      this.flushLagged(events, this.lastT);
+    }
+    return events;
+  }
+
+  private step(frame: PoseFrame | null, tIfMissing?: number): EngineEvent[] {
     if (frame && !this.sourceChecked.has(frame.src))
       this.checkSource(frame.src);
     const t = frame ? frame.t : (tIfMissing ?? this.lastT);
@@ -768,7 +808,13 @@ export class ExerciseEngine {
     const change = this.gate.update(pass, t);
     if (change === 'ok') events.push({ type: 'POSTURE_OK', t });
     if (change === 'lost') events.push({ type: 'POSTURE_LOST', t });
-    const here: CounterFrame = { t, lm, aspect, angles: { ...this.angles } };
+    const here: CounterFrame = {
+      t,
+      lm,
+      aspect,
+      angles: { ...this.angles },
+      seq: this.seq,
+    };
     if (this.gate.state !== 'ok') {
       this.gateOkSince = null;
       if (pass && this.counter) keep(this.pendingGate, here);
@@ -974,33 +1020,74 @@ export class ExerciseEngine {
       const from = counter.lastCycleEnd ?? -Infinity;
       const again = this.recent.filter((x) => x.t > from && x.t < t);
       this.outsideSince = null;
+      // The held step was read on the old signal; it is read again below.
+      this.lagged = null;
       for (const x of again) {
         const v = x.angles[selected.sig.measure] ?? Number.NaN;
         if (!Number.isNaN(v)) {
-          this.feedCounter(x, selected.sig, v, events, emitT);
+          this.feedCounter(x, selected.sig, v, null, events, emitT);
         }
       }
     }
     keep(this.recent, f);
-    if (live) {
-      counter.addFaults(
-        [...this.faults.activeIds].map((id): [string, Severity] => [
+    const faults = live
+      ? [...this.faults.activeIds].map((id): [string, Severity] => [
           id,
           this.def.formRules.find((r) => r.id === id)!.severity,
         ])
-      );
-    }
-    this.feedCounter(f, selected.sig, selected.v, events, emitT);
+      : null;
+    this.feedCounter(f, selected.sig, selected.v, faults, events, emitT);
   }
 
+  /**
+   * ADR-0022: holds this step and feeds the one held before it, its value
+   * despiked against its two neighbours when both are consecutive frames
+   * on the same signal.
+   */
   private feedCounter(
     f: CounterFrame,
     sig: CounterSignal,
     v: number,
+    faults: Array<[string, Severity]> | null,
+    events: EngineEvent[],
+    emitT: number
+  ): void {
+    const key = this.counter!.signalKey;
+    const held = this.lagged;
+    this.lagged = null;
+    let before: number | null = null;
+    if (held) {
+      const next = f.seq === held.f.seq + 1 && held.key === key;
+      const value =
+        next && held.before !== null
+          ? despike(held.before, held.v, v, this.counter!.spikeLimit())
+          : held.v;
+      const drops = this.lagDrops;
+      this.feedNow(held.f, held.sig, value, held.faults, events, emitT);
+      if (next && drops === this.lagDrops) before = held.v;
+    }
+    this.lagged = { f, sig, v, key, faults, before };
+  }
+
+  /** Feeds the held step as it is (no next neighbour). */
+  private flushLagged(events: EngineEvent[], emitT: number): void {
+    const held = this.lagged;
+    if (!held) return;
+    this.lagged = null;
+    if (held.key !== this.counter?.signalKey) return;
+    this.feedNow(held.f, held.sig, held.v, held.faults, events, emitT);
+  }
+
+  private feedNow(
+    f: CounterFrame,
+    sig: CounterSignal,
+    v: number,
+    faults: Array<[string, Severity]> | null,
     events: EngineEvent[],
     emitT: number
   ): void {
     const counter = this.counter!;
+    if (faults) counter.addFaults(faults);
     // A rep never leaves `peakLimits` (R06, ADR-0004 §8): outside them for
     // as long as it takes to accept a posture, the cycle was another
     // movement (bending over to pick something up during a squat set).
@@ -1094,6 +1181,9 @@ export class ExerciseEngine {
 
   /** Drops the cycle, the pending cycle and the frames kept for replay. */
   private abandonCounter(events: EngineEvent[] | null = null): void {
+    // ADR-0022: the held step belongs to the cycle being dropped.
+    this.lagged = null;
+    this.lagDrops += 1;
     this.counter?.abandon();
     this.drainPending(events, this.lastT);
     this.recent = [];
@@ -1145,6 +1235,9 @@ export class ExerciseEngine {
    * a cycle or hold begun before `t` does not count, and a set opens anew.
    */
   arm(t: number = this.lastT): void {
+    // ADR-0022: the held frame was read before the "go"; its events come
+    // with the next frame.
+    this.flushLagged(this.carry, this.lastT);
     this.armedAt = t;
     this.counter?.arm(t);
     // Held cycles from before the "go" are dropped; the screen starts anew.
@@ -1153,6 +1246,7 @@ export class ExerciseEngine {
 
   /** ADR-0009: stops counting (end of a set or rest); counted reps stay. */
   disarm(): void {
+    this.flushLagged(this.carry, this.lastT);
     this.armedAt = null;
     this.counter?.disarm();
     this.drainPending(null, this.lastT);
@@ -1211,6 +1305,9 @@ export class ExerciseEngine {
     this.pendingGate = [];
     this.blockedRun = [];
     this.recent = [];
+    this.lagged = null;
+    this.carry = [];
+    this.seq = 0;
     this.noisyKeys.clear();
     this.gateSide.reset();
     this.debouncer.reset();
