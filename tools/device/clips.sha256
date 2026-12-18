@@ -345,7 +345,9 @@ f5ab34284358b096a5d2246fbecdacdf7194bee1f40a0f86fc60cb2a6f422b26  squat-mmfit-w2
 # with the pinned image on an AMD EPYC 9V45, for two sources only. Sources cut again on the 7763: MM-Fit w05 (34 clips) and w16 (58), Mendeley s004
 # good side (4), and the blur clip of DVIDS 825280 c (1); Cut tools run 50188408561 (7763) adds the dark and blur
 # clips of Mendeley s001. Every other clip of those runs matched its first line.
-# Cause not found yet; see docs/rounds/R14.md.
+# Cause (Cut tools run 50208014622, temporary job `diagnose`): the -vf output is the same on every CPU, but x264's
+# assembly encodes it to other bytes with AVX-512 (EPYC 9V45) than with AVX2 only (EPYC 7763, the second lines);
+# x264 without asm gives the same bytes on both. See docs/rounds/R14.md.
 a659dd8fe92b3c0699810a731878e35305f3a3939012e0b0f4371231c894f543  lateral-raise-mmfit-w16-s2.mp4
 4608a68ca0ea09a7757d7b27367baeacda289b3a2000ec5b91380626f8ef38ac  lateral-raise-mmfit-w16-s3.mp4
 a26a4a39a897cb76768dfdf309df15cf666615d7d7d3d5c0b90692c6a2d9fe32  lunge-mmfit-w05-s1.mp4
