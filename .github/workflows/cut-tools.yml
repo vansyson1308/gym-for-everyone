@@ -16,6 +16,10 @@ on:
         description: Print the cut digests instead of checking them (ADR-0023, once per cut change)
         type: boolean
         default: false
+      copies:
+        description: Parallel copies of the cut, each on the runner it gets (comma list, e.g. 1,2,3,4,5,6), to reach more CPU kinds
+        type: string
+        default: '1'
   pull_request:
     paths:
       - tools/device/cut-tools.env
@@ -36,6 +40,12 @@ jobs:
   reproduce:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # R15 (ADR-0023 step 4): a dispatch can run several copies at once, so
+    # one dispatch lands on several runner CPUs (each copy prints its own).
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: ${{ fromJSON(format('[{0}]', inputs.copies || '1')) }}
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2

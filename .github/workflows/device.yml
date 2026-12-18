@@ -366,6 +366,13 @@ jobs:
           path: .cache/cut-image/gfe-cut.tar.gz
           key: cut-image-${{ hashFiles('tools/device/cut-tools.env', 'tools/device/cut-image.sh') }}
 
+      # R15 (ADR-0023): the CPU that cut this set, in the log (the
+      # artifact with cut-tools.txt is not always readable).
+      - name: Runner CPU
+        run: |
+          lscpu | grep 'Model name'
+          grep -o -m1 -w avx512f /proc/cpuinfo || echo 'no avx512f'
+
       - name: Download sources and cut clips (cache miss only)
         if: steps.clips.outputs.cache-hit != 'true'
         timeout-minutes: 105
