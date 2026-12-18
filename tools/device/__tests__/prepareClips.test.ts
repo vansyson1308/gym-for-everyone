@@ -508,7 +508,12 @@ describe('check-clip-digests.sh (R13 part E a)', () => {
       ' '
     )[0]!;
 
-  function run(files: Record<string, string>, table: string, plan: string[]) {
+  function run(
+    files: Record<string, string>,
+    table: string,
+    plan: string[],
+    extraEnv: Record<string, string> = {}
+  ) {
     const dir = mkdtempSync(path.join(tmpdir(), 'gfe-digests-'));
     try {
       execFileSync('mkdir', ['-p', path.join(dir, 'clips')]);
@@ -525,7 +530,11 @@ describe('check-clip-digests.sh (R13 part E a)', () => {
           [CHECK, path.join(dir, 'plan.json'), path.join(dir, 'clips')],
           {
             encoding: 'utf8',
-            env: { ...process.env, GFE_CLIP_DIGESTS: path.join(dir, 'table') },
+            env: {
+              ...process.env,
+              GFE_CLIP_DIGESTS: path.join(dir, 'table'),
+              ...extraEnv,
+            },
             stdio: 'pipe',
           }
         );
@@ -584,5 +593,31 @@ describe('check-clip-digests.sh (R13 part E a)', () => {
     expect(r.out).toContain(`not in the table: ${sha('ccc')}  b.mp4`);
     expect(r.out).toContain('missing clip c.mp4');
     expect(r.out).toContain('clip digests: 3 of 3 differ');
+  });
+
+  it('candidate mode (R15, ADR-0023) reports every clip and does not fail', () => {
+    const r = run(
+      { 'a.mp4': 'aab', 'b.mp4': 'ccc' },
+      `${sha('aaa')}  a.mp4\n`,
+      ['a.mp4', 'b.mp4'],
+      { CLIP_DIGESTS_CANDIDATE: '1' }
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('candidate run (not a pass): 2 of 2 differ');
+    expect(r.out).toContain(`candidate: ${sha('aab')}  a.mp4`);
+    expect(r.out).toContain(`candidate: ${sha('ccc')}  b.mp4`);
+    expect(r.out).not.toContain('match tools/device/clips.sha256');
+  });
+});
+
+describe('prepare-clips.sh encoder (R15, ADR-0023)', () => {
+  it('cuts and degrades with x264 without assembly, fixed threads, ffmpeg SIMD off', () => {
+    const text = readFileSync(SCRIPT, 'utf8');
+    expect(text).toContain('-x264-params no-asm=1:threads=4');
+    expect(text).toContain('-cpuflags 0');
+    // Both encodes of the pinned path go through the same settings.
+    expect(text.match(/cut_ffmpeg "\$\{CUT_GLOBAL\[@\]\}"/g)?.length).toBe(2);
+    expect(text.match(/"\$\{CUT_ENCODE\[@\]\}"/g)?.length).toBe(2);
+    expect(CUT_SPEC).toBe('fit640-h264-crf18-noaudio-noasm-v2');
   });
 });

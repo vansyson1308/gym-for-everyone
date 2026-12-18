@@ -1,13 +1,21 @@
 # R13 part E a: the pinned clip-cutting image (tools/device/cut-tools.env)
 # reproduces the committed clip digests (tools/device/clips.sha256). Cuts the
-# clips of two dev sources (one Mendeley push-up video with its dark, blur
-# and lowres versions, one Wikimedia Commons squat video) in the image and
-# checks every byte. Downloads 30 s apart; the videos are deleted at the end
-# and never uploaded.
+# clips of four dev sources (one Mendeley push-up video with its dark, blur
+# and lowres versions, one Wikimedia Commons squat video; R15: the Mendeley
+# s004 squat side video and DVIDS 825280, two whose bytes changed with the
+# runner CPU before ADR-0023) in the image and checks every byte. Each run
+# lands on whatever runner CPU it gets; the log names it (cut-tools.txt).
+# Downloads 30 s apart; the videos are deleted at the end and never
+# uploaded.
 name: Cut tools
 
 on:
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Print the cut digests instead of checking them (ADR-0023, once per cut change)
+        type: boolean
+        default: false
   pull_request:
     paths:
       - tools/device/cut-tools.env
@@ -27,7 +35,7 @@ concurrency:
 jobs:
   reproduce:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -35,11 +43,11 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
 
-      - name: Plan (two sources)
+      - name: Plan (four sources)
         run: |
           mkdir -p .cache/replay
           yarn tsx tools/device/replay.ts plan .cache/replay/full.json > /dev/null
-          jq '[.[] | select((.url | contains("e4c377dd-525c-4dde-97f2-6f6ef4971256")) or (.url | contains("Squat_-_exercise_demonstration_video.webm")))]' \
+          jq '[.[] | select((.url | contains("e4c377dd-525c-4dde-97f2-6f6ef4971256")) or (.url | contains("Squat_-_exercise_demonstration_video.webm")) or (.url | contains("ee0cde8e-a5dd-43ef-b874-05f1028cdb50")) or (.url | contains("DOD_108726588")))]' \
             .cache/replay/full.json > .cache/replay/plan.json
           jq -r '.[].file' .cache/replay/plan.json | sort -u
 
@@ -71,7 +79,16 @@ jobs:
           bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work
           cat .cache/replay-clips/cut-tools.txt
 
+      - name: Runner CPU
+        run: |
+          lscpu | grep 'Model name'
+          grep -o -m1 -w avx512f /proc/cpuinfo || echo 'no avx512f'
+
+      # R15 (ADR-0023): a dispatch with `candidate` prints the digests
+      # instead of failing, to compare two runners before the table has them.
       - name: Check digests against the committed table
+        env:
+          CLIP_DIGESTS_CANDIDATE: ${{ inputs.candidate && '1' || '' }}
         run: bash tools/device/check-clip-digests.sh .cache/replay/plan.json .cache/replay-clips
 
       - name: Delete videos
