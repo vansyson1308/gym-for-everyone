@@ -1,10 +1,13 @@
 # ADR-0021: Hiệp chỉ mở từ tư thế bắt đầu (rep ảo khi người cúi gập, landmark tối hoặc nhiễu)
 
-- Trạng thái: **Đề xuất** (R15-engine, theo QC-R14 gói E). Các mục trước "Kết quả" viết **trước khi sửa engine**; "Kết quả"
-  và "Quyết định" điền sau khi đo trên dev.
+- Trạng thái: **Chấp nhận: ứng viên B** (R15-engine, theo QC-R14 gói E). Các mục trước "Kết quả" viết **trước khi sửa
+  engine** (commit `ca2e45f`); "Kết quả", "Quyết định" và "Hệ quả" điền sau khi đo trên dev. B được chọn theo luật đã viết,
+  với hai giới hạn ghi rõ ở "Quyết định": nó chỉ chặn người cúi từ khoảng 57° trở lên, và nó dùng đơn vị thân của ADR-0011.
 - Liên quan: ADR-0004 §4 và §8 (cửa hiệp, cổng tư thế), ADR-0009 (sẵn sàng), ADR-0010 (bằng chứng mở hiệp), ADR-0011 (tư
   thế bắt đầu theo đơn vị cơ thể; phần B đã dừng), ADR-0017 (dải màu), `docs/MVP_CHECKLIST.md` (B2, B3, C1, A1).
-- Code sẽ đổi: `packages/core/src/posture.ts`, `counter.ts`, `engine.ts`; công cụ `tools/fixtures/startStudy.ts`.
+- Code: `packages/core/src/posture.ts` (`trunkRise`, `startMinRise`, `POSTURE_V2.standingStartMinRise`), `counter.ts`
+  (`setTrunkRise`, `startMinRise`, `topRise`, `startOk`), `engine.ts`; công cụ `tools/fixtures/startStudy.ts`; test
+  `packages/core/src/__tests__/startRise.test.ts`.
 
 ## Bối cảnh
 
@@ -111,8 +114,134 @@ hai ứng viên thua và tuỳ chọn đo. Bảng so sánh tái lập được �
 
 ## Kết quả
 
-_(điền sau khi đo)_
+Dữ liệu: fixture dev `mp-full` đã commit; ba hồ sơ suy giảm và landmark của trang web lấy từ artifact `replay-fixtures` và
+`web-detector` của Device run 50208014469. Commit nghiên cứu mang cả ba ứng viên sau một tuỳ chọn đo: `c2f91a1`, và
+`269d0ec` (thêm chế độ quét). Lệnh, chạy ở `269d0ec`:
+
+- `yarn tsx tools/fixtures/startStudy.ts <replay-fixtures>` (10 phút): phân bố, ngưỡng, LOSO, điều kiện chọn;
+- `yarn tsx tools/fixtures/startStudy.ts gates <replay-fixtures> B 0.55` và `… A 30` (10 phút mỗi lệnh): mọi cổng dev;
+- `yarn tsx tools/fixtures/startStudy.ts sweep <replay-fixtures> 30,35,40,45 0.55 <web-detector>`: bảng tham khảo.
+
+Ở commit cuối, `yarn tsx tools/fixtures/startStudy.ts <replay-fixtures> --web <web-detector>` (5 phút) in lại các bảng của
+ứng viên được chọn.
+
+**Phân bố D** (40 hiệp dương đúng setup của squat, lunge, lateral-raise × 24 điều kiện đặt ngưỡng; 2628 chu kỳ được giữ rồi
+được đếm; không chu kỳ nào thiếu số đo):
+
+| Đại lượng | Nhóm | n | min / p1 / p50 / p99 / max |
+|---|---|---|---|
+| A: thân nghiêng ở đỉnh (°) | mọi điều kiện | 2628 | 0,0 / 0,0 / 0,4 / 21,6 / 24,0 |
+| A | sạch · σ 0,003–0,005 · dark · blur · lowres (max) | | 22,4 · 22,8 · 22,2 · 23,3 · 24,0 |
+| A | squat · lunge · lateral-raise (max) | | 24,0 · 1,6 · 2,6 |
+| B: vai cao hơn hông ÷ thân | mọi điều kiện | 2628 | 0,68 / 0,83 / 0,99 / 1,03 / 1,06 |
+| B | sạch · σ 0,003–0,005 · dark · blur · lowres (min) | | 0,82 · 0,68 · 0,83 · 0,72 · 0,90 |
+| B | squat · lunge · lateral-raise (p1) | | 0,91 · 0,95 · 0,80 |
+
+C: chỉ 43/1895 chu kỳ đầu chuỗi rời từ "đứng yên ở nghỉ".
+
+Theo người tập, A (p50 / max): `mendeley-s003` 19,6° / 24,0°; mười một người còn lại p50 0,0–6,3°, max 0,3–20,4°. Một người
+đứng nghiêng khoảng 20° ở đỉnh mọi rep; đây là người quyết định đuôi của D.
+
+**Ngưỡng theo luật, trên mọi người tập:** A θ = 30° (1,3 × p99 = 28,1°) · B u = 0,55 (0,7 × p1 = 0,58) · C không có.
+
+**LOSO** (ngưỡng từ những người còn lại; lượt = hiệp × điều kiện của người bỏ ra; tổng 930 lượt, 894 đúng khi tắt):
+
+| Ứng viên | Ngưỡng ở từng lần bỏ | Lượt mất | Ghi chú |
+|---|---|---|---|
+| A | 30° ở 11 lần; **20° khi bỏ `mendeley-s003`** | **45** | cả 45 ở `mendeley-s003`: đỉnh rep của người này nghiêng 20–24° > 20° |
+| B | 0,55 ở 11 lần; 0,60 khi bỏ `mmfit-w16` | **0** | |
+| C | — | **864** | hầu hết hiệp về 0 rep |
+
+**Điều kiện chọn** (ngưỡng trên mọi người tập):
+
+| Ứng viên | Rep ảo: sạch | dark | blur | lowres | G5 (6 ô cổng × 10 seed) | Lõi đúng: sạch | dark | blur | lowres |
+|---|---|---|---|---|---|---|---|---|---|
+| tắt | 0 | `chair-bends` 3 | 0 | 0 | `chair-bends` 3 | 46/48 | 41/48 | 40/48 | 43/48 |
+| C | 0 | 0 | 0 | 0 | 0 | 2/48 | 3/48 | 2/48 | 3/48 |
+| A (θ 30°) | 0 | 0 | 0 | 0 | 0 | 46/48 | 41/48 | 40/48 | 43/48 |
+| B (u 0,55) | 0 | 0 | 0 | 0 | 0 | 46/48 | 41/48 | 40/48 | 43/48 |
+
+Các lượt lõi sai của A và B trùng từng clip với khi tắt.
+
+**Mọi cổng dev với ứng viên bật** (`gates`): A (30°) và B (0,55) cho cùng kết quả: G1 lõi 46/48, 0 rep ảo; G2 f_min 7,5;
+G3 94% (10 khung/s: 95%); G5 đạt, 0 rep ảo ở cả 12 ô (6 ô cổng và 6 ô chỉ báo cáo); G6 44/48 ở 10 khung/s (không đổi); G7
+đạt; hồ sơ suy giảm 41 / 40 / 43.
+
+**Chuỗi ảo khi tắt, từng chu kỳ được đếm** (lúc rời đỉnh: A · B):
+
+| Điều kiện | Chu kỳ |
+|---|---|
+| `dark` | 20,47 s: 10,2° · 1,36 (khung rác lúc vừa tìm lại người); 23,00 s: 49,6° · 0,54; 27,17 s: 52,7° · 0,53 |
+| G5 σ 0,004 · cam 15, L 59 · seed 3 | 1,47 s: 47,3° · 0,47; 7,60 s: 58,0° · 0,46; 11,33 s: 54,6° · 0,56 |
+
+**Lề an toàn:**
+
+| Ứng viên | Phía hiệp thật | Phía rep ảo |
+|---|---|---|
+| A (θ 30°) | max(D) 24,0° → lề 6,0° (20% của ngưỡng) | chu kỳ ảo gần nhất bị từ chối 47,3° → lề 17,3° |
+| B (u 0,55) | min(D) 0,68 → lề 0,13 (24% của ngưỡng) | `dark`: 0,54 và 0,53 → lề **0,01–0,02**; ô nhiễu: 0,47 và 0,46 → lề 0,08 (chu kỳ thứ ba 0,56 qua ngưỡng, một mình không mở được hiệp) |
+
+**Tham khảo, không dùng để chọn** (`sweep`; lượt dương mất/thêm trên 24 điều kiện đặt ngưỡng, rep ảo trên 64 điều kiện chọn,
+và landmark của trang web cho cùng các clip, là bộ landmark không dùng để đặt ngưỡng nào):
+
+| | Lượt mất / thêm | Rep ảo | Web: rep ảo sạch · dark | Web: squat đúng, sạch · dark |
+|---|---|---|---|---|
+| tắt | — | `dark` 3; G5 3 | 0 · 0 | 30/30 · 29/30 |
+| A θ 30° / 35° / 40° / 45° | 0 / 0 ở cả bốn | 0 ở cả bốn | 0 · 0 | 30/30 · 29/30 |
+| B u 0,55 | 0 / 0 | 0 | 0 · 0 | 30/30 · 29/30 |
+
+Landmark của trang web không tạo chuỗi ảo trên clip này, kể cả khi tắt.
+
+**Thử tổng hợp sau khi đo** (thân mô phỏng của `packages/core/src/synth.ts`, nhiễu 0,002, 30 khung/s; kịch bản 58° là test
+trong `startRise.test.ts`): người đứng thẳng 3 s rồi cúi cố định ở hông, gối nhún 6 lần (178° → 135°).
+
+| Thân nghiêng khi cúi | 45° | 50° | 55° | 58° |
+|---|---|---|---|---|
+| tắt | 6 rep ảo | 6 | 6 | 6 |
+| B (u 0,55) | **6** | **6** | **6** | 0 |
+| A (θ 30°), đo ở commit nghiên cứu | 0 | 0 | 0 | 0 |
+| A (θ 45°), đo ở commit nghiên cứu, chỉ tham khảo | 6 | 0 | 0 | 0 |
 
 ## Quyết định
 
-_(điền sau khi đo)_
+Áp luật chọn đã viết:
+
+1. **C bị loại:** LOSO mất 864 lượt và G1 còn 2/48. Người tập thật hiếm khi đứng yên 0,5 s trước rep đầu trong clip.
+2. **A bị loại theo luật 1 (LOSO):** khi bỏ `mendeley-s003`, luật 1,3 × p99 cho 20°, thấp hơn đỉnh rep của chính người đó, và
+   45 lượt của họ về 0 rep. Ở ngưỡng trên mọi người tập (30°) A không mất lượt nào trên dev. Luật loại vẫn áp: nó đo đúng
+   điều cần biết, là ngưỡng suy từ 11 người có an toàn cho người thứ 12 không, và câu trả lời là không. Lề phía hiệp thật
+   của A chỉ 6°, trong khi hậu quả khi sai là hiệp không bao giờ mở.
+3. **B là ứng viên duy nhất còn lại**, 0 rep ảo ở mọi điều kiện chọn, mọi ràng buộc đạt → **chọn B**, u = 0,55, hằng số họ tư
+   thế `POSTURE_V2.standingStartMinRise`. Không ghép ứng viên, không thêm luật.
+
+**Hai giới hạn của B, đo được, phải đọc cùng quyết định này:**
+
+- **B chỉ chặn người cúi từ khoảng 57° trở lên.** 0,55 lần chiều dài thân ứng với thân nghiêng khoảng 57°, sát ngưỡng 60° của
+  cổng tư thế. Trên clip dev, đỉnh các chu kỳ ảo nằm ở 0,46–0,54 nên bị chặn, nhưng với lề 0,01–0,02 ở bản `dark`. Thử tổng hợp
+  cho thấy người cúi 45–55° vẫn bị đếm. B đóng B2 và B3 trên dev; nó **không** phải lời giải chung cho người cúi gập trong
+  dải 45–57°. Một bản mã hoá khác của cùng clip có thể cho số khác.
+- **B dùng đơn vị thân của ADR-0011** (p90 trong cửa sổ 10 s). Người đứng gần máy hơn 1,8 lần trong ít nhất 1 s, lùi ra
+  và tập ngay thì các rep hoàn tất trong khoảng 9 s sau đó bị từ chối. Thử tổng hợp: gần ×1,3 trong 4 s rồi xa ×0,65, 6
+  squat → đếm 3, số đầu hiện trễ 7,8 s. Đi lùi liên tục từ ×2,5 về chỗ tập trong 2 s rồi tập sau 1 s: 8/8, không trễ (có
+  test). Kiểm tra tư thế bắt đầu sẵn có của ADR-0011 (squat góc trước, push-up, ngưỡng 0,60) có cùng giới hạn và nặng hơn:
+  cùng kịch bản gần ×1,3 → xa ×0,65, squat góc trước đếm 2/6 trên code trước round này. Đây là giới hạn của `BodyUnits`, cần
+  một quyết định riêng.
+
+**Thông tin cho PM, không phải lựa chọn của ADR này.** Cơ chế A tách hai nhóm rõ hơn trên dev (hiệp thật ≤ 24°, chu kỳ ảo
+≥ 47°) và chặn cả dải 45–58° trong thử tổng hợp. Nó bị loại vì luật đặt ngưỡng theo p99 không đứng vững khi bỏ một người,
+không phải vì phép đo. Với ngưỡng 30°, 35°, 40° hay 45°, A không mất lượt nào và không có rep ảo trên dev. Nếu muốn chặn cả dải
+45–60°, hướng đi là **thay** B bằng A với một ngưỡng định nghĩa không suy từ p99 (ví dụ 45°: gần phương đứng hơn phương
+ngang; lề 21° tới người nghiêng nhất của dev, 2,3° tới chu kỳ ảo gần nhất). Ngưỡng như vậy được chọn sau khi đã thấy số, nên
+cần PM quyết định và kiểm trên holdout; round này không làm.
+
+## Hệ quả
+
+- Áp cho mọi bài họ `standingUpright` có bộ đếm v2 (squat, lunge, lateral-raise), cả góc ngang lẫn góc trước. Họ khác chưa
+  khai báo tư thế bắt đầu: `startMinRise` trả `null`, không kiểm tra.
+- Chu kỳ có đỉnh không đạt: không được giữ, không thành số tạm, chuỗi đang giữ bị huỷ (`REP_CANCELLED`), không được làm rep
+  đầu theo rule a. Hiệp đã mở: không kiểm tra. Chưa đo được (chưa ước lượng được chiều dài thân, hoặc không thấy vai/hông):
+  cho qua.
+- "Đỉnh" lấy khung thẳng nhất của lúc nghỉ, nên squat gập hông trước khi gập gối vẫn đếm từ rep 1 (có test).
+- Engine nhận tuỳ chọn `startMinRise` (số, hoặc `null` để tắt) chỉ cho công cụ đo.
+- G6 ở 10 khung/s vẫn 44/48: hai clip squat sai ở đó thuộc họ nguyên nhân khác (gai một khung của tín hiệu đếm), xem
+  round log R15-engine.
