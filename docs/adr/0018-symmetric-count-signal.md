@@ -1,6 +1,7 @@
 # ADR-0018: Tín hiệu đếm không đổi khi bộ nhận dạng đổi trái/phải
 
-- Trạng thái: **Đề xuất** (R14 phần B). Viết trước khi sửa code; mục "Đo" và "Quyết định" điền sau, trên dev.
+- Trạng thái: **Đã quyết định: áp luật dừng** (R14 phần B). Không cách gộp nào đạt mọi cổng §6 trên dev; nội dung giữ
+  `best`. Các mục trước "Đo" viết trước khi sửa code; "Đo" và "Quyết định" điền sau, trên dev.
 - Liên quan: R12 phần D (`tools/fixtures/lostReps.ts`), R13 phần E c (`tools/fixtures/swapStudy.ts`), ADR-0004 (bộ đếm),
   ADR-0017 (dải màu: phần B đánh giá trên landmark đã sinh lại ở phần A).
 - Code: `packages/core/src/measures.ts` (`poolSides`, `AngleMeter`), `packages/core/src/exercise.ts` (`side: "sym"`,
@@ -75,13 +76,63 @@ thêm luật.
 
 ## Đo
 
-(điền sau: bảng ba cách gộp, các lượt bỏ một người, `D_swap`)
+Lệnh: `yarn tsx tools/fixtures/symStudy.ts` (24 phút 38 giây). Landmark: `mp-full` dev đã sinh lại ở phần A (commit
+`c5cf65e`), nội dung đã qua luật nhiễu (`a1147e5`), bản phát lại xuống cấp từ lần chạy Device 50191923916.
+
+Rep mất theo loại (`lostReps.ts`), dev, squat + push-up trên đúng setup:
+
+| Cách | `dark` (đổi bên) | `blur` (đổi bên) | `lowres` (đổi bên) | Đổi bên `dark` + `blur` |
+|---|---|---|---|---|
+| 0 `best` (code hiện tại) | 18 (4) | 20 (15) | 3 (0) | **19** |
+| 1 `weighted` | 22 (5) | 25 (20) | 2 (0) | 25 |
+| 2 `steep` | 18 (4) | 26 (21) | 3 (0) | 25 |
+| 3 `pick` | 18 (4) | 26 (21) | 3 (0) | 25 |
+
+`minAmplitude` theo luật nhiễu cho từng cách: `best` và `pick` không đổi; `weighted`: push-up `shoulderLift` 0,13 → 0,15,
+sit-up `headHip` 18 → 17, sit-up `hip` 17 → 11, squat `knee` 24 → 21; `steep`: squat `knee` 24 → 18.
+
+Cổng §6 đo được trên dev:
+
+| Cách | G1 | G2 | G3 | G5 | G6 | G7 | Đạt mọi cổng |
+|---|---|---|---|---|---|---|---|
+| 0 `best` | ✓ 46/48 | ✓ f_min 7,5 | ✓ | ✗ 10 ô xấu hơn R13 | ✓ | ✗ (`dark`: 3 rep ảo) | không |
+| 1 `weighted` | ✓ 46/48 | ✓ f_min 5 | ✓ | ✗ 5 ô xấu hơn R13 | ✓ | ✓ | không |
+| 2 `steep` | ✓ 46/48 | ✓ f_min 7,5 | ✓ | ✗ 7 ô xấu hơn R13 | ✓ | ✗ | không |
+| 3 `pick` | ✓ 46/48 | ✓ f_min 7,5 | ✓ | ✗ 10 ô xấu hơn R13 | ✓ | ✗ | không |
+
+Ô G5 xấu hơn R13 là p10 lõi giảm 1–2 clip (vd. σ 0,002 · 10 · cam 30: 46 → 44) hoặc rep ảo 0 → 3 ở một số ô (ở ô
+σ 0,004 · 15 · cam 15, 3 rep ảo đó nằm ở `neg-mmfit-w20-chair-bends`). Có cả ô đi theo chiều ngược lại (rep ảo 3 → 0);
+cổng G5 chỉ xét ô xấu đi. Cách 0 là code hiện tại, nên phần lớn ô
+G5 xấu đi đến từ landmark sinh lại ở phần A, không đến từ cách gộp. Danh sách ô đầy đủ ở round log R14.
+
+Bỏ một người: không lượt nào có ứng viên đạt mọi cổng (cột "chọn" trống ở cả 12 lượt). Rep mất do đổi bên tập trung ở
+hai người: `mendeley-s002` (`best` 18, ba cách kia 24) và `mendeley-s016` (1 ở cả bốn cách); mười người còn lại là 0.
+
+`D_swap`: 1070 đợt đổi bên trên `dark` + `blur`, trung vị 67 ms, p90 334 ms, làm tròn lên → **100 ms**. Đây đúng là
+giá trị `SIDE_FAULT_MIN_MS` đã đặt. Mọi luật form trong nội dung có `minDurationMs` ≥ 200 ms (mặc định 200; hai luật
+1000 và 2000), nên max(`minDurationMs`, `D_swap`) không đổi luật nào: lỗi theo một bên vốn đã chỉ được báo khi dài hơn
+một đợt đổi bên điển hình.
 
 ## Quyết định
 
-(điền sau, theo đúng luật trên)
+Áp **luật dừng**: không cách gộp nào đạt mọi cổng §6 trên dev, kể cả cách 0 (code hiện tại). Vì vậy:
+
+- Nội dung giữ `side` hiện có (`best`), không khai báo `sym` hay `pool` ở bài nào. Hành vi của app không đổi.
+- Không thêm luật nào khác để cứu G5 hay G7.
+- Phần engine đọc `side: "sym"` và `pool` (`poolSides`, `checkExerciseDef`, schema) được giữ, có test, nhưng không bài
+  nào dùng. `symStudy.ts` cần nó để đo lại ba cách. QC có thể yêu cầu gỡ nếu coi đó là thêm luật.
+- `SIDE_FAULT_MIN_MS` = `D_swap` = 100 ms giữ nguyên. Với nội dung hiện tại nó không đổi hành vi (xem "Đo").
+
+Ngay cả khi bỏ điều kiện cổng, cách 0 vẫn có ít rep mất do đổi bên nhất (19 so với 25). Trên landmark đã sửa dải màu,
+gộp đối xứng làm `blur` xấu đi ở `mendeley-s002` (squat, góc nghiêng): bên khuất có visibility khá nhưng toạ độ kém, và
+gộp kéo tín hiệu về phía bên đó. Đây là lý do bản đề bài đưa ra cách 2 và 3, nhưng hai cách đó cũng không tốt hơn.
+
+Mục tiêu (không phải cổng) với cách 0: `dark` 4 ≤ 11 (đạt), `blur` 15 > 7 (không đạt). Phân tích theo loại ở round log
+R14; không thêm luật.
 
 ## Hệ quả
+
+Hệ quả dưới đây là của đề xuất ban đầu; vì đã áp luật dừng, chúng **không** có hiệu lực trong app ở R14.
 
 - Tín hiệu đếm của squat/push-up/sit-up góc nhìn ngang không còn phụ thuộc nhãn trái/phải; một đợt lật cả người không
   đổi tín hiệu. Lật một phần (chỉ vài khớp) vẫn có thể ảnh hưởng.
