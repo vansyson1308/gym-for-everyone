@@ -133,6 +133,8 @@ for (const size of SIZES) {
             'data-confirmed',
             '0'
           );
+          // A number that went up pulses once.
+          await expect(page.locator('.wsNum')).toHaveClass(/pulse/);
         }
         if (s.id === 'recount') {
           // Back to the confirmed count, in neutral words, no warning card.
@@ -142,6 +144,8 @@ for (const size of SIZES) {
           );
           await expect(page.getByTestId('provisional')).toHaveCount(0);
           await expect(page.getByTestId('correction')).toHaveCount(0);
+          // A number taken back does not pulse.
+          await expect(page.locator('.wsNum')).not.toHaveClass(/pulse/);
           // The count that was taken back is not left on the coach strip.
           await expect(page.getByTestId('coach-line')).not.toContainText('Một');
         }

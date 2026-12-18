@@ -174,6 +174,13 @@ export function BigCount({
   onOpen: () => void;
 }) {
   const { t } = useI18n();
+  // The pulse is for a number that went up; a number taken back (ADR-0020)
+  // must not flash. Kept in a ref: the screen re-renders on every frame.
+  const pulse = useRef({ prev: 0, n: 0 });
+  const shownNow = state.reps.shown;
+  if (shownNow > pulse.current.prev) pulse.current.n = shownNow;
+  else if (shownNow < pulse.current.prev) pulse.current.n = 0;
+  pulse.current.prev = shownNow;
   let body: ReactNode;
   if (state.support.timerMode) {
     body = (
@@ -207,7 +214,10 @@ export function BigCount({
           data-held={r.held}
         >
           {/* A new key per number replays the pulse (R14-web, MS-15). */}
-          <span key={r.shown} className={`wsNum ${r.shown > 0 ? 'pulse' : ''}`}>
+          <span
+            key={r.shown}
+            className={`wsNum ${r.shown > 0 && r.shown === pulse.current.n ? 'pulse' : ''}`}
+          >
             {r.shown}
           </span>
           {r.target !== null && <span className="wsTarget">/{r.target}</span>}
