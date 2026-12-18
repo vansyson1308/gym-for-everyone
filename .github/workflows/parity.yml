@@ -1,0 +1,399 @@
+# C2 parity study (diagnostic only, docs/parity/C2.md): why the Android app
+# and the web demo count differently on the `dark` clips with the same pose
+# model. Not a gate: no other workflow depends on it and it changes no
+# threshold, fixture or report of the device lab. Runs only on the study's
+# own branch, or when started by hand.
+#
+# Per run, on the core clips (squat, push-up), clean and `dark`:
+#   android  the app on the emulator, three variants of the frame it gives
+#            MediaPipe (tools/device/parity/plan.ts: base, cbl, wts);
+#   web      the web demo's detector settings in headless Chromium, the
+#            frame taken four ways (tools/device/parity/page.mjs);
+#   report   counts per variant, distances between the landmark streams and
+#            how the browser's pixels differ from the app's.
+# Artifacts hold joint coordinates and sums only; clips never leave the
+# runner.
+name: Parity
+on:
+  push:
+    branches:
+      - m1-mvp-parity
+    paths:
+      - '.github/workflows/parity.yml'
+      - 'tools/device/parity/**'
+      - 'android/src/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  API_LEVEL: 34
+  X86_APK: example/android/app/build/outputs/apk/release/app-release.apk
+  ANDROID_SHARDS: 6
+  WEB_SHARDS: 8
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Install JDK
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Finalize Android SDK
+        run: |
+          /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
+
+      - name: Cache Gradle
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-x86-${{ hashFiles('example/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      # The device lab's test build (device.yml), MediaPipe full only.
+      - name: Build Android APK (release, x86_64, test build)
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: |
+          cd example/android
+          ./gradlew assembleRelease --no-daemon --console=plain \
+            -PreactNativeArchitectures=x86_64 -PgfeTestBuild=true -PgfeDetectors=mpfull
+
+      - name: Upload x86_64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-apk
+          path: ${{ env.X86_APK }}
+          if-no-files-found: error
+          retention-days: 3
+
+  clips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    outputs:
+      key: ${{ steps.plan.outputs.key }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Plan
+        id: plan
+        run: |
+          mkdir -p .cache/replay .cache/parity/plans
+          yarn tsx tools/device/replay.ts plan .cache/replay/plan.json | tail -n 1
+          yarn tsx tools/device/parity/plan.ts .cache/replay/plan.json .cache/parity/plans "$ANDROID_SHARDS" | tail -n 1
+          echo "key=parity-clips-$(sha256sum .cache/parity/plans/clips.json | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore clips
+        id: clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+          lookup-only: true
+
+      # Miss: start from the newest set this branch or main has (the device
+      # lab's clips), so only missing sources are downloaded.
+      - name: Restore earlier clips (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+          restore-keys: |
+            parity-clips-
+            replay-clips-
+
+      - name: Restore pinned cut image (cache miss only)
+        id: cutimg
+        if: steps.clips.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/cut-image/gfe-cut.tar.gz
+          key: cut-image-${{ hashFiles('tools/device/cut-tools.env', 'tools/device/cut-image.sh') }}
+
+      - name: Build pinned cut image (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        env:
+          CUT_IMAGE_TAR: .cache/cut-image/gfe-cut.tar.gz
+        run: bash tools/device/cut-image.sh gfe-cut:pinned
+
+      # The device lab's own script, pinned encoder and digest table: the
+      # clips are the bytes device-replay runs on.
+      - name: Download sources and cut clips (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        timeout-minutes: 105
+        env:
+          CLIP_RETRIES: '15'
+          CUT_IMAGE: gfe-cut:pinned
+          CLIP_DIGESTS: tools/device/clips.sha256
+        run: bash tools/device/prepare-clips.sh .cache/parity/plans/clips.json .cache/replay-clips .cache/replay-work
+
+      # Report only: a clip cut on another CPU model can have other bytes
+      # (R14); the study compares its own runs with each other.
+      - name: Compare clip digests with the committed table (cache miss only)
+        if: steps.clips.outputs.cache-hit != 'true'
+        run: |
+          bash tools/device/check-clip-digests.sh .cache/parity/plans/clips.json .cache/replay-clips \
+            | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning::some clips differ from tools/device/clips.sha256"
+          cp .cache/replay-clips/clips.sha256 .cache/parity/plans/clips.sha256
+
+      - name: Save clips
+        if: steps.clips.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ steps.plan.outputs.key }}
+
+      - name: Upload plans
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-plans
+          path: .cache/parity/plans
+          retention-days: 7
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-clips .cache/replay-work
+
+  android:
+    needs: [build, clips]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download x86_64 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: parity-apk
+          path: .cache/apk
+
+      - name: Download plans
+        uses: actions/download-artifact@v4
+        with:
+          name: parity-plans
+          path: .cache/parity/plans
+
+      - name: Restore clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ needs.clips.outputs.key }}
+          fail-on-cache-miss: true
+
+      # A variant is the same clip bytes under a name carrying its mark.
+      - name: Shard plan and variant copies
+        run: |
+          jq '[.[] | select(.shard == ${{ matrix.shard }})]' .cache/parity/plans/android.json > .cache/parity/shard.json
+          echo "runs in shard: $(jq length .cache/parity/shard.json)"
+          jq -r '.[] | select(.variant != "base") | "\(.file) \(.variant)"' .cache/parity/shard.json |
+            while read -r file variant; do
+              cp ".cache/replay-clips/${file/.$variant.mp4/.mp4}" ".cache/replay-clips/$file"
+            done
+          for f in $(jq -r '.[].file' .cache/parity/shard.json | sort -u); do
+            [ -s ".cache/replay-clips/$f" ] || { echo "missing clip $f"; exit 1; }
+          done
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ env.API_LEVEL }}-x86_64-google_apis-v1
+
+      - name: Create AVD and snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      # One run per variant: the app's landmarks are the same on every run
+      # (device-replay G4).
+      - name: Replay variants on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          script: bash tools/device/replay.sh .cache/apk/app-release.apk .cache/parity/shard.json .cache/replay-clips .cache/parity-android/shard-${{ matrix.shard }} 1 3000
+
+      - name: Record runner
+        if: always()
+        run: |
+          d=.cache/parity-android/shard-${{ matrix.shard }}
+          mkdir -p "$d"
+          bash tools/device/runner-info.sh ${{ env.API_LEVEL }} > "$d/runner.json" || true
+          grep -h "replay colour" "$d/logcat.txt" | sed 's/^.*replay colour/replay colour/' | sort | uniq -c | sort -rn | head -20 || true
+
+      # Numbers only: reports, landmarks, the log.
+      - name: Upload shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-android-${{ matrix.shard }}
+          path: |
+            .cache/parity-android/**/*.json
+            .cache/parity-android/**/*.txt
+          retention-days: 7
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-clips
+
+  web:
+    needs: clips
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download plans
+        uses: actions/download-artifact@v4
+        with:
+          name: parity-plans
+          path: .cache/parity/plans
+
+      - name: Restore clips
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/replay-clips
+          key: ${{ needs.clips.outputs.key }}
+          fail-on-cache-miss: true
+
+      - name: Restore pose model
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/models
+          key: pose-model-full-5134a3aad27a58b9
+
+      # The web demo's own model step: same file, sha256 checked.
+      - name: Pose model
+        run: yarn workspace @gfe/web-demo assets
+
+      - name: Install Chromium for Playwright
+        run: yarn workspace @gfe/web-demo playwright install --with-deps chromium
+
+      - name: ffmpeg
+        run: command -v ffmpeg && command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Run the detector in the browser
+        run: |
+          ffmpeg -version | head -1
+          yarn tsx tools/device/parity/web.ts .cache/parity/plans/web.json .cache/replay-clips \
+            .cache/parity-web ${{ matrix.shard }} "$WEB_SHARDS"
+
+      - name: Upload landmarks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-web-${{ matrix.shard }}
+          path: |
+            .cache/parity-web/**/*.landmarks.json
+            .cache/parity-web/pixels-*.jsonl
+          retention-days: 7
+
+      - name: Delete clips
+        if: always()
+        run: rm -rf .cache/replay-clips .cache/parity-raw
+
+  report:
+    needs: [clips, android, web]
+    if: ${{ !cancelled() && needs.clips.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download plans
+        uses: actions/download-artifact@v4
+        with:
+          name: parity-plans
+          path: .cache/parity/plans
+
+      - name: Download Android landmarks
+        uses: actions/download-artifact@v4
+        with:
+          pattern: parity-android-*
+          path: .cache/parity-android
+
+      - name: Download web landmarks
+        uses: actions/download-artifact@v4
+        with:
+          pattern: parity-web-*
+          path: .cache/parity-web
+
+      - name: Report
+        env:
+          NODE_OPTIONS: --max-old-space-size=6000
+        run: |
+          yarn tsx tools/device/parity/report.ts .cache/parity/plans .cache/parity-android .cache/parity-web > .cache/parity/parity-report.md
+          tee -a "$GITHUB_STEP_SUMMARY" < .cache/parity/parity-report.md
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-report
+          path: .cache/parity/parity-report.md
+          retention-days: 30
