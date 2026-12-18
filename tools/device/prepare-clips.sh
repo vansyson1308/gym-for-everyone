@@ -74,6 +74,9 @@ done
 grep -F -f <(sed 's/$/ /' <<< "$keep") "$CUTS" > "$CUTS.tmp" || true
 mv "$CUTS.tmp" "$CUTS"
 
+# R14: every run that cuts or degrades a clip leaves <work>/cut-this-run, so
+# the workflow saves a partial set only when it holds new cuts (each partial
+# save is ~2 GB of the repository's 10 GB Actions cache).
 # R14: with CLIP_DIGESTS (the committed table), a cached clip whose bytes
 # differ from its table line loses its record, so it is cut again. A set
 # restored by key prefix can hold clips cut before the pinned image (R13);
@@ -238,6 +241,7 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
       grep -v "^$file " "$CUTS" > "$CUTS.tmp" || true
       echo "$file $sha $start $end $SPEC" >> "$CUTS.tmp"
       mv "$CUTS.tmp" "$CUTS"
+      touch "$WORK/cut-this-run"
       echo "cut $file ${start}-${end}"
     done
   rm -f "$src"
@@ -267,6 +271,7 @@ while IFS=$'\t' read -r file clip sha start end profile vf; do
   echo "$line" >> "$CUTS.tmp"
   mv "$CUTS.tmp" "$CUTS"
   degraded=$((degraded + 1))
+  touch "$WORK/cut-this-run"
   echo "degrade $file ($profile)"
 done < <(jq -r '[.[] | select(.degrade != null)] | unique_by(.file)[]
   | [.file, .clipId, .sha256, (.cut.startS // "null" | tostring), (.cut.endS // "null" | tostring), .degrade.profile, .degrade.vf] | @tsv' "$PLAN")
