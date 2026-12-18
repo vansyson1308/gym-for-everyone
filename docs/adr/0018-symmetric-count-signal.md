@@ -95,10 +95,14 @@ Cổng §6 đo được trên dev:
 
 | Cách | G1 | G2 | G3 | G5 | G6 | G7 | Đạt mọi cổng |
 |---|---|---|---|---|---|---|---|
-| 0 `best` | ✓ 46/48 | ✓ f_min 7,5 | ✓ | ✗ 10 ô xấu hơn R13 | ✓ | ✗ (`dark`: 3 rep ảo) | không |
-| 1 `weighted` | ✓ 46/48 | ✓ f_min 5 | ✓ | ✗ 5 ô xấu hơn R13 | ✓ | ✓ | không |
-| 2 `steep` | ✓ 46/48 | ✓ f_min 7,5 | ✓ | ✗ 7 ô xấu hơn R13 | ✓ | ✗ | không |
-| 3 `pick` | ✓ 46/48 | ✓ f_min 7,5 | ✓ | ✗ 10 ô xấu hơn R13 | ✓ | ✗ | không |
+| 0 `best` | ✓ 46/48 | ✓ f_min 7,5 | ✓ | ✗ 10 ô xấu hơn R13 | ✗ 44/48 | ✗ (`dark`: 3 rep ảo) | không |
+| 1 `weighted` | ✓ 46/48 | ✓ f_min 5 | ✓ | ✗ 5 ô xấu hơn R13 | ✓ 45/48 | ✓ | không |
+| 2 `steep` | ✓ 46/48 | ✓ f_min 7,5 | ✓ | ✗ 7 ô xấu hơn R13 | ✗ 44/48 | ✗ | không |
+| 3 `pick` | ✓ 46/48 | ✓ f_min 7,5 | ✓ | ✗ 10 ô xấu hơn R13 | ✗ 44/48 | ✗ | không |
+
+G6 là ngưỡng của prompt R14 (§6): lõi ≥ 45/48 trong lần phát lại bỏ khung thật ở mức cổng (10 khung/s), 0 rep ảo. Bản đầu
+của `symStudy.ts` dùng ngưỡng của CI (G1 − 2 = 44) nên ghi ✓ cho cả bốn cách; đã sửa (`R14_G6_MIN_CORE`) và chạy lại. Các cột
+khác và kết luận không đổi.
 
 Ô G5 xấu hơn R13 là p10 lõi giảm 1–2 clip (vd. σ 0,002 · 10 · cam 30: 46 → 44) hoặc rep ảo 0 → 3 ở một số ô (ở ô
 σ 0,004 · 15 · cam 15, 3 rep ảo đó nằm ở `neg-mmfit-w20-chair-bends`). Có cả ô đi theo chiều ngược lại (rep ảo 3 → 0);

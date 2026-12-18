@@ -34,8 +34,9 @@ import {
   readManifestViews,
   type Clip,
 } from './evalLib';
-import { g6Detector, g6Report } from './g6';
+import { G6_GATE_LEVEL, g6Detector, g6Level } from './g6';
 import { gateReport, type G5Cell } from './gatesReport';
+import { runCondition, scoreRun } from './gates';
 import { diagnose, type Category } from './lostReps';
 import {
   measureNoise,
@@ -48,6 +49,12 @@ import { subjectOf } from './simulate';
 
 const ROOT = path.resolve(__dirname, '../..');
 const DETECTOR = 'mp-full';
+/**
+ * G6 of the R14 prompt (section 6): at least 45 of 48 core clips in the real
+ * frame-skip replay at the gate level, 0 phantom. The CI gate (`g6.ts`) only
+ * asks G1 - 2, so the stricter number is checked here.
+ */
+export const R14_G6_MIN_CORE = 45;
 const G5_BASELINE = path.join(__dirname, 'g5-r13.json');
 
 /** ADR-0018 scope: count-signal measures of symmetric two-sided exercises. */
@@ -344,6 +351,8 @@ type Gates = {
   g3: boolean;
   g5Worse: string[];
   g6: boolean;
+  /** Core clips right in the G6 replay at the gate level. */
+  g6Core: number | null;
   g7: boolean;
   g1Line: string;
 };
@@ -358,11 +367,14 @@ function gates(
   const fixtures = path.join(ROOT, 'fixtures');
   const dev = (c: Clip) => c.labels.split === 'dev';
   const r = gateReport(DETECTOR, clips, defs, views);
-  const g6 = g6Report(
+  const g1 = scoreRun(runCondition(clips, defs, views, {}, 0));
+  const g6 = g6Level(
+    G6_GATE_LEVEL,
+    loadClips(fixtures, g6Detector(G6_GATE_LEVEL)).filter(dev),
     clips,
-    (level) => loadClips(fixtures, g6Detector(level)).filter(dev),
     defs,
-    views
+    views,
+    g1
   );
   const g7 = degradeResult(dir, defs, clips);
   const g1Line =
@@ -373,7 +385,8 @@ function gates(
     fMin: r.fMin,
     g3: r.g3Pass,
     g5Worse: g5Worse(r.g5Cells, baseline),
-    g6: g6.pass,
+    g6: g6.verdict.pass && (g6.device?.coreExact ?? 0) >= R14_G6_MIN_CORE,
+    g6Core: g6.device?.coreExact ?? null,
     g7: g7.g7.pass,
     g1Line,
   };
@@ -430,7 +443,7 @@ function study(dir: string, quick: boolean): string {
         g.g1 && g.g2 && g.g3 && g.g5Worse.length === 0 && g.g6 && g.g7;
       if (pass && c !== 'best') eligible.push(c);
       gateRows.push(
-        `| ${NUMBER[c]} ${c} | ${ok(g.g1)} | ${ok(g.g2)} (f_min ${g.fMin ?? '—'}) | ${ok(g.g3)} | ${g.g5Worse.length ? `✗ ${g.g5Worse.join('; ')}` : '✓'} | ${ok(g.g6)} | ${ok(g.g7)} | ${ok(pass)} |`,
+        `| ${NUMBER[c]} ${c} | ${ok(g.g1)} | ${ok(g.g2)} (f_min ${g.fMin ?? '—'}) | ${ok(g.g3)} | ${g.g5Worse.length ? `✗ ${g.g5Worse.join('; ')}` : '✓'} | ${ok(g.g6)} (${g.g6Core ?? '—'}/48) | ${ok(g.g7)} | ${ok(pass)} |`,
         `|  | ${g.g1Line.replace(/\|/g, '/')} | | | | | | |`
       );
     } else if (c !== 'best') eligible.push(c);
