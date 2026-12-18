@@ -223,6 +223,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
   /** ADR-0017 colour options, measured on the frame-stats clips. */
   private var colourBench: ColourBench? = null
   private var replayFile = ""
+  /** Diagnostic only: see openReplay. */
+  private var replayWebTimestamps = false
   private var replayOpens = 0
 
   override val frameSource: FrameSourceKind
@@ -246,6 +248,13 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
         replay = decoder
         replayOpens++
         replayFile = java.io.File(path).name
+        // Diagnostic only (C2 parity study, tools/device/parity): a clip copy
+        // named `<clip>.cbl.mp4` is converted with bilinear chroma, one named
+        // `<clip>.wts.mp4` gets the web page's timestamps (round(ms) + 1).
+        // No clip of the device-replay plan carries these marks.
+        replayMediaPipe?.chroma =
+          if (replayFile.contains(".cbl.")) ChromaUpsampling.BILINEAR else ChromaUpsampling.NEAREST
+        replayWebTimestamps = replayFile.contains(".wts.")
         replayStats = FrameStats.wanted(path)
         if (replayStats && replayMediaPipe != null) colourBench = ColourBench(path, replayFile, replayOpens)
         replayInput = ReplayInput.MEDIA_IMAGE
@@ -276,14 +285,19 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
           val mp = replayMediaPipe
           if (mp != null) {
             // Strictly increasing timestamps, from the frame's own time.
-            val ts = maxOf(decoded.ptsUs / 1000, lastReplayTs + 1)
+            val ms = if (replayWebTimestamps) (decoded.ptsUs + 500) / 1000 + 1 else decoded.ptsUs / 1000
+            val ts = maxOf(ms, lastReplayTs + 1)
             lastReplayTs = ts
             // ADR-0017: the decoder's declared range and matrix (rule c when unset).
             mp.declaredColour = decoder.declaredColour()
             val pose = mp.detect(image, decoder.rotation, false, ts, REPLAY_TIMEOUT_MS)
             val shown = mp.lastBitmap
             if (decoded.index == 0) {
-              Log.i(TAG, "replay colour: ${decoder.colorFormat()} -> ${mp.colour.last.label} (${mp.colour.how})")
+              Log.i(
+                TAG,
+                "replay colour: ${decoder.colorFormat()} -> ${mp.colour.last.label} (${mp.colour.how})" +
+                  " chroma=${mp.chroma} webTs=$replayWebTimestamps file=$replayFile",
+              )
             }
             if (replayStats && shown != null) {
               val fmt = decoder.colorFormat()

@@ -45,6 +45,7 @@ internal class YuvToArgb {
    */
   fun convertBulk(
     image: Image, rotation: Int, timings: StepTimings?, k: YuvCoeffs, avoid: Bitmap? = null,
+    chroma: ChromaUpsampling = ChromaUpsampling.NEAREST,
   ): Bitmap {
     val crop = image.cropRect
     val w = crop.width()
@@ -59,12 +60,21 @@ internal class YuvToArgb {
     t = lap(timings, "copy", t)
 
     if (upright.size != w * h) upright = IntArray(w * h)
-    YuvMath.toArgb(
-      yArr, yPlane.rowStride, yPlane.pixelStride,
-      uArr, uPlane.rowStride, uPlane.pixelStride,
-      vArr, vPlane.rowStride, vPlane.pixelStride,
-      crop.left, crop.top, w, h, upright, k,
-    )
+    if (chroma == ChromaUpsampling.BILINEAR) {
+      YuvMath.toArgbBilinear(
+        yArr, yPlane.rowStride, yPlane.pixelStride,
+        uArr, uPlane.rowStride, uPlane.pixelStride,
+        vArr, vPlane.rowStride, vPlane.pixelStride,
+        crop.left, crop.top, w, h, upright, k,
+      )
+    } else {
+      YuvMath.toArgb(
+        yArr, yPlane.rowStride, yPlane.pixelStride,
+        uArr, uPlane.rowStride, uPlane.pixelStride,
+        vArr, vPlane.rowStride, vPlane.pixelStride,
+        crop.left, crop.top, w, h, upright, k,
+      )
+    }
     t = lap(timings, "yuv", t)
 
     val pixels = if (rotation == 0) {
@@ -148,6 +158,15 @@ internal class YuvToArgb {
     }
   }
 }
+
+/**
+ * How the half-resolution chroma planes are brought to the luma size.
+ * NEAREST is the app's converter (ADR-0017). BILINEAR is diagnostic only
+ * (C2 app/web parity study, tools/device/parity): the 9:3:3:1 filter of
+ * libyuv's ScaleRowUp2_Bilinear, which browsers use for I420 frames. It is
+ * reached only from replay, for clip files whose name carries `.cbl.`.
+ */
+internal enum class ChromaUpsampling { NEAREST, BILINEAR }
 
 /**
  * Fixed-point (x1024) YUV -> RGB coefficients of one range and matrix
@@ -358,6 +377,56 @@ internal object YuvMath {
           v[vBase + (sx / 2) * vPix].toInt() and 0xff,
           k,
         )
+      }
+    }
+  }
+
+  /**
+   * As [toArgb] with bilinear chroma (diagnostic, [ChromaUpsampling]): each
+   * pixel's U and V are (9 near + 3 beside + 3 above/below + 1 diagonal + 8)
+   * >> 4 of the four chroma samples around it, edges repeated. [left] and
+   * [top] are even for every frame the decoder and the camera deliver.
+   */
+  fun toArgbBilinear(
+    y: ByteArray, yRow: Int, yPix: Int,
+    u: ByteArray, uRow: Int, uPix: Int,
+    v: ByteArray, vRow: Int, vPix: Int,
+    left: Int, top: Int, w: Int, h: Int,
+    out: IntArray, k: YuvCoeffs,
+  ) {
+    val cLeft = left / 2
+    val cTop = top / 2
+    val cRight = (left + w - 1) / 2
+    val cBottom = (top + h - 1) / 2
+    var o = 0
+    for (row in 0 until h) {
+      val sy = top + row
+      val yBase = sy * yRow
+      val cy = sy / 2
+      var cy2 = if ((sy and 1) == 1) cy + 1 else cy - 1
+      if (cy2 < cTop) cy2 = cTop else if (cy2 > cBottom) cy2 = cBottom
+      val uNear = cy * uRow
+      val uFar = cy2 * uRow
+      val vNear = cy * vRow
+      val vFar = cy2 * vRow
+      for (col in 0 until w) {
+        val sx = left + col
+        val cx = sx / 2
+        var cx2 = if ((sx and 1) == 1) cx + 1 else cx - 1
+        if (cx2 < cLeft) cx2 = cLeft else if (cx2 > cRight) cx2 = cRight
+        val uu = (
+          9 * (u[uNear + cx * uPix].toInt() and 0xff) +
+            3 * (u[uNear + cx2 * uPix].toInt() and 0xff) +
+            3 * (u[uFar + cx * uPix].toInt() and 0xff) +
+            (u[uFar + cx2 * uPix].toInt() and 0xff) + 8
+          ) shr 4
+        val vv = (
+          9 * (v[vNear + cx * vPix].toInt() and 0xff) +
+            3 * (v[vNear + cx2 * vPix].toInt() and 0xff) +
+            3 * (v[vFar + cx * vPix].toInt() and 0xff) +
+            (v[vFar + cx2 * vPix].toInt() and 0xff) + 8
+          ) shr 4
+        out[o++] = pixel(y[yBase + sx * yPix].toInt() and 0xff, uu, vv, k)
       }
     }
   }

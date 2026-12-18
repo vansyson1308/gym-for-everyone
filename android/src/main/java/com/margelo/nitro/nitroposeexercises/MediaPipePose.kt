@@ -201,6 +201,13 @@ internal class MediaPipePose(
    */
   @Volatile var declaredColour: Pair<Int, Int>? = null
 
+  /**
+   * Diagnostic only (C2 parity study, tools/device/parity): chroma filter of
+   * the bulk converter. Replay sets it from the clip's file name; the camera
+   * never does, so the app's frames stay NEAREST.
+   */
+  @Volatile var chroma: ChromaUpsampling = ChromaUpsampling.NEAREST
+
   /** YUV → upright ARGB bitmap, never into [avoid]. */
   private fun convert(image: android.media.Image, rotation: Int, avoid: Bitmap?): Bitmap {
     val t = SystemClock.elapsedRealtimeNanos()
@@ -210,7 +217,7 @@ internal class MediaPipePose(
     return if (options.converter == ImageConverter.PERPIXEL) {
       converter.convertPerPixel(image, rotation, timings, k) // a new bitmap each time
     } else {
-      converter.convertBulk(image, rotation, timings, k, avoid)
+      converter.convertBulk(image, rotation, timings, k, avoid, chroma)
     }
   }
 
