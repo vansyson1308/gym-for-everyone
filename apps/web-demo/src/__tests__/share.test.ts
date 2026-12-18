@@ -17,8 +17,7 @@ import {
 } from '../lib/share/link';
 import {
   bestRep,
-  CARD_TOP_AFTER_MS,
-  CARD_TOP_BEFORE_MS,
+  CARD_RISE,
   cardPose,
   checkShareInput,
   clipWindow,
@@ -120,14 +119,12 @@ describe('card pose and clip window', () => {
   it('shows the best rep (latest on a tie)', () => {
     const reel = recorded(4);
     expect(bestRep(reel)!.score).toBe(83);
-    // Flat test frames: any frame of the best rep's window will do.
-    const b = bestRep(reel)!;
-    const t = cardPose(reel)!.t;
-    expect(t).toBeGreaterThanOrEqual(b.startT - CARD_TOP_BEFORE_MS);
-    expect(t).toBeLessThanOrEqual(b.endT + CARD_TOP_AFTER_MS);
+    // Flat test frames (no movement): the end of the best rep.
+    expect(topOfRep(reel, bestRep(reel)!)).toBeNull();
+    expect(cardPose(reel)!.t).toBeCloseTo(bestRep(reel)!.endT, -2);
   });
 
-  it('card pose: the top of the best rep, not its bottom (R15-web)', () => {
+  it('card pose: near the top of the best rep, on the way up (R15-web)', () => {
     // A body that goes down and up: shoulders at y 0.30 standing, 0.55 at
     // the bottom of each 2 s rep (down 800 ms, bottom 200 ms, up 1000 ms).
     const yAt = (t: number) => {
@@ -144,13 +141,15 @@ describe('card pose and clip window', () => {
     const b = bestRep(reel)!;
     expect(b.startT).toBe(6500);
     const pose = cardPose(reel)!;
-    // Standing tall: at the start or the end of that rep, never mid-rep.
-    const shoulderY = pose.xyv[3 * 11 + 1]!;
-    expect(shoulderY).toBeLessThan(0.32);
-    expect(Math.abs(pose.t - b.bottomT)).toBeGreaterThan(700);
-    expect(pose.t).toBeGreaterThanOrEqual(b.startT - CARD_TOP_BEFORE_MS);
-    expect(pose.t).toBeLessThanOrEqual(b.endT + CARD_TOP_AFTER_MS);
     expect(topOfRep(reel, b)).toBe(pose);
+    // CARD_RISE of the way from the bottom (0.55) back to the top (0.30).
+    const want = 0.55 - CARD_RISE * 0.25;
+    const shoulderY = pose.xyv[3 * 11 + 1]!;
+    expect(shoulderY).toBeLessThanOrEqual(want + 0.005);
+    expect(shoulderY).toBeGreaterThan(want - 0.02);
+    // On the way up: after the bottom, before the rep ends.
+    expect(pose.t).toBeGreaterThan(b.bottomT + 500);
+    expect(pose.t).toBeLessThan(b.endT);
     // The bottom frame is clearly lower: the R14 pose would fail this test.
     const bottom = reel.frames.find((f) => f.t >= b.bottomT)!;
     expect(bottom.xyv[3 * 11 + 1]!).toBeGreaterThan(0.5);

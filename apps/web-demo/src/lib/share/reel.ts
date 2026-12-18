@@ -166,12 +166,21 @@ export function bestRep(reel: Reel): ReelRep | null {
   return best;
 }
 
-/** The card looks for the top of the best rep this long around it, ms. */
+/** The card looks at the best rep and this long around it, ms. */
 export const CARD_TOP_BEFORE_MS = 200;
 export const CARD_TOP_AFTER_MS = 400;
+/**
+ * How far up the card pose is: the share of the way from the bottom of the
+ * rep back to its top that the shoulders have regained (R15-web). At 0.8 a
+ * squat reads as a squat on its way up (knees still a little bent), not as
+ * a person standing, and not as the cramped bottom of the R14 card.
+ */
+export const CARD_RISE = 0.8;
 /** Shoulder points (MediaPipe 11, 12) and the visibility they need. */
 const SHOULDERS = [11, 12] as const;
 const SHOULDER_MIN_VIS = 0.25;
+/** Below this shoulder travel (image heights) a rep has no top or bottom. */
+const MIN_TRAVEL = 0.01;
 
 /** Mean image height of the visible shoulders (smaller = higher), or null. */
 function shoulderY(f: JointFrame): number | null {
@@ -188,20 +197,20 @@ function shoulderY(f: JointFrame): number | null {
 }
 
 /**
- * The top of a rep: among the frames from just before it starts to just
- * after it ends, the one where the shoulders are highest (standing tall in
- * a squat, arms straight in a push-up). The height is averaged with the
- * neighbouring frames so one jittery frame is not picked.
+ * The pose near the top of a rep, on the way up: the first frame after the
+ * bottom where the shoulders have regained CARD_RISE of the way to their
+ * highest point (rising out of a squat, arms almost straight in a push-up).
+ * Heights are averaged with the neighbouring frames so one jittery frame
+ * is not picked. Null when the shoulders are not visible or do not move.
  */
 export function topOfRep(reel: Reel, r: ReelRep): JointFrame | null {
   const from = r.startT - CARD_TOP_BEFORE_MS;
   const to = r.endT + CARD_TOP_AFTER_MS;
   const fs = reel.frames;
-  let best: JointFrame | null = null;
-  let bestY = Infinity;
+  const pts: Array<{ f: JointFrame; y: number }> = [];
   for (let i = 0; i < fs.length; i++) {
     const f = fs[i]!;
-    if (f.t < from || f.t > to) continue;
+    if (f.t < from || f.t > to || shoulderY(f) === null) continue;
     let sum = 0;
     let n = 0;
     for (const g of [fs[i - 1], f, fs[i + 1]]) {
@@ -211,20 +220,33 @@ export function topOfRep(reel: Reel, r: ReelRep): JointFrame | null {
         n++;
       }
     }
-    if (shoulderY(f) === null || n === 0) continue;
-    const y = sum / n;
-    if (y < bestY) {
-      bestY = y;
-      best = f;
-    }
+    pts.push({ f, y: sum / n });
   }
-  return best;
+  if (!pts.length) return null;
+  // Bottom: the lowest shoulders inside the rep itself.
+  let bottom = -1;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i]!;
+    if (p.f.t < r.startT || p.f.t > r.endT) continue;
+    if (bottom < 0 || p.y > pts[bottom]!.y) bottom = i;
+  }
+  if (bottom < 0) return null;
+  // Top: the highest shoulders after the bottom.
+  let top = bottom;
+  for (let i = bottom; i < pts.length; i++)
+    if (pts[i]!.y < pts[top]!.y) top = i;
+  const travel = pts[bottom]!.y - pts[top]!.y;
+  if (travel < MIN_TRAVEL) return null;
+  const want = pts[bottom]!.y - CARD_RISE * travel;
+  for (let i = bottom; i <= top; i++) if (pts[i]!.y <= want) return pts[i]!.f;
+  return pts[top]!.f;
 }
 
 /**
- * The pose for the card (R15-web, ADR-0020): the top of the best rep. The
- * R14 card froze the bottom of the rep, which reads as a cramped figure
- * for a squat (QC-R14). Holds: the middle of the hold; else the last frame.
+ * The pose for the card (R15-web, ADR-0020): near the top of the best rep,
+ * on the way up. The R14 card froze the bottom of the rep, which reads as
+ * a cramped figure for a squat (QC-R14). Holds: the middle of the hold;
+ * else the last frame.
  */
 export function cardPose(reel: Reel): JointFrame | null {
   const b = bestRep(reel);
