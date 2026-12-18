@@ -359,6 +359,7 @@ jobs:
         env:
           CLIP_RETRIES: '15'
           CUT_IMAGE: gfe-cut:pinned
+          CLIP_DIGESTS: tools/device/clips.sha256
         run: bash tools/device/prepare-clips.sh .cache/replay/plan.json .cache/replay-clips .cache/replay-work
 
       # Bytes differ from the committed table: red, and the set is not saved

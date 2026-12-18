@@ -74,6 +74,27 @@ done
 grep -F -f <(sed 's/$/ /' <<< "$keep") "$CUTS" > "$CUTS.tmp" || true
 mv "$CUTS.tmp" "$CUTS"
 
+# R14: with CLIP_DIGESTS (the committed table), a cached clip whose bytes
+# differ from its table line loses its record, so it is cut again. A set
+# restored by key prefix can hold clips cut before the pinned image (R13);
+# their records look current but their bytes are not, and reusing them only
+# fails the digest check after every run. Clips the table does not list are
+# left to the digest check.
+if [ -n "${CLIP_DIGESTS:-}" ]; then
+  for f in "$DIR"/*.mp4; do
+    [ -e "$f" ] || continue
+    b=$(basename "$f")
+    want=$(awk -v f="$b" '$2 == f { print $1 }' "$CLIP_DIGESTS")
+    [ -n "$want" ] || continue
+    if [ "$(sha256sum -- "$f" | cut -d' ' -f1)" != "$want" ]; then
+      rm -f "$f"
+      grep -v "^$b " "$CUTS" > "$CUTS.tmp" || true
+      mv "$CUTS.tmp" "$CUTS"
+      echo "stale $b (digest differs from the table)"
+    fi
+  done
+fi
+
 # Bootstrap (caches saved before cuts.txt existed): a clip with no record is
 # adopted when it is a whole source file (nothing to cut differently) or its
 # length matches the planned cut within 0.15 s. A changed window changes the

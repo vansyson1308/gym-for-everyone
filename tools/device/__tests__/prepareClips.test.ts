@@ -103,6 +103,74 @@ describe('prepare-clips.sh incremental cache (R08)', () => {
   });
 });
 
+describe('prepare-clips.sh digest table (R14)', () => {
+  it('cuts again a cached clip whose bytes differ from the table', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'gfe-clips-'));
+    try {
+      const clips = path.join(dir, 'clips');
+      execFileSync('mkdir', ['-p', clips]);
+      const ok = 'http://127.0.0.1:9/ok';
+      const bad = 'http://127.0.0.1:9/bad';
+      const plan = [
+        { file: 'good.mp4', url: ok, sha256: 'aa', cut: null },
+        { file: 'stale.mp4', url: bad, sha256: 'bb', cut: null },
+        { file: 'new.mp4', url: ok, sha256: 'aa', cut: { startS: 0, endS: 1 } },
+      ];
+      writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan));
+      writeFileSync(path.join(clips, 'good.mp4'), 'good');
+      writeFileSync(path.join(clips, 'stale.mp4'), 'old bytes');
+      writeFileSync(path.join(clips, 'new.mp4'), 'unlisted');
+      writeFileSync(
+        path.join(clips, 'cuts.txt'),
+        [
+          `good.mp4 aa null null ${CUT_SPEC}`,
+          `stale.mp4 bb null null ${CUT_SPEC}`,
+          `new.mp4 aa 0 1 ${CUT_SPEC}`,
+          '',
+        ].join('\n')
+      );
+      const sha = (t: string) =>
+        execFileSync('sha256sum', { input: t, encoding: 'utf8' }).split(' ')[0];
+      const table = path.join(dir, 'clips.sha256');
+      writeFileSync(
+        table,
+        `${sha('good')}  good.mp4\n${sha('new bytes')}  stale.mp4\n`
+      );
+      try {
+        execFileSync(
+          'bash',
+          [SCRIPT, path.join(dir, 'plan.json'), clips, path.join(dir, 'work')],
+          {
+            encoding: 'utf8',
+            env: {
+              ...process.env,
+              CLIP_DIGESTS: table,
+              ALLOW_MISSING_SOURCES: '1',
+              CLIP_RETRIES: '0',
+              SHA_RETRIES: '1',
+            },
+            stdio: 'pipe',
+          }
+        );
+      } catch {
+        // The stale clip's source cannot be downloaded here: the run fails.
+      }
+      // The stale clip is dropped and its source asked for again; the clip
+      // that matches the table and the one it does not list are kept.
+      expect(existsSync(path.join(clips, 'stale.mp4'))).toBe(false);
+      expect(readFileSync(path.join(clips, 'cuts.txt'), 'utf8')).not.toContain(
+        'stale.mp4'
+      );
+      expect(readFileSync(path.join(clips, 'good.mp4'), 'utf8')).toBe('good');
+      expect(readFileSync(path.join(clips, 'new.mp4'), 'utf8')).toBe(
+        'unlisted'
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('prepare-clips.sh bootstrap from a cache without cuts.txt', () => {
   const hasFfmpeg = (() => {
     try {
