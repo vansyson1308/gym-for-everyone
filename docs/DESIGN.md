@@ -217,8 +217,8 @@ Các bước, mỗi bước có nút **Dừng** (về chọn bài) và **Bỏ qu
 
 - Dựng **chỉ từ số liệu**: toạ độ khớp đã ghi trong buổi (`ReelRecorder`, tối đa 90 s mỗi hiệp) và số đếm. Không có
   frame camera, không có cân nặng, chiều cao, tên, nơi chốn. Hàm `checkShareInput` từ chối mọi trường lạ (test).
-- **Thẻ PNG** 1080×1920 (dọc) và 1080×1080 (vuông): tên bài, avatar ở **đỉnh** của rep tốt nhất (khung có vai cao nhất
-  quanh rep đó: đứng thẳng với squat, tay duỗi với push-up; R15-web, ADR-0020) trên sân khấu, số đếm được,
+- **Thẻ PNG** 1080×1920 (dọc) và 1080×1080 (vuông): tên bài, avatar **gần đỉnh, trên đường lên** của rep tốt nhất (vai
+  đã lấy lại 80% quãng từ đáy lên đỉnh: squat gần đứng thẳng, push-up tay gần duỗi; R15-web, ADR-0020) trên sân khấu, số đếm được,
   "đạt form a/b" (nếu bài có chấm form), nhịp xuống · lên hoặc giây giữ, số hiệp, dòng thách đấu và liên kết.
 - **Clip** 5–8 s (720×1280, 30 khung/s): ba rep cuối hoặc rep tốt nhất; bài giữ lấy 6 s cuối. Vẽ lại avatar lên canvas và
   ghi bằng `MediaRecorder` (mp4 nếu trình duyệt có, không thì webm). Trình duyệt không ghi được thì ẩn nút clip, thẻ vẫn có.

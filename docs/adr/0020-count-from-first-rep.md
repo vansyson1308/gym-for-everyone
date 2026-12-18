@@ -115,9 +115,13 @@ chưa xác nhận); nghĩa của công thức giữ nguyên: `shown = confirmed 
 
 ### Tư thế trên thẻ kết quả
 
-- Thẻ R14 đóng băng avatar ở đáy rep tốt nhất; với squat trông co ro (QC-R14). Nay chọn khung **gần đỉnh** của rep tốt
-  nhất: trong khoảng từ đầu tới ngay sau cuối rep đó, lấy khung có **vai cao nhất** trên hình (đứng thẳng với squat,
-  tay duỗi với push-up). Chỉ dùng toạ độ khớp đã ghi; không thêm dữ liệu nào.
+- Thẻ R14 đóng băng avatar ở đáy rep tốt nhất; với squat trông co ro (QC-R14: "chọn khung đẹp hơn: đang đứng dậy, gần
+  đỉnh"). Nay chọn khung **gần đỉnh, trên đường lên** của rep tốt nhất: khung đầu tiên sau đáy mà vai đã lấy lại
+  `CARD_RISE` = 80% quãng từ đáy lên điểm cao nhất (vai đo trên toạ độ khớp đã ghi, làm mượt 3 khung). Squat: gần đứng
+  thẳng, gối còn hơi gập; push-up: tay gần duỗi hết.
+- Đã thử khung đứng thẳng hẳn (vai cao nhất): với squat quay nghiêng, hình thành một người đứng im, không còn ra động tác;
+  vì vậy lấy 80% thay vì 100%. Vai không thấy hoặc không di chuyển (< 1% chiều cao hình) thì lấy khung cuối rep.
+- Chỉ dùng toạ độ khớp đã ghi; không thêm dữ liệu nào.
 
 ## Hệ quả
 
@@ -132,4 +136,30 @@ chưa xác nhận); nghĩa của công thức giữ nguyên: `shown = confirmed 
 
 ## Kết quả đo
 
-(Điền sau khi `scan-count-ux` chạy; xem `docs/rounds/R15-web.md`.)
+Lệnh: `yarn workspace @gfe/web-demo scan-count-ux --json` (bảng từng clip: `docs/rounds/R15-web.md` mục 4.1). Dev,
+`mp-full`, tốc độ gốc; 48 clip dương lõi đúng góc; 24 clip âm × 2 bài = 48 lượt.
+
+| Mục | Kết quả | Ngưỡng |
+|---|---|---|
+| A3 bước > 1 | **0/48 clip** | 0 |
+| A4 câu đếm ở đúng khung số lên lần 1 và lần 2 | **48/48 clip (100%)**; mọi lần tăng sau đó cũng có câu | 100% |
+| A5 số giảm trên clip dương | **0** | 0 |
+| A6 tổng kết trên clip âm | **0 ở cả 48 lượt** | luôn 0 |
+| A6 lượt từng hiện số > 0 | 10/48 lượt, 14 lần hiện, số lớn nhất 2 | báo cáo |
+| A6 thời gian tới lúc rút, tính từ **lần tăng cuối** | 7 lần: 2,80 s; **4 lần: 5,20 / 5,47 / 5,80 / 6,10 s**; 3 lần còn hiện khi clip hết | mỗi lần ≤ 3 s: **chưa đạt ở 4/11 lần** |
+
+- **A6 chưa đạt trọn.** Bốn lần rút chậm là bốn đoạn người trong clip vẫn cử động như đang tập sau khi số hiện: xuống tới
+  pha giữa của một chu kỳ nữa (`neg-mmfit-w16-rest1` push-up, `neg-mmfit-w19-exit-stretch` push-up), hoặc làm trọn thêm một
+  chu kỳ mà engine giữ thay cho chu kỳ cũ (`neg-mmfit-w19-enter-floor` squat, `neg-mmfit-w20-chair-bends` squat). Luật 5 gia
+  hạn đúng như thiết kế: mỗi lần rút đến 2,80 s sau **dấu hiệu đang tập cuối cùng** (bốn mốc rút trừ 2,80 s trùng đúng
+  thời điểm của một `PHASE` hoặc một `REP_PENDING` thay chuỗi trong vết sự kiện của engine).
+- **Vì sao không ép về ≤ 3 s tính từ lần tăng cuối:** trên clip dương, số đang giữ chờ lần tăng kế lâu nhất 4,27 s; một hạn
+  cứng 2,8 s (không xét cử động) sẽ rút nhầm số trên **8/48 clip dương** (A5 và A3 trượt). Ở mốc 2,8 s sau khi số hiện,
+  `neg-mmfit-w19-enter-floor` (vừa xong thêm một chu kỳ) và `squat-mendeley-s013-bad-side` (vừa xong rep 2, engine thay
+  chuỗi) cho session cùng một chuỗi sự kiện; không luật nào ở tầng session tách được hai trường hợp này.
+- So với phương án "theo đúng engine" (chưa có luật 5), cùng các clip âm: rút sau 1,2–7,5 s, 4 lần không rút trước khi
+  hết clip.
+- Đề nghị PM chọn một trong hai: (a) chấp nhận A6 theo nghĩa "≤ 3 s kể từ dấu hiệu đang tập cuối cùng" (đúng theo thiết kế:
+  2,80 s cộng một khung; test `takes an unconfirmed number back after the patience` và `waits longer while the person is
+  in the next cycle`), hoặc (b) giao gói E rút ngắn thời gian engine giữ chuỗi trên
+  các clip âm này; tầng session không làm được hơn mà không làm hỏng A3/A5.
