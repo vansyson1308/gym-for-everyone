@@ -1,5 +1,5 @@
 /**
- * `yarn showcase` (R13 MS-14 v2; R14-web v3): records the vertical showcase clip,
+ * `yarn showcase` (R13 MS-14 v2; R14-web v3; R15-web v4): records the vertical showcase clip,
  * 1080×1920, from the built web demo's guided workout, frame by frame, and
  * mixes the coach voice in by the workout's own event times. Output:
  * docs/showcase/showcase.mp4 (with sound) and showcase.gif (no sound), each
@@ -12,7 +12,9 @@
  *   run at real speed, joined by cuts; captions and the title cards are
  *   laid over the page by this script. v3 (R14-web): no title card first,
  *   the first frame is the avatar on its stage with the count; the result
- *   card the page made ends the run.
+ *   card the page made ends the run. v4 (R15-web, ADR-0020, checklist E9):
+ *   the clip opens right after "Bắt đầu!" at 0/8 and the script fails
+ *   unless rep 1 is on the screen and spoken ("Một.") within the first 3 s.
  * - Sound: the run's events (`window.__gfeGuided.events`) go through the
  *   page's own voice queue rules (src/lib/voiceCore.ts) on a virtual clock
  *   with each clip's length from the pack's manifest; a clip that starts in
@@ -56,6 +58,8 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const VIEW = { width: 432, height: 768 };
 const SCALE = 2.5;
 const SET = 'pushup-hips';
+/** E9 (docs/MVP_CHECKLIST.md): rep 1 shown and spoken this early, ms. */
+const REP1_WITHIN_MS = 3000;
 const URL_RUN = `#/train?src=replay:${SET}&exercise=pushup&sets=1&reps=8&drive=1&go=1&kiosk=1`;
 
 type GuidedEvent =
@@ -80,17 +84,19 @@ type Scene =
 /*
  * Times of the run, read from a dry run of this exact URL (deterministic:
  * the same joint data and the same engine give the same events): "go"
- * 4333; hip sag card from ~6.8 s to ~14 s ("đo được 20° · nên ≤ 15°");
- * counts "Ba. Đều lắm." 12066, "Bốn. Qua nửa hiệp rồi." 14533, "Sáu. Còn
- * hai." 18333, "Bảy. Cái cuối nào." 20266, "Tám. Đủ rồi…" 22333; summary
- * 23533. The script checks the events it needs are inside their windows.
+ * ~4.35 s; counts "Một." ~6.9 s and "Hai." ~9.55 s (reps the engine still
+ * holds: the number alone, ADR-0020); hip sag card from ~6.7 s ("đo được
+ * 20° · nên ≤ 15°"); "Ba. Đều lắm." ~12.1 s, "Sáu. Còn hai." ~18.35 s,
+ * "Bảy. Cái cuối nào." ~20.3 s, "Tám. Đủ rồi…" ~22.4 s; summary ~23.6 s.
+ * The script checks the events it needs are inside their windows.
  */
 const SCENES: Scene[] = [
   {
+    // Opens just after "Bắt đầu!": 0/8, then rep 1 about 2.2 s in.
     kind: 'run',
-    from: 11700,
-    to: 16000,
-    caption: 'Đếm rep, sửa form, ngay trên máy bạn',
+    from: 4700,
+    to: 10200,
+    caption: 'Đếm ngay từ rep đầu tiên',
   },
   {
     kind: 'run',
@@ -118,13 +124,13 @@ const MUST: Array<{
   scene: number;
 }> = [
   {
-    what: 'count 3',
-    test: (e) => e.kind === 'line' && e.line.rep === 3,
+    what: 'count 1',
+    test: (e) => e.kind === 'line' && e.line.rep === 1,
     scene: 0,
   },
   {
-    what: 'count 4',
-    test: (e) => e.kind === 'line' && e.line.rep === 4,
+    what: 'count 2',
+    test: (e) => e.kind === 'line' && e.line.rep === 2,
     scene: 0,
   },
   {
@@ -292,12 +298,16 @@ async function main() {
   const server = spawn(
     'yarn',
     ['vite', 'preview', '--port', String(PORT), '--strictPort'],
-    { cwd: APP, stdio: 'ignore' }
+    // Its own process group: yarn starts vite as a child, and killing yarn
+    // alone left the server running (R15-web).
+    { cwd: APP, stdio: 'ignore', detached: true }
   );
   let n = 0;
   /** Recorded windows: script clock [from, to] → video time `at` (ms). */
   const windows: Array<{ from: number; to: number; at: number }> = [];
   let events: GuidedEvent[] = [];
+  /** The count on the screen at each frame of the first run scene. */
+  const counts: Array<{ ms: number; text: string }> = [];
   const shot = async (page: Page) =>
     page.screenshot({
       path: path.join(WORK, `f${String(n++).padStart(4, '0')}.png`),
@@ -381,16 +391,26 @@ async function main() {
       await overlay(page, s.caption);
       windows.push({ from: s.from, to: s.to, at: (n * 1000) / FPS });
       const frames = Math.round(((s.to - s.from) / 1000) * FPS);
+      const first = windows.length === 1;
       for (let i = 0; i < frames; i++) {
         const at = s.from + (i * 1000) / FPS;
         await page.evaluate((a) => (window as Driven).__gfeSeek!(a), at);
+        if (first)
+          counts.push({
+            ms: Math.round((n * 1000) / FPS),
+            text: (await page.getByTestId('count').textContent()) ?? '',
+          });
         await shot(page);
       }
     }
     events = await page.evaluate(() => (window as Driven).__gfeGuided!.events);
     await browser.close();
   } finally {
-    server.kill();
+    try {
+      if (server.pid) process.kill(-server.pid);
+    } catch {
+      server.kill();
+    }
   }
   console.log(`frames: ${n} (${(n / FPS).toFixed(1)} s at ${FPS} fps)`);
 
@@ -411,10 +431,40 @@ async function main() {
     const w = windows.find((x) => c.t >= x.from && c.t < x.to - 250);
     if (w) placed.push({ clip: c.clip, ms: Math.round(w.at + c.t - w.from) });
   }
+
+  // E9 (ADR-0020): the clip starts at 0, counts 1 then 2 (never a jump),
+  // and rep 1 is on the screen and spoken within the first 3 s.
+  const shown = counts.map((c) => ({ ms: c.ms, n: parseInt(c.text, 10) }));
+  if (windows[0]?.at !== 0) throw new Error('the clip must open on the run');
+  if (shown[0]?.n !== 0)
+    throw new Error(`the clip must open at 0, not "${counts[0]?.text}"`);
+  for (let i = 1; i < shown.length; i++) {
+    const d = shown[i]!.n - shown[i - 1]!.n;
+    if (d !== 0 && d !== 1)
+      throw new Error(`count steps by ${d} at ${shown[i]!.ms} ms of the clip`);
+  }
+  const rep1ShownMs = shown.find((c) => c.n === 1)?.ms;
+  const rep1SpokenMs = placed.find((p) => p.clip === 'num.1')?.ms;
+  if (rep1ShownMs === undefined || rep1ShownMs > REP1_WITHIN_MS)
+    throw new Error(`rep 1 shown at ${rep1ShownMs} ms (> ${REP1_WITHIN_MS})`);
+  if (rep1SpokenMs === undefined || rep1SpokenMs > REP1_WITHIN_MS)
+    throw new Error(`"Một." at ${rep1SpokenMs} ms (> ${REP1_WITHIN_MS})`);
+  console.log(
+    `E9: rep 1 shown at ${rep1ShownMs} ms, spoken at ${rep1SpokenMs} ms of the clip (limit ${REP1_WITHIN_MS} ms)`
+  );
   writeFileSync(
     path.join(OUT, 'showcase-voice.json'),
-    JSON.stringify({ set: SET, fps: FPS, windows, clips: placed }, null, 1) +
-      '\n'
+    JSON.stringify(
+      {
+        set: SET,
+        fps: FPS,
+        windows,
+        clips: placed,
+        e9: { rep1ShownMs, rep1SpokenMs, limitMs: REP1_WITHIN_MS },
+      },
+      null,
+      1
+    ) + '\n'
   );
   console.log(
     `voice: ${placed.map((p) => `${p.clip}@${(p.ms / 1000).toFixed(2)}`).join(', ')}`
