@@ -12,9 +12,12 @@ import { lineToUtterance, VoiceQueue } from '../lib/voiceCore';
 import { GuidedRun, type GuidedEvent } from '../lib/guidedRun';
 import { ReplaySource } from '../lib/sources';
 import {
+  bestRep,
   cardPose,
   checkShareInput,
   clipWindow,
+  countAt,
+  frameAt,
   CLIP_MAX_MS,
   CLIP_MIN_MS,
   type ShareStats,
@@ -192,6 +195,22 @@ describe('guided workout with the replay camera', () => {
       expect(win.to - win.from).toBeLessThanOrEqual(CLIP_MAX_MS);
       expect(cardPose(r)).not.toBeNull();
       expect(() => checkShareInput({ reel: r, stats: STATS })).not.toThrow();
+      // R15-web: the card shows the top of the best rep (standing tall),
+      // clearly above the bottom of that rep on real squat joints.
+      const best = bestRep(r)!;
+      const y = (f: { xyv: readonly number[] }) =>
+        (f.xyv[3 * 11 + 1]! + f.xyv[3 * 12 + 1]!) / 2;
+      expect(y(cardPose(r)!)).toBeLessThan(y(frameAt(r, best.bottomT)!) - 0.05);
+      // ADR-0020: the replay clip counts 1, 2, 3, 4, each rep at its own
+      // time, although the engine confirmed the first three in one frame.
+      const steps: number[] = [];
+      let prev = 0;
+      for (const f of r.frames) {
+        const n = countAt(r, f.t);
+        if (n !== prev) steps.push(n - prev);
+        prev = n;
+      }
+      expect(steps).toEqual([1, 1, 1, 1]);
     }
   });
 
