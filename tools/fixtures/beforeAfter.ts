@@ -41,7 +41,7 @@ export function changedBytes(table: string): Set<string> {
   for (const line of table.split('\n')) {
     if (!line.trim() || line.startsWith('#')) continue;
     const f = line.trim().split(/\s+/)[1];
-    n.set(f, (n.get(f) ?? 0) + 1);
+    if (f) n.set(f, (n.get(f) ?? 0) + 1);
   }
   return new Set([...n].filter(([, c]) => c > 1).map(([f]) => f));
 }
