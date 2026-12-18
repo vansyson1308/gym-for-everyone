@@ -6,7 +6,6 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   ExerciseEngine,
   sourceSupport,
@@ -20,8 +19,21 @@ import {
   type SessionState,
 } from '@gfe/session';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const ROOT = path.resolve(HERE, '../../..');
+/**
+ * The repository root, found from the working directory upwards (the yarn
+ * scripts run in apps/web-demo, Jest at the root). No `import.meta`, so the
+ * Jest tests can load this file too (R15-web).
+ */
+function findRoot(): string {
+  let dir = process.cwd();
+  for (;;) {
+    if (existsSync(path.join(dir, 'tools/fixtures/manifest.yaml'))) return dir;
+    const up = path.dirname(dir);
+    if (up === dir) throw new Error('repository root not found from cwd');
+    dir = up;
+  }
+}
+export const ROOT = findRoot();
 
 /** Dev subjects (docs/qc, R12 rules): everything else is holdout. */
 const DEV_MENDELEY = new Set([
@@ -35,6 +47,8 @@ const DEV_MENDELEY = new Set([
   's016',
 ]);
 const HOLDOUT_MMFIT = new Set(['w00', 'w12', 'w13']);
+/** DVIDS videos of holdout v3 (QC-R14 "Dữ liệu cấm đụng"). */
+const HOLDOUT_DVIDS = new Set(['871026', '832907', '773312']);
 
 export const PREVIEW_EXERCISES = ['squat', 'pushup', 'plank'] as const;
 
@@ -52,6 +66,8 @@ export function isDevClip(id: string, split: string | undefined): boolean {
   if (mendeley) return DEV_MENDELEY.has(mendeley[1]!);
   const mmfit = /-mmfit-(w\d{2})-/.exec(id);
   if (mmfit) return !HOLDOUT_MMFIT.has(mmfit[1]!);
+  const dvids = /-dvids-(\d+)-/.exec(id);
+  if (dvids) return !HOLDOUT_DVIDS.has(dvids[1]!);
   return true;
 }
 
@@ -87,6 +103,46 @@ export function devClips(): DevClip[] {
         window: labels.window ?? null,
       });
     }
+  }
+  return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export type NegativeClip = {
+  id: string;
+  /** Rep exercises the labels score this clip with (reps: 0). */
+  exercises: string[];
+  landmarksFile: string;
+  window: { fromMs: number; toMs: number } | null;
+};
+
+/**
+ * Dev negative clips (fixtures/_negative, `mp-full` landmarks of the clip
+ * as filmed: no darkening, blur or added noise). Holdout clips are skipped
+ * by their labels; their landmarks are never opened.
+ */
+export function devNegativeClips(): NegativeClip[] {
+  const dir = path.join(ROOT, 'fixtures', '_negative');
+  const out: NegativeClip[] = [];
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.labels.json'))) {
+    const labels = JSON.parse(
+      readFileSync(path.join(dir, f), 'utf8')
+    ) as Labels & {
+      evaluate?: Array<{ exercise: string; kind?: string }>;
+    };
+    if (labels.excluded || !isDevClip(labels.id, labels.split)) continue;
+    const lm = path.join(
+      dir,
+      f.replace(/\.labels\.json$/, '.mp-full.landmarks.json.gz')
+    );
+    if (!existsSync(lm)) continue;
+    out.push({
+      id: labels.id,
+      exercises: (labels.evaluate ?? [])
+        .filter((e) => e.kind === 'negative')
+        .map((e) => e.exercise),
+      landmarksFile: lm,
+      window: labels.window ?? null,
+    });
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
