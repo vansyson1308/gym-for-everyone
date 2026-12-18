@@ -173,6 +173,25 @@ export type PendingChange =
   | { kind: 'pending'; startT: number; endT: number; held: number }
   | { kind: 'cancel'; dropped: number };
 
+/**
+ * Trunk of one frame as the start-pose study reads it (ADR-0021): lean from
+ * the vertical in degrees, and shoulder rise over the hips in torso units.
+ */
+export type TopSample = { lean: number; rise: number };
+
+/**
+ * ADR-0021 study only: the three candidates for "a set opens only from the
+ * start pose". At most one is set per run; the losers leave the core.
+ */
+export type StartStudy = {
+  /** A: the top of a held cycle leans at most this (degrees). */
+  leanMax?: number;
+  /** B: the top of a held cycle rises at least this (torso units). */
+  riseMin?: number;
+  /** C: a chain starts only from a cycle that left a still rest. */
+  still?: boolean;
+};
+
 type Cycle = {
   record: RepRecord;
   amplitude: number;
@@ -196,6 +215,14 @@ type Cycle = {
   shoulderDrop: number;
   /** Leg length (thigh + shin) estimate when the cycle ended, NaN before. */
   legUnit: number;
+  /**
+   * ADR-0021: the most upright the trunk was while the signal rested at the
+   * top of this cycle (smallest lean, largest rise; NaN when not measured),
+   * and whether the cycle left a still rest.
+   */
+  topLean: number;
+  topRise: number;
+  fromStill: boolean;
 };
 
 /**
@@ -234,6 +261,10 @@ export type CycleTrace = {
   hipDrop: number;
   shoulderDrop: number;
   legUnit: number;
+  /** See Cycle.topLean / topRise / fromStill (ADR-0021). */
+  topLean: number;
+  topRise: number;
+  fromStill: boolean;
 };
 
 export type CounterOptions = {
@@ -250,6 +281,8 @@ export type CounterOptions = {
   evidence?: Partial<EvidenceParams>;
   /** Diagnosis only: called for every cycle the set gate decides on. */
   onCycle?: (c: CycleTrace) => void;
+  /** ADR-0021 study only: start-pose candidate to run with. */
+  startStudy?: StartStudy;
 };
 
 export class RepCounter {
@@ -296,6 +329,13 @@ export class RepCounter {
   private lowShoulder = Number.NaN;
   /** Body units of the person (engine), for the start posture. */
   private body: BodyUnits | null = null;
+  /** Trunk of the current frame, and of the frames of this rest (ADR-0021). */
+  private top: TopSample | null = null;
+  private tops: Array<{ t: number } & TopSample> = [];
+  /** The signal was still when it was last inside the rest band. */
+  private stillAtLeave = false;
+  /** Top of the cycle in progress, fixed when it left rest. */
+  private cycleTop = { lean: Number.NaN, rise: Number.NaN, still: false };
   /** Held-chain changes not yet read by the engine (R11). */
   private pendingChanges: PendingChange[] = [];
   private lastEnd: number | null = null;
@@ -503,6 +543,30 @@ export class RepCounter {
     this.pos = p;
   }
 
+  /** Trunk of the frame about to be fed (ADR-0021), null when unknown. */
+  setTop(s: TopSample | null): void {
+    this.top = s;
+  }
+
+  /** Keeps the current frame's trunk as part of this rest at the top. */
+  private noteTop(t: number): void {
+    if (this.top) this.tops.push({ t, ...this.top });
+    while (this.tops.length && t - this.tops[0]!.t > PAIR_GAP_MS) {
+      this.tops.shift();
+    }
+  }
+
+  /** The most upright trunk of this rest: least lean, largest rise. */
+  private topOfRest(): { lean: number; rise: number } {
+    let lean = Number.NaN;
+    let rise = Number.NaN;
+    for (const s of this.tops) {
+      if (Number.isFinite(s.lean) && !(s.lean >= lean)) lean = s.lean;
+      if (Number.isFinite(s.rise) && !(s.rise <= rise)) rise = s.rise;
+    }
+    return { lean, rise };
+  }
+
   /** The cycle starts again from here: lowest points restart. */
   private markLeave(): void {
     this.posAtLeave = this.pos;
@@ -543,6 +607,8 @@ export class RepCounter {
       this.leaveT = t;
       this.markLeave();
       this.samples = [{ t, v }];
+      this.tops = [];
+      this.noteTop(t);
       return [];
     }
     this.trackLow();
@@ -597,6 +663,7 @@ export class RepCounter {
     sides?: { left: number; right: number }
   ): RepRecord[] {
     const min = this.minAmp;
+    this.noteTop(t);
     if (this.restward(v, this.r!)) this.r = v;
     const e = this.excursion(v, this.r!);
     if (Number.isNaN(e)) return [];
@@ -609,7 +676,9 @@ export class RepCounter {
       this.samples.push({ t, v });
     }
     this.trackStill(t, v, e);
+    if (e <= REST_BAND * min) this.stillAtLeave = this.stillSince !== null;
     if (e < min) return [];
+    this.cycleTop = { ...this.topOfRest(), still: this.stillAtLeave };
     this.st = 'peak';
     this.rStart = this.r!;
     this.q = v;
@@ -768,6 +837,9 @@ export class RepCounter {
         hipDrop: this.lowHip - (leave?.hipY ?? Number.NaN),
         shoulderDrop: this.lowShoulder - (leave?.shoulderY ?? Number.NaN),
         legUnit: this.body?.length('leg') ?? Number.NaN,
+        topLean: this.cycleTop.lean,
+        topRise: this.cycleTop.rise,
+        fromStill: this.cycleTop.still,
       };
       out.push(...this.gate(cycle));
       this.noteCycle(t, dur, amplitude);
@@ -777,6 +849,9 @@ export class RepCounter {
     this.r = v;
     this.leaveT = t;
     this.markLeave();
+    // The next rest starts on this frame; a re-anchored cycle ended on an
+    // earlier one, and the frame now being fed is noted by updateRest.
+    if (anchor === undefined) this.noteTop(t);
     this.samples = anchor === undefined ? [{ t, v }] : kept;
     return out;
   }
@@ -789,9 +864,14 @@ export class RepCounter {
    */
   private startOk(c: Cycle): boolean {
     const s = this.signal!.start;
-    if (!s || !Number.isFinite(c.startRatio)) return true;
-    if (s.min !== undefined && c.startRatio < s.min) return false;
-    if (s.max !== undefined && c.startRatio > s.max) return false;
+    if (s && Number.isFinite(c.startRatio)) {
+      if (s.min !== undefined && c.startRatio < s.min) return false;
+      if (s.max !== undefined && c.startRatio > s.max) return false;
+    }
+    // ADR-0021 study: candidates A and B (unknown passes, as above).
+    const st = this.opts.startStudy;
+    if (st?.leanMax !== undefined && c.topLean > st.leanMax) return false;
+    if (st?.riseMin !== undefined && c.topRise < st.riseMin) return false;
     return true;
   }
 
@@ -870,16 +950,19 @@ export class RepCounter {
     } else {
       this.dropChain();
       this.held = p ?? null;
-      this.chain = [c];
+      // ADR-0021 study, candidate C: a chain starts from a still rest.
+      this.chain = this.opts.startStudy?.still && !c.fromStill ? [] : [c];
     }
     if (this.chain.length < 2 || this.chainEvidence() < this.ev.threshold) {
       this.trace(c, false);
-      this.pendingChanges.push({
-        kind: 'pending',
-        startT: c.startT,
-        endT: c.endT,
-        held: this.chain.length,
-      });
+      if (this.chain.length) {
+        this.pendingChanges.push({
+          kind: 'pending',
+          startT: c.startT,
+          endT: c.endT,
+          held: this.chain.length,
+        });
+      }
       return [];
     }
     this.trace(c, true);
@@ -954,6 +1037,9 @@ export class RepCounter {
       hipDrop: c.hipDrop,
       shoulderDrop: c.shoulderDrop,
       legUnit: c.legUnit,
+      topLean: c.topLean,
+      topRise: c.topRise,
+      fromStill: c.fromStill,
     });
   }
 
@@ -1066,6 +1152,8 @@ export class RepCounter {
     this.crossT = null;
     this.counted = null;
     this.back = null;
+    this.tops = [];
+    this.stillAtLeave = false;
   }
 
   /** Posture lost for long: drop the cycle, the held chain and the set. */

@@ -116,6 +116,47 @@ function tiltFromHorizontal(a: P, b: P): number {
 }
 
 /**
+ * Midpoint of the seen ones of two landmarks, x aspect-corrected; null when
+ * neither is seen. The posture families measure the trunk on midpoints, so
+ * a left/right label swap changes nothing.
+ */
+function midOf(
+  lm: readonly Landmark[],
+  a: number,
+  b: number,
+  threshold: number,
+  aspect: number
+): P | null {
+  const pts = [lm[a], lm[b]].filter((p): p is Landmark => seen(p, threshold));
+  if (pts.length === 0) return null;
+  return {
+    x: (pts.reduce((s, p) => s + p.x, 0) / pts.length) * aspect,
+    y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
+  };
+}
+
+/**
+ * The trunk as the posture families see it (ADR-0021): `lean` = angle of
+ * mid-hip → mid-shoulder from the vertical, 0..180 degrees (0 = upright,
+ * above 90 = shoulders below the hips); `rise` = how far the shoulders are
+ * above the hips along the image vertical (image heights, negative when
+ * below). Null when the shoulders or the hips are not seen.
+ */
+export function trunkPose(
+  lm: readonly Landmark[],
+  threshold: number,
+  aspect = 1
+): { lean: number; rise: number } | null {
+  const sh = midOf(lm, LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER, threshold, aspect);
+  const hip = midOf(lm, LM.LEFT_HIP, LM.RIGHT_HIP, threshold, aspect);
+  if (!sh || !hip) return null;
+  const rise = hip.y - sh.y;
+  const dx = Math.abs(sh.x - hip.x);
+  if (dx === 0 && rise === 0) return null;
+  return { lean: (Math.atan2(dx, rise) * 180) / Math.PI, rise };
+}
+
+/**
  * Geometric check of a posture family on raw normalized landmarks.
  * `aspect` = image width / height (x is scaled by it so angles are true).
  */
@@ -126,14 +167,8 @@ export function isPostureFamily(
   aspect = 1
 ): boolean {
   if (family === 'none') return true;
-  const mid = (a: number, b: number): P | null => {
-    const pts = [lm[a], lm[b]].filter((p): p is Landmark => seen(p, threshold));
-    if (pts.length === 0) return null;
-    return {
-      x: (pts.reduce((s, p) => s + p.x, 0) / pts.length) * aspect,
-      y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
-    };
-  };
+  const mid = (a: number, b: number): P | null =>
+    midOf(lm, a, b, threshold, aspect);
   const sh = mid(LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER);
   const hip = mid(LM.LEFT_HIP, LM.RIGHT_HIP);
   // "Not seen clearly, not counted" (QC-R04): every family needs the torso.

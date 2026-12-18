@@ -29,7 +29,12 @@ export {
 export * from './exercise';
 export { checkExerciseDef } from './checkExercise';
 export { AngleMeter, estimateView, type AngleValues } from './measures';
-export { isPostureFamily, PostureGate, type GateState } from './posture';
+export {
+  isPostureFamily,
+  PostureGate,
+  trunkPose,
+  type GateState,
+} from './posture';
 export { classifyPhase, PhaseDebouncer } from './phases';
 export {
   RuleEvaluator,
@@ -73,6 +78,8 @@ export {
   type CycleTrace,
   type PendingChange,
   type EvidenceParams,
+  type StartStudy,
+  type TopSample,
 } from './counter';
 export {
   BodyUnits,

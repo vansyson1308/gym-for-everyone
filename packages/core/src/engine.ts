@@ -17,6 +17,8 @@ import {
   type BodyPosition,
   type CycleTrace,
   type EvidenceParams,
+  type StartStudy,
+  type TopSample,
 } from './counter';
 import { NOISE_SETTLE_MS } from './noise';
 import { FaultTracker, RuleEvaluator } from './formRules';
@@ -46,7 +48,12 @@ import {
   sourceSupport,
   type SourceSupport,
 } from './sources';
-import { PostureGate, TravelMonitor, type GateState } from './posture';
+import {
+  PostureGate,
+  TravelMonitor,
+  trunkPose,
+  type GateState,
+} from './posture';
 import { LandmarkSmoother, type OneEuroParams } from './smoothing';
 import { ViewMonitor } from './view';
 
@@ -141,6 +148,8 @@ export type EngineOptions = {
   evidence?: Partial<EvidenceParams>;
   /** Diagnosis only (tools): every cycle the counter's set gate sees. */
   onCycle?: (c: CycleTrace) => void;
+  /** ADR-0021 study only: start-pose candidate of the counter. */
+  startStudy?: StartStudy;
 };
 
 export type EngineSnapshot = {
@@ -668,6 +677,7 @@ export class ExerciseEngine {
             armed: options.armed,
             evidence: options.evidence,
             onCycle: options.onCycle,
+            startStudy: options.startStudy,
           })
         : null;
     this.body = new BodyUnits(minVis);
@@ -1008,6 +1018,7 @@ export class ExerciseEngine {
       this.gateOkSince !== null && f.t - this.gateOkSince >= NOISE_SETTLE_MS
     );
     counter.setPosition(hipPosition(f.lm, f.aspect));
+    counter.setTop(this.topSample(f));
     const reps = counter.update(f.t, v, this.sideValues(sig, f.lm, f.aspect));
     const [restPhase, peakPhase] = this.def.repSequence;
     const phase = counter.state === 'rest' ? restPhase! : peakPhase!;
@@ -1032,6 +1043,18 @@ export class ExerciseEngine {
         limit: noise.limit,
       });
     }
+  }
+
+  /**
+   * Trunk of a frame for the start pose of the posture family (ADR-0021):
+   * only the standing family has one so far; null = unknown, which passes.
+   */
+  private topSample(f: CounterFrame): TopSample | null {
+    if (this.def.postureGate.family !== 'standingUpright') return null;
+    const p = trunkPose(f.lm, this.def.postureGate.minVisibility, f.aspect);
+    if (!p) return null;
+    const torso = this.body.length('torso');
+    return { lean: p.lean, rise: torso > 0 ? p.rise / torso : Number.NaN };
   }
 
   /**
