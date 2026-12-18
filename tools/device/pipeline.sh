@@ -55,4 +55,16 @@ for f in $(adb shell "ls $LAB" | tr -d '\r' | grep -E '^(camera-.*|smoke-done)\.
 done
 adb shell am force-stop "$PKG"
 kill "$LOGCAT_PID" 2>/dev/null || true
+# R15: the logcat sits only in the artifact, so when the app dies print the
+# lines that say why (crash, ANR, low-memory kill, process death) into the
+# job log as well.
+if [ "$status" -ne 0 ]; then
+  {
+    adb logcat -d -b crash 2>/dev/null | tail -n 80
+    grep -n -E "FATAL EXCEPTION|ANR in $PKG|lowmemorykiller|Process $PKG .*(has died|died)|Killing .*$PKG|signal 1[1-5]|Abort message|backtrace:" \
+      "$OUT/logcat.txt" | tail -n 80
+  } > "$OUT/death.txt" 2>&1 || true
+  echo "--- why the app stopped (logcat) ---"
+  cat "$OUT/death.txt"
+fi
 exit $status
