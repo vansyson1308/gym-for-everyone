@@ -6,7 +6,8 @@
 #      and checks its sha256;
 #   2. cuts every clip of that source to its scored window with ffmpeg,
 #      scaled to fit 640x640 like the camera's VGA analysis frames, H.264
-#      CRF 18, no audio (replayLib CUT_SPEC; change both together);
+#      CRF 18, no audio, x264 without assembly (replayLib CUT_SPEC; change
+#      both together; ADR-0023);
 #   3. deletes the source and writes clips.sha256 for later verification.
 # Incremental (R08): <clips-dir> may hold clips of an earlier plan (the
 # workflow restores the last cache by key prefix). cuts.txt records how each
@@ -58,7 +59,15 @@ DIR=$2
 WORK=$3
 mkdir -p "$DIR" "$WORK"
 # Keep in step with replayLib CUT_SPEC (a change there changes every cut).
-SPEC="fit640-h264-crf18-noaudio-v1"
+SPEC="fit640-h264-crf18-noaudio-noasm-v2"
+# R15 (ADR-0023): byte-reproducible cuts on any runner CPU. x264 without its
+# assembly (`no-asm`) and a fixed thread count, so the bytes depend neither
+# on the CPU's vector instructions (AVX-512 and AVX2 gave other bytes, R14)
+# nor on the number of cores; ffmpeg's own SIMD is off too (`-cpuflags 0`:
+# decoders, scaler and filters run their C code). Slower, same quality.
+CUT_GLOBAL=(-nostdin -loglevel error -cpuflags 0 -y)
+CUT_ENCODE=(-c:v libx264 -preset veryfast -crf 18 -x264-params no-asm=1:threads=4
+  -pix_fmt yuv420p -movflags +faststart)
 CUTS="$DIR/cuts.txt"
 touch "$CUTS"
 rm -f "$DIR/missing-sources.txt"
@@ -232,10 +241,9 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
       if [ "$start" != "null" ]; then
         args=(-ss "$start" -t "$(echo "$end - $start" | bc -l)")
       fi
-      cut_ffmpeg -nostdin -loglevel error -y "${args[@]}" -i "$src" -an \
+      cut_ffmpeg "${CUT_GLOBAL[@]}" "${args[@]}" -i "$src" -an \
         -vf "scale=w='min(640,iw)':h='min(640,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
-        -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
-        "$DIR/$file"
+        "${CUT_ENCODE[@]}" "$DIR/$file"
       if [ -n "${GEN_B_DIR:-}" ]; then
         ffmpeg -nostdin -loglevel error -y -i "$DIR/$file" -an \
           -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
@@ -262,9 +270,8 @@ while IFS=$'\t' read -r file clip sha start end profile vf; do
   fi
   need_ffmpeg
   record_tools
-  cut_ffmpeg -nostdin -loglevel error -y -i "$DIR/$clip.mp4" -an -vf "$vf" \
-    -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
-    "$DIR/$file"
+  cut_ffmpeg "${CUT_GLOBAL[@]}" -i "$DIR/$clip.mp4" -an -vf "$vf" \
+    "${CUT_ENCODE[@]}" "$DIR/$file"
   if [ -n "${GEN_B_DIR:-}" ]; then
     ffmpeg -nostdin -loglevel error -y -i "$GEN_B_DIR/$clip.mp4" -an -vf "$vf" \
       -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \

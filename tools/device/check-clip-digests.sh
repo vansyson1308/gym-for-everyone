@@ -12,6 +12,12 @@
 # cut gave other bytes (the degraded `dark` and `blur` clips; see the
 # comment in the table). Any listed digest is accepted; lines starting with
 # `#` are comments.
+# R15 (ADR-0023): CLIP_DIGESTS_CANDIDATE=1 (Device workflow_dispatch input
+# `candidate_digests` only) reports instead of failing and prints every
+# clip as a candidate table line ("candidate: <sha256>  <clip>"). Used once
+# when the cut changes, so device-replay can check the new clips' landmarks
+# and gates before their digests go into the table. A pull request or push
+# never sets it.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # GFE_CLIP_DIGESTS: another table, for the tests only.
@@ -37,6 +43,13 @@ for f in $(jq -r '.[].file' "$PLAN" | sort -u); do
     bad=$((bad + 1))
   fi
 done
+if [ "${CLIP_DIGESTS_CANDIDATE:-}" = "1" ]; then
+  echo "candidate run (not a pass): $bad of $n differ from or are missing in tools/device/clips.sha256"
+  for f in $(jq -r '.[].file' "$PLAN" | sort -u); do
+    [ -s "$DIR/$f" ] && echo "candidate: $(sha256sum -- "$DIR/$f" | cut -d' ' -f1)  $f"
+  done
+  exit 0
+fi
 if [ "$bad" -gt 0 ]; then
   echo "clip digests: $bad of $n differ from tools/device/clips.sha256"
   exit 1
