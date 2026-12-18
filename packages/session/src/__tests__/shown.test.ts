@@ -162,8 +162,10 @@ describe('shown count (ADR-0020)', () => {
       held: 0,
       withdrawn: { t, from: 1, to: 0 },
     });
-    // No line for the withdrawal; the coach strip keeps the last line.
+    // No line for the withdrawal. The strip no longer shows "Một." (that
+    // count was taken back); the transcript keeps what was said.
     expect(st.transcript.map((l) => l.rep)).toEqual([1]);
+    expect(st.coach).toBeNull();
     // The note goes away by itself.
     st = at(t + WITHDRAW_NOTE_MS - 1);
     expect(st.reps.withdrawn).not.toBeNull();
@@ -229,6 +231,7 @@ describe('shown count (ADR-0020)', () => {
     at(2000, pending(2000, 2));
     const end = s.finish(2500);
     expect(end.reps).toMatchObject({ confirmed: 0, shown: 0, held: 0 });
+    expect(end.coach).toBeNull();
     expect(end.summary).toMatchObject({
       confirmedReps: 0,
       unconfirmedReps: 2,

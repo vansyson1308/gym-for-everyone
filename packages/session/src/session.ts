@@ -207,6 +207,7 @@ export type SessionState = {
   };
   slowdown: (Slowdown & { message: string | null }) | null;
   correction: Correction | null;
+  /** The line to show now (null: none, or its count was taken back). */
   coach: CoachLine | null;
   transcript: CoachLine[];
   support: SupportState;
@@ -867,6 +868,16 @@ export class SetSession {
     return dk >= 0 ? 'lowering' : 'lifting';
   }
 
+  /**
+   * The line on the coach strip: the last one, unless it counts a number
+   * that was taken back since (ADR-0020 rule 5; the transcript keeps it).
+   */
+  private currentLine(shown: number): CoachLine | null {
+    const last = this.transcript[this.transcript.length - 1] ?? null;
+    if (last && last.rep !== null && last.rep > shown) return null;
+    return last;
+  }
+
   state(): SessionState {
     const snap = this.lastSnapshot;
     const n = this.confirmed.length;
@@ -943,7 +954,7 @@ export class SetSession {
       },
       slowdown: slow,
       correction: ended ? null : this.correction,
-      coach: this.transcript[this.transcript.length - 1] ?? null,
+      coach: this.currentLine(shown),
       transcript: [...this.transcript],
       support: { fps, timerMode: timer, reason: this.timerReason, message },
       elapsedMs: this.startT === null ? 0 : (this.endT ?? this.t) - this.startT,
