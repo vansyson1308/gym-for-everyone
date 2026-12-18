@@ -303,9 +303,10 @@ export function gradleDetectors(
 /**
  * How prepare-clips.sh cuts and encodes (part of the cache key): scaled to fit
  * 640x640 like the camera's VGA analysis frames (ADR-0005), H.264 CRF 18, no
- * audio.
+ * audio. v2 (R15, ADR-0023): x264 without assembly, 4 threads, ffmpeg SIMD
+ * off, so the bytes are the same on every runner CPU.
  */
-export const CUT_SPEC = 'fit640-h264-crf18-noaudio-v1';
+export const CUT_SPEC = 'fit640-h264-crf18-noaudio-noasm-v2';
 
 /** Cache key that changes whenever a source, a cut or the clip list changes. */
 export function clipsCacheKey(plan: PlannedClip[]): string {
