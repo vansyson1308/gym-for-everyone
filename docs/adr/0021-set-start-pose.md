@@ -245,3 +245,37 @@ cần PM quyết định và kiểm trên holdout; round này không làm.
 - Engine nhận tuỳ chọn `startMinRise` (số, hoặc `null` để tắt) chỉ cho công cụ đo.
 - G6 ở 10 khung/s vẫn 44/48: hai clip squat sai ở đó thuộc họ nguyên nhân khác (gai một khung của tín hiệu đếm), xem
   round log R15-engine.
+
+## Phụ lục R15-PM: so lại B, A và A+B dưới nhiễu (luật viết trước khi đo)
+
+Viết ngày 18/12/2026, trước khi chạy phép đo nào của phụ lục này. Lý do: lề phía rep ảo của B chỉ 0,01–0,02 ở bản `dark`, và
+B không chặn người cúi 45–57°. PM yêu cầu so B với A ở ngưỡng định nghĩa (không suy từ p99) và với A+B, dưới nhiễu mạnh hơn
+bộ điều kiện chọn cũ.
+
+**Ứng viên.** `off` (không kiểm tư thế bắt đầu) · **B** u = 0,55 · **A** θ = 30°, 35°, 40° · **A+B** (B 0,55 và A θ, cả ba
+θ). θ là ngưỡng định nghĩa chọn trước, không suy từ phân bố dev; vì vậy luật LOSO của "Luật chọn" không áp cho phụ lục này.
+Mã đo: tuỳ chọn `startStudy` của commit nghiên cứu `269d0ec` (`leanMax`, `riseMin`, đặt cả hai là A+B).
+
+**Điều kiện.** Dev, `mp-full`, tốc độ gốc. σ = 0 (một lần) và σ = 0,002 / 0,004 / 0,006 × seed 1–30, nhiễu Gauss độc lập
+từng khung như G5 (`transformFrames`, `noise: { sigma }`). Thêm ô G5 cổng σ 0,004 · 10 khung/s · camera/L của mức 10 × seed
+1–30. Ba hồ sơ `dark`, `blur`, `lowres` cộng nhiễu: **không đo được trong phiên này** (landmark suy giảm chỉ có trong artifact
+Device, phiên này không tải được artifact); ba hồ sơ ở σ 0 được kiểm bằng G7 của Device sau khi đẩy.
+
+**Số đo.**
+- *Rep ảo:* tổng rep đếm được trên mọi clip âm dev (mọi bài, đúng hoặc sai setup), theo từng σ; và số lượt (clip × seed) có
+  ít nhất một rep ảo.
+- *Mất hiệp thật:* trên hiệp dương và lỗi đúng setup của bài họ `standingUpright` có bộ đếm v2, một lượt (clip × điều kiện)
+  là **mất** khi `off` đếm đúng mà ứng viên đếm sai. Tỉ lệ = lượt mất ÷ lượt `off` đúng, theo từng σ.
+- *Lõi G1 sạch:* số clip lõi đếm đúng ở σ 0.
+
+**Luật chọn.**
+1. *Loại* ứng viên nếu: G1 sạch khác 46/48 hoặc có clip đang đúng thành sai; có rep ảo ở σ 0; có rep ảo ở σ 0,002 hoặc ở ô
+   G5 cổng; tỉ lệ mất hiệp thật > 1% ở bất kỳ σ nào ≤ 0,004.
+2. Trong các ứng viên còn lại, *chọn* ứng viên có ít rep ảo nhất ở σ 0,004 + σ 0,006 cộng lại.
+3. Hoà (chênh ≤ 10% số rep ảo của ứng viên tốt nhất, hoặc cùng 0): ít lượt mất hiệp thật nhất ở σ 0,006; vẫn hoà: một cơ
+   chế hơn hai cơ chế ghép; vẫn hoà: B (đã có trong engine, không thêm code); giữa các θ: θ lớn hơn (lề rộng hơn phía hiệp thật).
+4. Không ứng viên nào qua luật 1: giữ B, ghi kết quả, không chỉnh ngưỡng theo số đo.
+5. Ứng viên A hoặc A+B được chọn thì đưa cơ chế A vào engine như một hằng số họ tư thế, gỡ tuỳ chọn đo; đây vẫn là cùng một cơ
+   chế "tư thế bắt đầu" của ADR này (cơ chế mới thứ nhất của R15). Sau đó mọi cổng G1–G7 phải không lùi.
+
+Người đo: một sub-agent soát độc lập (không commit), và PM chạy lại bằng công cụ của mình trước khi nhận số.
