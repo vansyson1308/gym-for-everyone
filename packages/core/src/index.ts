@@ -31,8 +31,10 @@ export { checkExerciseDef } from './checkExercise';
 export { AngleMeter, estimateView, type AngleValues } from './measures';
 export {
   isPostureFamily,
+  POSTURE_V2,
   PostureGate,
-  trunkPose,
+  startMinRise,
+  trunkRise,
   type GateState,
 } from './posture';
 export { classifyPhase, PhaseDebouncer } from './phases';
@@ -78,8 +80,6 @@ export {
   type CycleTrace,
   type PendingChange,
   type EvidenceParams,
-  type StartStudy,
-  type TopSample,
 } from './counter';
 export {
   BodyUnits,

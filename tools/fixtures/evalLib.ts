@@ -11,7 +11,6 @@ import {
   sourceSupport,
   type CycleTrace,
   type EngineEvent,
-  type EngineOptions,
   type EvidenceParams,
   type ExerciseDef,
   type PoseFrame,
@@ -325,20 +324,9 @@ export type EvalEngineOptions = {
   evidence?: Partial<EvidenceParams>;
   /** Diagnosis (R10, cycles.ts): every cycle the set gate sees. */
   onCycle?: (c: CycleTrace) => void;
+  /** Start pose (ADR-0021, startStudy.ts): a bound, or null for off. */
+  startMinRise?: number | null;
 };
-
-/**
- * Engine options every evaluation in this process runs with (ADR-0021
- * study: one start-pose candidate at a time). Returns the previous ones.
- */
-let engineDefaults: Partial<EngineOptions> = {};
-export function setEngineDefaults(
-  opts: Partial<EngineOptions>
-): Partial<EngineOptions> {
-  const was = engineDefaults;
-  engineDefaults = opts;
-  return was;
-}
 
 export function predictWithEngine(
   clip: Clip,
@@ -361,12 +349,7 @@ export function predictWithEngine(
   }
   // ADR-0009: armed for the whole clip, so negative clips are scored as if
   // the coach had said "go" at their first frame (worst case).
-  const engine = new ExerciseEngine(def, {
-    source,
-    ...engineDefaults,
-    ...opts,
-    armed: true,
-  });
+  const engine = new ExerciseEngine(def, { source, ...opts, armed: true });
   const events: EngineEvent[] = [];
   for (const f of clip.frames) events.push(...engine.process(f));
   const summary = engine.summary();

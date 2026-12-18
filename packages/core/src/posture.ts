@@ -57,6 +57,20 @@ export const POSTURE_V2 = {
   travelMaxTorso: 2.0,
   /** Hysteresis: walking ends only when the range falls below this. */
   travelStopTorso: 1.7,
+  /**
+   * standing, start pose (ADR-0021): at the top of a rep the person stands
+   * upright, so the shoulders are about one torso length above the hips
+   * along the image vertical, seen from the side or from the front. Bent
+   * over at the hips, the trunk rises a fraction of its length. The gate
+   * above stays wide (60° of lean) because it must hold through the whole
+   * movement; this bound only decides whether a cycle may be held as
+   * evidence that a set starts. 0.7 × p1 of the largest rise at the top of
+   * the held cycles of dev positive sets, rounded down to 0.05 (the rule of
+   * ADR-0011): p1 0.83 over squat, lunge and lateral raise, mp-full, clean,
+   * σ 0.003 / 0.005 and the dark, blur and lowres replays; leave-one-
+   * subject-out lost no exact run (tools/fixtures/startStudy.ts).
+   */
+  standingStartMinRise: 0.55,
 } as const;
 
 /**
@@ -136,24 +150,28 @@ function midOf(
 }
 
 /**
- * The trunk as the posture families see it (ADR-0021): `lean` = angle of
- * mid-hip → mid-shoulder from the vertical, 0..180 degrees (0 = upright,
- * above 90 = shoulders below the hips); `rise` = how far the shoulders are
- * above the hips along the image vertical (image heights, negative when
- * below). Null when the shoulders or the hips are not seen.
+ * How far the shoulders are above the hips along the image vertical, in
+ * image heights (negative when below), measured on the midpoints like the
+ * posture families (ADR-0021). NaN when the shoulders or the hips are not
+ * seen.
  */
-export function trunkPose(
+export function trunkRise(
   lm: readonly Landmark[],
   threshold: number,
   aspect = 1
-): { lean: number; rise: number } | null {
+): number {
   const sh = midOf(lm, LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER, threshold, aspect);
   const hip = midOf(lm, LM.LEFT_HIP, LM.RIGHT_HIP, threshold, aspect);
-  if (!sh || !hip) return null;
-  const rise = hip.y - sh.y;
-  const dx = Math.abs(sh.x - hip.x);
-  if (dx === 0 && rise === 0) return null;
-  return { lean: (Math.atan2(dx, rise) * 180) / Math.PI, rise };
+  return sh && hip ? hip.y - sh.y : Number.NaN;
+}
+
+/**
+ * Smallest trunk rise, in the person's torso lengths, that is the start
+ * pose of a posture family (ADR-0021); null for a family that declares
+ * none.
+ */
+export function startMinRise(family: PostureFamily): number | null {
+  return family === 'standingUpright' ? POSTURE_V2.standingStartMinRise : null;
 }
 
 /**

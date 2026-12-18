@@ -17,8 +17,6 @@ import {
   type BodyPosition,
   type CycleTrace,
   type EvidenceParams,
-  type StartStudy,
-  type TopSample,
 } from './counter';
 import { NOISE_SETTLE_MS } from './noise';
 import { FaultTracker, RuleEvaluator } from './formRules';
@@ -50,8 +48,9 @@ import {
 } from './sources';
 import {
   PostureGate,
+  startMinRise,
   TravelMonitor,
-  trunkPose,
+  trunkRise,
   type GateState,
 } from './posture';
 import { LandmarkSmoother, type OneEuroParams } from './smoothing';
@@ -148,8 +147,12 @@ export type EngineOptions = {
   evidence?: Partial<EvidenceParams>;
   /** Diagnosis only (tools): every cycle the counter's set gate sees. */
   onCycle?: (c: CycleTrace) => void;
-  /** ADR-0021 study only: start-pose candidate of the counter. */
-  startStudy?: StartStudy;
+  /**
+   * Start pose of the counter (ADR-0021), for evaluation: the smallest
+   * trunk rise at the top of a held cycle, or null to switch the check
+   * off. Default: the posture family's (`startMinRise`).
+   */
+  startMinRise?: number | null;
 };
 
 export type EngineSnapshot = {
@@ -677,7 +680,10 @@ export class ExerciseEngine {
             armed: options.armed,
             evidence: options.evidence,
             onCycle: options.onCycle,
-            startStudy: options.startStudy,
+            startMinRise:
+              (options.startMinRise === undefined
+                ? startMinRise(def.postureGate.family)
+                : options.startMinRise) ?? undefined,
           })
         : null;
     this.body = new BodyUnits(minVis);
@@ -1018,7 +1024,7 @@ export class ExerciseEngine {
       this.gateOkSince !== null && f.t - this.gateOkSince >= NOISE_SETTLE_MS
     );
     counter.setPosition(hipPosition(f.lm, f.aspect));
-    counter.setTop(this.topSample(f));
+    counter.setTrunkRise(this.trunkRiseOf(f));
     const reps = counter.update(f.t, v, this.sideValues(sig, f.lm, f.aspect));
     const [restPhase, peakPhase] = this.def.repSequence;
     const phase = counter.state === 'rest' ? restPhase! : peakPhase!;
@@ -1046,15 +1052,14 @@ export class ExerciseEngine {
   }
 
   /**
-   * Trunk of a frame for the start pose of the posture family (ADR-0021):
-   * only the standing family has one so far; null = unknown, which passes.
+   * Trunk rise of a frame in the person's torso lengths (ADR-0021), NaN
+   * until the torso length is estimated or when the trunk is not seen.
    */
-  private topSample(f: CounterFrame): TopSample | null {
-    if (this.def.postureGate.family !== 'standingUpright') return null;
-    const p = trunkPose(f.lm, this.def.postureGate.minVisibility, f.aspect);
-    if (!p) return null;
+  private trunkRiseOf(f: CounterFrame): number {
     const torso = this.body.length('torso');
-    return { lean: p.lean, rise: torso > 0 ? p.rise / torso : Number.NaN };
+    if (!(torso > 0)) return Number.NaN;
+    const minVis = this.def.postureGate.minVisibility;
+    return trunkRise(f.lm, minVis, f.aspect) / torso;
   }
 
   /**
