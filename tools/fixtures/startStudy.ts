@@ -9,13 +9,16 @@
  *   yarn tsx tools/fixtures/startStudy.ts gates <replay-fixtures dir> \
  *       <off|A|B|C> [threshold]
  *       every dev gate (G1-G5, G6, G7) with one candidate switched on
- *   yarn tsx tools/fixtures/startStudy.ts sweep <replay-fixtures dir> 30,45
- *       information only: candidate A at fixed limits (no selection)
+ *   yarn tsx tools/fixtures/startStudy.ts sweep <replay-fixtures dir> \
+ *       30,35,40,45 0.55 [<web-detector dir>]
+ *       information only (no selection): A at fixed limits and B, also on
+ *       the web detector's landmarks of the same clips
  *
  * <replay-fixtures dir>: the `replay-fixtures-<sha>` artifact of a Device
  * run (degraded landmarks `<clip>.mp-full-deg-<profile>.landmarks.json`).
  * Dev clips only; the engine options come from `setEngineDefaults`.
  */
+import { readdirSync } from 'node:fs';
 import * as path from 'node:path';
 import type { CycleTrace, ExerciseDef, PoseFrame, StartStudy } from '@gfe/core';
 import { degradeResult, findDegraded } from './degrade';
@@ -163,14 +166,54 @@ function dist(xs: readonly number[], f: (x: number) => string): string {
   return `${v.length} | ${q(0)} / ${q(0.01)} / ${q(0.5)} / ${q(0.99)} / ${q(1)}`;
 }
 
+/** Landmark files `<clip>.<detector>.landmarks.json` under `dir`. */
+function landmarkFiles(dir: string, detector: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const tail = `.${detector}.landmarks.json`;
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (e.name.endsWith(tail))
+        out.set(e.name.slice(0, -tail.length), full);
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+/** The web detector's landmarks of the same clips (R12 part D), as conditions. */
+function webConditions(dir: string): Cond[] {
+  return [
+    ['web sạch', 'mp-web'],
+    ['web dark', 'mp-web-deg-dark'],
+  ].map(([name, detector]) => {
+    const files = landmarkFiles(dir, detector!);
+    return {
+      name: name!,
+      frames: (c: Clip) => {
+        const file = files.get(c.id);
+        if (!file) return null;
+        const doc = readJsonMaybeGz(file) as { frames: PoseFrame[] };
+        return applyWindow(doc.frames, c.labels.window);
+      },
+    };
+  });
+}
+
 /**
- * Information only (not a candidate, not a selection): candidate A at fixed
- * lean limits, for the reader of the ADR. Lost and gained exact runs on the
- * threshold conditions, phantom reps on the selection conditions.
+ * Information only (not a selection): candidate A at fixed lean limits and
+ * candidate B at its rule threshold, for the reader of the ADR. Lost and
+ * gained exact runs on the threshold conditions, phantom reps on the
+ * selection conditions and, with `<web dir>` (the `web-detector-<sha>`
+ * artifact), on the web detector's landmarks of the same clips: a second
+ * set of landmarks that no threshold was set on.
  */
 function sweep(argv: string[]): void {
-  const [dir, list] = argv;
-  if (!dir || !list) throw new Error('usage: startStudy.ts sweep <dir> 30,45');
+  const [dir, list, riseArg, webDir] = argv;
+  if (!dir || !list || !riseArg) {
+    throw new Error('usage: startStudy.ts sweep <dir> 30,45 0.55 [<web dir>]');
+  }
   const defs = loadDefs(path.join(ROOT, 'content/exercises'));
   const views = readManifestViews(
     path.join(ROOT, 'tools/fixtures/manifest.yaml')
@@ -195,43 +238,63 @@ function sweep(argv: string[]): void {
   const view = (c: Clip) => views.get(c.id) ?? null;
   const tConds = thresholdConditions(dir);
   const sConds = [tConds[0]!, ...degradedConditions(dir), ...g5Conditions()];
-  const thetas = [Number.NaN, ...list.split(',').map(Number)];
+  const wConds = webDir ? webConditions(webDir) : [];
+  const variants: Array<{ name: string; study?: StartStudy }> = [
+    { name: 'tắt' },
+    ...list.split(',').map((t) => ({
+      name: `A θ ${t}°`,
+      study: { leanMax: Number(t) },
+    })),
+    { name: `B u ${riseArg}`, study: { riseMin: Number(riseArg) } },
+  ];
   console.log(
-    '| θ (°) | Lượt dương mất / thêm (điều kiện đặt ngưỡng) | Rep ảo (điều kiện chọn) |'
+    `| Ứng viên | Lượt dương mất / thêm (${tConds.length} điều kiện đặt ngưỡng) | Rep ảo (${sConds.length} điều kiện chọn) | Web: rep ảo sạch · dark | Web: squat đúng setup đếm đúng, sạch · dark |`
   );
-  console.log('|---|---|---|');
+  console.log('|---|---|---|---|---|');
   const base = new Map<string, boolean>();
-  for (const theta of thetas) {
-    const study = Number.isNaN(theta) ? undefined : { leanMax: theta };
+  for (const v of variants) {
     let lost = 0;
     let gained = 0;
+    const positive = (e: (typeof evals)[number]) =>
+      e.ev.kind !== 'negative' && isOnSetup(e.def, view(e.clip));
     for (const cond of tConds) {
-      for (const e of evals) {
-        if (e.ev.kind === 'negative' || !isOnSetup(e.def, view(e.clip))) {
-          continue;
-        }
-        const r = runOne(cond, e.clip, e.ev, e.def, view(e.clip), study);
+      for (const e of evals.filter(positive)) {
+        const r = runOne(cond, e.clip, e.ev, e.def, view(e.clip), v.study);
         if (!r) continue;
         const k = `${cond.name}|${r.clip}|${r.exercise}`;
         const now = r.reps === r.label;
-        if (!study) base.set(k, now);
+        if (!v.study) base.set(k, now);
         else if (base.get(k) && !now) lost++;
         else if (!base.get(k) && now) gained++;
       }
     }
-    const phantom = new Map<string, number>();
-    for (const cond of sConds) {
-      for (const e of evals) {
-        if (e.ev.kind !== 'negative') continue;
-        const r = runOne(cond, e.clip, e.ev, e.def, view(e.clip), study);
-        if (r && r.reps > 0) {
-          const id = `${cond.name}: ${r.clip} (${r.exercise})`;
-          phantom.set(id, r.reps);
+    const phantoms = (conds: Cond[]) => {
+      const m = new Map<string, number>();
+      for (const cond of conds) {
+        for (const e of evals) {
+          if (e.ev.kind !== 'negative') continue;
+          const r = runOne(cond, e.clip, e.ev, e.def, view(e.clip), v.study);
+          if (r && r.reps > 0) {
+            m.set(`${cond.name}: ${r.clip} (${r.exercise})`, r.reps);
+          }
         }
       }
-    }
+      return [...m].map(([id, n]) => `${id} ${n}`).join('; ') || '0';
+    };
+    const exact = (cond: Cond) => {
+      let ok = 0;
+      let n = 0;
+      for (const e of evals.filter(positive)) {
+        if (e.ev.exercise !== 'squat') continue;
+        const r = runOne(cond, e.clip, e.ev, e.def, view(e.clip), v.study);
+        if (!r) continue;
+        n++;
+        if (r.reps === r.label) ok++;
+      }
+      return `${ok}/${n}`;
+    };
     console.log(
-      `| ${study ? theta : 'tắt'} | ${study ? `${lost} / ${gained}` : '—'} | ${[...phantom].map(([id, n]) => `${id} ${n}`).join('; ') || '0'} |`
+      `| ${v.name} | ${v.study ? `${lost} / ${gained}` : '—'} | ${phantoms(sConds)} | ${wConds.length ? wConds.map((c) => phantoms([c])).join(' · ') : '—'} | ${wConds.length ? wConds.map(exact).join(' · ') : '—'} |`
     );
   }
 }
