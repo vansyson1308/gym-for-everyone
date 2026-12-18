@@ -279,3 +279,24 @@ Device, phiên này không tải được artifact); ba hồ sơ ở σ 0 đư�
    chế "tư thế bắt đầu" của ADR này (cơ chế mới thứ nhất của R15). Sau đó mọi cổng G1–G7 phải không lùi.
 
 Người đo: một sub-agent soát độc lập (không commit), và PM chạy lại bằng công cụ của mình trước khi nhận số.
+
+### Kết quả phụ lục R15-PM
+
+Đo hai lần, độc lập: sub-agent soát (8 ứng viên, 121 điều kiện, 4 nhân, 20 phút) và PM (`off`, B, A 40°, A+B 40°; σ 0,
+σ 0,006 × 30 seed, ô G5 mức 15 khung/s σ 0,004 × 30 seed; 7 phút). Commit `269d0ec`, `bun`, fixture dev `mp-full`.
+
+| Ứng viên | Rep ảo σ 0 · 0,002 · 0,004 · 0,006 · ô G5 10 khung/s (×30 seed) | Mất hiệp thật (mọi σ) | G1 sạch |
+|---|---|---|---|
+| `off` | 0 · 0 · 0 · 0 · 0 | — | 46/48 |
+| B 0,55 · A 30°/35°/40° · A+B (cả ba θ) | 0 · 0 · 0 · 0 · 0 | 0 (σ 0,006: 0/1164) | 46/48, cùng hai clip sai |
+
+Ngoài bộ điều kiện của luật (PM đo thêm, chỉ tham khảo): ô G5 mức 15 khung/s, camera 15, L 59, σ 0,004 × 30 seed: `off` 3 rep
+ảo (1/30 seed, cùng clip ghế), B, A 40°, A+B 40° đều 0; hiệp thật đúng 1148 lượt như nhau.
+
+Lề dưới nhiễu (vết chu kỳ, sub-agent): phía hiệp thật, rise nhỏ nhất 0,672 (lề B 0,12), nghiêng lớn nhất 23,8° (lề A 30° là
+6,2°). Phía âm: chu kỳ trên clip âm bị từ chối có rise lớn nhất 0,550 ở σ 0,006 (sát ngưỡng B), nghiêng nhỏ nhất 31,0° (A 30°),
+35,2° (A 35°), 44,0° (A 40°). Các chu kỳ này không tạo hiệp ảo khi `off`.
+
+**Quyết định theo luật:** luật 1 không loại ai; luật 2 hoà (0 rep ảo); luật 3 hoà về hiệp mất, một cơ chế hơn hai, rồi B →
+**giữ B, u = 0,55, không đổi code**. Ghi rõ: bộ điều kiện của phụ lục không phân biệt được các ứng viên; lề phía âm của B dưới
+nhiễu bằng 0, của A 40° là 4°. Ba hồ sơ suy giảm cộng nhiễu chưa đo (không tải được artifact). Không chỉnh ngưỡng theo số này.
