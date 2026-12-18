@@ -133,20 +133,39 @@ jobs:
           path: .cache/cut-image/gfe-cut.tar.gz
           key: cut-image-${{ hashFiles('tools/device/cut-tools.env', 'tools/device/cut-image.sh') }}
 
+      # The archive behind the pinned image can stall for a whole run (R14).
+      # The study compares its own runs with each other, so after 8 minutes
+      # it cuts with the runner's ffmpeg instead (R14: the same build on the
+      # ubuntu26 runner) and says so.
       - name: Build pinned cut image (cache miss only)
+        id: cutbuild
         if: steps.clips.outputs.cache-hit != 'true'
         env:
           CUT_IMAGE_TAR: .cache/cut-image/gfe-cut.tar.gz
-        run: bash tools/device/cut-image.sh gfe-cut:pinned
+        run: |
+          if timeout 480 bash tools/device/cut-image.sh gfe-cut:pinned; then
+            echo "CUT_IMAGE=gfe-cut:pinned" >> "$GITHUB_ENV"
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -f "$CUT_IMAGE_TAR"
+            echo "::warning::pinned cut image not built; clips are cut with the runner's ffmpeg"
+            echo "cut with the runner's ffmpeg, not the pinned image" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-      # The device lab's own script, pinned encoder and digest table: the
-      # clips are the bytes device-replay runs on.
+      - name: Save pinned cut image
+        if: steps.cutbuild.outputs.built == 'true' && steps.cutimg.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/cut-image/gfe-cut.tar.gz
+          key: cut-image-${{ hashFiles('tools/device/cut-tools.env', 'tools/device/cut-image.sh') }}
+
+      # The device lab's own script and digest table: with the pinned image
+      # the clips are the bytes device-replay runs on.
       - name: Download sources and cut clips (cache miss only)
         if: steps.clips.outputs.cache-hit != 'true'
         timeout-minutes: 105
         env:
           CLIP_RETRIES: '15'
-          CUT_IMAGE: gfe-cut:pinned
           CLIP_DIGESTS: tools/device/clips.sha256
         run: bash tools/device/prepare-clips.sh .cache/parity/plans/clips.json .cache/replay-clips .cache/replay-work
 
