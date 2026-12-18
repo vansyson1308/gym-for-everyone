@@ -31,13 +31,13 @@ function previewUrl(m: Moment, lang = 'vi'): string {
 
 /** What each state must show inside the screen. */
 const STATES: Array<{ id: string; must: string[]; lang?: string }> = [
-  { id: 'counting', must: ['confirmed', 'coach-line'] },
-  { id: 'provisional', must: ['confirmed', 'provisional'] },
-  { id: 'correction', must: ['confirmed', 'correction'] },
-  { id: 'slowing', must: ['confirmed', 'slowdown'] },
+  { id: 'counting', must: ['count', 'coach-line'] },
+  { id: 'provisional', must: ['count', 'provisional'] },
+  { id: 'correction', must: ['count', 'correction'] },
+  { id: 'slowing', must: ['count', 'slowdown'] },
   { id: 'summary', must: ['summary', 'main-correction'] },
   { id: 'timer', must: ['big-number', 'timer-reason'] },
-  { id: 'counting', must: ['confirmed', 'coach-line'], lang: 'en' },
+  { id: 'counting', must: ['count', 'coach-line'], lang: 'en' },
 ];
 
 async function shot(page: Page, file: string) {

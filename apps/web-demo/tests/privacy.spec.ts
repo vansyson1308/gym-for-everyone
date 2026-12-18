@@ -59,9 +59,12 @@ test('no request leaves the page origin in any mode', async ({
   expect(csp).toContain("connect-src 'self'");
   net.mode = 'preview';
   await page.goto('./#/preview?set=squat-clean&speed=4');
-  await expect(page.getByTestId('confirmed')).toHaveText(/[1-9]/, {
-    timeout: 30_000,
-  });
+  // A rep the engine confirmed (the shown number alone could still be held).
+  await expect(page.getByTestId('count')).toHaveAttribute(
+    'data-confirmed',
+    /^[1-9]/,
+    { timeout: 30_000 }
+  );
 
   // Guided workout on the fake camera (joint data): no model, no network.
   net.mode = 'guided';

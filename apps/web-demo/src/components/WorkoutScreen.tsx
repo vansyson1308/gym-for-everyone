@@ -105,9 +105,10 @@ export function measureStage(
   const keepOut: Rect[] = [];
   if (count) {
     keepOut.push(count);
-    // On the stage the provisional count sits above the big one (CSS
-    // `.ws.wsStaged .wsProv`): its slot is kept free whether it shows or not,
-    // so the view does not move with every rep.
+    // On the stage the "confirming" label (or the "counting again" note)
+    // sits above the big count (CSS `.ws.wsStaged .wsProv`): its slot is
+    // kept free whether it shows or not, so the view does not move with
+    // every rep.
     const bigEl = main.querySelector('.wsBig');
     const big = bigEl ? parseFloat(getComputedStyle(bigEl).fontSize) : 96;
     const slot = 0.4 * (Number.isFinite(big) ? big : 96) + 34;
@@ -194,23 +195,33 @@ export function BigCount({
     );
   } else {
     const r = state.reps;
+    // ADR-0020: the big number is the shown count (confirmed + held), from
+    // the first rep. A small label says when part of it is not confirmed
+    // yet, or that the count was taken back (neutral words, no voice).
     body = (
       <div className="wsBigRow" data-testid="big-number">
-        <div className="wsBig" data-testid="confirmed">
-          {/* A new key per rep replays the pulse (R14-web, MS-15). */}
-          <span
-            key={r.confirmed}
-            className={`wsNum ${r.confirmed > 0 ? 'pulse' : ''}`}
-          >
-            {r.confirmed}
+        <div
+          className="wsBig"
+          data-testid="count"
+          data-confirmed={r.confirmed}
+          data-held={r.held}
+        >
+          {/* A new key per number replays the pulse (R14-web, MS-15). */}
+          <span key={r.shown} className={`wsNum ${r.shown > 0 ? 'pulse' : ''}`}>
+            {r.shown}
           </span>
           {r.target !== null && <span className="wsTarget">/{r.target}</span>}
         </div>
-        {r.provisional !== null && (
-          <div className="wsProv" data-testid="provisional">
-            <span className="wsProvValue">{r.provisional}</span>
-            <span className="wsProvLabel">{t('confirming')}</span>
+        {r.withdrawn !== null ? (
+          <div className="wsProv recount" role="status" data-testid="recount">
+            {t('recount')}
           </div>
+        ) : (
+          r.held > 0 && (
+            <div className="wsProv" data-testid="provisional">
+              {t('confirming')}
+            </div>
+          )
         )}
       </div>
     );
@@ -472,6 +483,16 @@ export function SetSummaryCard({
             <dt>{t('counted')}</dt>
             <dd data-testid="counted">
               {s.confirmedReps} {t('unit.reps')}
+              {s.unconfirmedReps > 0 && (
+                <span className="muted small" data-testid="unconfirmed">
+                  {' '}
+                  (
+                  {fillSlots(t('summary.unconfirmed'), {
+                    n: String(s.unconfirmedReps),
+                  })}
+                  )
+                </span>
+              )}
             </dd>
             <dt>{t('goodForm')}</dt>
             <dd data-testid="good-form">

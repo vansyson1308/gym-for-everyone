@@ -62,9 +62,51 @@ function first(
   return Math.ceil(hit.t);
 }
 
-export type Moment = { set: string; at: number; fps?: number; rest?: number };
+export type Moment = {
+  set: string;
+  at: number;
+  fps?: number;
+  rest?: number;
+  /** `firstRep` only: when the first rep's movement ends, ms of the clip. */
+  repEndMs?: number;
+};
+
+/**
+ * The first rep of a set (E5 of docs/MVP_CHECKLIST.md): the clip time its
+ * movement ends (the end of the first cycle the engine holds or counts) and
+ * the clip time the count first shows a number.
+ */
+function firstRep(setId: string, targetReps: number): Moment {
+  const info = index.sets.find((s) => s.id === setId);
+  if (!info) throw new Error(`no preview set ${setId}`);
+  const d = JSON.parse(
+    readFileSync(path.join(DATA, `${setId}.json`), 'utf8')
+  ) as PreviewData;
+  const r = new Runner({
+    def: EXERCISES[info.exercise]!,
+    locale: 'vi',
+    source: d.src,
+    targetReps,
+  });
+  let repEndMs: number | null = null;
+  for (const f of toFrames(d)) {
+    const step = r.feed(f, f.t);
+    for (const e of step.events) {
+      if (repEndMs !== null) break;
+      if (e.type === 'REP_PENDING') repEndMs = e.endT;
+      if (e.type === 'REP_DONE') repEndMs = e.rep.endT;
+    }
+    if (step.state.reps.shown > 0) {
+      if (repEndMs === null) throw new Error('a number before any rep');
+      return { set: setId, at: Math.ceil(f.t), repEndMs: Math.round(repEndMs) };
+    }
+  }
+  throw new Error(`no rep shown in ${setId}`);
+}
 
 const moments: Record<string, Moment> = {
+  // "Thử ngay 5 squat" replays this set with a target of 5 (viral.spec.ts).
+  firstRep: firstRep('squat-clean', 5),
   counting: {
     set: 'squat-clean',
     at: first(
@@ -74,7 +116,7 @@ const moments: Record<string, Moment> = {
   },
   provisional: {
     set: 'pushup-hips',
-    at: first('pushup-hips', (s) => s.reps.provisional !== null),
+    at: first('pushup-hips', (s) => s.reps.held > 0),
   },
   slowing: {
     set: 'pushup-slowing',

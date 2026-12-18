@@ -105,7 +105,7 @@ test('guided session on the fake camera: 2 sets, rest, summary', async ({
   await expect(page.getByTestId('countdown')).toHaveText(/[1-3]/);
   t = await driveTo(page, 'set', t);
   await expect(page.getByTestId('set-label')).toHaveText('Hiệp 1/2');
-  await expect(page.getByTestId('confirmed')).toBeVisible();
+  await expect(page.getByTestId('count')).toBeVisible();
   t = await driveTo(page, 'rest', t);
   await expect(page.getByTestId('rest-clock')).toBeVisible();
   t = await driveTo(page, 'set', t);

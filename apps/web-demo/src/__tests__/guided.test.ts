@@ -7,7 +7,8 @@ import type { PoseFrame } from '@gfe/core';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { EXERCISES } from '../lib/content';
+import { CUES, EXERCISES, SESSION_CONTENT } from '../lib/content';
+import { lineToUtterance, VoiceQueue } from '../lib/voiceCore';
 import { GuidedRun, type GuidedEvent } from '../lib/guidedRun';
 import { ReplaySource } from '../lib/sources';
 import {
@@ -128,11 +129,54 @@ describe('guided workout with the replay camera', () => {
       'go',
       'workoutDone',
     ]);
-    const counts = events.filter((e) => e.kind === 'line');
-    // Reps confirmed together when a set opens (ADR-0010) share one line:
-    // the latest number. Each set ends with its last count.
-    const texts = counts.map((e) => (e.kind === 'line' ? e.line.text : ''));
+    const counts = events.flatMap((e) => (e.kind === 'line' ? [e.line] : []));
+    // ADR-0020: each set is counted from its first rep, every number once.
+    // The reps the engine still holds get the number alone; from the rep
+    // that opens the set (ADR-0010) the line has its context.
+    expect(counts.map((l) => l.rep)).toEqual([1, 2, 3, 4, 1, 2, 3, 4]);
+    const texts = counts.map((l) => l.text);
+    expect(texts.slice(0, 2)).toEqual(['Một.', 'Hai.']);
+    expect(texts.slice(4, 6)).toEqual(['Một.', 'Hai.']);
     expect(texts.filter((x) => x.startsWith('Bốn.'))).toHaveLength(2);
+    expect(counts[3]!.id).toMatch(/^session\.done/);
+    // The voice: each number clip starts once per set, in order, when its
+    // line is produced (the queue never holds a count back, DESIGN §6.10).
+    const clips: Array<{ clip: string; t: number }> = [];
+    let now = 0;
+    const ends: Array<{ t: number; done: () => void }> = [];
+    const q = new VoiceQueue(
+      {
+        play: (part, onEnd) => {
+          clips.push({ clip: part.clip, t: now });
+          ends.push({ t: now + 450, done: onEnd });
+        },
+        stop: () => {
+          ends.length = 0;
+        },
+      },
+      () => now
+    );
+    for (const l of counts) {
+      while (ends.length && ends[0]!.t <= l.t) {
+        const e = ends.shift()!;
+        now = e.t;
+        e.done();
+      }
+      now = l.t;
+      q.say(lineToUtterance(l, SESSION_CONTENT, CUES));
+    }
+    const nums = clips.filter((c) => c.clip.startsWith('num.'));
+    expect(nums.map((c) => c.clip)).toEqual([
+      'num.1',
+      'num.2',
+      'num.3',
+      'num.4',
+      'num.1',
+      'num.2',
+      'num.3',
+      'num.4',
+    ]);
+    nums.forEach((c, i) => expect(c.t).toBe(counts[i]!.t));
 
     // R14-web MS-16: each set left its joint numbers and reps for the card.
     const reels = run.reels();

@@ -40,19 +40,25 @@ function BigNumber({ state }: { state: SessionState }) {
   return (
     <div className="big" data-testid="big-number">
       <div className="bigRow">
-        <div className="bigValue" data-testid="confirmed">
-          {r.confirmed}
+        <div
+          className="bigValue"
+          data-testid="count"
+          data-confirmed={r.confirmed}
+          data-held={r.held}
+        >
+          {r.shown}
           {r.target !== null && <span className="bigTarget">/{r.target}</span>}
         </div>
-        {r.provisional !== null && (
-          <div
-            className="provisional"
-            data-testid="provisional"
-            title={t('confirming')}
-          >
-            <span className="provValue">{r.provisional}</span>
-            <span className="provLabel">{t('confirming')}</span>
+        {r.withdrawn !== null ? (
+          <div className="provisional" role="status" data-testid="recount">
+            <span className="provLabel">{t('recount')}</span>
           </div>
+        ) : (
+          r.held > 0 && (
+            <div className="provisional" data-testid="provisional">
+              <span className="provLabel">{t('confirming')}</span>
+            </div>
+          )
         )}
       </div>
       <div className="bigSub">

@@ -13,7 +13,7 @@ import {
 } from './previewLib';
 
 const rows: string[] = [
-  '| clip | labelled | confirmed | provisional seen | corrections | slowdown | main correction |',
+  '| clip | labelled | confirmed | held shown | corrections | slowdown | main correction |',
   '| --- | --- | --- | --- | --- | --- | --- |',
 ];
 for (const clip of devClips()) {
@@ -29,7 +29,7 @@ for (const clip of devClips()) {
     if (c && key !== lastKey) kinds.set(c.kind, (kinds.get(c.kind) ?? 0) + 1);
     lastKey = key;
   }
-  const prov = states.some((s) => s.reps.provisional !== null);
+  const prov = states.some((s) => s.reps.held > 0);
   const slow = states.find((s) => s.slowdown?.active);
   const labels = JSON.parse(readFileSync(clip.labelsFile, 'utf8')) as {
     evaluate?: Array<{ reps?: number; holdMs?: number }>;

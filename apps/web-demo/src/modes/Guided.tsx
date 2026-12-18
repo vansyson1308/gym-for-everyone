@@ -65,8 +65,13 @@ export type GuidedParams = {
 
 declare global {
   interface Window {
-    /** performance.now() of the first counted rep (tests time it). */
-    __gfeFirstRep?: number;
+    /**
+     * performance.now() when the count first showed a number above 0
+     * (ADR-0020: the first rep, confirmed or still held). Tests time it.
+     */
+    __gfeFirstCount?: number;
+    /** performance.now() of "go": the set (and a replayed clip) starts. */
+    __gfeGo?: number;
   }
 }
 
@@ -275,7 +280,8 @@ export function Guided({ params }: { params: GuidedParams }) {
   // Start: the person's tap. Sound unlocks here; the camera opens here.
   const start = useCallback(async () => {
     void voice.unlock();
-    delete window.__gfeFirstRep;
+    delete window.__gfeFirstCount;
+    delete window.__gfeGo;
     setScreen('starting');
     let source: FrameSource;
     try {
@@ -321,8 +327,13 @@ export function Guided({ params }: { params: GuidedParams }) {
       source,
       onEvent: (e) => {
         if (params.drive) return;
-        if (e.kind === 'flow') voice.flow(e.cue, e.t);
-        else voice.line(e.line);
+        if (e.kind === 'flow') {
+          // The set starts at the step's own start time (the replayed clip
+          // plays from there), a little before this handler runs.
+          if (e.cue.kind === 'go' && window.__gfeGo === undefined)
+            window.__gfeGo = runRef.current?.workout.stepStart() ?? e.t;
+          voice.flow(e.cue, e.t);
+        } else voice.line(e.line);
       },
     });
     runRef.current = run;
@@ -375,11 +386,12 @@ export function Guided({ params }: { params: GuidedParams }) {
     quickStarted.current = true;
     void start();
   }, [params.quick, start]);
-  const confirmed = snap?.session?.reps.confirmed ?? 0;
+  // After the commit that shows it: the time a person can see the number.
+  const shownCount = snap?.session?.reps.shown ?? 0;
   useEffect(() => {
-    if (confirmed > 0 && window.__gfeFirstRep === undefined)
-      window.__gfeFirstRep = performance.now();
-  }, [confirmed]);
+    if (shownCount > 0 && window.__gfeFirstCount === undefined)
+      window.__gfeFirstCount = performance.now();
+  }, [shownCount]);
 
   const step = snap?.workout.step ?? null;
   useEffect(() => {
@@ -653,6 +665,16 @@ export function Guided({ params }: { params: GuidedParams }) {
               <dd>
                 {t('counted')} {last.confirmedReps} · {t('goodForm')}{' '}
                 {last.goodFormReps}/{last.confirmedReps}
+                {last.unconfirmedReps > 0 && (
+                  <span className="muted small" data-testid="unconfirmed">
+                    {' '}
+                    (
+                    {fillSlots(t('summary.unconfirmed'), {
+                      n: String(last.unconfirmedReps),
+                    })}
+                    )
+                  </span>
+                )}
               </dd>
               {last.mainCorrection && (
                 <>
