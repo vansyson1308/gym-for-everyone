@@ -31,11 +31,15 @@
 #     listed in <clips-dir>/missing-sources.txt and skipped; the workflow
 #     then prunes the plan (replay.ts prune) and does not cache the set.
 #   bash tools/device/prepare-clips.sh --verify <plan.json> <clips-dir>
-# R14 part C (holdout meter): with GEN_B_DIR set, every clip is also cut a
-# second time from the same download by the runner's own ffmpeg (not the
-# pinned image) into GEN_B_DIR, with the same settings: generation B, an
-# independent encode of the same frames. Degraded B clips come from the B
-# clean clips. GEN_B_DIR must start empty (no reuse).
+# R14 part C (holdout meter): with GEN_B_DIR set, every clean clip is also
+# re-encoded once more, from the generation A clip, by the runner's own
+# ffmpeg (not the pinned image) into GEN_B_DIR, with the same encoder
+# settings: generation B, a second-generation encode (as a re-upload would
+# make). It does not depend on the runner's ffmpeg differing from the
+# pinned one: the R14 rehearsal found the ubuntu26 runner ships the same
+# ffmpeg build, and cutting the source again gave the generation A bytes
+# for 20 of 24 clips. Degraded B clips come from the B clean clips.
+# GEN_B_DIR must start empty (no reuse).
 set -euo pipefail
 
 if [ "${1:-}" = "--verify" ]; then
@@ -233,8 +237,7 @@ for url in $(jq -r '.[].url' "$PLAN" | sort -u); do
         -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
         "$DIR/$file"
       if [ -n "${GEN_B_DIR:-}" ]; then
-        ffmpeg -nostdin -loglevel error -y "${args[@]}" -i "$src" -an \
-          -vf "scale=w='min(640,iw)':h='min(640,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" \
+        ffmpeg -nostdin -loglevel error -y -i "$DIR/$file" -an \
           -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \
           "$GEN_B_DIR/$file"
       fi
@@ -281,8 +284,14 @@ ls "$DIR"/*.mp4 > /dev/null 2>&1 || { echo "no clip was prepared"; exit 1; }
 (cd "$DIR" && sha256sum -- *.mp4 > clips.sha256)
 if [ -n "${GEN_B_DIR:-}" ]; then
   (cd "$GEN_B_DIR" && sha256sum -- *.mp4 > clips.sha256)
+  same=$(LC_ALL=C join <(LC_ALL=C sort -k2 "$DIR/clips.sha256" | awk '{print $2, $1}') \
+    <(LC_ALL=C sort -k2 "$GEN_B_DIR/clips.sha256" | awk '{print $2, $1}') |
+    awk '$2 == $3' | wc -l)
+  total=$(wc -l < "$GEN_B_DIR/clips.sha256")
+  echo "generation B: $same of $total clips byte-identical to generation A"
   {
     echo "# generation B: runner ffmpeg on ${ImageOS:-?} ${ImageVersion:-?}, $(uname -m)"
+    echo "# re-encoded from the generation A clean clips; byte-identical to A: $same of $total"
     dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' ffmpeg 'libx264-*' 'libswscale[0-9]*' 'libavcodec[0-9]*' 2> /dev/null || true
   } > "$GEN_B_DIR/cut-tools.txt"
 fi

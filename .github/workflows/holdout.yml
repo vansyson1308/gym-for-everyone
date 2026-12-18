@@ -8,8 +8,8 @@
 #   holdout/v3/labels/<exercise>/<id>.labels.json  copied to fixtures/
 # The engine (APK and scoring) is `engine_ref`. Each source is downloaded
 # once, >= 30 s after the previous one, and cut twice: generation A in the
-# pinned image (tools/device/cut-tools.env), generation B by the runner's
-# own ffmpeg. Every clip is replayed `runs` times per generation with
+# pinned image (tools/device/cut-tools.env), generation B re-encoded once
+# more from the generation A clips by the runner's own ffmpeg. Every clip is replayed `runs` times per generation with
 # mp-full on the emulator, plus the degraded profiles (report only).
 # Clips and the APK move between jobs through caches of this run only,
 # deleted by the last job. Artifacts hold reports, landmarks and clip

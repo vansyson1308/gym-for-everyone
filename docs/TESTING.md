@@ -100,7 +100,10 @@ job bỏ qua.
   (`tools/device/holdout-fetch.sh`, `git archive`). `holdout.ts merge` từ chối id đã có trong manifest dev, tệp đã có,
   mục không phải `split: holdout`.
 - Tải mỗi nguồn một lần, cách nhau ≥ 30 s, kiểm sha256. Thế hệ A cắt trong image đã ghim (như `device-replay`); thế hệ
-  B cắt lại độc lập bằng ffmpeg của runner (`GEN_B_DIR` trong `prepare-clips.sh`). Mỗi thế hệ phát lại 3 lần trên 16
+  B mã hoá lại clip sạch của thế hệ A thêm một lần bằng ffmpeg của runner, cùng thông số (`GEN_B_DIR` trong
+  `prepare-clips.sh`), như một lần tải lên lại. Lần tập dượt R14 cho thấy runner ubuntu26 có đúng bản ffmpeg của image đã
+  ghim, nên cắt lại từ nguồn cho ra cùng byte với thế hệ A ở 20/24 clip; bản mã hoá thế hệ hai không lặp lại byte của
+  A (số clip trùng byte với A được in trong `cut-tools-B.txt` và log của job `clips`). Mỗi thế hệ phát lại 3 lần trên 16
   shard. Clip và APK chuyển giữa các job qua cache gắn số lần chạy, job `cleanup` xoá cache khi xong.
 - Báo cáo (`holdoutReport.ts`): tốc độ gốc, f_min (lấy mẫu thưa có seed), hồ sơ nhiễu G5, ba hồ sơ suy giảm (chỉ báo
   cáo); bảng riêng trong khung / ngoài khung (`inView`) / ngoài lõi / âm (`squatLike`). Số đếm mỗi thế hệ lấy trung vị

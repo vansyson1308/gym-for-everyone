@@ -320,6 +320,13 @@ describe('prepare-clips.sh generation B (R14 holdout meter)', () => {
         expect(readFileSync(path.join(b, 'cut-tools.txt'), 'utf8')).toMatch(
           /generation B/
         );
+        // B is a second-generation encode of A: other bytes (R14 rehearsal).
+        expect(readFileSync(path.join(b, 'c.mp4'))).not.toEqual(
+          readFileSync(path.join(a, 'c.mp4'))
+        );
+        expect(out).toMatch(
+          /generation B: 0 of 2 clips byte-identical to generation A/
+        );
         // B must start empty.
         expect(() =>
           execFileSync(
