@@ -1,6 +1,7 @@
 # ADR-0017: Dải màu và ma trận của khung đưa vào bộ nhận dạng Android
 
-- Trạng thái: **Đề xuất** (R14 phần A). Viết trước khi sửa code; mục "Đo" điền sau, trên emulator của CI.
+- Trạng thái: **Đã quyết định** (R14 phần A): phương án 1. Viết trước khi sửa code; mục "Đo" và "Quyết định" điền sau lần
+  chạy Device 50191923916 (engine `c0e7cbc`) trên emulator của CI.
 - Liên quan: R13 phần E b (`docs/rounds/R13.md` §4.10), ADR-0005 (phòng thử thiết bị), ADR-0006 (MediaPipe full).
 - Code: `android/src/main/java/com/margelo/nitro/nitroposeexercises/YuvToArgb.kt` (`YuvMath`, `YuvCoeffs`, `RangeRule`),
   `ReplayDecoder.kt`, `MediaPipePose.kt`, `NitroPoseExercises.kt`, `FrameStats.kt`; bản tham chiếu và test:
@@ -120,11 +121,66 @@ với bản tham chiếu, nên hai bản không lệch nhau.
 
 ## Đo
 
-(điền sau lần chạy Device trên emulator: bảng nguồn dev, ngưỡng, độ đúng màu và thời gian từng phương án)
+**Nguồn dev (a).** 38 nguồn (ffprobe, `tools/device/probeSources.ts`, bảng đủ ở `docs/rounds/R14.md`): 28 khai báo `pc`
+(dải đầy: 27 Mendeley HEVC `yuvj420p`, MM-Fit w20 H.264 `yuvj420p`), 7 khai báo `tv` (MM-Fit w16, w19, DVIDS 825280,
+Mendeley s002 góc trước, hai video Wikimedia Commons), 3 không khai báo (MM-Fit w05 MPEG-4, DVIDS 840093, Wikimedia
+Commons VP8). Ma trận khai báo: `bt470bg` (BT.601) ở mọi nguồn `pc`; `bt709` hoặc `bt470bg` ở nguồn `tv`.
+
+**Ngưỡng luật (c), lấy theo cách đã viết trước.** Đo trên 90 khung đầu mỗi clip sạch (mặt Y thô, mọi mẫu):
+
+| Nhóm | Clip | Trung bình `o` mỗi clip (min–max) | `o` lớn nhất của một khung | Clip có trung bình ≥ `T_hi` |
+|---|---|---|---|---|
+| `tv` (dải hẹp) | 37 | 0,022% – 0,384% | **0,466%** (= `L_max`, wmc shoulder-press) | 0 |
+| `pc` (dải đầy) | 39 | 1,87% – 31,6% | 40,7% | **39/39** |
+| không khai báo | 14 | 0,010% – 0,108% | 0,185% | 0 (luật đọc là limited) |
+
+→ `T_lo` = `L_max` = 0,00466, `T_hi` = 2 × `L_max` = 0,00932 (`RULE_T_LO`/`RULE_T_HI` trong `colourRange.ts`, `T_LO`/`T_HI`
+trong `YuvToArgb.kt`). Cả 39 clip dải đầy đều có trung bình `o` trên `T_hi` (thấp nhất gấp 2 lần), nên nếu bỏ thẻ dải thì
+luật vẫn nhận ra chúng. Luật đọc 14 clip không khai báo là limited; hai trong ba nguồn của chúng có Y nhỏ nhất 5 và 6
+(hợp dải hẹp), nguồn thứ ba (VP8) có Y nhỏ nhất 0 nhưng tỉ lệ ngoài 16–235 chỉ 0,108%.
+
+**Độ đúng màu và thời gian (tiêu chí 1 và 3).** Emulator x86_64 API 34, lần chạy Device 50191923916, 3 clip `dark`
+(dải đầy) và 3 clip sạch (1 dải đầy, 1 dải hẹp khai báo, 1 không khai báo). Tham chiếu: giải mã ffmpeg cùng file, đổi bằng
+công thức đúng với thẻ màu (không khai báo: luật c). Lệch = |độ sáng TB của bitmap − tham chiếu| từng khung.
+
+| Clip | Phương án | Khung ≤ 1 mức | Lệch lớn nhất | Thời gian trung vị / p95 (ms) |
+|---|---|---|---|---|
+| pushup s004 bad `dark` (pc) | 0 (luôn BT.601 limited) | 0/382 | 11,60 | 2,47 / 2,90 |
+| | **1 (bộ đổi theo dải/ma trận)** | **382/382** | 0,00 | 2,48 / 2,85 |
+| | 2c (MediaMetadataRetriever) | 382/382 | 0,00 | 5,36 / 9,15 |
+| squat s001 bad `dark` (pc) | 0 | 0/474 | 10,78 | 1,54 / 1,78 |
+| | **1** | **474/474** | 0,00 | 1,48 / 1,79 |
+| | 2c | 474/474 | 0,00 | 3,51 / 6,64 |
+| squat s003 bad `dark` (pc) | 0 | 0/444 | 11,06 | 2,42 / 2,87 |
+| | **1** | **444/444** | 0,00 | 2,39 / 2,69 |
+| | 2c | 444/444 | 0,00 | 4,90 / 9,08 |
+| squat s001 bad sạch (pc) | 0 | 0/474 | 7,63 | 2,04 / 2,37 |
+| | **1** | **474/474** | 0,00 | 1,97 / 2,27 |
+| | 2c | 474/474 | 0,00 | 2,00 / 5,64 |
+| squat mmfit w05 s1 (không khai báo) | 0 | 660/660 | 0,00 | 2,04 / 2,35 |
+| | **1** (luật c → limited) | **660/660** | 0,00 | 1,97 / 2,26 |
+| | 2c | 660/660 | 0,01 | 1,58 / 1,80 |
+| squat mmfit w16 s1 (tv) | 0 | 1202/1202 | 0,00 | 2,10 / 3,03 |
+| | **1** | **1202/1202** | 0,00 | 2,01 / 2,75 |
+| | 2c | 1202/1202 | 0,03 | 1,79 / 2,65 |
+
+Thời gian 2c là một lô 30 khung chia số khung, gồm cả giải mã; phương án 0 và 1 chỉ là bước đổi màu. Bitmap thật đưa vào
+MediaPipe (đường phát lại của app sau khi sửa) khớp tham chiếu ở mọi khung của cả 6 clip (lệch lớn nhất 0,00).
+
+- **2a** (`MediaImageBuilder` với `Image` YUV của bộ giải mã): `UnsupportedOperationException: Android media image must
+  use RGBA_8888 config.` ở mọi lần thử, đúng như mã nguồn MediaPipe. Loại.
+- **2b** (shader GLES) và **2d** (CameraX RGBA_8888): không dựng (lý do ở "Phương án").
 
 ## Quyết định
 
-(điền sau khi đo, theo đúng tiêu chí trên)
+**Phương án 1**: bộ đổi màu của dự án chọn hệ số theo dải và ma trận khai báo (phát lại: `KEY_COLOR_RANGE` /
+`KEY_COLOR_STANDARD`; camera: `Image.getDataSpace()`), luật (c) khi không khai báo.
+
+- Tiêu chí 1 (đúng màu): 1 và 2c đạt ở mọi khung; 0 trượt mọi khung của 4 clip dải đầy; 2a không chạy. 2c chỉ dùng được
+  cho phát lại, nên phải đi kèm 1 cho camera.
+- Tiêu chí 2 (ít code viết tay): 1 một mình ít code hơn 1 + 2c (2c thêm một đường giải mã thứ hai chỉ cho phát lại).
+- Tiêu chí 3 (nhanh): không cần xét vì tiêu chí 2 đã quyết. Ghi lại: 1 nhanh hơn 2c ở 4/6 clip theo cả trung vị và p95
+  (chậm hơn ở hai clip dải hẹp, 0,2–0,5 ms), nhưng thời gian 2c gồm cả giải mã nên hai số không cùng phạm vi.
 
 ## Hệ quả
 
