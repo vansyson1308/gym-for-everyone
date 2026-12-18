@@ -238,6 +238,13 @@ test('voice page: lines remade this round and lines still in doubt are marked', 
   const doubt = ids.filter((id) => manifest.clips[id]!.asr?.match === false);
   await page.goto('./voice.html');
   await expect(page.getByTestId('voice-page')).toBeVisible();
+  // The list of lines is drawn once the pack is loaded (after a tap).
+  await page.getByTestId('voice-load').click();
+  await expect(page.getByTestId('voice-engine')).toHaveAttribute(
+    'data-engine',
+    'pack',
+    { timeout: 60_000 }
+  );
   await expect(page.locator('[data-testid^="voice-new-"]')).toHaveCount(
     remade.length
   );

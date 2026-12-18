@@ -263,7 +263,8 @@ Không có job nào bị bỏ qua hay tắt để xanh. Playwright không bật 
 | `75a79ec` | voice-packs (PR) | 50179562240 | **xanh** (cổng chạy hết, không commit) |
 | `75a79ec` | voice-packs (chạy tay, `commit=true`) | 50179566903 | **xanh**, commit gói `15cde2b` |
 | `75a79ec` | CI | 50179562282 | đỏ ở `typecheck`: test Playwright dùng các hook `window.__gfe*` chỉ khai báo trong mã app; sửa ở `56b6e72` (`tests/hooks.d.ts`) |
-| `9226634` | CI, Device | ghi ở mục 5.1 | |
+| `02f88bc` | CI | 50186671496 | đỏ ở `web-demo`: test nhãn trang nghe mới thêm đếm được 0 nhãn ở cả 5 project, vì danh sách câu chỉ hiện sau khi bấm "Tải giọng và nghe"; tại máy test đã qua nhầm. Sửa test ở commit cuối (bấm tải rồi mới đếm). 87 test khác của Playwright đạt |
+| commit cuối | CI, Device, voice-packs | ghi ở mục 5.1 | |
 
 Kiểm tại máy trên `9226634`: `yarn lint` 0 lỗi (16 cảnh báo, không lỗi mới loại error); `yarn typecheck` sạch; `yarn
 validate:content` hợp lệ; `yarn test` 86 suite, 1 341 test đạt; `python3 -m unittest test_asr` đạt; Playwright Chromium cả bộ
