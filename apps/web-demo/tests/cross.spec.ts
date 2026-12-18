@@ -6,7 +6,10 @@
  * WebKit here is the Safari engine on Linux, an approximation of iPhone
  * Safari, not the same browser.
  */
+import { mkdirSync } from 'node:fs';
+import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { OUT_DIR } from './paths';
 
 declare global {
   interface Window {
@@ -179,6 +182,12 @@ test('install steps for iPhone Safari: Share → Add to Home Screen, once', asyn
   // Text only: no button that pretends to install.
   await expect(page.getByTestId('install-yes')).toHaveCount(0);
   await noSideScroll(page);
+  // For the round log (interface only, no person).
+  mkdirSync(path.join(OUT_DIR, 'screens'), { recursive: true });
+  await hint.scrollIntoViewIfNeeded();
+  await hint.screenshot({
+    path: path.join(OUT_DIR, 'screens', 'ios-install-steps.png'),
+  });
   // Nothing is stored until the person taps.
   expect(
     await page.evaluate(() => localStorage.getItem('gfe.install.v1'))
