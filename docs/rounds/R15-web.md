@@ -30,11 +30,11 @@ Gói **W** trong `docs/qc/QC-R14.md` ("Lỗi 0 nhảy lên 3", "Quyết định 
   - Câu đếm phát ra đúng khung số hiện tăng: rep đang giữ đọc số trần (dòng `{n}.` đã có, clip `num.N` đã có); rep đã
     xác nhận đọc câu theo ngữ cảnh như cũ; không số nào đọc hai lần.
   - Engine huỷ không làm số tụt ngay; số chỉ bị rút khi 2,8 s không có dấu hiệu đang tập (`HELD_PATIENCE_MS`), kèm dòng
-    trung tính 3 s, không giọng. Dải lời HLV không giữ lại con số đã bị rút.
+    trung tính 3 s, không giọng. Dải lời HLV không giữ lại con số đã bị rút; dòng "đếm lại" tắt ngay khi số tăng trở lại.
   - Tổng kết chỉ dùng số xác nhận; `summary.unconfirmedReps` cho màn tổng kết nói rõ số rep chưa tính.
   - `checkSessionContent` đòi có dòng số trần; tuỳ chọn `showHeld` (mặc định `true`).
 - **Demo web** (`apps/web-demo/src`): `WorkoutScreen.tsx` và `WorkoutPanel.tsx` (số lớn = `shown`, nhãn "đang xác nhận",
-  dòng "đếm lại", `data-testid="count"` kèm `data-confirmed`), `SignalTrace.tsx` (vạch nét đứt cho rep đang giữ),
+  dòng "đếm lại", `data-testid="count"` kèm `data-confirmed`; số chỉ nảy khi tăng, không nảy khi bị rút), `SignalTrace.tsx` (vạch nét đứt cho rep đang giữ),
   `Guided.tsx` (mốc `__gfeGo`, `__gfeFirstCount`; dòng "chưa tính" ở màn nghỉ), `i18n.ts` (vi/en), `styles.css`.
   Xem thử và chấm video dùng chung hai thành phần trên nên đổi theo.
 - **Máy đo:** `apps/web-demo/scripts/scan-count-ux.ts` (`yarn workspace @gfe/web-demo scan-count-ux [--json]`),
@@ -60,13 +60,13 @@ Gói **W** trong `docs/qc/QC-R14.md` ("Lỗi 0 nhảy lên 3", "Quyết định 
 | A4 đọc số ở rep 1 và rep 2 | **PASS** | 48/48 clip (100%) | như trên; test `A4: …` |
 | A5 số giảm trên clip dương | **PASS** | 0 | như trên; test `A5: …` |
 | A6 clip âm | **CHƯA ĐẠT TRỌN** | tổng kết 0/48 lượt khác 0 (đạt); 10/48 lượt từng hiện số; rút sau 2,80 s ở 7 lần, **5,20–6,10 s ở 4 lần**; 3 lần còn hiện khi hết clip | mục 4.1 và mục 8 |
-| E5 chạm → số đầu | **PASS** (tại máy; CI: xem mục 5) | trung vị 5 lượt: bắt đầu hiệp → số đầu 2750 ms; rep 1 của clip kết thúc ở 2733 ms; ngưỡng 3033 ms. Chạm → số đầu 7134 ms (R14: 12,8 s, số đầu là rep 3) | `viral.spec.ts`, mục 4.2 |
+| E5 chạm → số đầu | **PASS** (tại máy; CI: xem mục 5) | trung vị 5 lượt: bắt đầu hiệp → số đầu 2737 ms; rep 1 của clip kết thúc ở 2733 ms; ngưỡng 3033 ms. Chạm → số đầu 7131 ms (R14: 12,8 s, số đầu là rep 3) | `viral.spec.ts`, mục 4.2 |
 | E9 clip bắt đầu từ rep 1 | **PASS** | rep 1 hiện ở 2267 ms, đọc ở 2219 ms (ngưỡng 3000 ms) | `yarn showcase` tự kiểm; `showcase-voice.json` |
 | E10 gợi ý cài trên iPhone | **PASS** | WebKit (iPhone 13 của Playwright): có hướng dẫn chữ, bỏ được, không hiện lại, không hiện khi đã cài | `cross.spec.ts` "install steps …" (2 test × 5 project) |
 | E1 riêng tư | giữ | 87 yêu cầu, 0 ra ngoài nguồn, 0 cookie | `privacy.spec.ts`, mục 4.3 |
 | E2 offline | giữ | `pwa.spec.ts` đạt; 0 yêu cầu mạng khi offline | mục 4.3 |
 | E3 đa trình duyệt | giữ (tại máy; lặp 30 lượt: CI) | 105/105, không chạy lại | mục 4.3 |
-| E4 chạm → vào hiệp | giữ | trung vị 4409 ms (≤ 5 s) | mục 4.2 |
+| E4 chạm → vào hiệp | giữ | trung vị 4422 ms (≤ 5 s) | mục 4.2 |
 | E6 tải lần đầu | không đo lại | round này không đổi đường tải; JS chính 184,8 → 185,6 kB (trước nén) | `yarn workspace @gfe/web-demo build` |
 | E7 avatar đủ lớn | giữ | đứng 65,9–66,8%, nằm 82,7–85,7%, 0 px dưới thẻ | `stage.spec.ts` |
 | E8 giọng | giữ | không đổi gói giọng, không thêm clip | `git diff fb29d68 -- apps/web-demo/public/voice` rỗng |
@@ -211,24 +211,24 @@ thật, 5 lượt:
 
 | lượt | chạm → kiểm tra | chạm → vào hiệp | chạm → số đầu | bắt đầu hiệp → số đầu | số đầu |
 |---|---|---|---|---|---|
-| 1 | 431 ms | 4802 ms | 7283 ms | 2754 ms | 1/5 |
-| 2 | 35 ms | 4386 ms | 7100 ms | 2750 ms | 1/5 |
-| 3 | 50 ms | 4389 ms | 7130 ms | 2755 ms | 1/5 |
-| 4 | 39 ms | 4894 ms | 7135 ms | 2739 ms | 1/5 |
-| 5 | 60 ms | 4409 ms | 7134 ms | 2750 ms | 1/5 |
-| **trung vị** | 50 ms | **4409 ms** | **7134 ms** | **2750 ms** | |
+| 1 | 406 ms | 4775 ms | 7255 ms | 2739 ms | 1/5 |
+| 2 | 43 ms | 4388 ms | 7114 ms | 2737 ms | 1/5 |
+| 3 | 99 ms | 4440 ms | 7132 ms | 2737 ms | 1/5 |
+| 4 | 86 ms | 4422 ms | 7100 ms | 2737 ms | 1/5 |
+| 5 | 59 ms | 4405 ms | 7131 ms | 2750 ms | 1/5 |
+| **trung vị** | 86 ms | **4422 ms** | **7131 ms** | **2737 ms** | |
 
 Rep 1 của clip kết thúc ở **2733 ms** kể từ lúc bắt đầu hiệp (`moments.json`, `firstRep.repEndMs`). Số đầu hiện sau đó
-**17 ms** (trung vị); ngưỡng E5 là 300 ms. Test thất bại nếu trung vị vượt 3033 ms hoặc số đầu không phải `1/5`.
+**4 ms** (trung vị; ba lượt chạy đủ bộ test tại máy cho 4, 11 và 17 ms); ngưỡng E5 là 300 ms. Test thất bại nếu trung vị vượt 3033 ms hoặc số đầu không phải `1/5`.
 
 ### 4.3 Playwright và Jest (tại máy)
 
 - `yarn workspace @gfe/web-demo e2e`: **105/105 đạt**, `retries` không bật, 0 flaky (`.cache/web-demo/e2e.json`:
   `expected 105, unexpected 0, flaky 0`). 92 test cũ + 10 (gợi ý cài: 2 test × 5 project) + 3 (ảnh "đếm lại" × 3 cỡ).
-- Riêng tư (`privacy.json`): 87 yêu cầu (load 62, preview 22, camera 3, guided 0, share 0, video 0), **0 ra ngoài nguồn**,
+- Riêng tư (`privacy.json`): 87 yêu cầu (load 36, preview 48, camera 3, guided 0, share 0, video 0), **0 ra ngoài nguồn**,
   0 vi phạm CSP, 0 cookie.
 - Offline (`pwa.json`): 0 yêu cầu mạng khi offline.
-- `npx jest -w 1`: **96 suite, 1425 test đạt** (trước round: 95 suite, 1413 test).
+- `npx jest -w 1`: **96 suite, 1426 test đạt** (trước round: 95 suite, 1413 test).
 - `yarn lint`: 0 lỗi (16 cảnh báo có từ trước). `yarn typecheck`: sạch.
 - Lặp 30 lượt WebKit: chỉ chạy trên CI (mục 5). Tại máy mới chạy thử 9 lượt rồi dừng vì quá chậm; không dùng làm bằng chứng.
 
