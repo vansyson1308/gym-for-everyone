@@ -9,7 +9,6 @@ import type { BodyUnits } from './bodyUnits';
 import type { CounterSignal, RepCountAt, Severity } from './exercise';
 import { repOutcome, romPercent, scoreRep, type RepRecord } from './metrics';
 import { NoiseFloor } from './noise';
-import { SPIKE_FRACTION } from './spike';
 
 /** A rep ends once the signal has come back this share of its amplitude. */
 export const RETURN_FRACTION = 0.65;
@@ -442,22 +441,6 @@ export class RepCounter {
   /** Minimum amplitude in use (content value until noise is measured). */
   private get minAmp(): number {
     return this.noise?.minAmplitude ?? Number.NaN;
-  }
-
-  /**
-   * Largest lone-sample deviation from both neighbours that is kept as is
-   * (ADR-0022), in the signal's units: SPIKE_FRACTION × the minimum
-   * amplitude in use, times the rest value for `scale: rest` signals. NaN
-   * when unknown (no signal, or no rest value yet for a relative signal).
-   */
-  spikeLimit(): number {
-    const sig = this.signal;
-    const min = this.minAmp;
-    if (!sig || !Number.isFinite(min)) return Number.NaN;
-    if (sig.scale !== 'rest') return SPIKE_FRACTION * min;
-    const rest = this.st === 'peak' ? this.rStart : this.r;
-    if (rest === null || !(rest > 0)) return Number.NaN;
-    return SPIKE_FRACTION * min * rest;
   }
 
   get state(): CounterState {
