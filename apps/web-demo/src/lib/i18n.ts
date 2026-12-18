@@ -50,6 +50,43 @@ const vi = {
   'restart': 'Phát lại',
   'slowDevice': 'Mô phỏng máy chậm (5 khung/s)',
   'speed': 'Tốc độ',
+  'noForm.badge': 'Không chấm form',
+  'noForm.angle':
+    'Bộ này quay lệch góc của bài và nguồn không có nhãn form: chỉ đếm rep và đo nhịp, không chấm form.',
+  'noForm.unlabelled':
+    'Bộ này chưa có nhãn form đã kiểm: chỉ đếm rep và đo nhịp, không chấm form.',
+  'noForm.summary': 'Không chấm',
+  'preview.basis': 'Căn cứ của bộ mẫu',
+  'share.title': 'Khoe kết quả',
+  'share.card': 'Thẻ kết quả',
+  'share.clip': 'Clip avatar',
+  'share.portrait': 'Dọc',
+  'share.square': 'Vuông',
+  'share.share': 'Chia sẻ',
+  'share.download': 'Tải về',
+  'share.making': 'Đang dựng…',
+  'share.clip.make': 'Dựng clip',
+  'share.clip.unsupported': 'Trình duyệt này không quay được clip, vẫn có ảnh.',
+  'share.private':
+    'Dựng ngay trong máy bạn từ toạ độ khớp: không có hình camera, không tải lên đâu. Bạn tự chọn nơi gửi.',
+  'card.reps': 'rep đếm được',
+  'card.good': 'đạt form',
+  'card.tempo': 'nhịp xuống · lên',
+  'card.held': 'giây giữ',
+  'card.cta': 'Thử ngay, không cần cài:',
+  'card.challenge': 'Nhận thử thách:',
+  'home.try5': 'Thử ngay 5 squat',
+  'home.try5.sub': 'Một chạm: bật camera, kiểm tra nhanh, rồi đếm.',
+  'challenge.title': 'Thử thách {what}',
+  'challenge.start': 'Nhận thử thách',
+  'challenge.sub':
+    'Một người bạn gửi bạn thử thách này. Camera chạy trên máy bạn, không ghi hình, không gửi đi đâu.',
+  'install.title': 'Thêm vào màn hình chính?',
+  'install.body': 'Mở nhanh như một app và tập được khi không có mạng.',
+  'install.yes': 'Thêm',
+  'install.no': 'Bỏ qua',
+  'install.ios':
+    'Trên iPhone: bấm nút Chia sẻ của Safari, chọn "Thêm vào MH chính".',
   'dataNote':
     'Dữ liệu: toạ độ khớp đã trích từ video công khai (không có hình người). Xem "Nguồn dữ liệu".',
   'camera.intro': 'Camera chạy trên máy bạn. Không ghi hình, không gửi đi đâu.',
@@ -90,6 +127,8 @@ const vi = {
     'Hình camera và video bạn chọn chỉ được xử lý trong bộ nhớ của trình duyệt, không lưu, không gửi đi.',
   'privacy.p4':
     'Chính sách bảo mật nội dung (CSP) của trang chặn mọi kết nối tới nguồn khác. Một bài test tự động ghi lại mọi yêu cầu mạng ở cả ba chế độ và báo lỗi nếu có yêu cầu đi ra ngoài.',
+  'privacy.p5':
+    'Thẻ kết quả và clip avatar được dựng ngay trên máy từ toạ độ khớp, không có hình camera. Tệp chỉ rời trang khi bạn bấm Chia sẻ hoặc Tải về, tới nơi bạn chọn. Trang chỉ ghi vào bộ nhớ máy khi bạn bấm: lịch sử buổi tập (nếu bạn chọn lưu) và câu trả lời cho lời mời thêm vào màn hình chính.',
   'nav.home': 'Trang đầu',
   'nav.train': 'Tập',
   'home.lead':
@@ -249,6 +288,44 @@ const en: Record<MessageKey, string> = {
   'restart': 'Replay',
   'slowDevice': 'Simulate a slow device (5 frames/s)',
   'speed': 'Speed',
+  'noForm.badge': 'Form not judged',
+  'noForm.angle':
+    "This set is filmed off the exercise's angle and its source has no form labels: reps and tempo only, form is not judged.",
+  'noForm.unlabelled':
+    'This set has no checked form labels yet: reps and tempo only, form is not judged.',
+  'noForm.summary': 'Not judged',
+  'preview.basis': 'What this set rests on',
+  'share.title': 'Share your result',
+  'share.card': 'Result card',
+  'share.clip': 'Avatar clip',
+  'share.portrait': 'Portrait',
+  'share.square': 'Square',
+  'share.share': 'Share',
+  'share.download': 'Download',
+  'share.making': 'Making…',
+  'share.clip.make': 'Make the clip',
+  'share.clip.unsupported':
+    'This browser cannot record a clip; the picture still works.',
+  'share.private':
+    'Made on your device from joint coordinates: no camera picture, nothing uploaded. You choose where it goes.',
+  'card.reps': 'reps counted',
+  'card.good': 'good form',
+  'card.tempo': 'tempo down · up',
+  'card.held': 's held',
+  'card.cta': 'Try it now, nothing to install:',
+  'card.challenge': 'Take the challenge:',
+  'home.try5': 'Try 5 squats now',
+  'home.try5.sub': 'One tap: camera on, a quick check, then counting.',
+  'challenge.title': 'Challenge: {what}',
+  'challenge.start': 'Take the challenge',
+  'challenge.sub':
+    'A friend sent you this challenge. The camera runs on your device; nothing is recorded or sent.',
+  'install.title': 'Add to your home screen?',
+  'install.body': 'Opens like an app and works without a connection.',
+  'install.yes': 'Add',
+  'install.no': 'Not now',
+  'install.ios':
+    'On iPhone: tap Safari\'s Share button, then "Add to Home Screen".',
   'dataNote':
     'Data: joint coordinates extracted from public videos (no images of people). See "Data sources".',
   'camera.intro':
@@ -290,6 +367,8 @@ const en: Record<MessageKey, string> = {
     'Camera images and the video you pick are processed only in the browser’s memory, never stored or sent.',
   'privacy.p4':
     'The page’s Content Security Policy blocks connections to any other origin. An automated test logs every network request in all three modes and fails on any request that leaves the page’s origin.',
+  'privacy.p5':
+    'The result card and the avatar clip are drawn on your device from joint coordinates, with no camera image. A file leaves the page only when you tap Share or Download, to the place you pick. The page writes to the device’s storage only when you tap: the workout history (if you choose to keep it) and your answer to the add-to-home-screen offer.',
   'nav.home': 'Home',
   'nav.train': 'Train',
   'home.lead': 'Pick a way to start. Everything runs right in your browser.',

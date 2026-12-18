@@ -9,6 +9,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -19,6 +20,7 @@ import {
   normalizePlan,
   PLAN_LIMITS,
   type WorkoutPlan,
+  type WorkoutSummary,
 } from '@gfe/session';
 import { CameraError, CameraSource } from '../lib/cameraSource';
 import { EXERCISES, EXERCISE_IDS, type ExerciseId } from '../lib/content';
@@ -34,6 +36,15 @@ import { PrecheckList } from '../components/PrecheckList';
 import { SetupGuide } from '../components/SetupGuide';
 import { StatusIcon } from '../components/StatusIcon';
 import { WorkoutScreen, type ProcessorInfo } from '../components/WorkoutScreen';
+import { SharePanel } from '../components/SharePanel';
+import { InstallPrompt } from '../components/InstallPrompt';
+import {
+  challengeUrl,
+  challengeWhat,
+  DEMO_URL,
+  parseChallenge,
+} from '../lib/share/link';
+import type { Reel, ShareInput } from '../lib/share/reel';
 
 export type GuidedParams = {
   exercise?: string;
@@ -46,7 +57,18 @@ export type GuidedParams = {
   drive?: boolean;
   /** Skip the choose screen (go straight to the setup guide). */
   go?: boolean;
+  /** Challenge code (`squat-20x1`, MS-17 b): printed on the result card. */
+  c?: string;
+  /** One tap from home (MS-17 a): start at once, no setup screen tap. */
+  quick?: boolean;
 };
+
+declare global {
+  interface Window {
+    /** performance.now() of the first counted rep (tests time it). */
+    __gfeFirstRep?: number;
+  }
+}
 
 const HISTORY_KEY = 'gfe.history.v1';
 
@@ -119,6 +141,52 @@ function Stepper({
   );
 }
 
+/** The reel with the most reps (the last one on a tie). */
+export function pickReel(reels: readonly Reel[]): Reel | null {
+  let best: Reel | null = null;
+  for (const r of reels)
+    if (r.frames.length && (!best || r.reps.length >= best.reps.length))
+      best = r;
+  return best;
+}
+
+function SummaryShare({
+  reels,
+  summary,
+  name,
+  mode,
+  challenge,
+}: {
+  reels: readonly Reel[];
+  summary: WorkoutSummary;
+  name: string;
+  mode: 'rep' | 'hold';
+  challenge: { text: string; url: string } | null;
+}) {
+  const input = useMemo<ShareInput | null>(() => {
+    const reel = pickReel(reels);
+    if (!reel) return null;
+    return {
+      reel,
+      stats: {
+        exercise: reel.exercise,
+        name,
+        counted: summary.counted,
+        goodForm: mode === 'rep' ? summary.goodForm : null,
+        heldSec:
+          mode === 'hold' ? Math.round((summary.heldMs ?? 0) / 1000) : null,
+        tempo: summary.avgTempo
+          ? { downMs: summary.avgTempo.downMs, upMs: summary.avgTempo.upMs }
+          : null,
+        sets: summary.sets.length,
+        link: challenge?.url ?? DEMO_URL,
+        challenge: challenge?.text ?? null,
+      },
+    };
+  }, [reels, summary, name, mode, challenge]);
+  return input ? <SharePanel input={input} /> : null;
+}
+
 export function Guided({ params }: { params: GuidedParams }) {
   const { t, locale } = useI18n();
   const voiceState = useVoice();
@@ -140,7 +208,7 @@ export function Guided({ params }: { params: GuidedParams }) {
   );
   const [screen, setScreen] = useState<
     'choose' | 'setup' | 'starting' | 'run' | 'denied' | 'error'
-  >(params.go ? 'setup' : 'choose');
+  >(params.go || params.quick ? 'setup' : 'choose');
   const [snap, setSnap] = useState<GuidedSnapshot | null>(null);
   const [processor, setProcessor] = useState<ProcessorInfo | null>(null);
   const [showVideo, setShowVideo] = useState(true);
@@ -149,6 +217,17 @@ export function Guided({ params }: { params: GuidedParams }) {
     typeof localStorage === 'undefined' ? [] : readHistory()
   );
   const [errorText, setErrorText] = useState('');
+  const challenge = useMemo(() => {
+    const c = parseChallenge(params.c, EXERCISES);
+    if (!c || c.exercise !== exercise) return null;
+    const d = EXERCISES[c.exercise]!;
+    return {
+      text: fillSlots(t('challenge.title'), {
+        what: challengeWhat(c, d.name[locale], d.mode, locale),
+      }),
+      url: challengeUrl(c),
+    };
+  }, [params.c, exercise, t, locale]);
 
   const replayId = params.src?.startsWith('replay:')
     ? params.src.slice('replay:'.length)
@@ -157,6 +236,11 @@ export function Guided({ params }: { params: GuidedParams }) {
   const runRef = useRef<GuidedRun | null>(null);
   const sourceRef = useRef<FrameSource | null>(null);
   const clockRef = useRef<() => number>(() => performance.now());
+  // The script clock (`drive=1`). Published on `window` only after the run
+  // screen has been committed (effect below), so a script that sees
+  // `__gfeSeek` also sees the run's first step in the DOM (R14-web: the
+  // WebKit flake of QC-R13 was a test reading `starting` here).
+  const seekRef = useRef<((ms: number) => Promise<number>) | null>(null);
 
   const pick = (id: ExerciseId) => {
     setExercise(id);
@@ -167,6 +251,7 @@ export function Guided({ params }: { params: GuidedParams }) {
     sourceRef.current?.close();
     sourceRef.current = null;
     runRef.current = null;
+    seekRef.current = null;
     keepAwake(false);
     delete window.__gfeSeek;
   }, []);
@@ -190,6 +275,7 @@ export function Guided({ params }: { params: GuidedParams }) {
   // Start: the person's tap. Sound unlocks here; the camera opens here.
   const start = useCallback(async () => {
     void voice.unlock();
+    delete window.__gfeFirstRep;
     setScreen('starting');
     let source: FrameSource;
     try {
@@ -250,7 +336,7 @@ export function Guided({ params }: { params: GuidedParams }) {
       window.__gfeGuided = { events: run.events, t0: 0 };
       run.begin(0);
       refresh();
-      window.__gfeSeek = async (ms: number) => {
+      seekRef.current = async (ms: number) => {
         while (now + 33 <= ms) {
           now += 33;
           run.tick(now);
@@ -281,7 +367,25 @@ export function Guided({ params }: { params: GuidedParams }) {
     requestAnimationFrame(loop);
   }, [def, plan, locale, params.drive, refresh, replayId]);
 
+  // One tap from home: the tap was the start (camera permission and sound
+  // unlock ride on it); the setup guide is skipped.
+  const quickStarted = useRef(false);
+  useEffect(() => {
+    if (!params.quick || quickStarted.current) return;
+    quickStarted.current = true;
+    void start();
+  }, [params.quick, start]);
+  const confirmed = snap?.session?.reps.confirmed ?? 0;
+  useEffect(() => {
+    if (confirmed > 0 && window.__gfeFirstRep === undefined)
+      window.__gfeFirstRep = performance.now();
+  }, [confirmed]);
+
   const step = snap?.workout.step ?? null;
+  useEffect(() => {
+    if (screen === 'run' && step && seekRef.current)
+      window.__gfeSeek = seekRef.current;
+  }, [screen, step]);
   useEffect(() => {
     if (step === 'summary' || step === 'stopped') keepAwake(false);
   }, [step]);
@@ -580,6 +684,7 @@ export function Guided({ params }: { params: GuidedParams }) {
     );
   } else if (w?.step === 'summary' && w.summary) {
     const s = w.summary;
+    const reels = runRef.current?.reels() ?? [];
     overlay = (
       <div className="wsOverlay scroll">
         <section className="wsSheet" data-testid="workout-summary">
@@ -634,6 +739,14 @@ export function Guided({ params }: { params: GuidedParams }) {
               )}
             </div>
           </div>
+          <InstallPrompt />
+          <SummaryShare
+            reels={reels}
+            summary={s}
+            name={title}
+            mode={def.mode}
+            challenge={challenge}
+          />
           <label className="check">
             <input
               type="checkbox"
@@ -701,6 +814,7 @@ export function Guided({ params }: { params: GuidedParams }) {
         frame={frame}
         aspect={aspect}
         fit={camera && showVideo ? 'cover' : 'contain'}
+        stage={!(camera && showVideo)}
         mirrored={camera}
         videoRef={camera ? videoRef : undefined}
         showVideo={camera && showVideo}

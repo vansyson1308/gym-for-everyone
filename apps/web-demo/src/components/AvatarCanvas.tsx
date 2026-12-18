@@ -2,17 +2,57 @@
  * Draws the body avatar (packages/avatar, ADR-0014) on a canvas: the draw
  * list is already sorted far → near, so this only fills outlines in order.
  * Smoothing happens here, for drawing only; the engine got the raw points.
+ *
+ * With `stage` (R14-web, MS-15: no camera picture under the avatar) the
+ * canvas is a stage: the view follows the body (`Framer`), a floor line runs
+ * under it and a soft shadow sits on the floor.
  */
 import { useEffect, useRef, useState } from 'react';
+import { drawFloor, paintAvatar } from '../lib/share/paint';
 import {
   AvatarSmoother,
-  buildAvatar,
+  bodyExtent,
+  Framer,
+  placementBox,
+  sizeShare,
   type AvatarOptions,
+  type Extent,
   type LandmarkLike,
   type PartKey,
+  type Placement,
+  type Posture,
+  type Stage,
 } from '@gfe/avatar';
 
 export type Box = { x0: number; y0: number; x1: number; y1: number };
+
+export type StageOptions = {
+  /** The exercise's posture (else from the body's shape). */
+  posture?: Posture;
+  /** A typical extent known in advance (a whole preview clip). */
+  seed?: Extent | null;
+  /** Free band and keep-out rectangles, in canvas px (measured each draw). */
+  measure: (w: number, h: number) => Omit<Stage, 'width' | 'height'>;
+  /** prefers-reduced-motion. */
+  reduced?: boolean;
+  /** Draw the floor line and the shadow (default true). */
+  floor?: boolean;
+};
+
+export type FramingInfo = {
+  posture: Posture;
+  share: number;
+  placement: Placement;
+  stage: Stage;
+  floorY: number;
+};
+
+declare global {
+  interface Window {
+    /** Last framing of the workout stage (tests read it). */
+    __gfeFraming?: FramingInfo;
+  }
+}
 
 export type AvatarCanvasProps = {
   landmarks: readonly LandmarkLike[] | null;
@@ -28,7 +68,12 @@ export type AvatarCanvasProps = {
   smooth?: boolean;
   className?: string;
   label?: string;
+  stage?: StageOptions | null;
+  /** Zoom box from the canvas size (drawings on a floor line). */
+  boxFor?: ((w: number, h: number) => Box) | null;
 };
+
+export { drawFloor };
 
 export function AvatarCanvas({
   landmarks,
@@ -42,9 +87,12 @@ export function AvatarCanvas({
   smooth = true,
   className = 'avatar',
   label = 'avatar',
+  stage = null,
+  boxFor = null,
 }: AvatarCanvasProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const smoother = useRef(new AvatarSmoother());
+  const framer = useRef<Framer | null>(null);
   // Redraw when the canvas changes size (rotation, drawer, window).
   const [, setSize] = useState(0);
   useEffect(() => {
@@ -76,32 +124,58 @@ export function AvatarCanvas({
       smooth && t !== undefined
         ? smoother.current.smooth(landmarks, t)
         : landmarks;
+    let useBox = boxFor ? boxFor(w, h) : box;
+    let useFit = fit;
+    if (stage) {
+      const f =
+        framer.current &&
+        framer.current.opts.reduced === (stage.reduced ?? false) &&
+        framer.current.opts.posture === stage.posture
+          ? framer.current
+          : (framer.current = new Framer({
+              reduced: stage.reduced ?? false,
+              ...(stage.posture ? { posture: stage.posture } : {}),
+            }));
+      f.setSeed(stage.seed ?? null);
+      const st: Stage = { width: w, height: h, ...stage.measure(w, h) };
+      const e = bodyExtent(lm, aspect, { mirrored, minVis });
+      const p = f.update(e, t ?? 0, st);
+      if (p) {
+        useBox = placementBox(p, aspect, st, mirrored);
+        useFit = 'contain';
+        const u = f.extent();
+        if (u) {
+          const posture = f.posture(u);
+          const floorY = u.y1 * p.s + p.oy;
+          window.__gfeFraming = {
+            posture,
+            share: sizeShare(u, p, st, posture),
+            placement: p,
+            stage: st,
+            floorY,
+          };
+          if (stage.floor !== false) {
+            const now = e ?? u;
+            drawFloor(ctx, w, floorY, {
+              cx: ((now.x0 + now.x1) / 2) * p.s + p.ox,
+              half: ((now.x1 - now.x0) / 2) * p.s,
+              unit: (u.y1 - u.y0) * p.s * 0.3,
+            });
+          }
+        }
+      }
+    }
     const opts: AvatarOptions = {
       aspect,
       width: w,
       height: h,
-      fit,
-      box,
+      fit: useFit,
+      box: useBox,
       mirrored,
       minVis,
       highlight,
     };
-    const { shapes, unit } = buildAvatar(lm, opts);
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(1.5, unit * 0.018);
-    for (const s of shapes) {
-      ctx.globalAlpha = s.alpha;
-      ctx.beginPath();
-      s.path.forEach((p, i) =>
-        i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)
-      );
-      ctx.closePath();
-      ctx.fillStyle = s.fill;
-      ctx.fill();
-      ctx.strokeStyle = s.stroke;
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
+    paintAvatar(ctx, lm, opts);
   });
   return (
     <canvas ref={ref} className={className} aria-label={label} role="img" />

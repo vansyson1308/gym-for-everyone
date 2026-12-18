@@ -193,3 +193,42 @@ Các bước, mỗi bước có nút **Dừng** (về chọn bài) và **Bỏ qu
 - Mỗi rep tối đa một câu (số + câu phụ). Số đếm không được trễ quá rep kế tiếp: khi rep mới được xác nhận mà câu phụ của
   rep trước còn đang phát hoặc đang chờ, bỏ câu phụ, phát ngay số mới.
 - Toàn bộ clip tải trước khi bắt đầu buổi, không tải giữa lúc tập. Clip nằm cùng nguồn với trang.
+
+## 6.11–6.13 Sân khấu và chia sẻ (R14-web, MS-15…MS-17)
+
+### 6.11 Tự căn khung avatar (MS-15)
+
+- Chỉ áp dụng khi **không có hình camera** (xem thử, phát lại, công tắc "Chỉ hiện avatar"). Có camera thì avatar vẫn đè
+  đúng lên người tập, không căn lại.
+- `packages/avatar/src/frame.ts` (TS thuần): đo khối avatar đã vẽ (không phải landmark trần) thành 16 lát ngang; người
+  **đứng** (squat…) cao 60–75% chiều cao sân (đích 67%); người **nằm** (push-up, plank…) dài 80–94% bề ngang sân (đích
+  86%). Thân không bao giờ nằm dưới thẻ: số lớn, thẻ sửa form và dải HLV là vùng cấm (`keepOut`).
+- `Framer` giữ khối của vài giây gần nhất (đáy squat không làm hình phóng to thu nhỏ), lướt mượt theo khung hình; người bật
+  "giảm chuyển động" thì chỉ nhảy khi thân sắp ra khỏi giới hạn.
+- **Sân khấu:** đường sàn ngang mờ dần ở hai đầu, bóng elip dưới phần thân chạm sàn; số rep **nảy một nhịp** (380 ms,
+  thoáng màu `ok`) khi một rep được xác nhận (tắt khi giảm chuyển động).
+- **Đặt máy:** hình push-up/plank nằm trên sàn, cùng khuôn sân khấu (sửa hình nghiêng chéo ở R13).
+- Test: `packages/avatar/src/__tests__/frame.test.ts` (Node), `apps/web-demo/tests/stage.spec.ts` đo tỉ lệ khung bao ở
+  1440×900 và 412×915 và số px thân nằm dưới thẻ (phải bằng 0).
+
+### 6.12 Thẻ kết quả và clip avatar (MS-16)
+
+- Dựng **chỉ từ số liệu**: toạ độ khớp đã ghi trong buổi (`ReelRecorder`, tối đa 90 s mỗi hiệp) và số đếm. Không có
+  frame camera, không có cân nặng, chiều cao, tên, nơi chốn. Hàm `checkShareInput` từ chối mọi trường lạ (test).
+- **Thẻ PNG** 1080×1920 (dọc) và 1080×1080 (vuông): tên bài, avatar ở tư thế rep tốt nhất trên sân khấu, số đếm được,
+  "đạt form a/b" (nếu bài có chấm form), nhịp xuống · lên hoặc giây giữ, số hiệp, dòng thách đấu và liên kết.
+- **Clip** 5–8 s (720×1280, 30 khung/s): ba rep cuối hoặc rep tốt nhất; bài giữ lấy 6 s cuối. Vẽ lại avatar lên canvas và
+  ghi bằng `MediaRecorder` (mp4 nếu trình duyệt có, không thì webm). Trình duyệt không ghi được thì ẩn nút clip, thẻ vẫn có.
+- **Chia sẻ:** Web Share API kèm file nếu trình duyệt cho; không thì tải xuống. Không tải lên đâu cả (test MS-3 có bước
+  thẻ + clip và đếm 0 yêu cầu ngoài nguồn trang).
+- Câu chữ trên thẻ chỉ nói về số rep, form, nhịp; không khen chê ngoại hình hay cân nặng, không lời khuyên y tế.
+
+### 6.13 Thử ngay, thách đấu, gợi ý cài (MS-17)
+
+- Trang chủ có nút **"Thử ngay 5 squat"**: một chạm → camera → kiểm tra nhanh → đếm ngược → đếm. Thời gian từ chạm tới
+  rep đầu được đo trong test (`viral.spec.ts`) và ghi trong round log.
+- **Liên kết thách đấu** `?c=<bài>-<rep>x<hiệp>` (bài giữ: số giây thay số rep). Chỉ chứa bài và con số; mã lạ hoặc ngoài
+  giới hạn của buổi tập (rep 3–20, giây 10–120, hiệp 1–5) thì bỏ qua, trang mở như bình thường. Chạy được offline (service
+  worker cho phép điều hướng có chuỗi truy vấn). Trang chủ hiện "Bạn được thách …" và nút bắt đầu.
+- **Gợi ý cài** sau buổi tập đầu tiên đã hoàn tất, chỉ khi trình duyệt cho cài, **một lần**, có nút "Để sau". Chỉ lưu một
+  cờ trong máy khi người dùng bấm.

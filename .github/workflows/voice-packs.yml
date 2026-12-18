@@ -1,14 +1,26 @@
 # R13 (MS-12, ADR-0015): regenerate the coach voice pack with VieNeu-TTS on
-# Ubuntu (generate, trim, loudness-normalise, MP3, manifest with sha256) and
-# upload it as an artifact to listen to and compare. The committed pack in
-# apps/web-demo/public/voice is the one that was listened to; VieNeu samples,
-# so a regenerated file is not byte-identical. Runs when the voice tools or
-# the coach lines change, or by hand (workflow_dispatch appears once this
-# file is on the default branch).
+# Ubuntu (generate, trim, loudness-normalise, MP3, manifest with sha256).
+# R14-web (MS-18): with a listening gate. The job starts from the committed
+# pack; faster-whisper hears every clip three ways (match-rate table), then
+# each line that is new, misheard or asked for (`redo`) gets up to 6 takes
+# and keeps the first whose transcript matches the sentence. Lines with no
+# matching take are listed as still suspect (asr.md in the artifact).
+#
+# Pull requests: build and upload only. Run by hand with `commit: true`:
+# also commit the new pack to the branch it ran on (never to main).
 name: voice-packs
 
 on:
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit the new pack to this branch
+        type: boolean
+        default: false
+      redo:
+        description: Clip ids to make again (comma-separated)
+        type: string
+        default: line.session.hold.done.01,flow.restOver,line.session.hold.half.01,line.session.hold.half.02,sfx.session.count.half.01,sfx.session.count.half.02,sfx.session.count.half.03,sfx.session.count.plain.03,sfx.session.last.one.02,sfx.session.slowing.02,num.7,num.15,num.17,num.18
   pull_request:
     paths:
       - tools/voice/**
@@ -19,13 +31,21 @@ on:
 permissions:
   contents: read
 
+env:
+  # QC-R13 "Giọng (kiểm bằng máy)": clips two transcriptions heard wrong.
+  REDO_DEFAULT: line.session.hold.done.01,flow.restOver,line.session.hold.half.01,line.session.hold.half.02,sfx.session.count.half.01,sfx.session.count.half.02,sfx.session.count.half.03,sfx.session.count.plain.03,sfx.session.last.one.02,sfx.session.slowing.02,num.7,num.15,num.17,num.18
+
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
       - name: Setup
         uses: ./.github/actions/setup
       - uses: actions/setup-python@v5
@@ -33,25 +53,48 @@ jobs:
           python-version: '3.12'
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - name: Install VieNeu-TTS
+      - name: Gate tests (no model)
+        run: python -I -m unittest discover -s tools/voice -p 'test_*.py'
+      - name: Install VieNeu-TTS and faster-whisper
         run: |
           python -m venv .cache/voice/venv
-          .cache/voice/venv/bin/pip install -r tools/voice/requirements.txt
+          .cache/voice/venv/bin/pip install -r tools/voice/requirements.txt -r tools/voice/requirements-asr.txt
       - name: Clip list
         run: yarn voice:clips
-      - name: Generate the pack
+      - name: Generate the pack through the listening gate
         env:
           HF_HOME: ${{ github.workspace }}/.cache/voice/hf
+          REDO: ${{ inputs.redo || env.REDO_DEFAULT }}
         run: |
-          .cache/voice/venv/bin/python -I tools/voice/build.py \
-            --clips .cache/voice/clips.json --out .cache/voice/pack
-          cat .cache/voice/work/report.json | head -c 2000
-      - name: Check the committed pack
-        run: yarn jest tools/voice
+          mkdir -p .cache/voice/pack
+          cp apps/web-demo/public/voice/* .cache/voice/pack/
+          .cache/voice/venv/bin/python -I tools/voice/build.py --asr \
+            --clips .cache/voice/clips.json --out .cache/voice/pack \
+            --redo "$REDO" --rev R14-web --version 2
+          cat .cache/voice/work/asr.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the new pack
+        run: |
+          rm -f apps/web-demo/public/voice/*
+          cp .cache/voice/pack/* apps/web-demo/public/voice/
+          cp .cache/voice/work/asr.md docs/voice-asr.md
+          yarn jest tools/voice
       - uses: actions/upload-artifact@v4
         with:
           name: voice-pack-${{ github.sha }}
           path: |
             .cache/voice/pack
-            .cache/voice/work/report.json
+            .cache/voice/work/asr.json
+            .cache/voice/work/asr.md
           retention-days: 14
+      - name: Commit the pack to this branch
+        if: github.event_name == 'workflow_dispatch' && inputs.commit && github.ref != 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web-demo/public/voice docs/voice-asr.md
+          git commit -m "chore(voice): regenerate the pack through the listening gate" \
+            -m "voice-packs run ${{ github.run_id }}; report in docs/voice-asr.md."
+          # The branch may have moved while the pack was generated: put
+          # this commit on top (it only touches the pack and the report).
+          git pull --rebase origin ${{ github.ref_name }}
+          git push origin HEAD:${{ github.ref_name }}

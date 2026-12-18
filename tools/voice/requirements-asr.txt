@@ -1,0 +1,5 @@
+# Listening gate of the voice pack (tools/voice/asr.py, R14-web MS-18).
+# faster-whisper: MIT (SYSTRAN). Model Systran/faster-whisper-large-v3:
+# MIT (OpenAI Whisper weights converted to CTranslate2). CI only: neither
+# the model nor this package ships with the app.
+faster-whisper==1.1.1

@@ -1,5 +1,7 @@
 /** Preview sets (joint coordinates of dev clips, built by prepare-assets). */
 import { LANDMARK_COUNT, type PoseFrame, type PoseSource } from '@gfe/core';
+import { bodyExtent, unionExtent, type Extent } from '@gfe/avatar';
+import { postureFor } from './stage';
 
 export type PreviewSetInfo = {
   id: string;
@@ -7,6 +9,10 @@ export type PreviewSetInfo = {
   exercise: string;
   targetReps?: number;
   targetHoldSec?: number;
+  /** R14-web: labels checked; else `noForm` says why form is not judged. */
+  formChecked?: boolean;
+  noForm?: 'angle' | 'unlabelled';
+  basis?: { vi: string; en: string };
   title: { vi: string; en: string };
   frames: number;
   durationMs: number;
@@ -108,4 +114,39 @@ export function clipBox(
   const px = (x1 - x0) * pad + 0.06;
   const py = (y1 - y0) * pad + 0.06;
   return { x0: x0 - px, y0: y0 - py, x1: x1 + px, y1: y1 + py };
+}
+
+/**
+ * The body's typical extent over a clip, for the stage (R14-web, MS-15):
+ * unions of 2.5 s windows (what the live framing sees), the median one by
+ * size. Frames are sampled every 100 ms.
+ */
+export function clipExtent(
+  frames: readonly PoseFrame[],
+  exercise: string,
+  minVis = 0.5
+): Extent | null {
+  if (!frames.length) return null;
+  const aspect = frames[0]!.width / frames[0]!.height;
+  const lying = postureFor(exercise) === 'lying';
+  const ex: { t: number; e: Extent }[] = [];
+  let next = -Infinity;
+  for (const f of frames) {
+    if (f.t < next) continue;
+    next = f.t + 100;
+    const e = bodyExtent(f.lm, aspect, { minVis });
+    if (e) ex.push({ t: f.t, e });
+  }
+  if (!ex.length) return null;
+  const wins: Extent[] = [];
+  for (let i = 0; i < ex.length; i += 5) {
+    const t0 = ex[i]!.t;
+    const u = unionExtent(
+      ex.filter((x) => x.t >= t0 && x.t < t0 + 2500).map((x) => x.e)
+    );
+    if (u) wins.push(u);
+  }
+  const size = (e: Extent) => (lying ? e.x1 - e.x0 : e.y1 - e.y0);
+  wins.sort((a, b) => size(a) - size(b));
+  return wins[Math.floor(wins.length / 2)] ?? null;
 }

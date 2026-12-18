@@ -69,3 +69,85 @@ export function useUpdate(): boolean {
     () => waiting !== null
   );
 }
+
+/**
+ * Install offer (R14-web, MS-17 c): the browser's install prompt event is
+ * kept here; the page offers it once, after the first finished workout.
+ * The answer (Add or Not now) is the only thing stored, and only when the
+ * person taps one of the two buttons.
+ */
+type InstallEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+};
+
+export const INSTALL_KEY = 'gfe.install.v1';
+let installEvent: InstallEvent | null = null;
+/** Offered in this page load already (shown once). */
+let offered = false;
+
+export function listenForInstall(): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installEvent = e as InstallEvent;
+  });
+  window.addEventListener('appinstalled', () => {
+    installEvent = null;
+  });
+}
+
+export type InstallOffer = 'prompt' | 'ios' | null;
+
+/** What the page can offer now (null: installed, answered or offered). */
+export function installOffer(
+  env: {
+    standalone: boolean;
+    ios: boolean;
+    answered: boolean;
+    event: boolean;
+    offered: boolean;
+  } = {
+    standalone:
+      typeof matchMedia !== 'undefined' &&
+      matchMedia('(display-mode: standalone)').matches,
+    ios:
+      typeof navigator !== 'undefined' &&
+      /iPhone|iPad|iPod/.test(navigator.userAgent),
+    answered: readAnswered(),
+    event: installEvent !== null,
+    offered,
+  }
+): InstallOffer {
+  if (env.standalone || env.answered || env.offered) return null;
+  if (env.event) return 'prompt';
+  if (env.ios) return 'ios';
+  return null;
+}
+
+function readAnswered(): boolean {
+  try {
+    return localStorage.getItem(INSTALL_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function markOffered(): void {
+  offered = true;
+}
+
+/** The person's tap: Add (the browser's own prompt) or Not now. */
+export async function answerInstall(add: boolean): Promise<void> {
+  try {
+    localStorage.setItem(INSTALL_KEY, add ? 'add' : 'later');
+  } catch {
+    /* private mode: offered again next time, nothing else */
+  }
+  const e = installEvent;
+  installEvent = null;
+  if (add && e) {
+    await e.prompt();
+    await e.userChoice.catch(() => undefined);
+  }
+}

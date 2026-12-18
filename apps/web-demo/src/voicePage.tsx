@@ -139,6 +139,20 @@ function VoicePage() {
                     <span className="muted small">
                       {id} · {(m.clips[id]!.ms / 1000).toFixed(1)} s
                     </span>
+                    {m.clips[id]!.rev && (
+                      <span className="badge" data-testid={`voice-new-${id}`}>
+                        Mới ({m.clips[id]!.rev})
+                      </span>
+                    )}
+                    {m.clips[id]!.asr && !m.clips[id]!.asr!.match && (
+                      <span
+                        className="badge attention"
+                        data-testid={`voice-suspect-${id}`}
+                        title={`Máy nghe: ${m.clips[id]!.asr!.heard || '(không ra chữ)'}`}
+                      >
+                        Còn nghi · máy nghe: {m.clips[id]!.asr!.heard || '—'}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

@@ -6,7 +6,8 @@
 import type { ExerciseDef } from '@gfe/core';
 import { fillSlots } from '@gfe/session';
 import { useI18n, type MessageKey } from '../lib/i18n';
-import { POSE_ASPECT, poseBox, startPose } from '../lib/poses';
+import { floorBox, POSE_ASPECT, startPose } from '../lib/poses';
+import { postureFor } from '../lib/stage';
 import { AvatarCanvas } from './AvatarCanvas';
 
 export function setupSentence(
@@ -37,16 +38,24 @@ export function SetupGuide({ def, id }: { def: ExerciseDef; id: string }) {
   const pw = landscape ? 9 : 5;
   const ph = landscape ? 5 : 9;
   const py = floor ? 56 - ph : 34 - ph / 2;
+  // The avatar stands or lies on the same floor line as the phone (one
+  // scene: 100 × 60 units, floor at 56).
+  const lying = postureFor(id) === 'lying';
+  const cx = lying ? 0.74 : 0.8;
+  const size = lying ? 0.42 : 0.72;
+  const arrowEnd = lying ? (cx - size / 2) * 100 - 4 : 66;
+  const pose = startPose(id);
   return (
     <figure className="setup" data-testid="setup-guide">
       <div className="setupScene">
         <AvatarCanvas
-          landmarks={startPose(id)}
+          landmarks={pose}
           aspect={POSE_ASPECT}
           fit="contain"
-          box={poseBox(startPose(id))}
+          boxFor={(w, h) => floorBox(pose, w, h, { floor: 56 / 60, cx, size })}
           smooth={false}
           className="setupAvatar"
+          minVis={0.25}
           label={def.name[locale]}
         />
         <svg viewBox="0 0 100 60" className="setupLines" aria-hidden>
@@ -71,7 +80,7 @@ export function SetupGuide({ def, id }: { def: ExerciseDef; id: string }) {
           <line
             x1={6 + pw}
             y1="50"
-            x2="62"
+            x2={arrowEnd}
             y2="50"
             className="dist"
             markerEnd="url(#a)"
@@ -89,7 +98,7 @@ export function SetupGuide({ def, id }: { def: ExerciseDef; id: string }) {
               <path d="M0 0 L6 3 L0 6 Z" className="distHead" />
             </marker>
           </defs>
-          <text x="32" y="47" className="distText">
+          <text x={(6 + pw + arrowEnd) / 2 - 8} y="47" className="distText">
             ≈{' '}
             {String(def.camera.distanceM).replace(
               '.',

@@ -366,7 +366,7 @@ body.wsOpen { overflow: hidden; }
 
 .setup { margin: 0; }
 .setupScene { position: relative; width: 100%; aspect-ratio: 100 / 60; background: #070C16; border-radius: var(--r-md); overflow: hidden; }
-.setupAvatar { position: absolute; top: 4%; bottom: 7%; left: 55%; width: 40%; height: 89%; }
+.setupAvatar { position: absolute; inset: 0; width: 100%; height: 100%; }
 .setupLines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .floorLine { stroke: var(--c-border); stroke-width: 0.8; }
 .phone { fill: var(--c-surface-alt); stroke: var(--c-info); stroke-width: 0.8; }
@@ -407,3 +407,88 @@ body.wsOpen { overflow: hidden; }
   box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
 }
 body.wsOpen .updateBanner { display: none; }
+
+/* R14-web (MS-15): the stage. A gentle pulse when a rep is confirmed (off
+   with reduced motion: the global rule above stops every animation). */
+.wsNum { display: inline-block; transform-origin: 50% 70%; }
+.wsNum.pulse { animation: gfePulse 380ms ease-out; }
+@keyframes gfePulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); color: var(--c-ok); }
+  100% { transform: scale(1); }
+}
+.wsCount { position: relative; }
+.ws.wsStaged .wsProv { position: absolute; left: 0; bottom: calc(100% + 6px); background: var(--scrim); }
+.wsTitle .wsNoForm { color: var(--c-attention); font-size: 14px; font-weight: 700; }
+.ws.wsStaged { --ws-big: clamp(96px, 18dvh, 200px); }
+
+/* R14-web, MS-16: result card and avatar clip. */
+.share {
+  display: grid;
+  gap: var(--s-sm);
+  margin: var(--s-md) 0;
+  padding-top: var(--s-md);
+  border-top: 1px solid var(--c-border);
+}
+.share h3,
+.share h4 {
+  margin: 0;
+}
+.share button[aria-pressed='true'] {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+.shareCard,
+.shareClip {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--r-md);
+  background: var(--c-background);
+}
+.shareCard.portrait,
+.shareClip {
+  max-height: 52dvh;
+  width: auto;
+  justify-self: center;
+}
+.shareCard.square {
+  max-height: 40dvh;
+  width: auto;
+  justify-self: center;
+}
+
+/* R14-web, MS-17: one tap, challenge, install offer. */
+.try5 {
+  display: grid;
+  gap: 4px;
+  margin: var(--s-md) 0;
+  padding: var(--s-md);
+  min-height: 64px;
+  border-radius: var(--r-md);
+  background: var(--c-primary);
+  color: #04130d;
+  text-decoration: none;
+}
+.try5 strong {
+  font-size: 22px;
+}
+.challenge {
+  display: grid;
+  gap: var(--s-sm);
+  margin: var(--s-md) 0;
+  padding: var(--s-md);
+  border: 2px solid var(--c-attention);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+.challenge h2 {
+  margin: 0;
+}
+.install {
+  display: grid;
+  gap: var(--s-sm);
+  margin: var(--s-md) 0;
+  padding: var(--s-md);
+  border-radius: var(--r-md);
+  background: var(--c-surface-alt);
+}

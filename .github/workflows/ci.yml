@@ -122,7 +122,7 @@ jobs:
   # artifact web-demo-<sha> (no video, no images of people).
   web-demo:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -148,10 +148,25 @@ jobs:
       - name: Privacy test and screenshots (Playwright)
         run: yarn workspace @gfe/web-demo e2e
 
+      # R14-web (QC-R13, "Chưa đạt" 6): the guided-session tests that once
+      # flaked on desktop WebKit, 30 runs each on both WebKit projects. No
+      # retries: one failure fails the job.
+      - name: Flake guard (guided session x30 on WebKit)
+        run: |
+          set -o pipefail
+          PLAYWRIGHT_JSON_OUTPUT_NAME=../../.cache/web-demo/flake-guard.json \
+          yarn workspace @gfe/web-demo playwright test tests/cross.spec.ts \
+            --project webkit-desktop --project webkit-phone \
+            -g "guided session" --repeat-each=30 --retries=0 \
+            --reporter=line,json | tail -n 20 | tee .cache/web-demo/flake-guard.txt
+
       - name: Summary
         if: always()
         run: |
           {
+            echo '## Web demo: flake guard (WebKit x30)'
+            cat .cache/web-demo/flake-guard.txt 2>/dev/null || echo 'not run'
+            echo
             echo '## Web demo: requests (privacy test)'
             cat .cache/web-demo/privacy-requests.md 2>/dev/null || echo 'no report'
             echo

@@ -1,15 +1,18 @@
 /**
- * `yarn showcase` (R13 MS-14, v2): records the vertical showcase clip,
+ * `yarn showcase` (R13 MS-14 v2; R14-web v3): records the vertical showcase clip,
  * 1080×1920, from the built web demo's guided workout, frame by frame, and
  * mixes the coach voice in by the workout's own event times. Output:
  * docs/showcase/showcase.mp4 (with sound) and showcase.gif (no sound), each
  * ≤ 5 MB.
  *
  * - Every frame is the real page: a guided push-up set on the joint data of
- *   the preview set `pushup-slowing` (MM-Fit, CC BY 4.0), driven by a script
+ *   the preview set `pushup-hips` (Mendeley, CC BY 4.0; form labelled, the
+ *   hip sag the engine catches), driven by a script
  *   clock (`drive=1`, `window.__gfeSeek`). Scenes are windows of that one
  *   run at real speed, joined by cuts; captions and the title cards are
- *   laid over the page by this script.
+ *   laid over the page by this script. v3 (R14-web): no title card first,
+ *   the first frame is the avatar on its stage with the count; the result
+ *   card the page made ends the run.
  * - Sound: the run's events (`window.__gfeGuided.events`) go through the
  *   page's own voice queue rules (src/lib/voiceCore.ts) on a virtual clock
  *   with each clip's length from the pack's manifest; a clip that starts in
@@ -52,8 +55,8 @@ const MAX_BYTES = 5 * 1024 * 1024;
 /** 432×768 CSS px at 2.5 = 1080×1920. */
 const VIEW = { width: 432, height: 768 };
 const SCALE = 2.5;
-const SET = 'pushup-slowing';
-const URL_RUN = `#/train?src=replay:${SET}&exercise=pushup&sets=1&reps=10&drive=1&go=1&kiosk=1`;
+const SET = 'pushup-hips';
+const URL_RUN = `#/train?src=replay:${SET}&exercise=pushup&sets=1&reps=8&drive=1&go=1&kiosk=1`;
 
 type GuidedEvent =
   | { t: number; kind: 'flow'; cue: FlowCueLike }
@@ -70,50 +73,40 @@ type Driven = {
 type Scene =
   | { kind: 'card'; seconds: number; title: string; lines: string[] }
   | { kind: 'setup'; seconds: number; caption: string }
+  /** The result card the page drew after the run, full screen. */
+  | { kind: 'result'; seconds: number }
   | { kind: 'run'; from: number; to: number; caption: string };
 
 /*
  * Times of the run, read from a dry run of this exact URL (deterministic:
- * the same joint data and the same engine give the same events):
- * countdown 1316/2316/3316, "go" 4316; hips card "đo được 19° · nên ≤ 15°"
- * from 5250 to 9250; counts "Hai/Ba/Bốn" at 11816/13749/15749; "Chín. Đang
- * chậm lại. Còn một." at 26716; "Mười. Hết hiệp" 29683; summary 30915.
- * The script checks the events it needs are inside their windows.
+ * the same joint data and the same engine give the same events): "go"
+ * 4333; hip sag card from ~6.8 s to ~14 s ("đo được 20° · nên ≤ 15°");
+ * counts "Ba. Đều lắm." 12066, "Bốn. Qua nửa hiệp rồi." 14533, "Sáu. Còn
+ * hai." 18333, "Bảy. Cái cuối nào." 20266, "Tám. Đủ rồi…" 22333; summary
+ * 23533. The script checks the events it needs are inside their windows.
  */
 const SCENES: Scene[] = [
   {
-    kind: 'card',
-    seconds: 2.4,
-    title: 'PT ảo đếm rep và chấm form, ngay trên máy bạn',
-    lines: ['Gym for Everyone · miễn phí, mã nguồn mở'],
-  },
-  {
-    kind: 'setup',
-    seconds: 2.4,
-    caption: 'Đặt máy, lùi lại cho thấy cả người',
+    kind: 'run',
+    from: 11700,
+    to: 16000,
+    caption: 'Đếm rep, sửa form, ngay trên máy bạn',
   },
   {
     kind: 'run',
-    from: 0,
-    to: 4800,
-    caption: 'Giữ tư thế đầu, đếm ngược 3-2-1',
+    from: 18000,
+    to: 23500,
+    caption: 'HLV đếm bằng giọng nói',
   },
-  { kind: 'run', from: 4800, to: 8800, caption: 'Sửa form, kèm số đo' },
-  {
-    kind: 'run',
-    from: 11600,
-    to: 16100,
-    caption: 'HLV đếm từng rep bằng giọng nói',
-  },
-  { kind: 'run', from: 26500, to: 30400, caption: 'Nhận ra khi bạn chậm lại' },
-  { kind: 'run', from: 30400, to: 33900, caption: 'Tổng kết sau hiệp' },
+  { kind: 'result', seconds: 3.2 },
   {
     kind: 'card',
-    seconds: 3.0,
-    title: 'Không tài khoản. Không đám mây.',
+    seconds: 3.4,
+    title: 'Thách bạn bè bằng một liên kết',
     lines: [
-      'Hình ảnh không rời máy bạn.',
-      'Ở đây: toạ độ khớp trích từ video công khai (MM-Fit, CC BY 4.0), chỉ có avatar.',
+      'vansyson1308.github.io/gym-for-everyone/?c=squat-20x1',
+      'Không tài khoản. Không đám mây. Hình ảnh không rời máy bạn.',
+      'Ở đây: toạ độ khớp trích từ video công khai (Mendeley, CC BY 4.0), chỉ có avatar.',
     ],
   },
 ];
@@ -125,30 +118,19 @@ const MUST: Array<{
   scene: number;
 }> = [
   {
-    what: 'countdown 3',
-    test: (e) =>
-      e.kind === 'flow' && e.cue.kind === 'countdown' && e.cue.n === 3,
-    scene: 2,
-  },
-  {
-    what: 'go',
-    test: (e) => e.kind === 'flow' && e.cue.kind === 'go',
-    scene: 2,
-  },
-  {
     what: 'count 3',
     test: (e) => e.kind === 'line' && e.line.rep === 3,
-    scene: 4,
+    scene: 0,
   },
   {
-    what: 'slowing',
-    test: (e) => e.kind === 'line' && e.line.id.startsWith('session.slowing'),
-    scene: 5,
+    what: 'count 4',
+    test: (e) => e.kind === 'line' && e.line.rep === 4,
+    scene: 0,
   },
   {
-    what: 'workout done',
-    test: (e) => e.kind === 'flow' && e.cue.kind === 'workoutDone',
-    scene: 6,
+    what: 'count 8',
+    test: (e) => e.kind === 'line' && e.line.rep === 8,
+    scene: 1,
   },
 ];
 
@@ -233,6 +215,10 @@ async function overlay(
             color: 'var(--c-text-muted)',
             fontSize: '22px',
             lineHeight: '1.35',
+            // Keep "20x1" a plain x: the font's contextual alternates draw ×,
+            // which is not what the link contains.
+            fontFeatureSettings: '"calt" 0, "liga" 0',
+            fontVariantLigatures: 'none',
           });
           cv.append(p);
         }
@@ -335,6 +321,48 @@ async function main() {
       if (s.kind === 'card') {
         await overlay(page, '', { title: s.title, lines: s.lines });
         for (let i = 0; i < Math.round(s.seconds * FPS); i++) await shot(page);
+        continue;
+      }
+      if (s.kind === 'result') {
+        // Run to the summary, then show the card the page drew (blob URL).
+        let t = windows.length ? windows[windows.length - 1]!.to : 0;
+        for (;;) {
+          t += 250;
+          await page.evaluate((a) => (window as Driven).__gfeSeek!(a), t);
+          const step = await page
+            .getByTestId('guided')
+            .getAttribute('data-step');
+          if (step === 'summary' || t > 60_000) break;
+        }
+        await page.getByTestId('card-img').waitFor();
+        await overlay(page, '');
+        await page.evaluate(() => {
+          const src = document.querySelector<HTMLImageElement>(
+            '[data-testid=card-img]'
+          )!.src;
+          const d = document.createElement('div');
+          d.id = 'gfe-result';
+          Object.assign(d.style, {
+            position: 'fixed',
+            inset: '0',
+            zIndex: '1002',
+            background: 'var(--c-background)',
+          });
+          const img = document.createElement('img');
+          img.src = src;
+          Object.assign(img.style, {
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+          });
+          d.append(img);
+          document.body.append(d);
+        });
+        await page.waitForTimeout(300);
+        for (let i = 0; i < Math.round(s.seconds * FPS); i++) await shot(page);
+        await page.evaluate(() =>
+          document.getElementById('gfe-result')?.remove()
+        );
         continue;
       }
       if (s.kind === 'setup') {
