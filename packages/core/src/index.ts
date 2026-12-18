@@ -28,13 +28,7 @@ export {
 } from './smoothing';
 export * from './exercise';
 export { checkExerciseDef } from './checkExercise';
-export {
-  AngleMeter,
-  estimateView,
-  poolSides,
-  STEEP_POWER,
-  type AngleValues,
-} from './measures';
+export { AngleMeter, estimateView, type AngleValues } from './measures';
 export { isPostureFamily, PostureGate, type GateState } from './posture';
 export { classifyPhase, PhaseDebouncer } from './phases';
 export {
