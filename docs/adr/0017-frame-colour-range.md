@@ -132,4 +132,11 @@ với bản tham chiếu, nên hai bản không lệch nhau.
   trước/sau từng clip (R14 phần A e).
 - Lần chạy thiết bị cuối (trước M6-6) đo dải màu của camera máy thật: dải khai báo (`getDataSpace`) và tỉ lệ Y < 16
   (`docs/TESTING.md`).
-- iOS và web: chỉ kiểm tra và ghi lại có cùng lỗi hay không; R14 không sửa iOS.
+- iOS và web: chỉ kiểm tra và ghi lại có cùng lỗi hay không; R14 không sửa iOS. Kết quả (đọc code, R14; không đo trên máy):
+  - **iOS: không cùng lỗi.** `ios/NitroPoseExercises.swift` đưa thẳng `CVPixelBuffer` của camera vào Vision
+    (`VNImageRequestHandler(cvPixelBuffer:)`), không có hàm đổi YUV → RGB viết tay. Dải nằm trong chính mã định dạng
+    của buffer (`420v` dải hẹp, `420f` dải đầy), Vision đọc nó. iOS không có bộ giải mã phát lại riêng. Chưa đo được vì
+    không có máy iOS trong phòng thử.
+  - **Web: không cùng lỗi.** `apps/web-demo/src/lib/detector.ts` đưa `HTMLVideoElement` vào MediaPipe
+    (`detectForVideo`); trình duyệt giải mã và đổi màu theo thẻ màu của video. R13 (E b) đã đo khung của trình duyệt trên
+    3 clip `dark`: khớp BT.601 full (đọc đúng `color_range=pc`).
