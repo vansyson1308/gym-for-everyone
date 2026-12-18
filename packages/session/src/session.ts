@@ -592,6 +592,8 @@ export class SetSession {
       this.shown = this.engineShown;
     const increased = this.shown > before;
     if (increased || effort) this.effortT = t;
+    // Counting again: the "taken back" note has done its job.
+    if (increased) this.withdrawn = null;
     // Rule 5: an unconfirmed number with no sign of effort is taken back.
     if (!increased && this.shown > n && t - this.effortT >= HELD_PATIENCE_MS) {
       this.withdrawn = { t, from: this.shown, to: n };

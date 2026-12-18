@@ -177,6 +177,17 @@ describe('shown count (ADR-0020)', () => {
     expect(st.transcript.map((l) => l.text)).toEqual(['Một.', 'Một.']);
   });
 
+  it('drops the note as soon as the count goes up again', () => {
+    const { at } = make({ targetReps: 10 });
+    at(1000, pending(1000, 1));
+    const t = 1000 + HELD_PATIENCE_MS;
+    expect(at(t).reps.withdrawn).not.toBeNull();
+    // A new rep one second later, inside the note's 3 s.
+    const st = at(t + 1000, cancelled(t + 1000, 1), pending(t + 1000, 1));
+    expect(st.reps).toMatchObject({ shown: 1, held: 1, withdrawn: null });
+    expect(st.coach).toMatchObject({ text: 'Một.', t: t + 1000 });
+  });
+
   it('waits longer while the person is in the next cycle (PHASE)', () => {
     const { at } = make({ targetReps: 10 });
     at(1000, pending(1000, 1));
