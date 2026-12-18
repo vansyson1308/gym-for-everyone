@@ -1,7 +1,7 @@
 # ADR-0022: Lọc gai một khung của tín hiệu đếm trước bộ đếm
 
-- Trạng thái: **Đề xuất** (R15, gói C1). Mọi mục trước "Kết quả" viết **trước khi sửa engine và trước khi đo**.
-  "Kết quả" và "Quyết định" điền sau khi đo trên dev.
+- Trạng thái: **Không chấp nhận** (R15, gói C1). Mọi mục trước "Kết quả" viết **trước khi sửa engine và trước khi đo**
+  (commit `380d3d5`). Code đo ở commit `1dc6017`, đã gỡ ở `936c255` theo luật dừng: G6 10 khung/s không đạt 45/48.
 - Liên quan: ADR-0004 (bộ đếm v2), ADR-0006 vòng 4 (G6), ADR-0010 (bằng chứng mở hiệp), `docs/rounds/R15-engine.md`
   mục 4.4, `docs/MVP_CHECKLIST.md` dòng C1.
 
@@ -65,4 +65,43 @@ hai.
 
 ## Kết quả
 
-(điền sau khi đo)
+Đo tại máy, `eval.ts --detector mp-full --gates` và `--g6`, fixture dev đã commit. "Trước" = commit cha `b07ff4f`
+(engine giống `380d3d5`); "Sau" = commit `1dc6017`.
+
+| Cổng | Trước | Sau (`1dc6017`) | Chẩn đoán: sau + đưa khung giữ vào khi hết clip |
+|---|---|---|---|
+| G1 lõi (tốc độ gốc) | 46/48, ảo 0 | **45/48**, ảo 0 | 46/48, ảo 0 |
+| G2 f_min | 7,5 (5: p10 43 ✗) | **15** (10: p10 42 ✗) | 5 (mọi mức ✓) |
+| G3 tốc độ gốc / 10 khung/s | 94% / 95% | 94% / 95% | 94% / 95% |
+| G5 ô cổng | đạt cả 6, ảo 0 | **trượt** (σ 0,004 · 10: p10 41 < 42), ảo 0 | đạt cả 6, ảo 0 |
+| G6 15 khung/s | 46/48, ảo 0 | 45/48, ảo 0 | 46/48, ảo 0 |
+| G6 10 khung/s | 44/48, ảo 0 | **43/48**, ảo 0 | **44/48**, ảo 0 |
+| G6 7,5 khung/s | 43/48, ảo 0 | 40/48, ảo 0 | 44/48, ảo 0 |
+| G7 | CI | không chạy (đã gỡ trước khi push) | — |
+
+**Mục tiêu trượt:** G6 10 khung/s 43/48 (cần ≥ 45), và G1, G2, G5 lùi. Theo luật dừng: gỡ thay đổi engine, giữ code cũ.
+
+### Chẩn đoán (sau khi đo, không đổi luật)
+
+1. **Phần lùi do độ trễ một khung, không do luật lọc.** Bản chỉ trễ (`SPIKE_FRACTION` = ∞, không lọc gì) cho cùng kiểu lùi:
+   G1 45/48, G2 f_min 10, G6 10 / 15 / 7,5 = 43 / 45 / 41. Nguyên nhân: công cụ đánh giá không báo hết clip, nên khung cuối
+   của clip không bao giờ vào bộ đếm. Clip dev cắt sát rep cuối; ví dụ `squat-mendeley-s016-bad-side` (tốc độ gốc): đầu vào
+   bộ đếm trùng từng khung với bản cũ, chỉ thiếu khung cuối 29,33 s, đúng khung kết thúc rep 12 → đếm 11. Trên máy, khung
+   vẫn tới tiếp hoặc `disarm` đưa khung giữ vào, nên lỗi này chỉ có trong đánh giá.
+2. **Có đưa khung giữ vào khi hết clip** (chỉ để chẩn đoán, trong thư mục tạm, không commit): bản chỉ trễ cho **bảng cổng
+   và bảng G6 trùng từng ký tự** với bản cũ; bản có lọc cho cột cuối của bảng trên: không lùi cổng nào, G2 tốt lên
+   (f_min 5), G6 7,5 lên 44, nhưng **G6 10 khung/s vẫn 44/48**.
+3. **Vì sao luật không sửa được clip squat ở 10 khung/s.**
+   - `squat-mendeley-s001-good-side` (19, nhãn 18): ở đáy rep 15 nhiễu kéo dài **hai khung**, không phải một: gối đọc
+     75,0° → **179,8° → 142,7°** → 91,0° (hai khung liền nhau, 25,33 s và 25,40 s). Luật thay 179,8° bằng mẫu kề gần hơn là 142,7°, nên vẫn còn
+     một bước về đỉnh 67,7° (> 65% biên độ khoảng 81°): rep vẫn bị tách. Mục 4.4 của R15-engine coi 143° là mẫu thật;
+     đo lại từng khung thì không phải.
+   - `squat-mendeley-s002-good-side` (12, nhãn 14): không đổi.
+
+Câu hỏi cho PM (không làm trong round này): bản có lọc kèm việc đưa khung giữ vào khi hết input tốt hơn bản cũ ở G2 và G6
+7,5 mà không lùi cổng nào trên dev, nhưng không đạt C1. Giữ nó hay không là quyết định riêng; nếu giữ, engine cần một lệnh
+kết thúc input (vd. `finish()`) và công cụ đánh giá phải gọi lệnh đó.
+
+## Quyết định
+
+Không chấp nhận. Code cũ giữ nguyên (`936c255`). C1 vẫn 44/48. Không thử luật thứ hai, không đổi hằng số.
