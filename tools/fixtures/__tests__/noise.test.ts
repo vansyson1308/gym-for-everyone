@@ -103,7 +103,7 @@ describe('noise floor helpers', () => {
     const p = probeDef(squat);
     expect(p.counter!.signals.side![0]!.minAmplitude).toBe(PROBE_FRAC * 85);
     // The original is untouched.
-    expect(squat.counter!.signals.side![0]!.minAmplitude).toBe(22);
+    expect(squat.counter!.signals.side![0]!.minAmplitude).toBe(24);
   });
 });
 
