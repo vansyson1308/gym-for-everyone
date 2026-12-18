@@ -1024,7 +1024,8 @@ export class ExerciseEngine {
       this.gateOkSince !== null && f.t - this.gateOkSince >= NOISE_SETTLE_MS
     );
     counter.setPosition(hipPosition(f.lm, f.aspect));
-    counter.setTrunkRise(this.trunkRiseOf(f));
+    const rise = this.trunkRiseOf(f);
+    counter.setTrunkRise(rise.torsos, rise.height);
     const reps = counter.update(f.t, v, this.sideValues(sig, f.lm, f.aspect));
     const [restPhase, peakPhase] = this.def.repSequence;
     const phase = counter.state === 'rest' ? restPhase! : peakPhase!;
@@ -1052,14 +1053,15 @@ export class ExerciseEngine {
   }
 
   /**
-   * Trunk rise of a frame in the person's torso lengths (ADR-0021), NaN
-   * until the torso length is estimated or when the trunk is not seen.
+   * Trunk rise of a frame (ADR-0021) in image units, and in the person's
+   * torso lengths (NaN until the torso length is estimated); both NaN when
+   * the trunk is not seen.
    */
-  private trunkRiseOf(f: CounterFrame): number {
-    const torso = this.body.length('torso');
-    if (!(torso > 0)) return Number.NaN;
+  private trunkRiseOf(f: CounterFrame): { torsos: number; height: number } {
     const minVis = this.def.postureGate.minVisibility;
-    return trunkRise(f.lm, minVis, f.aspect) / torso;
+    const height = trunkRise(f.lm, minVis, f.aspect);
+    const torso = this.body.length('torso');
+    return { torsos: torso > 0 ? height / torso : Number.NaN, height };
   }
 
   /**

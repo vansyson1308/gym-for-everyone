@@ -13,6 +13,7 @@ import type { CounterSignal, ExerciseDef } from '../exercise';
 import type { PoseFrame } from '../pose';
 import { POSTURE_V2, startMinRise, trunkRise } from '../posture';
 import {
+  frontBody,
   lerp,
   renderSequence,
   repProfile,
@@ -338,6 +339,69 @@ describe('ExerciseEngine: squat sets open from an upright stance (ADR-0021)', ()
       expect(on.reps).toBe(8);
       expect(on.seq).toEqual(runEngine(frames, null).seq);
     }
+  });
+
+  /**
+   * ADR-0011 addendum R15-A8: close to the phone (×1.3) for 4 s, then a
+   * step back to ×0.65 and squats at once. The whole body stays in the
+   * image at both sizes.
+   */
+  const stepBack = (frames: PoseFrame[], at: number): PoseFrame[] =>
+    frames.map((f) => {
+      const k = f.t < at ? 1.3 : 0.65;
+      return {
+        ...f,
+        lm: f.lm.map((p) => {
+          const x = 0.5 + (p.x - 0.5) * k;
+          const y = 0.5 + (p.y - 0.5) * k;
+          const out = x < 0 || x > 1 || y < 0 || y > 1;
+          return { ...p, x, y, v: out ? 0.05 : p.v };
+        }),
+      };
+    });
+  /** First number on screen (provisional or counted). */
+  const firstShown = (events: EngineEvent[]) =>
+    events.find((e) => e.type === 'REP_PENDING' || e.type === 'REP_DONE')!.t;
+  const REP1_END = 4000 + 2000;
+
+  it('counts from rep 1 after a step back from close to the phone (A8)', () => {
+    for (const seed of [3, 5]) {
+      const frames = stepBack(
+        squatFrames({ reps: 6, leadMs: 4000, noise: 0.002, seed }),
+        4000
+      );
+      const on = runEngine(frames);
+      expect(on.reps).toBe(6);
+      expect(on.seq.filter((s) => s.startsWith('cancel'))).toEqual([]);
+      expect(firstShown(on.events)).toBeLessThanOrEqual(REP1_END + 500);
+      // The body units started again once, at the step.
+      expect(on.seq).toEqual(runEngine(frames, null).seq);
+    }
+  });
+
+  it('counts every front-view squat after the same step back (A8)', () => {
+    const frontSquat = (k: number) => {
+      const thighDrop = SEGMENTS.thigh * (1 - k);
+      const shinDrop = SEGMENTS.shin * lerp(1, 0.9, k);
+      return frontBody({
+        hip: { x: 0.28, y: 0.85 - thighDrop - shinDrop },
+        thighDrop,
+        shinDrop,
+        kneeSpread: lerp(0.06, 0.09, k),
+      });
+    };
+    const frames = stepBack(
+      render((t) => frontSquat(repProfile(t, 6, 2000, 600, 4000)), 21_000),
+      4000
+    );
+    const on = runEngine(frames);
+    expect(on.reps).toBe(6);
+    expect(on.seq.filter((s) => s.startsWith('cancel'))).toEqual([]);
+    // The hip-height signal itself steps down at the step back: the counter
+    // takes the step as the start of rep 1 and ends that cycle once the new
+    // rest settles, about 1 s after rep 1 (not the body units; ADR-0011
+    // addendum R15-A8, "Kết quả").
+    expect(firstShown(on.events)).toBeLessThanOrEqual(REP1_END + 1500);
   });
 
   it('is deterministic', () => {
