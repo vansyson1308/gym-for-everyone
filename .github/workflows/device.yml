@@ -288,6 +288,11 @@ jobs:
     # (Zenodo) take ~9 minutes each, so a full download needs ~70 minutes
     # (R09: the 60-minute limit cancelled the job three sources short).
     timeout-minutes: 120
+    # actions: write deletes this plan's partial clip sets once the whole set
+    # is saved (R14).
+    permissions:
+      contents: read
+      actions: write
     outputs:
       key: ${{ steps.plan.outputs.key }}
     steps:
@@ -374,6 +379,21 @@ jobs:
         with:
           path: .cache/replay-clips
           key: ${{ steps.plan.outputs.key }}
+
+      # R14: once the whole set is saved, its partial sets (~2 GB each) only
+      # push other entries (the APK, the cut image) out of the repository's
+      # 10 GB Actions cache.
+      - name: Delete partial clip sets
+        if: steps.clips.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ steps.plan.outputs.key }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$REPO/actions/caches?key=$KEY-partial&per_page=100" --jq '.actions_caches[].id' |
+            while read -r id; do
+              gh api -X DELETE "repos/$REPO/actions/caches/$id" > /dev/null && echo "deleted partial clip set $id"
+            done
 
       # A failed download keeps the clips already cut (R09): the next attempt
       # restores them through the `replay-clips-` prefix and downloads only
