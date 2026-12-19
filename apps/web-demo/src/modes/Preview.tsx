@@ -4,8 +4,8 @@
  *
  * URL parameters (for the automated screenshots and the showcase clip):
  * `set`, `at` (ms: jump there and pause), `speed`, `fps` (decimate: a slow
- * device), `end=1` (finish the set at the end of the clip), `rest` (ms of
- * rest elapsed after the end).
+ * device), `freeze` (ms: the person stops moving there), `end=1` (finish
+ * the set at the end of the clip), `rest` (ms of rest elapsed after the end).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PoseFrame } from '@gfe/core';
@@ -15,6 +15,7 @@ import { useI18n } from '../lib/i18n';
 import {
   clipExtent,
   decimate,
+  freezeAt,
   loadFrames,
   loadIndex,
   type PreviewSetInfo,
@@ -28,6 +29,8 @@ export type PreviewParams = {
   at?: number;
   speed?: number;
   fps?: number;
+  /** The person stops moving at this clip time, ms (`freezeAt`). */
+  freeze?: number;
   end?: boolean;
   rest?: number;
   /**
@@ -73,8 +76,10 @@ export function Preview({ params }: { params: PreviewParams }) {
 
   const feed = useMemo(() => {
     if (!frames) return null;
-    return slow ? decimate(frames, params.fps ?? 5) : frames;
-  }, [frames, slow, params.fps]);
+    const src =
+      params.freeze !== undefined ? freezeAt(frames, params.freeze) : frames;
+    return slow ? decimate(src, params.fps ?? 5) : src;
+  }, [frames, slow, params.fps, params.freeze]);
 
   // The stage follows the body; the clip's typical extent frames the first
   // frames (and every jump) as the whole clip would.

@@ -14,6 +14,7 @@ declare global {
       outcome?: string;
     };
     __gfeTap?: number;
-    __gfeFirstRep?: number;
+    __gfeFirstCount?: number;
+    __gfeGo?: number;
   }
 }
