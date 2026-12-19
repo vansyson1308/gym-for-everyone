@@ -295,7 +295,10 @@ jobs:
     # A cold cache downloads 38 sources 30 s apart; the four MM-Fit videos
     # (Zenodo) take ~9 minutes each, so a full download needs ~70 minutes
     # (R09: the 60-minute limit cancelled the job three sources short).
-    timeout-minutes: 120
+    # R15 (ADR-0023): the cut without SIMD takes 75-100 minutes for all 342
+    # clips on a cold cache, and timed out at 105 on an EPYC 7763 (main,
+    # run 50453363589); the limits below leave room for that once per plan.
+    timeout-minutes: 180
     # actions: write deletes this plan's partial clip sets once the whole set
     # is saved (R14).
     permissions:
@@ -375,7 +378,7 @@ jobs:
 
       - name: Download sources and cut clips (cache miss only)
         if: steps.clips.outputs.cache-hit != 'true'
-        timeout-minutes: 105
+        timeout-minutes: 165
         env:
           CLIP_RETRIES: '15'
           CUT_IMAGE: gfe-cut:pinned
