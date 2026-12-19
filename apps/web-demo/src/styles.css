@@ -99,8 +99,7 @@ main { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: var(--s
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   border: 3px dashed var(--c-text-muted); border-radius: var(--r-md); padding: 4px 10px; color: var(--c-text-muted);
 }
-.provValue { font-size: max(48px, 8.8vh); font-weight: 700; line-height: 1; }
-.provLabel { font-size: 13px; }
+.provLabel { font-size: 14px; font-weight: 600; }
 
 .message {
   display: flex; align-items: center; gap: var(--s-sm); min-height: 56px; padding: var(--s-sm) var(--s-md);
@@ -129,6 +128,8 @@ main { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: var(--s
 .trace .target { stroke: var(--c-border); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
 .trace .mark { stroke: var(--c-ok); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .trace .markText { fill: var(--c-ok); font-size: 12px; font-weight: 700; }
+.trace .mark.held { stroke: var(--c-text-muted); stroke-dasharray: 3 3; }
+.trace .markText.held { fill: var(--c-text-muted); }
 .trace .pending { fill: var(--c-text-muted); fill-opacity: 0.18; stroke: var(--c-text-muted); stroke-dasharray: 3 3; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -258,12 +259,13 @@ body.wsOpen { overflow: hidden; }
 .wsBig.timer { color: var(--c-attention); font-size: calc(var(--ws-big) * 0.8); }
 .wsTarget { font-size: 0.35em; color: var(--c-text-muted); margin-left: 4px; letter-spacing: 0; }
 .wsUnit { font-size: 0.3em; color: var(--c-text-muted); margin-left: 6px; }
+/* ADR-0020: "confirming" while part of the shown count is still held, or the
+   neutral "counting again" note (never a warning colour, never a voice). */
 .wsProv {
-  display: flex; flex-direction: column; align-items: center; padding: 2px 10px;
-  border: 3px dashed var(--c-text-muted); border-radius: var(--r-md); color: var(--c-text-muted);
+  max-width: 132px; padding: 4px 10px; border: 2px dashed var(--c-text-muted); border-radius: var(--r-md);
+  color: var(--c-text-muted); font-size: 13px; font-weight: 600; line-height: 1.25; letter-spacing: 0;
 }
-.wsProvValue { font-size: calc(var(--ws-big) * 0.4); line-height: 1; }
-.wsProvLabel { font-size: 13px; font-weight: 600; }
+.wsProv.recount { border-style: solid; color: var(--c-text); }
 .wsCoach {
   width: 100%; min-height: 48px; display: flex; align-items: center; padding: 8px 12px;
   background: var(--scrim); border-left: 6px solid var(--c-info); border-radius: var(--r-md);
@@ -492,3 +494,4 @@ body.wsOpen .updateBanner { display: none; }
   border-radius: var(--r-md);
   background: var(--c-surface-alt);
 }
+.installSteps { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }

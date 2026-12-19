@@ -3,56 +3,53 @@
  "fps": 15,
  "windows": [
   {
-   "from": 11700,
-   "to": 16000,
+   "from": 4700,
+   "to": 10200,
    "at": 0
   },
   {
    "from": 18000,
    "to": 23500,
-   "at": 4333.333333333333
+   "at": 5533.333333333333
   }
  ],
  "clips": [
   {
-   "clip": "num.3",
-   "ms": 419
+   "clip": "num.1",
+   "ms": 2219
   },
   {
-   "clip": "sfx.session.count.plain.04",
-   "ms": 851
-  },
-  {
-   "clip": "num.4",
-   "ms": 2886
-  },
-  {
-   "clip": "sfx.session.count.half.02",
-   "ms": 3342
+   "clip": "num.2",
+   "ms": 4886
   },
   {
    "clip": "num.6",
-   "ms": 4719
+   "ms": 5919
   },
   {
    "clip": "sfx.session.last.two.01",
-   "ms": 5271
+   "ms": 6471
   },
   {
    "clip": "num.7",
-   "ms": 6652
+   "ms": 7852
   },
   {
    "clip": "sfx.session.last.one.02",
-   "ms": 7060
+   "ms": 8260
   },
   {
    "clip": "num.8",
-   "ms": 8719
+   "ms": 9986
   },
   {
    "clip": "sfx.session.done.03",
-   "ms": 9127
+   "ms": 10394
   }
- ]
+ ],
+ "e9": {
+  "rep1ShownMs": 2267,
+  "rep1SpokenMs": 2219,
+  "limitMs": 3000
+ }
 }

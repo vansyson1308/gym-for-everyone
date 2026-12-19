@@ -8,7 +8,7 @@ import * as path from 'node:path';
 import { LANDMARK_COUNT, type PoseFrame } from '@gfe/core';
 import { CSP } from '../lib/csp';
 import { MODEL_PATH, MODEL_SHA256, MODEL_URL, WASM_PATH } from '../lib/model';
-import { clipBox, decimate, toFrames } from '../lib/preview';
+import { clipBox, decimate, freezeAt, toFrames } from '../lib/preview';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 
@@ -74,6 +74,20 @@ describe('decimate', () => {
     for (let i = 1; i < kept.length; i++) {
       expect(kept[i]!.t - kept[i - 1]!.t).toBeGreaterThanOrEqual(199.9);
     }
+  });
+});
+
+describe('freezeAt', () => {
+  it('repeats the last pose from a clip time on, each frame at its own time', () => {
+    const frames = Array.from({ length: 10 }, (_, i) =>
+      frame(i * 100, i / 10, 0.5)
+    );
+    const out = freezeAt(frames, 450);
+    expect(out.map((f) => f.t)).toEqual(frames.map((f) => f.t));
+    expect(out.slice(0, 5)).toEqual(frames.slice(0, 5));
+    for (const f of out.slice(5)) expect(f.lm[0]!.x).toBe(0.4);
+    // The source frames are not changed.
+    expect(frames[9]!.lm[0]!.x).toBe(0.9);
   });
 });
 

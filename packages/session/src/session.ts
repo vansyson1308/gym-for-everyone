@@ -17,10 +17,12 @@ import type {
 } from '@gfe/core';
 import { SEVERITY_PENALTY } from '@gfe/core';
 import {
+  bareCountLine,
   pickLine,
   renderLine,
   repContext,
   type CoachLine,
+  type CoachLineDef,
   type CueMap,
   type LineContext,
   type SessionContent,
@@ -41,6 +43,16 @@ export const CORRECTION_MIN_MS = 3000;
 export const FAULT_FRESH_MS = 4000;
 /** Signal points kept for the trace, ms. */
 export const SIGNAL_WINDOW_MS = 10_000;
+/**
+ * A shown number that is not confirmed yet is withdrawn after this long
+ * without a sign of effort (ADR-0020 rule 5). 2800 ms: on the dev positive
+ * clips a person reaches the middle of the next cycle at most 2200 ms after
+ * a count and ends it at most 1867 ms later; plus one frame at the lowest
+ * supported rate (133 ms) it stays under the 3 s of MVP criterion A6.
+ */
+export const HELD_PATIENCE_MS = 2800;
+/** The neutral "counting again" note stays this long, ms (ADR-0020). */
+export const WITHDRAW_NOTE_MS = 3000;
 
 export type SessionOptions = {
   def: ExerciseDef;
@@ -55,6 +67,12 @@ export type SessionOptions = {
   restSec?: number;
   /** The person's height for real units; null = % and seconds only. */
   heightCm?: number | null;
+  /**
+   * Show and speak the cycles the engine still holds (ADR-0020). Default
+   * true: every current mode starts a set on the person's own action.
+   * False: the shown number is the confirmed number.
+   */
+  showHeld?: boolean;
 };
 
 export type FrameUpdate = {
@@ -144,6 +162,11 @@ export type SetSummaryView = {
   } | null;
   slowdown: Slowdown | null;
   timerMode: boolean;
+  /**
+   * Reps that were on the screen but not confirmed when the set ended
+   * (ADR-0020 rule 7): not in `confirmedReps`.
+   */
+  unconfirmedReps: number;
 };
 
 export type SessionState = {
@@ -151,11 +174,23 @@ export type SessionState = {
   mode: 'rep' | 'hold';
   t: number;
   reps: {
+    /** Reps the engine confirmed (summaries and targets use this). */
     confirmed: number;
     target: number | null;
+    /** Confirmed reps to the target. */
     left: number | null;
-    /** Number to show faintly while held cycles wait (QC-R11 mục 6). */
-    provisional: number | null;
+    /**
+     * The number on the screen and in the coach's count (ADR-0020):
+     * confirmed reps plus the cycles still held. Never below `confirmed`.
+     */
+    shown: number;
+    /** `shown - confirmed`: reps on the screen the engine has not confirmed. */
+    held: number;
+    /**
+     * The shown number was taken back at `t` (from → to); set for
+     * WITHDRAW_NOTE_MS so the screen can say so, in neutral words.
+     */
+    withdrawn: { t: number; from: number; to: number } | null;
   };
   hold: { heldMs: number; targetMs: number | null; holding: boolean } | null;
   phase: MovementPhase | null;
@@ -165,12 +200,14 @@ export type SessionState = {
     measure: string | null;
     /** Values with the ROM start/target the plot is scaled to. */
     points: Array<{ t: number; v: number }>;
-    marks: Array<{ t: number; n: number }>;
+    /** One mark per shown rep; `held`: not confirmed yet. */
+    marks: Array<{ t: number; n: number; held?: boolean }>;
     pending: Array<{ startT: number; endT: number }>;
     rom: { start: number; target: number } | null;
   };
   slowdown: (Slowdown & { message: string | null }) | null;
   correction: Correction | null;
+  /** The line to show now (null: none, or its count was taken back). */
   coach: CoachLine | null;
   transcript: CoachLine[];
   support: SupportState;
@@ -246,7 +283,19 @@ export class SetSession {
   private status: SessionState['status'] = 'ready';
   private confirmed: RepRecord[] = [];
   private views: RepView[] = [];
+  /** The engine's own number: confirmed + held cycles (REP_PENDING). */
+  private engineShown = 0;
+  /** The number on the screen (ADR-0020), ≥ confirmed. */
   private shown = 0;
+  /** Last sign of effort while an unconfirmed number is shown, ms. */
+  private effortT = 0;
+  /** Highest number spoken in this set (nothing is counted twice). */
+  private spokenUpTo = 0;
+  private withdrawn: { t: number; from: number; to: number } | null = null;
+  private unconfirmedAtEnd = 0;
+  private readonly showHeld: boolean;
+  /** First phase of the rep sequence: the rest position. */
+  private readonly restPhase: string | null;
   private pendingRanges: Array<{ startT: number; endT: number }> = [];
   private points: Array<{ t: number; v: number }> = [];
   private marks: Array<{ t: number; n: number }> = [];
@@ -292,6 +341,8 @@ export class SetSession {
     );
     this.units = new RealUnits(opts.heightCm ?? null, trackedPoint(opts.def));
     this.signalMeasure = opts.def.rom?.angle ?? null;
+    this.showHeld = opts.showHeld ?? true;
+    this.restPhase = opts.def.repSequence?.[0] ?? null;
   }
 
   private cue(concept: string): string {
@@ -304,7 +355,20 @@ export class SetSession {
     slots: { n?: number; left?: number; cue?: string },
     rep: number | null
   ): void {
-    const def = pickLine(this.content, context, rep ?? this.transcript.length);
+    this.sayDef(
+      pickLine(this.content, context, rep ?? this.transcript.length),
+      t,
+      slots,
+      rep
+    );
+  }
+
+  private sayDef(
+    def: CoachLineDef,
+    t: number,
+    slots: { n?: number; left?: number; cue?: string },
+    rep: number | null
+  ): void {
     this.transcript.push({
       id: def.id,
       text: renderLine(def, this.locale, slots),
@@ -335,19 +399,34 @@ export class SetSession {
 
     let newReps = 0;
     let safetySaid = false;
+    // ADR-0020: `raised` = an engine event of this frame may lift the shown
+    // number; `effort` = the person is visibly still exercising.
+    let raised = false;
+    let effort = false;
     for (const e of u.events) {
       switch (e.type) {
         case 'REP_DONE':
           this.onRep(e.rep);
           newReps++;
+          raised = true;
+          effort = true;
           break;
         case 'REP_PENDING':
-          this.shown = e.shown;
+          this.engineShown = e.shown;
           this.pendingRanges.push({ startT: e.startT, endT: e.endT });
+          raised = true;
+          effort = true;
           break;
         case 'REP_CANCELLED':
-          this.shown = e.shown;
+          // The engine dropped its held cycles. The shown number is not
+          // taken back here: only patience does that (ADR-0020 rule 4).
+          this.engineShown = e.shown;
           this.pendingRanges = [];
+          break;
+        case 'PHASE':
+          // Reached the middle of a next cycle (e.g. the bottom).
+          if (this.restPhase !== null && e.phase !== this.restPhase)
+            effort = true;
           break;
         case 'FORM_FAULT':
           if (this.onFault(e)) safetySaid = true;
@@ -362,7 +441,7 @@ export class SetSession {
           break;
       }
     }
-    if (newReps > 0) this.afterReps(u.t, safetySaid);
+    this.afterEvents(u.t, newReps, raised, effort, safetySaid);
     if (this.def.mode === 'hold') this.checkHoldHalf(u.t, u.snapshot);
     this.updateCorrection(u.t);
     return this.state();
@@ -414,7 +493,7 @@ export class SetSession {
   private onRep(rep: RepRecord): void {
     this.confirmed.push(rep);
     const n = this.confirmed.length;
-    if (this.shown < n) this.shown = n;
+    if (this.engineShown < n) this.engineShown = n;
     this.pendingRanges = this.pendingRanges.filter((p) => p.endT > rep.endT);
     this.marks.push({ t: rep.countT, n });
     for (const f of rep.faults) {
@@ -488,17 +567,53 @@ export class SetSession {
     });
   }
 
-  /** Lines and slowdown after this frame's confirmed reps. */
-  private afterReps(t: number, safetySaid: boolean): void {
-    const was = this.slow?.active ?? false;
-    this.slow = slowdown(this.confirmed);
-    const started = !was && (this.slow?.active ?? false);
-    // One line per frame of reps: a set opening confirms up to three reps
-    // at once, and the coach reads only the last confirmed number.
-    if (safetySaid) return;
+  /**
+   * The shown number, its count line and the slowdown after this frame's
+   * events (ADR-0020 rules 1–6).
+   */
+  private afterEvents(
+    t: number,
+    newReps: number,
+    raised: boolean,
+    effort: boolean,
+    safetySaid: boolean
+  ): void {
+    let slowingStarted = false;
+    if (newReps > 0) {
+      const was = this.slow?.active ?? false;
+      this.slow = slowdown(this.confirmed);
+      slowingStarted = !was && (this.slow?.active ?? false);
+    }
     const n = this.confirmed.length;
+    const before = this.shown;
+    // Rule 1: up with the engine, never below the confirmed count.
+    if (this.shown < n) this.shown = n;
+    if (this.showHeld && raised && this.engineShown > this.shown)
+      this.shown = this.engineShown;
+    const increased = this.shown > before;
+    if (increased || effort) this.effortT = t;
+    // Counting again: the "taken back" note has done its job.
+    if (increased) this.withdrawn = null;
+    // Rule 5: an unconfirmed number with no sign of effort is taken back.
+    if (!increased && this.shown > n && t - this.effortT >= HELD_PATIENCE_MS) {
+      this.withdrawn = { t, from: this.shown, to: n };
+      this.shown = n;
+      this.spokenUpTo = Math.min(this.spokenUpTo, n);
+      return;
+    }
+    // Rules 2–3: one count line when the shown number goes up, the newest
+    // number only, never a number already spoken. A safety line of the same
+    // frame takes its place.
+    if (!increased || safetySaid || this.shown <= this.spokenUpTo) return;
+    const d = this.shown;
+    this.spokenUpTo = d;
+    if (d > n) {
+      // Still held: the number alone ("Một.").
+      this.sayDef(bareCountLine(this.content), t, { n: d }, d);
+      return;
+    }
     const target = this.targetReps;
-    const context = repContext(n, target, started);
+    const context = repContext(n, target, slowingStarted);
     const left = target === null ? undefined : Math.max(0, target - n);
     this.say(context, t, { n, left }, n);
   }
@@ -626,6 +741,11 @@ export class SetSession {
     this.endT = t;
     this.status = 'rest';
     this.restStart = t;
+    // Rule 7: the summary is the confirmed count; what was shown beyond it
+    // is reported apart.
+    this.unconfirmedAtEnd = Math.max(0, this.shown - this.confirmed.length);
+    this.shown = this.confirmed.length;
+    this.withdrawn = null;
     return this.state();
   }
 
@@ -728,6 +848,7 @@ export class SetSession {
       })(),
       slowdown: this.slow,
       timerMode: this.timerReason !== null,
+      unconfirmedReps: this.unconfirmedAtEnd,
     };
   }
 
@@ -747,6 +868,16 @@ export class SetSession {
     while (j > 0 && cur.t - this.points[j]!.t < 150) j--;
     const dk = k - p(this.points[j]!.v);
     return dk >= 0 ? 'lowering' : 'lifting';
+  }
+
+  /**
+   * The line on the coach strip: the last one, unless it counts a number
+   * that was taken back since (ADR-0020 rule 5; the transcript keeps it).
+   */
+  private currentLine(shown: number): CoachLine | null {
+    const last = this.transcript[this.transcript.length - 1] ?? null;
+    if (last && last.rep !== null && last.rep > shown) return null;
+    return last;
   }
 
   state(): SessionState {
@@ -779,6 +910,17 @@ export class SetSession {
       this.status === 'rest' ||
       this.status === 'restOver' ||
       this.status === 'done';
+    const shown = ended ? n : Math.max(n, this.shown);
+    const held = shown - n;
+    const w = this.withdrawn;
+    // Held reps on the trace: the last `held` cycles the engine still keeps.
+    const k = Math.min(held, this.pendingRanges.length);
+    const heldMarks =
+      k === 0
+        ? []
+        : this.pendingRanges
+            .slice(-k)
+            .map((p, i) => ({ t: p.endT, n: n + i + 1, held: true }));
     return {
       status: this.status,
       mode: this.def.mode,
@@ -787,7 +929,10 @@ export class SetSession {
         confirmed: n,
         target,
         left: target === null ? null : Math.max(0, target - n),
-        provisional: !ended && this.shown > n ? this.shown : null,
+        shown,
+        held,
+        withdrawn:
+          !ended && w !== null && this.t - w.t < WITHDRAW_NOTE_MS ? w : null,
       },
       hold:
         this.def.mode === 'hold'
@@ -803,7 +948,7 @@ export class SetSession {
       signal: {
         measure: this.signalMeasure,
         points: [...this.points],
-        marks: [...this.marks],
+        marks: [...this.marks, ...heldMarks],
         pending: [...this.pendingRanges],
         rom: this.def.rom
           ? { start: this.def.rom.start, target: this.def.rom.target }
@@ -811,7 +956,7 @@ export class SetSession {
       },
       slowdown: slow,
       correction: ended ? null : this.correction,
-      coach: this.transcript[this.transcript.length - 1] ?? null,
+      coach: this.currentLine(shown),
       transcript: [...this.transcript],
       support: { fps, timerMode: timer, reason: this.timerReason, message },
       elapsedMs: this.startT === null ? 0 : (this.endT ?? this.t) - this.startT,

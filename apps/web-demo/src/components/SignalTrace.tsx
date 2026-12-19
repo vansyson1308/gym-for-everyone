@@ -1,4 +1,7 @@
-/** The counting signal of the last 10 s with a mark per confirmed rep. */
+/**
+ * The counting signal of the last 10 s with a mark per shown rep (dashed
+ * while the engine still holds it, ADR-0020).
+ */
 import type { SessionState } from '@gfe/session';
 import { SIGNAL_WINDOW_MS } from '@gfe/session';
 
@@ -62,8 +65,18 @@ export function SignalTrace({
         <path d={d} className="line" />
         {signal.marks.map((m) => (
           <g key={m.n}>
-            <line x1={x(m.t)} x2={x(m.t)} y1={0} y2={H} className="mark" />
-            <text x={x(m.t) + 3} y={12} className="markText">
+            <line
+              x1={x(m.t)}
+              x2={x(m.t)}
+              y1={0}
+              y2={H}
+              className={m.held ? 'mark held' : 'mark'}
+            />
+            <text
+              x={x(m.t) + 3}
+              y={12}
+              className={m.held ? 'markText held' : 'markText'}
+            >
               {m.n}
             </text>
           </g>

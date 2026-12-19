@@ -59,7 +59,10 @@ export type CoachLine = {
   priority: LinePriority;
   /** Time the line was produced (frame time, ms). */
   t: number;
-  /** Confirmed rep it belongs to (null for safety/hold lines). */
+  /**
+   * The number this line counts: the shown number at that moment, confirmed
+   * or still held (ADR-0020); null for safety/hold lines.
+   */
   rep: number | null;
 };
 
@@ -98,6 +101,22 @@ export function pickLine(
   const pool = content.lines.filter((l) => l.when === context);
   if (pool.length === 0) throw new Error(`no line for context ${context}`);
   return pool[Math.abs(seq) % pool.length]!;
+}
+
+/**
+ * The count line that is a number and nothing else ("{n}."): spoken for a
+ * rep the engine still holds (ADR-0020). It is a line of the `plain` pool,
+ * so the voice pack already has its clips (num.1 … num.20).
+ */
+export function bareCountLine(content: SessionContent): CoachLineDef {
+  const bare = content.lines.find(
+    (l) =>
+      l.when === 'plain' &&
+      l.text.vi.trim() === '{n}.' &&
+      l.text.en.trim() === '{n}.'
+  );
+  if (!bare) throw new Error('no number-only count line ("{n}.")');
+  return bare;
 }
 
 export function renderLine(
@@ -178,6 +197,16 @@ export function checkSessionContent(content: SessionContent): string[] {
     if (!content.lines.some((l) => l.when === c))
       errors.push(`no line for context ${c}`);
   }
+  // ADR-0020: a held rep is counted with the number alone.
+  if (
+    !content.lines.some(
+      (l) =>
+        l.when === 'plain' &&
+        l.text.vi?.trim() === '{n}.' &&
+        l.text.en?.trim() === '{n}.'
+    )
+  )
+    errors.push('no number-only count line ("{n}.") in context plain');
   for (const [k, c] of Object.entries(content.corrections)) {
     for (const s of [c.vi, c.en]) {
       if (!s.includes('{value}') || !s.includes('{target}')) {

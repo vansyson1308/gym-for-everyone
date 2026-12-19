@@ -7,13 +7,17 @@ import type { PoseFrame } from '@gfe/core';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { EXERCISES } from '../lib/content';
+import { CUES, EXERCISES, SESSION_CONTENT } from '../lib/content';
+import { lineToUtterance, VoiceQueue } from '../lib/voiceCore';
 import { GuidedRun, type GuidedEvent } from '../lib/guidedRun';
 import { ReplaySource } from '../lib/sources';
 import {
+  bestRep,
   cardPose,
   checkShareInput,
   clipWindow,
+  countAt,
+  frameAt,
   CLIP_MAX_MS,
   CLIP_MIN_MS,
   type ShareStats,
@@ -128,11 +132,54 @@ describe('guided workout with the replay camera', () => {
       'go',
       'workoutDone',
     ]);
-    const counts = events.filter((e) => e.kind === 'line');
-    // Reps confirmed together when a set opens (ADR-0010) share one line:
-    // the latest number. Each set ends with its last count.
-    const texts = counts.map((e) => (e.kind === 'line' ? e.line.text : ''));
+    const counts = events.flatMap((e) => (e.kind === 'line' ? [e.line] : []));
+    // ADR-0020: each set is counted from its first rep, every number once.
+    // The reps the engine still holds get the number alone; from the rep
+    // that opens the set (ADR-0010) the line has its context.
+    expect(counts.map((l) => l.rep)).toEqual([1, 2, 3, 4, 1, 2, 3, 4]);
+    const texts = counts.map((l) => l.text);
+    expect(texts.slice(0, 2)).toEqual(['Một.', 'Hai.']);
+    expect(texts.slice(4, 6)).toEqual(['Một.', 'Hai.']);
     expect(texts.filter((x) => x.startsWith('Bốn.'))).toHaveLength(2);
+    expect(counts[3]!.id).toMatch(/^session\.done/);
+    // The voice: each number clip starts once per set, in order, when its
+    // line is produced (the queue never holds a count back, DESIGN §6.10).
+    const clips: Array<{ clip: string; t: number }> = [];
+    let now = 0;
+    const ends: Array<{ t: number; done: () => void }> = [];
+    const q = new VoiceQueue(
+      {
+        play: (part, onEnd) => {
+          clips.push({ clip: part.clip, t: now });
+          ends.push({ t: now + 450, done: onEnd });
+        },
+        stop: () => {
+          ends.length = 0;
+        },
+      },
+      () => now
+    );
+    for (const l of counts) {
+      while (ends.length && ends[0]!.t <= l.t) {
+        const e = ends.shift()!;
+        now = e.t;
+        e.done();
+      }
+      now = l.t;
+      q.say(lineToUtterance(l, SESSION_CONTENT, CUES));
+    }
+    const nums = clips.filter((c) => c.clip.startsWith('num.'));
+    expect(nums.map((c) => c.clip)).toEqual([
+      'num.1',
+      'num.2',
+      'num.3',
+      'num.4',
+      'num.1',
+      'num.2',
+      'num.3',
+      'num.4',
+    ]);
+    nums.forEach((c, i) => expect(c.t).toBe(counts[i]!.t));
 
     // R14-web MS-16: each set left its joint numbers and reps for the card.
     const reels = run.reels();
@@ -148,6 +195,22 @@ describe('guided workout with the replay camera', () => {
       expect(win.to - win.from).toBeLessThanOrEqual(CLIP_MAX_MS);
       expect(cardPose(r)).not.toBeNull();
       expect(() => checkShareInput({ reel: r, stats: STATS })).not.toThrow();
+      // R15-web: the card shows the top of the best rep (standing tall),
+      // clearly above the bottom of that rep on real squat joints.
+      const best = bestRep(r)!;
+      const y = (f: { xyv: readonly number[] }) =>
+        (f.xyv[3 * 11 + 1]! + f.xyv[3 * 12 + 1]!) / 2;
+      expect(y(cardPose(r)!)).toBeLessThan(y(frameAt(r, best.bottomT)!) - 0.05);
+      // ADR-0020: the replay clip counts 1, 2, 3, 4, each rep at its own
+      // time, although the engine confirmed the first three in one frame.
+      const steps: number[] = [];
+      let prev = 0;
+      for (const f of r.frames) {
+        const n = countAt(r, f.t);
+        if (n !== prev) steps.push(n - prev);
+        prev = n;
+      }
+      expect(steps).toEqual([1, 1, 1, 1]);
     }
   });
 

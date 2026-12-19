@@ -33,15 +33,22 @@ describe('SetSession — counts (MS-1)', () => {
     expect(final.status).toBe('counting');
   });
 
-  it('shows a provisional number before the set opens, never below the count', () => {
-    const prov = states.filter((s) => s.reps.provisional !== null);
-    expect(prov.length).toBeGreaterThan(0);
-    for (const s of prov)
-      expect(s.reps.provisional!).toBeGreaterThan(s.reps.confirmed);
-    // The first provisional number appears before the first confirmed rep.
-    const firstProv = states.findIndex((s) => s.reps.provisional !== null);
+  it('shows a number from the first rep, one step at a time (ADR-0020)', () => {
+    const held = states.filter((s) => s.reps.held > 0);
+    expect(held.length).toBeGreaterThan(0);
+    for (const s of states) {
+      expect(s.reps.shown).toBe(s.reps.confirmed + s.reps.held);
+      expect(s.reps.withdrawn).toBeNull();
+    }
+    // The first shown number appears before the first confirmed rep.
+    const firstShown = states.findIndex((s) => s.reps.shown > 0);
     const firstRep = states.findIndex((s) => s.reps.confirmed > 0);
-    expect(firstProv).toBeLessThan(firstRep);
+    expect(firstShown).toBeLessThan(firstRep);
+    // 0, 1, 2, … 6: never a step above one, never down.
+    const steps = states
+      .map((s, i) => s.reps.shown - (states[i - 1]?.reps.shown ?? 0))
+      .filter((d) => d !== 0);
+    expect(steps).toEqual([1, 1, 1, 1, 1, 1]);
   });
 
   it('gives each rep a score, tempo and a checklist', () => {
@@ -72,13 +79,20 @@ describe('SetSession — counts (MS-1)', () => {
     }
   });
 
-  it('reads only confirmed numbers, one line per rep frame', () => {
+  it('reads every number once, at the frame it appears (ADR-0020)', () => {
     const lines = final.transcript;
-    // Reps are confirmed 3 at a time at set opening (ADR-0010), then 1 by 1.
-    const nums = lines.map((l) => l.rep);
-    expect(nums[nums.length - 1]).toBe(6);
-    expect(new Set(nums).size).toBe(nums.length);
-    for (const l of lines) expect(l.rep).not.toBeNull();
+    expect(lines.map((l) => l.rep)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const l of lines) {
+      const at = states.find((s) => s.reps.shown === l.rep)!;
+      expect(l.t).toBe(at.t);
+    }
+    // Held reps: the number alone. The engine confirms 3 at once
+    // (ADR-0010); from there the line has its context.
+    const opened = states.find((s) => s.reps.confirmed > 0)!.reps.confirmed;
+    for (const l of lines.filter((x) => x.rep! < opened)) {
+      expect(l.id).toBe('session.count.plain.01');
+      expect(l.text).toMatch(/^(Một|Hai)\.$/);
+    }
     expect(lines.at(-1)!.text).toMatch(/^Sáu\. /);
     expect(lines.find((l) => l.rep === 4)!.text).toMatch(/^Bốn\. /);
     // Context lines: 4 = two left, 5 = one left, 6 = done.
@@ -102,7 +116,8 @@ describe('SetSession — counts (MS-1)', () => {
     expect(session.tick(t + 30_000).rest!.remainingMs).toBe(30_000);
     expect(session.tick(t + 61_000).status).toBe('restOver');
     expect(done.correction).toBeNull();
-    expect(done.reps.provisional).toBeNull();
+    expect(done.reps).toMatchObject({ shown: 6, held: 0, withdrawn: null });
+    expect(done.summary!.unconfirmedReps).toBe(0);
   });
 });
 

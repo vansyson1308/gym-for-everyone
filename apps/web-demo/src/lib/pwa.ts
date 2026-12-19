@@ -7,6 +7,14 @@
  * browser fetches sw.js from the page's own origin.
  */
 import { useSyncExternalStore } from 'react';
+import {
+  decideOffer,
+  isIosSafari,
+  type InstallEnv,
+  type InstallOffer,
+} from './installOffer';
+
+export type { InstallOffer } from './installOffer';
 
 let waiting: ServiceWorker | null = null;
 /** Set by `applyUpdate`: the page reloads only after the person tapped. */
@@ -97,32 +105,29 @@ export function listenForInstall(): void {
   });
 }
 
-export type InstallOffer = 'prompt' | 'ios' | null;
+/** Already installed: opened from the home screen. */
+export function isStandalone(): boolean {
+  const byMedia =
+    typeof matchMedia !== 'undefined' &&
+    matchMedia('(display-mode: standalone)').matches;
+  // iOS Safari's own flag (older versions do not match the media query).
+  const byIos =
+    typeof navigator !== 'undefined' &&
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return byMedia || byIos;
+}
 
 /** What the page can offer now (null: installed, answered or offered). */
 export function installOffer(
-  env: {
-    standalone: boolean;
-    ios: boolean;
-    answered: boolean;
-    event: boolean;
-    offered: boolean;
-  } = {
-    standalone:
-      typeof matchMedia !== 'undefined' &&
-      matchMedia('(display-mode: standalone)').matches,
-    ios:
-      typeof navigator !== 'undefined' &&
-      /iPhone|iPad|iPod/.test(navigator.userAgent),
+  env: InstallEnv = {
+    standalone: isStandalone(),
+    ios: typeof navigator !== 'undefined' && isIosSafari(navigator),
     answered: readAnswered(),
     event: installEvent !== null,
     offered,
   }
 ): InstallOffer {
-  if (env.standalone || env.answered || env.offered) return null;
-  if (env.event) return 'prompt';
-  if (env.ios) return 'ios';
-  return null;
+  return decideOffer(env);
 }
 
 function readAnswered(): boolean {

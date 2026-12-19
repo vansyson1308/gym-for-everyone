@@ -1,4 +1,4 @@
-# ADR-0017: Chia sẻ dựng từ toạ độ khớp, không từ hình camera
+# ADR-0019: Chia sẻ dựng từ toạ độ khớp, không từ hình camera
 
 - Trạng thái: **Chấp nhận** (R14-web, MS-15…MS-17).
 - Liên quan: `docs/DESIGN.md` §6.11–6.13, ADR-0014 (avatar), ADR-0016 (PWA), luật vàng 4 (không mặt người thật) và 5

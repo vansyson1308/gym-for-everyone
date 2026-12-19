@@ -2,13 +2,15 @@
  * R14-web MS-17: one tap to counting ("Thử ngay 5 squat"), challenge links
  * and the install offer.
  *
- * Tap → first counted rep is timed with the fake camera that replays joint
- * data (`src=replay:squat-clean`, real time, nothing driven): it covers the
- * page's own path (route, sound unlock, precheck, 3-2-1, counting). Tap →
- * camera precheck is timed on Chromium's fake camera device (model load
- * and GPU/CPU pick included; no person in that picture, so no rep).
+ * Tap → first number on the screen is timed with the fake camera that
+ * replays joint data (`src=replay:squat-clean`, real time, nothing driven):
+ * it covers the page's own path (route, sound unlock, precheck, 3-2-1,
+ * counting). R15-web (ADR-0020, checklist E5): the first number is rep 1,
+ * and it must be on the screen at most 0.3 s after rep 1 of that clip ends.
+ * Tap → camera precheck is timed on Chromium's fake camera device (model
+ * load and GPU/CPU pick included; no person in that picture, so no rep).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { OUT_DIR } from './paths';
@@ -17,6 +19,15 @@ const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.floor(s.length / 2)]!;
 };
+
+/** scripts/moments.ts: when rep 1 of the replayed set ends (clip time). */
+const FIRST_REP = (
+  JSON.parse(readFileSync(path.join(OUT_DIR, 'moments.json'), 'utf8')) as {
+    firstRep: { set: string; at: number; repEndMs: number };
+  }
+).firstRep;
+/** E5: the first number may come this long after rep 1 ends. */
+const E5_SLACK_MS = 300;
 
 const timings: Record<string, unknown> = {};
 
@@ -28,8 +39,18 @@ test.afterAll(() => {
   );
 });
 
-test('one tap to the first counted rep (replayed joints)', async ({ page }) => {
-  const runs: Array<{ precheck: number; set: number; firstRep: number }> = [];
+test('one tap to the first number: rep 1, as soon as it ends (replayed joints)', async ({
+  page,
+}) => {
+  expect(FIRST_REP.set).toBe('squat-clean');
+  const runs: Array<{
+    precheck: number;
+    set: number;
+    firstCount: number;
+    /** From "go" (the clip starts) to the first number on the screen. */
+    goToFirstCount: number;
+    firstNumber: string;
+  }> = [];
   for (let i = 0; i < 5; i++) {
     await page.goto('./#/?src=replay:squat-clean');
     await expect(page.getByTestId('home-try5')).toBeVisible();
@@ -48,30 +69,53 @@ test('one tap to the first counted rep (replayed joints)', async ({ page }) => {
       { timeout: 15_000 }
     );
     const set = await page.evaluate(() => performance.now() - window.__gfeTap!);
-    await page.waitForFunction(() => window.__gfeFirstRep !== undefined, null, {
-      timeout: 20_000,
-    });
-    const firstRep = await page.evaluate(
-      () => window.__gfeFirstRep! - window.__gfeTap!
+    // The count starts at 0 and the first number to appear is 1.
+    await expect(page.getByTestId('count')).toHaveText('0/5');
+    await page.waitForFunction(
+      () => window.__gfeFirstCount !== undefined,
+      null,
+      { timeout: 20_000 }
     );
+    const firstNumber = (await page.getByTestId('count').textContent()) ?? '';
+    const t = await page.evaluate(() => ({
+      firstCount: window.__gfeFirstCount! - window.__gfeTap!,
+      goToFirstCount: window.__gfeFirstCount! - window.__gfeGo!,
+    }));
     // The one-tap workout is 5 squats, one set.
     await expect(page.getByTestId('set-label')).toHaveText('Hiệp 1/1');
     runs.push({
       precheck: Math.round(precheck),
       set: Math.round(set),
-      firstRep: Math.round(firstRep),
+      firstCount: Math.round(t.firstCount),
+      goToFirstCount: Math.round(t.goToFirstCount),
+      firstNumber,
     });
   }
+  const med = {
+    precheck: median(runs.map((r) => r.precheck)),
+    set: median(runs.map((r) => r.set)),
+    firstCount: median(runs.map((r) => r.firstCount)),
+    goToFirstCount: median(runs.map((r) => r.goToFirstCount)),
+  };
   timings.replay = {
     runs,
-    medianMs: {
-      precheck: median(runs.map((r) => r.precheck)),
-      set: median(runs.map((r) => r.set)),
-      firstRep: median(runs.map((r) => r.firstRep)),
+    medianMs: med,
+    e5: {
+      rep1EndsMs: FIRST_REP.repEndMs,
+      limitMs: FIRST_REP.repEndMs + E5_SLACK_MS,
+      medianGoToFirstCountMs: med.goToFirstCount,
+      medianAfterRep1EndMs: med.goToFirstCount - FIRST_REP.repEndMs,
     },
   };
   console.log(JSON.stringify(timings.replay));
-  expect(median(runs.map((r) => r.firstRep))).toBeLessThan(15_000);
+  // The first number is rep 1 (not 2 or 3: the set opens later, ADR-0010).
+  for (const r of runs) expect(r.firstNumber).toBe('1/5');
+  // E5: on the screen at most 0.3 s after rep 1 of the clip ends, and never
+  // before it ends.
+  expect(med.goToFirstCount).toBeGreaterThanOrEqual(FIRST_REP.repEndMs);
+  expect(med.goToFirstCount).toBeLessThanOrEqual(
+    FIRST_REP.repEndMs + E5_SLACK_MS
+  );
 });
 
 test('one tap to the camera precheck (fake camera device)', async ({

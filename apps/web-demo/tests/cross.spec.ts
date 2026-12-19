@@ -6,7 +6,10 @@
  * WebKit here is the Safari engine on Linux, an approximation of iPhone
  * Safari, not the same browser.
  */
+import { mkdirSync } from 'node:fs';
+import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { OUT_DIR } from './paths';
 
 declare global {
   interface Window {
@@ -105,7 +108,7 @@ test('guided session on the fake camera: 2 sets, rest, summary', async ({
   await expect(page.getByTestId('countdown')).toHaveText(/[1-3]/);
   t = await driveTo(page, 'set', t);
   await expect(page.getByTestId('set-label')).toHaveText('Hiệp 1/2');
-  await expect(page.getByTestId('confirmed')).toBeVisible();
+  await expect(page.getByTestId('count')).toBeVisible();
   t = await driveTo(page, 'rest', t);
   await expect(page.getByTestId('rest-clock')).toBeVisible();
   t = await driveTo(page, 'set', t);
@@ -125,6 +128,90 @@ test('guided session on the fake camera: 2 sets, rest, summary', async ({
   await page.getByTestId('history-delete').click();
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   expect(errors).toEqual([]);
+});
+
+/** One short workout on the fake camera, to its summary (script clock). */
+async function shortWorkout(page: Page, tag: string) {
+  await page.goto(
+    `./#/train?src=replay:squat-clean&exercise=squat&reps=3&sets=1&drive=1&go=1&case=${tag}`
+  );
+  await page.getByTestId('setup-start').click();
+  await page.waitForFunction(() => typeof window.__gfeSeek === 'function');
+  await expect.poll(() => step(page), { timeout: 15_000 }).toBe('precheck');
+  await driveTo(page, 'summary');
+  await expect(page.getByTestId('workout-summary')).toBeVisible();
+}
+
+/**
+ * R15-web E10 (ADR-0020): iPhone and iPad Safari have no
+ * `beforeinstallprompt`. After the first finished workout they get the
+ * written steps, once, with a button to dismiss them; never when the page
+ * already runs from the home screen. The browser is told by its user agent
+ * (the `webkit-phone` project is Playwright's iPhone 13: WebKit with the
+ * iPhone user agent, an approximation of the real Safari).
+ */
+test('install steps for iPhone Safari: Share → Add to Home Screen, once', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const env = await page.evaluate(() => ({
+    ua: navigator.userAgent,
+    touch: navigator.maxTouchPoints,
+    hasEvent: 'onbeforeinstallprompt' in window,
+  }));
+  const ios =
+    (/iPhone|iPad|iPod/.test(env.ua) ||
+      (/Macintosh/.test(env.ua) && env.touch > 1)) &&
+    !/CriOS|FxiOS|EdgiOS/.test(env.ua);
+  const hint = page.locator('[data-testid=install-prompt][data-kind=ios]');
+  // Not before a finished workout.
+  await expect(hint).toHaveCount(0);
+  await shortWorkout(page, 'first');
+  if (!ios) {
+    // Desktop Safari, Firefox, Chromium: no iPhone steps.
+    await expect(hint).toHaveCount(0);
+    return;
+  }
+  // The engine of Safari has no install event: the steps are all there is.
+  expect(env.hasEvent).toBe(false);
+  await expect(hint).toBeVisible();
+  const steps = page.getByTestId('install-ios');
+  await expect(steps).toContainText('Chia sẻ');
+  await expect(steps).toContainText('→');
+  await expect(steps).toContainText('Thêm vào Màn hình chính');
+  // Text only: no button that pretends to install.
+  await expect(page.getByTestId('install-yes')).toHaveCount(0);
+  await noSideScroll(page);
+  // For the round log (interface only, no person).
+  mkdirSync(path.join(OUT_DIR, 'screens'), { recursive: true });
+  await hint.scrollIntoViewIfNeeded();
+  await hint.screenshot({
+    path: path.join(OUT_DIR, 'screens', 'ios-install-steps.png'),
+  });
+  // Nothing is stored until the person taps.
+  expect(
+    await page.evaluate(() => localStorage.getItem('gfe.install.v1'))
+  ).toBeNull();
+  await page.getByTestId('install-no').click();
+  await expect(hint).toHaveCount(0);
+  expect(
+    await page.evaluate(() => localStorage.getItem('gfe.install.v1'))
+  ).toBe('later');
+  // Dismissed: not shown again after the next workout, even after a reload.
+  await page.reload();
+  await shortWorkout(page, 'second');
+  await expect(hint).toHaveCount(0);
+});
+
+test('install steps: not when the page already runs from the home screen', async ({
+  page,
+}) => {
+  // iOS Safari's own flag for a page opened from the home screen.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { get: () => true });
+  });
+  await shortWorkout(page, 'standalone');
+  await expect(page.getByTestId('install-prompt')).toHaveCount(0);
 });
 
 test('guided session: stop and skip at every step', async ({ page }) => {

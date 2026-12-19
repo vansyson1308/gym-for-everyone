@@ -8,13 +8,14 @@ Camera điện thoại theo dõi tư thế, đếm rep, chấm form; huấn luy�
 ## Xem nhanh
 
 <p align="center">
-  <img src="docs/showcase/showcase.gif" width="300" alt="Clip trưng bày: avatar push-up lớn trên sàn với số rep, thẻ sửa form có số đo, HLV đếm rep bằng giọng nói, thẻ kết quả để chia sẻ, liên kết thách đấu">
+  <img src="docs/showcase/showcase.gif" width="300" alt="Clip trưng bày: avatar push-up trên sàn, số đếm lên 1 ngay khi xong rep đầu và HLV đọc 'Một', thẻ sửa form có số đo, HLV đếm tới rep cuối, thẻ kết quả để chia sẻ, liên kết thách đấu">
 </p>
 
 - **Bản demo web:** https://vansyson1308.github.io/gym-for-everyone/ (điện thoại hoặc máy tính, không cài gì). Có thể
-  "Thêm vào màn hình chính" như một ứng dụng; mở một lần khi có mạng là dùng được cả khi máy bay.
+  "Thêm vào màn hình chính" như một ứng dụng; mở một lần khi có mạng là dùng được cả khi máy bay. Trên iPhone/iPad: mở
+  bằng Safari, bấm nút Chia sẻ → "Thêm vào Màn hình chính" (trang sẽ nhắc cách làm sau buổi tập đầu tiên).
 - **Nghe giọng HLV:** https://vansyson1308.github.io/gym-for-everyone/voice.html (từng câu của gói giọng VieNeu-TTS).
-- **Clip đầy đủ, có tiếng:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (dọc 1080×1920, 16,5 giây; GIF
+- **Clip đầy đủ, có tiếng:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (dọc 1080×1920, 17,7 giây; GIF
   phía trên không có tiếng). Ảnh màn hình: [`docs/showcase/`](docs/showcase/).
 - **Chia sẻ không lộ mặt:** sau buổi tập, tải thẻ kết quả (PNG) hoặc clip avatar 5–8 giây, chỉ có avatar vẽ lại từ toạ
   độ khớp, không có hình camera; kèm liên kết thách đấu kiểu `?c=squat-20x1` để bạn bè bấm là tập ngay.
@@ -24,7 +25,8 @@ Ba điểm mạnh:
 1. **Một buổi tập có người dẫn.** Chọn bài và số hiệp → hình hướng dẫn đặt máy → kiểm tra khung hình → đếm ngược 3-2-1 →
    hiệp → nghỉ → hiệp sau → tổng kết. HLV nói tiếng Việt: đếm từng rep, nhắc giữa hiệp, báo nghỉ. Dừng hoặc bỏ qua được ở
    mọi bước.
-2. **Đọc được từ 2–3 m, sửa form có số đo.** Một con số lớn là số rep đã xác nhận; "đếm được" và "đạt form" là hai số riêng.
+2. **Đọc được từ 2–3 m, đếm từ rep đầu tiên, sửa form có số đo.** Xong rep đầu là con số lớn lên 1 và HLV đọc "Một";
+   tổng kết chỉ tính rep đã được xác nhận; "đếm được" và "đạt form" là hai số riêng.
    Mỗi lúc chỉ một lời nhắc, an toàn trước; lời sửa ghi số đo và mục tiêu (vd. "đo được 19° · nên ≤ 15°"). Nhận ra khi
    bạn chậm dần và nói rõ chậm bao nhiêu so với đầu hiệp.
 3. **Riêng tư thật.** Mọi xử lý chạy trên máy: không tài khoản, không đám mây, hình ảnh không rời máy. Trang demo có test
@@ -184,13 +186,14 @@ counts reps and scores form; a virtual coach speaks Vietnamese; a hand-drawn ava
 ads, and no images leave your device.
 
 <p align="center">
-  <img src="docs/showcase/showcase.gif" width="300" alt="Showcase clip: a large push-up avatar on the floor with the rep count, a form correction with its measurement, the coach counting reps aloud, a shareable result card and a challenge link">
+  <img src="docs/showcase/showcase.gif" width="300" alt="Showcase clip: a push-up avatar on the floor, the count goes to 1 as the first rep ends and the coach says 'Một' (one), a form correction with its measurement, the coach counting to the last rep, a shareable result card and a challenge link">
 </p>
 
 - **Web demo:** https://vansyson1308.github.io/gym-for-everyone/ (phone or desktop, nothing to install; use the language
-  button for English). It can be added to the home screen like an app and works offline after one visit online.
+  button for English). It can be added to the home screen like an app and works offline after one visit online. On an
+  iPhone or iPad: open it in Safari, tap Share → "Add to Home Screen" (the page shows these steps after the first workout).
 - **Coach voice:** https://vansyson1308.github.io/gym-for-everyone/voice.html (every line of the VieNeu-TTS voice pack).
-- **Full clip, with sound:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (vertical 1080×1920, 16.5 s;
+- **Full clip, with sound:** [`docs/showcase/showcase.mp4`](docs/showcase/showcase.mp4) (vertical 1080×1920, 17.7 s;
   the GIF above has no sound). Screenshots: [`docs/showcase/`](docs/showcase/).
 - **Faceless sharing:** after a workout, save a result card (PNG) or a 5–8 s clip that shows only the avatar redrawn from
   joint coordinates, never the camera image, plus a challenge link such as `?c=squat-20x1` that starts the same workout.
@@ -200,8 +203,9 @@ Three strengths:
 1. **A guided workout.** Pick an exercise and the number of sets → a picture of where to put the phone → a framing check
    → 3-2-1 → set → rest → next set → summary. The coach speaks Vietnamese: counts each rep, encourages mid-set, calls the
    rest. Stop or skip at every step.
-2. **Readable from 2–3 m, corrections with numbers.** One large number is the confirmed rep count; "counted" and "good
-   form" are two separate numbers. One message at a time, safety first; a correction gives the measurement and the target
+2. **Readable from 2–3 m, counting from the first rep, corrections with numbers.** The large number goes to 1 as the
+   first rep ends and the coach says "Một" (one); the summary counts confirmed reps only; "counted" and "good form" are
+   two separate numbers. One message at a time, safety first; a correction gives the measurement and the target
    (e.g. "19°, aim for ≤ 15°"). It notices when you slow down and says by how much against the start of the set.
 3. **Private for real.** Everything runs on the device: no account, no cloud, images never leave it. The demo has an
    automated test that logs every network request (offline too) and fails if any request leaves the page's own origin.

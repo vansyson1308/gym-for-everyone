@@ -17,11 +17,13 @@ import {
 } from '../lib/share/link';
 import {
   bestRep,
+  CARD_RISE,
   cardPose,
   checkShareInput,
   clipWindow,
   countAt,
   ReelRecorder,
+  topOfRep,
   type Reel,
   type ShareInput,
   type ShareStats,
@@ -117,7 +119,70 @@ describe('card pose and clip window', () => {
   it('shows the best rep (latest on a tie)', () => {
     const reel = recorded(4);
     expect(bestRep(reel)!.score).toBe(83);
-    expect(cardPose(reel)!.t).toBeCloseTo(bestRep(reel)!.bottomT, -2);
+    // Flat test frames (no movement): the end of the best rep.
+    expect(topOfRep(reel, bestRep(reel)!)).toBeNull();
+    expect(cardPose(reel)!.t).toBeCloseTo(bestRep(reel)!.endT, -2);
+  });
+
+  it('card pose: near the top of the best rep, on the way up (R15-web)', () => {
+    // A body that goes down and up: shoulders at y 0.30 standing, 0.55 at
+    // the bottom of each 2 s rep (down 800 ms, bottom 200 ms, up 1000 ms).
+    const yAt = (t: number) => {
+      const local = (t - 500) % 2000;
+      if (t < 500 || local < 0) return 0.3;
+      if (local < 800) return 0.3 + 0.25 * (local / 800);
+      if (local < 1000) return 0.55;
+      return 0.55 - 0.25 * ((local - 1000) / 1000);
+    };
+    const r = new ReelRecorder('squat', 'rep');
+    for (let t = 0; t <= 9000; t += 33) r.push(frame(t, yAt(t)));
+    for (let i = 0; i < 4; i++) r.rep(rep(i + 1, i * 2000 + 500, 80 + i));
+    const reel = r.finish();
+    const b = bestRep(reel)!;
+    expect(b.startT).toBe(6500);
+    const pose = cardPose(reel)!;
+    expect(topOfRep(reel, b)).toBe(pose);
+    // CARD_RISE of the way from the bottom (0.55) back to the top (0.30).
+    const want = 0.55 - CARD_RISE * 0.25;
+    const shoulderY = pose.xyv[3 * 11 + 1]!;
+    expect(shoulderY).toBeLessThanOrEqual(want + 0.005);
+    expect(shoulderY).toBeGreaterThan(want - 0.02);
+    // On the way up: after the bottom, before the rep ends.
+    expect(pose.t).toBeGreaterThan(b.bottomT + 500);
+    expect(pose.t).toBeLessThan(b.endT);
+    // The bottom frame is clearly lower: the R14 pose would fail this test.
+    const bottom = reel.frames.find((f) => f.t >= b.bottomT)!;
+    expect(bottom.xyv[3 * 11 + 1]!).toBeGreaterThan(0.5);
+  });
+
+  it('card pose: shoulders not visible → the end of the best rep', () => {
+    const r = new ReelRecorder('squat', 'rep');
+    for (let t = 0; t <= 5000; t += 33) {
+      const f = frame(t);
+      f.lm[11]!.v = 0.05;
+      f.lm[12]!.v = 0.05;
+      r.push(f);
+    }
+    r.rep(rep(1, 500, 90));
+    const reel = r.finish();
+    expect(topOfRep(reel, reel.reps[0]!)).toBeNull();
+    expect(cardPose(reel)!.t).toBeCloseTo(2500, -2);
+  });
+
+  it('replay clip counts each rep at its own time, from 1 (ADR-0020)', () => {
+    // The engine confirmed reps 1–3 in one frame (the set opening): each
+    // record still carries its own count time.
+    const reel = recorded(5);
+    const steps: number[] = [];
+    let prev = 0;
+    for (const f of reel.frames) {
+      const n = countAt(reel, f.t);
+      if (n !== prev) steps.push(n - prev);
+      prev = n;
+    }
+    expect(steps).toEqual([1, 1, 1, 1, 1]);
+    expect(countAt(reel, reel.reps[0]!.countT - 1)).toBe(0);
+    expect(countAt(reel, reel.reps[0]!.countT)).toBe(1);
   });
 
   it('clip: last three reps, 5-8 s, inside the recording', () => {
