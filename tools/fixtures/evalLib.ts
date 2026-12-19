@@ -324,6 +324,8 @@ export type EvalEngineOptions = {
   evidence?: Partial<EvidenceParams>;
   /** Diagnosis (R10, cycles.ts): every cycle the set gate sees. */
   onCycle?: (c: CycleTrace) => void;
+  /** Start pose (ADR-0021, startStudy.ts): a bound, or null for off. */
+  startMinRise?: number | null;
 };
 
 export function predictWithEngine(

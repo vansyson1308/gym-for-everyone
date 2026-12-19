@@ -117,6 +117,63 @@ describe('BodyUnits (R11, ADR-0011)', () => {
     expect(u.length('arm')).toBeCloseTo(1.5 * ARM, 3);
   });
 
+  it('starts again at once when the whole person shrinks (a step back)', () => {
+    // ADR-0011 addendum R15-A8: close to the phone (×1.3) for 4 s, then
+    // ×0.65. The 10 s window alone would read the close length until the
+    // close lengths leave it.
+    const u = new BodyUnits(0.3);
+    feed(u, () => plank(180, 1.3), 0, 4000);
+    expect(u.length('arm')).toBeCloseTo(1.3 * ARM, 3);
+    expect(u.generation).toBe(0);
+    feed(u, () => plank(180, 0.65), 4033, 4033 + 2 * BODY_UNIT_MIN_SPAN_MS);
+    expect(u.generation).toBe(1);
+    expect(u.length('arm')).toBeCloseTo(0.65 * ARM, 3);
+    expect(u.length('leg')).toBeCloseTo(0.65 * LEG, 3);
+  });
+
+  it('does not start again when some segments only point at the camera', () => {
+    // Arm and torso foreshortened to 40% for 3 s; the legs keep their
+    // length, so the person has not moved away.
+    const u = new BodyUnits(0.3);
+    feed(u, () => plank(), 0, 4000);
+    feed(
+      u,
+      () => {
+        const p = plank();
+        const hip = p.LEFT_HIP!;
+        const sh = p.LEFT_SHOULDER!;
+        const k = 0.4;
+        const toward = (q: { x: number; y: number }) => ({
+          x: hip.x + (q.x - hip.x) * k,
+          y: hip.y + (q.y - hip.y) * k,
+        });
+        return {
+          ...p,
+          LEFT_SHOULDER: toward(sh),
+          LEFT_ELBOW: toward(p.LEFT_ELBOW!),
+          LEFT_WRIST: toward(p.LEFT_WRIST!),
+        };
+      },
+      4033,
+      7000
+    );
+    expect(u.generation).toBe(0);
+    expect(u.length('arm')).toBeCloseTo(ARM, 3);
+    expect(u.length('torso')).toBeCloseTo(SEGMENTS.torso, 3);
+  });
+
+  it('does not start again under detector noise or a slow walk back', () => {
+    const still = new BodyUnits(0.3);
+    feed(still, () => plank(), 0, 20_000, 0.004);
+    expect(still.generation).toBe(0);
+    // 5% smaller every second for 4 s: never a quarter below the window's
+    // estimate, so the sliding window follows as before.
+    const slow = new BodyUnits(0.3);
+    feed(slow, () => plank(), 0, 4000);
+    feed(slow, (t) => plank(180, 1 - (0.05 * (t - 4000)) / 1000), 4033, 8000);
+    expect(slow.generation).toBe(0);
+  });
+
   it('ignores joints below the visibility threshold, and reset() forgets', () => {
     const u = new BodyUnits(0.99);
     feed(u, () => plank(), 0, 2000);

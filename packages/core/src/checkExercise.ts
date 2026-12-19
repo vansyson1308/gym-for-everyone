@@ -1,4 +1,4 @@
-import type { ExerciseDef } from './exercise';
+import { SIDE_CHOICES, type ExerciseDef } from './exercise';
 import { isKnownJointRef, isSideless } from './joints';
 
 /**
@@ -34,11 +34,13 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
     if ((a as { valueOffset?: number }).valueOffset !== undefined) {
       err(`angle ${a.id}: valueOffset is set by sourceSupport, not authored`);
     }
-    if (a.pool !== undefined && a.side !== 'sym') {
-      err(`angle ${a.id}: pool needs side "sym"`);
+    // The pooled `sym` side of R14 left the core (ADR-0018 keeps the
+    // record), so a definition that still asks for it is refused here.
+    if (a.side !== undefined && !SIDE_CHOICES.includes(a.side)) {
+      err(`angle ${a.id}: side "${String(a.side)}" is not supported`);
     }
-    if (a.side === 'sym' && !a.points.some((p) => isSideless(p))) {
-      err(`angle ${a.id}: side "sym" needs sideless joints`);
+    if ((a as { pool?: unknown }).pool !== undefined) {
+      err(`angle ${a.id}: pool is not supported (ADR-0018)`);
     }
   }
   const angle = (id: string, where: string) => {

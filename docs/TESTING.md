@@ -28,6 +28,10 @@ yarn lint && yarn typecheck && yarn test && yarn validate:content
 yarn eval:fixtures
 ```
 
+Tư thế bắt đầu của hiệp (ADR-0021): `yarn tsx tools/fixtures/startStudy.ts <replay-fixtures> [--web <web-detector>]` in
+phân bố của đại lượng trên dev, ngưỡng theo luật, kết quả bỏ-một-người và rep ảo khi tắt/bật. `<replay-fixtures>` và
+`<web-detector>` là hai artifact cùng tên của một lần chạy Device (tải bằng `gh run download`, để trong `.cache/`).
+
 Emulator cần Android SDK và KVM. Có máy Linux có KVM:
 
 ```bash

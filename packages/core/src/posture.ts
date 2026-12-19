@@ -57,6 +57,20 @@ export const POSTURE_V2 = {
   travelMaxTorso: 2.0,
   /** Hysteresis: walking ends only when the range falls below this. */
   travelStopTorso: 1.7,
+  /**
+   * standing, start pose (ADR-0021): at the top of a rep the person stands
+   * upright, so the shoulders are about one torso length above the hips
+   * along the image vertical, seen from the side or from the front. Bent
+   * over at the hips, the trunk rises a fraction of its length. The gate
+   * above stays wide (60° of lean) because it must hold through the whole
+   * movement; this bound only decides whether a cycle may be held as
+   * evidence that a set starts. 0.7 × p1 of the largest rise at the top of
+   * the held cycles of dev positive sets, rounded down to 0.05 (the rule of
+   * ADR-0011): p1 0.83 over squat, lunge and lateral raise, mp-full, clean,
+   * σ 0.003 / 0.005 and the dark, blur and lowres replays; leave-one-
+   * subject-out lost no exact run (tools/fixtures/startStudy.ts).
+   */
+  standingStartMinRise: 0.55,
 } as const;
 
 /**
@@ -116,6 +130,51 @@ function tiltFromHorizontal(a: P, b: P): number {
 }
 
 /**
+ * Midpoint of the seen ones of two landmarks, x aspect-corrected; null when
+ * neither is seen. The posture families measure the trunk on midpoints, so
+ * a left/right label swap changes nothing.
+ */
+function midOf(
+  lm: readonly Landmark[],
+  a: number,
+  b: number,
+  threshold: number,
+  aspect: number
+): P | null {
+  const pts = [lm[a], lm[b]].filter((p): p is Landmark => seen(p, threshold));
+  if (pts.length === 0) return null;
+  return {
+    x: (pts.reduce((s, p) => s + p.x, 0) / pts.length) * aspect,
+    y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
+  };
+}
+
+/**
+ * How far the shoulders are above the hips along the image vertical, in
+ * image heights (negative when below), measured on the midpoints like the
+ * posture families (ADR-0021). NaN when the shoulders or the hips are not
+ * seen.
+ */
+export function trunkRise(
+  lm: readonly Landmark[],
+  threshold: number,
+  aspect = 1
+): number {
+  const sh = midOf(lm, LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER, threshold, aspect);
+  const hip = midOf(lm, LM.LEFT_HIP, LM.RIGHT_HIP, threshold, aspect);
+  return sh && hip ? hip.y - sh.y : Number.NaN;
+}
+
+/**
+ * Smallest trunk rise, in the person's torso lengths, that is the start
+ * pose of a posture family (ADR-0021); null for a family that declares
+ * none.
+ */
+export function startMinRise(family: PostureFamily): number | null {
+  return family === 'standingUpright' ? POSTURE_V2.standingStartMinRise : null;
+}
+
+/**
  * Geometric check of a posture family on raw normalized landmarks.
  * `aspect` = image width / height (x is scaled by it so angles are true).
  */
@@ -126,14 +185,8 @@ export function isPostureFamily(
   aspect = 1
 ): boolean {
   if (family === 'none') return true;
-  const mid = (a: number, b: number): P | null => {
-    const pts = [lm[a], lm[b]].filter((p): p is Landmark => seen(p, threshold));
-    if (pts.length === 0) return null;
-    return {
-      x: (pts.reduce((s, p) => s + p.x, 0) / pts.length) * aspect,
-      y: pts.reduce((s, p) => s + p.y, 0) / pts.length,
-    };
-  };
+  const mid = (a: number, b: number): P | null =>
+    midOf(lm, a, b, threshold, aspect);
   const sh = mid(LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER);
   const hip = mid(LM.LEFT_HIP, LM.RIGHT_HIP);
   // "Not seen clearly, not counted" (QC-R04): every family needs the torso.

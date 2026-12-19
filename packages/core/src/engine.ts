@@ -46,7 +46,13 @@ import {
   sourceSupport,
   type SourceSupport,
 } from './sources';
-import { PostureGate, TravelMonitor, type GateState } from './posture';
+import {
+  PostureGate,
+  startMinRise,
+  TravelMonitor,
+  trunkRise,
+  type GateState,
+} from './posture';
 import { LandmarkSmoother, type OneEuroParams } from './smoothing';
 import { ViewMonitor } from './view';
 
@@ -141,6 +147,12 @@ export type EngineOptions = {
   evidence?: Partial<EvidenceParams>;
   /** Diagnosis only (tools): every cycle the counter's set gate sees. */
   onCycle?: (c: CycleTrace) => void;
+  /**
+   * Start pose of the counter (ADR-0021), for evaluation: the smallest
+   * trunk rise at the top of a held cycle, or null to switch the check
+   * off. Default: the posture family's (`startMinRise`).
+   */
+  startMinRise?: number | null;
 };
 
 export type EngineSnapshot = {
@@ -668,6 +680,10 @@ export class ExerciseEngine {
             armed: options.armed,
             evidence: options.evidence,
             onCycle: options.onCycle,
+            startMinRise:
+              (options.startMinRise === undefined
+                ? startMinRise(def.postureGate.family)
+                : options.startMinRise) ?? undefined,
           })
         : null;
     this.body = new BodyUnits(minVis);
@@ -1008,6 +1024,8 @@ export class ExerciseEngine {
       this.gateOkSince !== null && f.t - this.gateOkSince >= NOISE_SETTLE_MS
     );
     counter.setPosition(hipPosition(f.lm, f.aspect));
+    const rise = this.trunkRiseOf(f);
+    counter.setTrunkRise(rise.torsos, rise.height);
     const reps = counter.update(f.t, v, this.sideValues(sig, f.lm, f.aspect));
     const [restPhase, peakPhase] = this.def.repSequence;
     const phase = counter.state === 'rest' ? restPhase! : peakPhase!;
@@ -1032,6 +1050,18 @@ export class ExerciseEngine {
         limit: noise.limit,
       });
     }
+  }
+
+  /**
+   * Trunk rise of a frame (ADR-0021) in image units, and in the person's
+   * torso lengths (NaN until the torso length is estimated); both NaN when
+   * the trunk is not seen.
+   */
+  private trunkRiseOf(f: CounterFrame): { torsos: number; height: number } {
+    const minVis = this.def.postureGate.minVisibility;
+    const height = trunkRise(f.lm, minVis, f.aspect);
+    const torso = this.body.length('torso');
+    return { torsos: torso > 0 ? height / torso : Number.NaN, height };
   }
 
   /**

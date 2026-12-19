@@ -167,3 +167,69 @@ Kết quả (`yarn tsx tools/fixtures/chairBends.ts`, dev, `mp-full` + `mediapip
   chọn không có rep ảo squat nào để chọn theo.
 - Hệ quả: G5 σ 0,004 có thể vẫn có rep squat ảo trên clip này; được phép nếu ghi rõ (QC-R10 "Quyết định PM" mục 5).
   Hướng sau: dữ liệu âm ngồi ghế nhiều hơn (để có rep ảo trong dữ liệu chọn), hoặc phân loại tư thế cả người (R11 4e).
+
+## Phụ lục R15-A8: đơn vị theo kịp khi người tập lùi ra xa (sửa lỗi, viết trước khi đo)
+
+Viết ngày 18/12/2026, trước khi sửa engine và trước mọi phép đo của phụ lục này. Đây là sửa lỗi của cơ chế `BodyUnits`
+ở trên, không phải cơ chế mới.
+
+**Lỗi.** Đơn vị = p90 trong cửa sổ 10 s. Người đứng gần máy (cỡ ×1,3) rồi lùi ra (×0,65) và tập ngay: các mẫu "gần" còn
+trong cửa sổ nên đơn vị lớn gấp khoảng 2 lần thật. Đỉnh đứng thẳng đọc ra khoảng 0,5 (ngưỡng thân 0,55 của ADR-0021, ngưỡng
+chân 0,60 ở trên) và bị từ chối tới khi mẫu "gần" rời cửa sổ. Thử tổng hợp ở ADR-0021: 6 squat đếm 2–3, số đầu hiện trễ
+khoảng 8 s.
+
+**Luật (một luật chung, chốt trước khi đo).**
+
+1. *Phát hiện thu nhỏ.* Mỗi khung, với mỗi đoạn xương có ≥ `BODY_UNIT_MIN_SAMPLES` mẫu trong 1 s gần nhất
+   (`BODY_UNIT_MIN_SPAN_MS`, khoảng ngắn nhất một ước lượng được phép dựa vào), lấy tỉ lệ p90(1 s gần nhất) ÷ p90(cửa sổ).
+   Nếu có **ít nhất 3 đoạn** đo được tỉ lệ và **mọi** đoạn đo được đều dưới **0,75**, cả người trông nhỏ đi ít nhất một
+   phần tư suốt 1 s: đó là người lùi xa máy, không phải co ngắn phối cảnh.
+2. *Bắt đầu lại cửa sổ.* Khi đó mọi đoạn quên các mẫu cũ hơn 1 s; đơn vị ước lượng lại từ chỗ đứng mới (chưa đủ 1 s mẫu thì
+   `NaN`, cho qua như luật sẵn có).
+3. *Chu kỳ đang dở.* Đỉnh của chu kỳ đã được đo (ADR-0021) trước khi cửa sổ bắt đầu lại thì, lúc chấm chu kỳ, được tính lại
+   bằng đơn vị thân hiện tại (giữ độ cao vai trên hông theo đơn vị ảnh). Tỉ lệ tư thế bắt đầu ở trên đã dùng đơn vị lúc chấm.
+
+Lý do các số: co ngắn phối cảnh chỉ làm ngắn từng đoạn chỉ về phía máy (đùi khi squat góc trước, thân khi cúi), không làm
+ngắn mọi đoạn cùng lúc trong cả giây; vì vậy luật đòi đồng thuận của mọi đoạn đo được. Đơn vị cũ chỉ gây hại khi lớn hơn thật
+khoảng 1,7–1,8 lần (ngưỡng 0,60 và 0,55); 0,75 bắt được từ xa trước mức đó và vẫn trên nhiễu của p90 (< 8%). Thu nhỏ chậm
+hơn (đi lùi dần) vẫn do cửa sổ trượt lo như cũ. Phóng to (lại gần) không cần luật: p90 theo kịp khi 10% mẫu là mẫu mới.
+
+**Tiêu chí nghiệm thu A8.** Thân mô phỏng, đứng ở cỡ ×1,3 trong 4 s rồi ×0,65 và squat ngay → đếm đủ **6/6**, số đầu (số tạm
+hoặc số chính thức) hiện **trễ ≤ 0,5 s** so với hết rep 1. Kiểm cả squat góc ngang và góc trước.
+
+**Không được lùi.** G1 lõi 46/48, 0 rep ảo trên clip âm; G2 f_min 7,5; G3 ≥ 94% (10 khung/s: ≥ 95%); G5 mọi ô đạt, 0 rep ảo;
+G6 44/48 ở 10 khung/s; G7 kiểm trên CI. Test đi lùi liên tục từ ×2,5 trong 2 s vẫn 8/8.
+
+**Luật dừng.** Luật trên không đạt A8 mà không làm lùi một cổng: ghi số, không chỉnh hằng số theo clip, không thêm luật.
+
+**Kết quả** (đo sau commit sửa `aaa301b`; trước = `b07ff4f`).
+
+Kịch bản A8 (thân mô phỏng, 30 khung/s, nhiễu landmark σ 0,002, cả người luôn trong khung; hết rep 1 = 6,0 s):
+
+| Kịch bản | Trước: đếm · số đầu giữ được | Sau: đếm · số đầu |
+|---|---|---|
+| Squat góc ngang, seed 3 | 2/6 · số tạm 5,7 s bị huỷ ở 8,3 s, số tiếp theo 16,1 s (trễ 10,1 s) | **6/6 · 5,7 s (sớm 0,3 s)**, không huỷ |
+| Squat góc ngang, seed 1/2/4/5 × σ 0 và 0,004 | 0–2/6 | **6/6 · sớm 0,27–0,33 s** ở cả 8 lượt |
+| Squat góc ngang, 10 khung/s | 2/6 | **6/6 · sớm 0,2 s** |
+| Squat góc trước, seed 1–5 × σ 0–0,004, 10 khung/s | 2/6 · số đầu 16,1 s (trễ 10,1 s) | **6/6 · 6,97–7,0 s (trễ 0,97–1,0 s)**, không huỷ |
+
+- **Góc ngang đạt A8.** Góc trước đạt số đếm nhưng **không đạt** trễ ≤ 0,5 s. Phần trễ còn lại không do đơn vị: tắt cả hai
+  kiểm tra tư thế bắt đầu (ADR-0011 và ADR-0021), số đầu vẫn ở 6,97 s, trên code trước lẫn sau. Tín hiệu độ cao hông
+  (`scale: rest`) tự tụt một nửa lúc người lùi ra; bộ đếm lấy cú tụt đó làm đầu chu kỳ rep 1 và chỉ kết thúc chu kỳ khi mức
+  nghỉ mới ổn định (6,63 s). Đó là cơ chế khác (bộ đếm với bước nhảy mức nghỉ), ngoài phụ lục này; không sửa.
+- Đi lùi liên tục từ ×2,5 trong 2 s: vẫn 8/8 (test). Luật chạy trên dev `mp-full` tốc độ gốc: kích hoạt 5 lần, chỉ trên 2
+  clip âm (người cúi xuống sàn, người đi lại lúc nghỉ); không đổi kết quả nào.
+- **Cổng dev** (`bun run tools/fixtures/eval.ts --detector mp-full --gates` và `--g6`), trước và sau **giống hệt từng dòng**:
+
+| Cổng | Trước | Sau |
+|---|---|---|
+| G1 | lõi 46/48, 0 rep ảo, precision push-up 17/18 | như trước |
+| G2 | f_min 7,5 (15 ✓, 10 ✓, 7,5 ✓, 5 ✗) | như trước |
+| G3 | 94% · 10 khung/s 95% | như trước |
+| G5 | đạt, 0 rep ảo ở cả 12 ô | như trước |
+| G6 | 10 khung/s 44/48, 0 rep ảo, đạt | như trước |
+| G7 | không chạy được tại máy (landmark suy giảm chỉ có trong artifact Device) | kiểm trên CI |
+
+Hệ quả: chu kỳ có đỉnh đọc trước khi cửa sổ bắt đầu lại được chấm bằng độ cao lớn nhất của đỉnh đó chia đơn vị thân mới; nếu
+đỉnh có cả khung trước lúc lùi, tỉ lệ đọc lớn hơn thật (dễ dãi hơn) cho riêng chu kỳ đó. Ngay sau khi bắt đầu lại, đơn vị là
+`NaN` dưới 1 s (cho qua, như luật sẵn có).

@@ -4,6 +4,11 @@
   `best`. Các mục trước "Đo" viết trước khi sửa code; "Đo" và "Quyết định" điền sau, trên dev.
 - Liên quan: R12 phần D (`tools/fixtures/lostReps.ts`), R13 phần E c (`tools/fixtures/swapStudy.ts`), ADR-0004 (bộ đếm),
   ADR-0017 (dải màu: phần B đánh giá trên landmark đã sinh lại ở phần A).
+- **R15-engine (QC-R14, quyết định PM 3): đường mã `sym`/`pool` đã gỡ khỏi `packages/core`** cùng test và
+  `tools/fixtures/symStudy.ts`. ADR này là bản ghi; mã và công cụ đo còn trong lịch sử git (commit cuối có chúng:
+  `fb29d68`). `checkExerciseDef` từ chối nội dung khai báo `side: "sym"` hoặc `pool`. `SIDE_FAULT_MIN_MS` (lỗi form theo
+  một bên) giữ nguyên. `content/schema/exercise.schema.json` vẫn còn hai giá trị này trong enum: tệp đó ngoài phạm vi gói
+  E, cần một round khác gỡ.
 - Code: `packages/core/src/measures.ts` (`poolSides`, `AngleMeter`), `packages/core/src/exercise.ts` (`side: "sym"`,
   `pool`), `packages/core/src/formRules.ts` (lỗi form theo một bên), `content/exercises/*.json` (trường khai báo),
   `content/schema/exercise.schema.json`; chọn phương án: `tools/fixtures/symStudy.ts`.

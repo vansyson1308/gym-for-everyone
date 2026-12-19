@@ -152,6 +152,8 @@ export type CounterNoise = {
 export type CounterState = 'rest' | 'peak';
 
 type Sample = { t: number; v: number };
+/** Trunk rise of one frame: torso lengths (v) and image units (h). */
+type RiseSample = { t: number; v: number; h: number };
 
 /** Body position the engine reports every frame (aspect-correct units). */
 export type BodyPosition = {
@@ -196,6 +198,12 @@ type Cycle = {
   shoulderDrop: number;
   /** Leg length (thigh + shin) estimate when the cycle ended, NaN before. */
   legUnit: number;
+  /**
+   * ADR-0021: the most upright the trunk was while the signal rested at the
+   * top of this cycle: the largest rise of the shoulders over the hips, in
+   * the person's torso lengths (NaN when it could not be measured).
+   */
+  topRise: number;
 };
 
 /**
@@ -234,6 +242,8 @@ export type CycleTrace = {
   hipDrop: number;
   shoulderDrop: number;
   legUnit: number;
+  /** See Cycle.topRise (ADR-0021). */
+  topRise: number;
 };
 
 export type CounterOptions = {
@@ -250,6 +260,13 @@ export type CounterOptions = {
   evidence?: Partial<EvidenceParams>;
   /** Diagnosis only: called for every cycle the set gate decides on. */
   onCycle?: (c: CycleTrace) => void;
+  /**
+   * Start pose of the posture family (ADR-0021): a cycle is held as set
+   * evidence only if, while the signal rested at its top, the shoulders
+   * rose at least this many torso lengths over the hips. Undefined: the
+   * family declares no start pose.
+   */
+  startMinRise?: number;
 };
 
 export class RepCounter {
@@ -296,6 +313,23 @@ export class RepCounter {
   private lowShoulder = Number.NaN;
   /** Body units of the person (engine), for the start posture. */
   private body: BodyUnits | null = null;
+  /**
+   * ADR-0021: trunk rise of the frame being fed (torso lengths, NaN when
+   * unknown), of the frames of this rest at the top, and the largest of
+   * them, fixed when the cycle in progress left rest.
+   */
+  private rise = Number.NaN;
+  private riseH = Number.NaN;
+  private rises: RiseSample[] = [];
+  private topRise = Number.NaN;
+  /**
+   * The same top in image units, and the body units' generation it was
+   * read in: a cycle judged after the body units started again (the person
+   * stepped back) re-reads its top in the new torso length (ADR-0011
+   * addendum R15-A8).
+   */
+  private topRiseH = Number.NaN;
+  private topGen = 0;
   /** Held-chain changes not yet read by the engine (R11). */
   private pendingChanges: PendingChange[] = [];
   private lastEnd: number | null = null;
@@ -503,6 +537,58 @@ export class RepCounter {
     this.pos = p;
   }
 
+  /**
+   * Trunk rise of the frame about to be fed (ADR-0021): shoulders over hips
+   * along the image vertical, in the person's torso lengths; NaN when it
+   * cannot be measured. `height`: the same rise in image units, when the
+   * caller knows it (NaN otherwise).
+   */
+  setTrunkRise(rise: number, height = Number.NaN): void {
+    this.rise = rise;
+    this.riseH = height;
+  }
+
+  /**
+   * Keeps the current frame's trunk rise as part of this rest at the top.
+   * A rest never reaches further back than a chain's pause may last.
+   */
+  private noteRise(t: number): void {
+    if (Number.isFinite(this.rise) || Number.isFinite(this.riseH)) {
+      this.rises.push({ t, v: this.rise, h: this.riseH });
+    }
+    while (this.rises.length && t - this.rises[0]!.t > PAIR_GAP_MS) {
+      this.rises.shift();
+    }
+  }
+
+  /**
+   * Fixes the most upright trunk of this rest (NaN when none was measured),
+   * in torso lengths and in image units, with the body units' generation.
+   */
+  private fixTop(): void {
+    let rise = Number.NaN;
+    let h = Number.NaN;
+    for (const s of this.rises) {
+      if (Number.isFinite(s.v) && !(s.v <= rise)) rise = s.v;
+      if (Number.isFinite(s.h) && !(s.h <= h)) h = s.h;
+    }
+    this.topRise = rise;
+    this.topRiseH = h;
+    this.topGen = this.body?.generation ?? 0;
+  }
+
+  /**
+   * The top's rise as the cycle is judged: in the torso length of now when
+   * the body units started again since it was read (NaN, so not checked,
+   * until the new torso length is known).
+   */
+  private topRiseNow(): number {
+    const body = this.body;
+    if (!body || body.generation === this.topGen) return this.topRise;
+    const torso = body.length('torso');
+    return torso > 0 ? this.topRiseH / torso : Number.NaN;
+  }
+
   /** The cycle starts again from here: lowest points restart. */
   private markLeave(): void {
     this.posAtLeave = this.pos;
@@ -543,6 +629,8 @@ export class RepCounter {
       this.leaveT = t;
       this.markLeave();
       this.samples = [{ t, v }];
+      this.rises = [];
+      this.noteRise(t);
       return [];
     }
     this.trackLow();
@@ -597,6 +685,7 @@ export class RepCounter {
     sides?: { left: number; right: number }
   ): RepRecord[] {
     const min = this.minAmp;
+    this.noteRise(t);
     if (this.restward(v, this.r!)) this.r = v;
     const e = this.excursion(v, this.r!);
     if (Number.isNaN(e)) return [];
@@ -610,6 +699,7 @@ export class RepCounter {
     }
     this.trackStill(t, v, e);
     if (e < min) return [];
+    this.fixTop();
     this.st = 'peak';
     this.rStart = this.r!;
     this.q = v;
@@ -768,6 +858,7 @@ export class RepCounter {
         hipDrop: this.lowHip - (leave?.hipY ?? Number.NaN),
         shoulderDrop: this.lowShoulder - (leave?.shoulderY ?? Number.NaN),
         legUnit: this.body?.length('leg') ?? Number.NaN,
+        topRise: this.topRiseNow(),
       };
       out.push(...this.gate(cycle));
       this.noteCycle(t, dur, amplitude);
@@ -777,6 +868,9 @@ export class RepCounter {
     this.r = v;
     this.leaveT = t;
     this.markLeave();
+    // The next rest starts on this frame; a re-anchored cycle ended on an
+    // earlier one, and the frame now being fed is noted by updateRest.
+    if (anchor === undefined) this.noteRise(t);
     this.samples = anchor === undefined ? [{ t, v }] : kept;
     return out;
   }
@@ -789,9 +883,14 @@ export class RepCounter {
    */
   private startOk(c: Cycle): boolean {
     const s = this.signal!.start;
-    if (!s || !Number.isFinite(c.startRatio)) return true;
-    if (s.min !== undefined && c.startRatio < s.min) return false;
-    if (s.max !== undefined && c.startRatio > s.max) return false;
+    if (s && Number.isFinite(c.startRatio)) {
+      if (s.min !== undefined && c.startRatio < s.min) return false;
+      if (s.max !== undefined && c.startRatio > s.max) return false;
+    }
+    // ADR-0021: the top of the cycle showed the family's start pose. Not
+    // measured (NaN) passes, as above.
+    const rise = this.opts.startMinRise;
+    if (rise !== undefined && c.topRise < rise) return false;
     return true;
   }
 
@@ -954,6 +1053,7 @@ export class RepCounter {
       hipDrop: c.hipDrop,
       shoulderDrop: c.shoulderDrop,
       legUnit: c.legUnit,
+      topRise: c.topRise,
     });
   }
 
@@ -1066,6 +1166,7 @@ export class RepCounter {
     this.crossT = null;
     this.counted = null;
     this.back = null;
+    this.rises = [];
   }
 
   /** Posture lost for long: drop the cycle, the held chain and the set. */
