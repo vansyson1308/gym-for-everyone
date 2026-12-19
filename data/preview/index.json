@@ -1,0 +1,128 @@
+{
+ "sets": [
+  {
+   "id": "squat-clean",
+   "clip": "squat-mendeley-s004-good-side",
+   "exercise": "squat",
+   "targetReps": 10,
+   "formChecked": true,
+   "basis": {
+    "vi": "Nhãn: 10 rep, không lỗi (faultsComplete). Quay nghiêng, đúng góc của bài.",
+    "en": "Labels: 10 reps, no fault (faultsComplete). Side view, the exercise's own."
+   },
+   "title": {
+    "vi": "Squat · hiệp chuẩn",
+    "en": "Squat · clean set"
+   },
+   "frames": 429,
+   "durationMs": 28533,
+   "source": {
+    "license": "CC BY 4.0",
+    "licensePage": "https://data.mendeley.com/datasets/kgbb3yn47p/2",
+    "author": "Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)"
+   }
+  },
+  {
+   "id": "pushup-hips",
+   "clip": "pushup-mendeley-s002-bad-side",
+   "exercise": "pushup",
+   "targetReps": 8,
+   "untilMs": 18500,
+   "formChecked": true,
+   "basis": {
+    "vi": "Nhãn: lỗi võng hông (pushup.hipSag) mức rõ, cả clip; engine bắt đúng lỗi này và không báo lỗi nào khác. Quay nghiêng, đúng góc của bài.",
+    "en": "Labels: sagging hips (pushup.hipSag), grade clear, whole clip; the engine raises this fault and no other. Side view, the exercise's own."
+   },
+   "title": {
+    "vi": "Push-up · võng hông",
+    "en": "Push-up · sagging hips"
+   },
+   "frames": 278,
+   "durationMs": 18467,
+   "source": {
+    "license": "CC BY 4.0",
+    "licensePage": "https://data.mendeley.com/datasets/kgbb3yn47p/2",
+    "author": "Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)"
+   }
+  },
+  {
+   "id": "pushup-clean",
+   "clip": "pushup-mendeley-s002-good-side",
+   "exercise": "pushup",
+   "targetReps": 12,
+   "formChecked": true,
+   "basis": {
+    "vi": "Nhãn: 12 rep, không lỗi (faultsComplete); cùng người với bộ võng hông. Quay nghiêng, đúng góc của bài.",
+    "en": "Labels: 12 reps, no fault (faultsComplete); the same person as the sagging-hips set. Side view, the exercise's own."
+   },
+   "title": {
+    "vi": "Push-up · hiệp chuẩn",
+    "en": "Push-up · clean set"
+   },
+   "frames": 468,
+   "durationMs": 31133,
+   "source": {
+    "license": "CC BY 4.0",
+    "licensePage": "https://data.mendeley.com/datasets/kgbb3yn47p/2",
+    "author": "Duddela Sai Prashanth, Priya Kamath, Rakshith Bhandary, S Ashlesh Pai, Pratham PN, Advith P, Abhishek Mashetty (Multi-View Fitness Exercise Video Dataset)"
+   }
+  },
+  {
+   "id": "squat-shallow",
+   "clip": "squat-mmfit-w19-s1",
+   "exercise": "squat",
+   "targetReps": 10,
+   "formChecked": false,
+   "noForm": "unlabelled",
+   "title": {
+    "vi": "Squat · quay chính diện",
+    "en": "Squat · front view"
+   },
+   "frames": 631,
+   "durationMs": 21000,
+   "source": {
+    "license": "CC BY 4.0",
+    "licensePage": "https://zenodo.org/records/7672767",
+    "author": "David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)"
+   }
+  },
+  {
+   "id": "pushup-slowing",
+   "clip": "pushup-mmfit-w19-s1",
+   "exercise": "pushup",
+   "targetReps": 10,
+   "formChecked": false,
+   "noForm": "angle",
+   "title": {
+    "vi": "Push-up · chậm dần cuối hiệp",
+    "en": "Push-up · slowing at the end"
+   },
+   "frames": 803,
+   "durationMs": 26733,
+   "source": {
+    "license": "CC BY 4.0",
+    "licensePage": "https://zenodo.org/records/7672767",
+    "author": "David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)"
+   }
+  },
+  {
+   "id": "plank",
+   "clip": "plank-dvids-825280-a",
+   "exercise": "plank",
+   "targetHoldSec": 15,
+   "formChecked": false,
+   "noForm": "unlabelled",
+   "title": {
+    "vi": "Plank · giữ 15 giây",
+    "en": "Plank · 15 s hold"
+   },
+   "frames": 540,
+   "durationMs": 17967,
+   "source": {
+    "license": "Public domain (U.S. Government work, PD-USGov)",
+    "licensePage": "https://www.dvidshub.net/video/825280/forearm-plank",
+    "author": "Staff Sgt. Randall Moose, 301st Fighter Wing (DVIDS video 825280)"
+   }
+  }
+ ]
+}
