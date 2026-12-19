@@ -13,6 +13,14 @@ on:
       - main
       - 'm[0-9s]*-**'
   workflow_dispatch:
+    inputs:
+      candidate_digests:
+        description: >-
+          ADR-0023, once per cut change: report clip digests instead of
+          failing on them, so device-replay checks the new clips' landmarks
+          and gates before the digests go into tools/device/clips.sha256
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -358,6 +366,13 @@ jobs:
           path: .cache/cut-image/gfe-cut.tar.gz
           key: cut-image-${{ hashFiles('tools/device/cut-tools.env', 'tools/device/cut-image.sh') }}
 
+      # R15 (ADR-0023): the CPU that cut this set, in the log (the
+      # artifact with cut-tools.txt is not always readable).
+      - name: Runner CPU
+        run: |
+          lscpu | grep 'Model name'
+          grep -o -m1 -w avx512f /proc/cpuinfo || echo 'no avx512f'
+
       - name: Download sources and cut clips (cache miss only)
         if: steps.clips.outputs.cache-hit != 'true'
         timeout-minutes: 105
@@ -369,8 +384,12 @@ jobs:
 
       # Bytes differ from the committed table: red, and the set is not saved
       # under the plan's key.
+      # R15 (ADR-0023): `candidate_digests` (dispatch only) prints the digests
+      # instead of failing; a PR or push run always checks.
       - name: Check clip digests (cache miss only)
         if: steps.clips.outputs.cache-hit != 'true'
+        env:
+          CLIP_DIGESTS_CANDIDATE: ${{ inputs.candidate_digests && '1' || '' }}
         run: bash tools/device/check-clip-digests.sh .cache/replay/plan.json .cache/replay-clips
 
       - name: Save clips
@@ -457,8 +476,10 @@ jobs:
           yarn tsx tools/device/replay.ts shard .cache/replay/plan.json ${{ matrix.shard }} .cache/replay/shard.json
           echo "runs in shard: $(jq length .cache/replay/shard.json)"
           bash tools/device/prepare-clips.sh --verify .cache/replay/shard.json .cache/replay-clips
-          # R13 part E a: the clip bytes must be the committed digests.
-          bash tools/device/check-clip-digests.sh .cache/replay/shard.json .cache/replay-clips
+          # R13 part E a: the clip bytes must be the committed digests
+          # (R15, ADR-0023: reported only on a `candidate_digests` dispatch).
+          CLIP_DIGESTS_CANDIDATE="${{ inputs.candidate_digests && '1' || '' }}" \
+            bash tools/device/check-clip-digests.sh .cache/replay/shard.json .cache/replay-clips
           echo "RUNS=$(jq .runs tools/device/replay-clips.json)" >> "$GITHUB_ENV"
 
       - name: Enable KVM
@@ -642,6 +663,59 @@ jobs:
             .cache/device-replay
             !.cache/device-replay/**/landmarks/**
           retention-days: 30
+
+  # R15 (ADR-0023, report only): G1-G6 on this run's own landmarks. The
+  # committed mp-full and frame-skip fixtures are replaced, in the runner's
+  # checkout only, by this run's median replays, then scored like ci.yml's
+  # dev-gates. When the clip cut changes, these tables must equal the ones
+  # on the committed fixtures before the new digests are committed.
+  replay-gates:
+    needs: device-replay
+    if: ${{ !cancelled() && needs.device-replay.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: mp-full
+            args: --detector mp-full --gates
+          - source: g6
+            args: --g6 --gates
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download replay fixtures
+        uses: actions/download-artifact@v4
+        with:
+          name: replay-fixtures-${{ github.sha }}
+          path: .cache/replay-fixtures
+
+      - name: Use this run's landmarks
+        run: |
+          n=0
+          while IFS= read -r f; do
+            rel=${f#.cache/replay-fixtures/}
+            base=${rel%.gz}
+            case "$base" in
+              *.mp-full.landmarks.json | *.mp-full-g6-*.landmarks.json) ;;
+              *) continue ;;
+            esac
+            rm -f "fixtures/$base" "fixtures/$base.gz"
+            cp "$f" "fixtures/$rel"
+            n=$((n + 1))
+          done < <(find .cache/replay-fixtures -type f -name '*.landmarks.json*' | sort)
+          echo "fixtures replaced by this run's landmarks: $n"
+
+      - name: Gates on this run's landmarks (${{ matrix.source }})
+        run: |
+          set -o pipefail
+          yarn eval:fixtures ${{ matrix.args }} | tee -a "$GITHUB_STEP_SUMMARY"
 
   # R12 part D (MS-7, report only): the web demo's detector (same model, CPU
   # delegate, headless Chromium) on the R11 `dark` set (core group on setup
