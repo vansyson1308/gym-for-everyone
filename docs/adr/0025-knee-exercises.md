@@ -269,3 +269,85 @@ Sau commit này builder chạy phân tích trên hai fixture đã commit (bun t�
 FPPA / gập gối của chân trụ hoặc câu lý do không báo, góc xoay θ̂ và số khung tham chiếu, tỉ lệ đùi chiếu nhỏ nhất mỗi rep.
 Các hằng số mới (1 000 ms; 0,05·L; một nửa số khung; 8°; 5 khung; 0,80) và hằng số cũ không chỉnh theo hai clip demo; nếu kết
 quả cho thấy cần đổi thì ghi vào round log và để round sau, có ADR riêng.
+
+## Bổ sung R16 lần 3 (viết trước khi đo)
+
+Viết và commit **trước** khi chạy lại phân tích trên bất kỳ clip nào. Lần 2 đếm bước xuống bục **0/3** rep theo nhãn PM
+(lần 1: 2/3). Nguyên nhân builder lần 2 tìm ra: nhìn ngang, bộ nhận dạng đổi nhãn trái / phải của hai cổ chân khoảng 25
+lần trong 140 khung, nên luật 1 của lần 2 ("cổ chân di chuyển ít nhất", tính theo nhãn) thấy cả hai "cổ chân" cùng đi
+nhiều, chân trụ đổi qua lại, tín hiệu `hipHeight` nhảy giữa hai cổ chân và bộ đếm huỷ rep. Squat một chân đếm 4/4 và
+**giữ nguyên** như lần 2.
+
+### 1. Chân trụ của bước xuống bục: cổ chân cao hơn trên ảnh
+
+**Nguyên tắc (từ định nghĩa bài, không từ clip).** Bước xuống bục: bàn chân trụ đặt trên bục, chân tự do hạ từ mép bục
+xuống về phía sàn rồi trở lên. Ở tư thế bắt đầu hai bàn chân ngang nhau trên bục (hoặc chân tự do buông dưới mép bục);
+trong rep, cổ chân tự do đi xuống dưới mặt bục. Không lúc nào cổ chân tự do cao hơn cổ chân trụ. Vậy ở **mỗi khung**, cổ
+chân trụ = cổ chân **cao hơn** trên ảnh (y nhỏ hơn trong hai cổ chân).
+
+- Luật chỉ dùng **vị trí**, không dùng nhãn trái / phải: hai cổ chân đổi nhãn cho nhau thì điểm được chọn không đổi.
+- Khi hai cổ chân ngang nhau (đứng trên bục ở đầu và cuối rep), luật có thể chọn chân này hay chân kia từ khung này sang
+  khung khác, nhưng hai cổ chân khi đó cùng độ cao nên tín hiệu đếm như nhau.
+- Luật này **chỉ cho bước xuống bục**. Squat một chân giữ luật chân trụ của lần 2 (`stance_ankle`): tư thế bắt đầu của
+  chính bài này (chân tự do co ra sau, bàn chân nhấc khỏi sàn) có cổ chân tự do cao hơn cổ chân trụ, nên "cổ chân cao hơn"
+  sai ở bài đó (lần 2, mục 1 đã nêu).
+
+### 2. Tín hiệu đếm của bước xuống bục
+
+`hipHeight` = khoảng cách dọc từ **cổ chân cao hơn** lên trung điểm hai hông, viết trong nội dung bằng điểm mới
+`high_ankle` (`points: ["high_ankle", "mid_hip"]`). Trong engine:
+
+- Lấy từ **toạ độ thô** của khung, trước bộ làm mượt One Euro của engine. Bộ làm mượt đó làm mượt từng landmark theo nhãn,
+  nên khi nhãn hai cổ chân đổi chỗ liên tục, mỗi "cổ chân" đã làm mượt là trộn của hai cổ chân thật, và cổ chân cao hơn
+  sau làm mượt không còn là cổ chân trụ.
+- Chọn cổ chân có y nhỏ hơn. Cần **cả hai** cổ chân thấy được (visibility ≥ `postureGate.minVisibility` của bài, 0,3):
+  một cổ chân bị khuất thì không biết cổ chân còn lại có phải cổ chân cao hơn không; khung đó tín hiệu thiếu, như mọi điểm
+  không thấy.
+- Làm mượt điểm đã chọn bằng bộ lọc One Euro **cùng tham số** với bộ làm mượt của engine (tắt khi engine tắt làm mượt),
+  đặt lại khi điểm thiếu hoặc khi hai khung cách nhau > 500 ms (như bộ làm mượt của engine).
+- Ngoài engine (chỗ không có trạng thái): `high_ankle` = cổ chân có y nhỏ hơn, visibility = visibility nhỏ hơn của hai cổ
+  chân.
+
+Vẫn bộ đếm v2, vẫn phép đo `height`, cùng `scale: rest`, `direction: decrease`, `minAmplitude` 0,06, `rom`, `tempo`,
+`maxHipDrift`, `peakLimits` như lần 2. Engine chỉ truyền thêm khung thô cho bộ đo góc; bộ đo chỉ dùng khung thô cho
+`high_ankle`. Không bài cũ nào dùng `high_ankle`, nên không bài cũ nào đổi (có test); squat một chân không đổi (có test).
+
+### 3. Số đo gối mỗi rep của bước xuống bục
+
+Nội dung ghi `kneeReport.stance: "higherAnkle"` (không ghi = luật lần 2, dùng cho squat một chân). Ở **mỗi khung**, từ
+toạ độ thô (tỉ lệ ảnh đúng, khớp có visibility < 0,3 coi là thiếu), chuỗi hông – gối – cổ chân của chân trụ chọn **theo
+vị trí, không theo nhãn**:
+
+- cổ chân trụ = cổ chân cao hơn (mục 1);
+- gối trụ: ghép hai gối với hai cổ chân theo cách ghép có **tổng khoảng cách nhỏ nhất** (mỗi gối nối với cẳng chân của
+  chính nó); gối trụ = gối ghép với cổ chân trụ. Ghép theo tổng thay vì "gối gần cổ chân trụ nhất" vì nhìn ngang hai gối có
+  thể gần nhau, và gối tự do có thể gần cổ chân trụ cỡ một cẳng chân;
+- hông trụ: ghép hai hông với hai gối cũng theo tổng khoảng cách nhỏ nhất; hông trụ = hông ghép với gối trụ; hông còn lại
+  dùng cho dấu của FPPA (như định nghĩa FPPA ở trên);
+- thiếu một trong sáu điểm (hai cổ chân, hai gối, hai hông) → khung đó không có số đo chân trụ.
+
+Sau khi chọn mới làm mượt: toạ độ của chuỗi chân trụ (hông, gối, cổ chân, hông còn lại) được làm mượt ±80 ms như trước,
+rồi tính gập gối (nhìn ngang) và FPPA (nhìn trước). Làm mượt theo nhãn trước khi chọn sẽ trộn hai chân khi nhãn đổi chỗ.
+Cổng đùi theo khung (0,5) và giới hạn độ sâu theo rep (0,80) giữ nguyên, với đùi tham chiếu = phân vị 90 % chiều dài đùi
+chiếu của chuỗi chân trụ trong hiệp. Kiểm tra camera thẳng (lần 2, mục 3) giữ nguyên. Đáy rep, nghiêng thân không đổi
+(dùng trung điểm, không phụ thuộc nhãn).
+
+Mỗi rep: số đo của chân trụ là giá trị lớn nhất (gập gối) / có độ lớn lớn nhất (FPPA) trong rep như trước. Bảng không còn
+ghi chân trụ theo nhãn trái / phải cho bài này mà ghi "cổ chân cao hơn". Rep không có khung nào có số đo → lý do "không
+thấy rõ gối trụ" (`notVisible`); lý do "không xác định được chân trụ" không dùng cho bài này.
+
+Hạn chế biết trước: khi hai cổ chân ngang nhau (đầu và cuối rep), chuỗi chọn có thể đổi giữa hai chân, và làm mượt ±80 ms
+trộn hai chân ở các khung đó; lúc đó hai chân cùng gần thẳng nên giá trị nhỏ, còn giá trị lớn nhất của rep nằm ở đáy, lúc
+cổ chân tự do thấp hẳn hơn.
+
+### 4. Đo sau khi viết mục này
+
+Bổ sung này **không thêm hằng số mới** (luật chọn là hình học: cao hơn, tổng khoảng cách nhỏ nhất), và không hằng số cũ
+nào chỉnh theo hai clip demo. Sau commit này builder chạy phân tích trên hai fixture đã commit (bun tại máy) và trong CI
+(workflow `knee-demo`), và báo **nguyên số, dù ra thế nào**:
+
+- số rep app đếm so với nhãn PM: squat một chân 4, bước xuống bục 3;
+- mỗi rep: khoảng thời gian, đáy, gập gối chân trụ (bước xuống bục nhìn ngang) hoặc lý do không báo, nghiêng thân ở đáy;
+- squat một chân: xác nhận số rep và số đo giống lần 2.
+
+Nếu kết quả cho thấy cần đổi gì thì ghi vào round log và để round sau, có ADR riêng.
