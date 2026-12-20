@@ -5,10 +5,10 @@
     {
       "exercise": "single-leg-squat",
       "kind": "positive",
-      "reps": null
+      "reps": 4
     }
   ],
-  "method": "PM gắn nhãn. Clip demo R16 (ADR-0025), split demo: không dùng để tinh chỉnh hay nghiệm thu. Builder không đếm rep cho nhãn; số rep để null tới khi PM gắn (từ video hoặc vết dọc trung điểm hông 5 Hz trong log của workflow knee-demo).",
-  "labeledBy": "chưa gắn (PM gắn nhãn)",
+  "method": "PM đếm trên video DVIDS và quỹ đạo hông thô (R16)",
+  "labeledBy": "PM (R16)",
   "reviewed": false
 }
