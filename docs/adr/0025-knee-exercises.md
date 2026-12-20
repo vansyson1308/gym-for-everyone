@@ -169,3 +169,103 @@ rep app đếm khác nhãn PM, ghi vào round log; sửa (nếu có) là việc 
 - Rủi ro: tín hiệu trung điểm cổ chân chỉ nhạy một nửa khi chân tự do đi theo hông; rep nông (hông hạ < 10 % chân) có thể
   không được đếm. Nhãn landmark trái / phải của MediaPipe có thể đổi chỗ trên ảnh lật gương, nên "chân trái / phải" trên
   bảng là theo nhãn của bộ nhận dạng.
+
+## Bổ sung R16 lần 2 (viết trước khi đo)
+
+Viết và commit **trước** khi chạy lại phân tích trên bất kỳ clip nào. Các luật dưới đây chọn từ nguyên tắc (bài một chân
+là chuỗi động học đóng ở chân trụ) và từ cách đo của các quy trình FPPA đã công bố (Mun12, Wil08, Her14), **không** từ số
+của hai clip demo. PM đã báo ba vấn đề trên lần đo đầu: FPPA được báo cả cho chân tự do; FPPA ở squat một chân sâu với
+camera hơi chéo chủ yếu là gập gối bị chiếu lên mặt phẳng trán; tín hiệu đếm của bước xuống bục chỉ còn khoảng một nửa
+biên độ vì cổ chân tự do hạ xuống sàn kéo trung điểm cổ chân xuống theo.
+
+### 1. Chân trụ
+
+**Nguyên tắc.** Chân trụ là chân chịu lực: bàn chân đặt cố định trên mặt đỡ (sàn hoặc bục), nên cổ chân của nó gần như
+đứng yên trên ảnh suốt rep. Chân tự do thì luôn di chuyển: buông theo hông, hạ xuống sàn (bước xuống bục), co ra sau hoặc
+đưa ra trước theo hông (squat một chân).
+
+Không dùng luật "cổ chân cao hơn trên ảnh là chân trụ": luật đó đúng khi chân tự do buông thấp hơn mặt đỡ (bước xuống
+bục, squat trên bục), nhưng sai khi chân tự do nhấc khỏi sàn, như tư thế bắt đầu squat một chân mà chính app vẽ
+(`apps/web-demo/src/lib/poses.ts`: gối tự do co ra sau, bàn chân nhấc khỏi sàn) và như các quy trình squat một chân giữ
+chân tự do co hoặc đưa ra trước. Luật theo thứ tự cao thấp phụ thuộc vào biến thể bài; luật theo chuyển động thì không.
+
+Chiều dài chân `L` = khoảng cách hông – cổ chân cùng bên trên ảnh (toạ độ có tỉ lệ đúng), lớn nhất của hai bên (≈ lúc đứng
+thẳng).
+
+**a) Tín hiệu đếm (từng khung, chỉ dùng quá khứ, tính được khi đang tập).** Với mỗi cổ chân: biên độ dọc = y lớn nhất − y
+nhỏ nhất của cổ chân trong cửa sổ lùi **1 000 ms** (toạ độ engine đã làm mượt; khung có visibility < 0,3 bỏ qua). Chân trụ
+= chân có biên độ nhỏ hơn, khi chênh lệch hai biên độ > **0,05·L** (`L` = giá trị lớn nhất từ đầu hiệp). Khi đã chọn thì
+giữ, chỉ đổi khi chân kia đứng yên hơn rõ rệt (chênh > 0,05·L theo chiều ngược lại). Khi chưa chọn được (đầu hiệp, hai
+chân đều đứng yên): dùng cổ chân **thấp hơn** trên ảnh (y lớn hơn), vì khi đứng thẳng ở tư thế bắt đầu, chân tự do hoặc
+nhấc cao hơn chân trụ, hoặc đặt ngang chân trụ trên cùng mặt bục (bước xuống bục, chân buông ở mép bục): cổ chân thấp
+hơn hoặc là chân trụ, hoặc ngang chân trụ, nên tín hiệu gần như không đổi khi luật chuyển động chọn xong.
+- 1 000 ms: dài hơn `tempo.minRepMs` 600 ms và bằng cỡ một pha hạ có kiểm soát, nên trong một pha hạ chân tự do kịp đi hết
+  độ hạ hông.
+- 0,05·L: một nửa độ hạ hông tối thiểu của một rep (athletics `MIN_DEPTH` = 10 % chiều dài chân). Chân tự do đi ít nhất bằng
+  độ hạ hông (≥ 0,1·L), chân trụ gần 0 cộng nhiễu, nên ngưỡng đặt ở giữa.
+
+**b) Báo cáo mỗi rep (tính khi rep kết thúc, vẫn là khi đang tập).** Chân trụ của rep = chân có biên độ dọc cổ chân (toạ
+độ làm mượt ±80 ms) nhỏ hơn trong khoảng `startT`–`endT` của rep, khi chênh > 0,05·L (`L` = phân vị 90 % của chiều dài
+hông – cổ chân trong hiệp, lấy bên lớn hơn), và cả hai cổ chân thấy được (visibility ≥ 0,3) ở ít nhất một nửa số khung
+của rep. Không đạt → rep đó không có số đo gối, lý do "Không xác định được chân trụ ở rep này nên không đo gối".
+
+**FPPA và gập gối chỉ báo cho chân trụ.** Chân tự do không được báo. Bỏ cột "chênh FPPA trái – phải" (chỉ còn một chân mỗi
+rep). Bảng ghi chân trụ của từng rep (theo nhãn trái / phải của bộ nhận dạng).
+
+### 2. Tín hiệu đếm của hai bài một chân
+
+`hipHeight` = khoảng cách dọc từ **cổ chân trụ** (theo luật 1a) lên trung điểm hai hông, thay cho trung điểm hai cổ chân.
+Viết trong nội dung bằng điểm `stance_ankle` (`points: ["stance_ankle", "mid_hip"]`). Khi chân trụ đứng yên, tín hiệu
+giảm đúng bằng độ hạ hông d ở mọi cách giữ chân tự do (trước đây chỉ d/2 khi chân tự do đi theo hông hoặc hạ xuống sàn).
+
+Đây chỉ là đổi **tín hiệu** của hai bài mới, không phải cơ chế đếm mới: vẫn bộ đếm v2, vẫn phép đo `height`, cùng
+`scale: rest`, `direction: decrease`, `rom`, `tempo`, `maxHipDrift`, `peakLimits`. Không bài cũ nào dùng `stance_ankle`,
+nên không bài cũ nào đổi (có test). Ngoài engine (chỗ không có trạng thái), `stance_ankle` hiểu là cổ chân thấp hơn.
+
+`minAmplitude` giữ **0,06**: mỗi lần chỉ đổi một thứ (tín hiệu). Ghi rõ hệ quả: với độ nhạy đủ, 0,06 tương ứng hông hạ
+≥ khoảng 6 % chiều dài chân (dễ hơn mức 10 % của athletics); nếu cần chặt hơn thì là việc của round sau, không chỉnh theo
+clip demo.
+
+### 3. Kiểm tra camera thẳng trước mặt (cho FPPA)
+
+Các quy trình FPPA đặt camera vuông góc với mặt phẳng trán của người tập (Mun12, Wil08, Her14). Camera xoay một góc θ
+quanh trục đứng thì phần gập gối ở mặt phẳng dọc bị chiếu thành độ lệch giả trên ảnh nhìn trước. Với đùi nghiêng α và cẳng
+chân nghiêng β so với phương đứng (gối không vẹo thật):
+
+  độ lệch giả ≈ atan(tan α · sin θ) + atan(tan β · sin θ).
+
+Ở độ sâu giới hạn của mục 4 (α ≈ 37°) và cẳng chân nghiêng β ≈ 20°, θ = 8° cho ≈ 6,0° + 2,9° = **8,9°**, dưới MDC 9,2°
+(Man22); θ = 10° đã cho ≈ 10,7°. Vì vậy ngưỡng:
+
+- Ước lượng góc xoay từ **chênh độ sâu z của hai hông** (MediaPipe: z cùng tỉ lệ với x, gốc ở giữa hông):
+  θ̂ = atan(|trung vị(z trái − z phải)| / |trung vị(x trái − x phải)|), x và z theo đơn vị bề rộng ảnh.
+- Khung tham chiếu: các khung **đứng** của hiệp, tức các khung nằm ngoài mọi khoảng rep đã đếm (trước rep đầu và giữa các
+  rep), có hai hông thấy được (visibility ≥ 0,3) và có z. Cần ít nhất **5** khung.
+- Đạt khi θ̂ ≤ **8°**. Không đạt → FPPA của cả hiệp không báo, thay bằng câu "Camera chưa thẳng trước mặt nên không đo góc
+  lệch gối". Không đủ khung tham chiếu hoặc nguồn tư thế không có z → không báo FPPA, câu "Chưa kiểm tra được camera có
+  thẳng trước mặt hay không nên không đo góc lệch gối".
+- Không dùng tỉ lệ bề rộng hông / vai so với chiều dài thân: với θ = 8°, bề rộng chiếu chỉ giảm 1 % (cos 8° = 0,990), nhỏ
+  hơn nhiều so với khác biệt vóc dáng giữa người với người, nên không phát hiện được góc xoay cỡ ngưỡng này.
+
+### 4. Giới hạn độ sâu cho FPPA (mỗi rep)
+
+- Giữ luật cũ ở từng khung: đùi trụ chiếu < 0,5 lần đùi tham chiếu thì bỏ khung đó.
+- Thêm luật mỗi rep: nếu ở bất kỳ khung nào của rep, đùi trụ chiếu < **0,80** lần đùi tham chiếu (phân vị 90 % trong hiệp
+  ≈ lúc đứng), FPPA của rep đó không báo, câu "Rep này xuống sâu hơn mức đo được góc lệch gối (đùi chĩa vào camera)".
+- Hình học: camera ngang hông, đùi nghiêng α so với phương đứng chiếu còn cos α lần chiều dài; 0,80 ứng với α ≈ 37°, tức gập
+  gối khoảng 50–60° khi cẳng chân nghiêng 15–20°, đúng mức độ sâu vừa phải mà các quy trình FPPA đo (gập gối khoảng 45–60°),
+  và là độ sâu dùng để tính ngưỡng θ ở mục 3.
+- Rep bị giới hạn này vẫn được đếm; chỉ FPPA của rep không báo. Gập gối nhìn ngang không bị giới hạn này.
+
+### 5. Danh mục
+
+Hai bài chuyển từ `hidden` sang giá trị mới **`beta`** ("Thử nghiệm"): có trong thư viện bài của app native và trong demo
+web, có nhãn "Thử nghiệm" và câu về độ tin cậy của số đo. Danh sách 22 bài `v1` (`docs/EXERCISE_CATALOG.md`) không đổi.
+
+### 6. Đo sau khi viết mục này
+
+Sau commit này builder chạy phân tích trên hai fixture đã commit (bun tại máy) và trong CI (workflow `knee-demo`), và báo
+**nguyên số, dù ra thế nào**: số rep app đếm so với nhãn PM (squat một chân 4, bước xuống bục 3), chân trụ của từng rep,
+FPPA / gập gối của chân trụ hoặc câu lý do không báo, góc xoay θ̂ và số khung tham chiếu, tỉ lệ đùi chiếu nhỏ nhất mỗi rep.
+Các hằng số mới (1 000 ms; 0,05·L; một nửa số khung; 8°; 5 khung; 0,80) và hằng số cũ không chỉnh theo hai clip demo; nếu kết
+quả cho thấy cần đổi thì ghi vào round log và để round sau, có ADR riêng.
