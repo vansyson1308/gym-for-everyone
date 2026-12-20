@@ -12,6 +12,7 @@ import type { AngleDef, CameraView, ExerciseDef, FormRule } from './exercise';
 import {
   JOINT_INDEX,
   SIDED_JOINTS,
+  HIGH_ANKLE,
   STANCE_ANKLE,
   type JointRef,
 } from './joints';
@@ -40,7 +41,7 @@ export const POSE_SOURCES: readonly PoseSource[] = [
 /** MediaPipe indices a joint ref needs (both sides for a sideless joint). */
 export function refIndices(ref: JointRef): number[] {
   if (ref in JOINT_INDEX) return [JOINT_INDEX[ref]!];
-  if (ref === STANCE_ANKLE) {
+  if (ref === STANCE_ANKLE || ref === HIGH_ANKLE) {
     return [JOINT_INDEX.left_ankle!, JOINT_INDEX.right_ankle!];
   }
   const base = ref.startsWith('mid_') ? ref.slice(4) : ref;

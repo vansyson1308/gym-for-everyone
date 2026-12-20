@@ -42,7 +42,16 @@ describe('validate:content', () => {
     const own = (errors: string[]) =>
       errors.filter((e) => !e.startsWith('_cues.json'));
     expect(own(validateContent(withSquat(def)).errors)).toEqual([]);
-    for (const bad of [{}, { fppa: 'yes' }, { fppa: true, risk: 1 }]) {
+    for (const stance of ['stillest', 'higherAnkle']) {
+      def.kneeReport = { fppa: true, stance };
+      expect(own(validateContent(withSquat(def)).errors)).toEqual([]);
+    }
+    for (const bad of [
+      {},
+      { fppa: 'yes' },
+      { fppa: true, risk: 1 },
+      { fppa: true, stance: 'lowerAnkle' },
+    ]) {
       def.kneeReport = bad;
       const { errors } = validateContent(withSquat(def));
       expect(errors.some((e) => e.includes('schema /kneeReport'))).toBe(true);

@@ -322,9 +322,20 @@ export type HoldDef = {
 export type Reference = { title: string; url: string; org?: string };
 
 /** See ExerciseDef.kneeReport. */
+/**
+ * How the stance leg of a knee report is found (ADR-0025): `stillest` (the
+ * default, R16 second pass) is the leg whose ankle moves least; `higherAnkle`
+ * (R16 third pass) is, in each frame, the hip–knee–ankle chain of the higher
+ * ankle, matched by position, for tasks whose free foot never rises above the
+ * stance foot (step-down).
+ */
+export type KneeStanceRule = 'stillest' | 'higherAnkle';
+
 export type KneeReportDef = {
   /** Single-leg task: FPPA is measured from a front view. */
   fppa: boolean;
+  /** Stance-leg rule; `stillest` when absent. */
+  stance?: KneeStanceRule;
 };
 
 export type ExerciseDef = {

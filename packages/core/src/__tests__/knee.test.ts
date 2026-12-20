@@ -8,13 +8,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { ExerciseEngine } from '../engine';
 import type { ExerciseDef } from '../exercise';
-import { lowerAnkle } from '../joints';
+import { higherAnkle, lowerAnkle } from '../joints';
 import {
   analyzeKneeSet,
   FPPA_DEPTH_THIGH_MIN,
   fppaDeg,
   FRONTAL_MAX_YAW_DEG,
   frontalCheck,
+  higherAnkleChain,
   KNEE_MDC_DEG,
   kneeFlexionDeg,
   KneeRecorder,
@@ -24,7 +25,12 @@ import {
 } from '../knee';
 import { AngleMeter } from '../measures';
 import { LANDMARK_COUNT, LM, type Landmark, type PoseFrame } from '../pose';
-import { decideStance, StanceTracker, verticalRange } from '../stance';
+import {
+  decideStance,
+  HighAnkleFilter,
+  StanceTracker,
+  verticalRange,
+} from '../stance';
 import { seededNormal } from '../synth';
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -136,9 +142,14 @@ function expectedFrontFppa(o: { drop: number; valgus: number }) {
  * Side view step-down on the near (left) leg, facing +x: the stance shin
  * leans forward `shin` degrees and the thigh back `thigh` degrees at the
  * bottom (knee flexion = shin + thigh); the free (far) leg hangs straight
- * from its hip and reaches down. Far side visibility 0.6.
+ * from its hip and reaches down. Far side visibility 0.6. `freeLift`: how
+ * far the free ankle is held above the stance ankle at rest (default 0.01);
+ * `reach`: how much further it reaches down at the bottom (default 0).
  */
-function sidePose(k: number, o: { shin: number; thigh: number }): Pts {
+function sidePose(
+  k: number,
+  o: { shin: number; thigh: number; freeLift?: number; reach?: number }
+): Pts {
   const r = Math.PI / 180;
   const ankle = { x: 0.25, y: 0.86 };
   const sa = o.shin * k * r;
@@ -159,7 +170,11 @@ function sidePose(k: number, o: { shin: number; thigh: number }): Pts {
   const far = 0.6;
   const fHip = { x: hip.x + 0.008, y: hip.y, v: far };
   const fKnee = { x: fHip.x + 0.01, y: fHip.y + THIGH, v: far };
-  const fAnkle = { x: fHip.x + 0.02, y: fHip.y + THIGH + SHIN - 0.01, v: far };
+  const fAnkle = {
+    x: fHip.x + 0.02,
+    y: fHip.y + THIGH + SHIN - (o.freeLift ?? 0.01) + (o.reach ?? 0) * k,
+    v: far,
+  };
   return {
     NOSE: { x: sh.x + 0.03, y: sh.y - 0.08 },
     LEFT_SHOULDER: sh,
@@ -328,12 +343,66 @@ function swapSides(p: Pts): Pts {
   return out;
 }
 
+/** `def` with hipHeight measured above the given ankle point. */
+function withHipHeight(def: ExerciseDef, ankle: string): ExerciseDef {
+  return {
+    ...def,
+    angles: def.angles.map((a) =>
+      a.id === 'hipHeight' ? { ...a, points: [ankle, 'mid_hip'] } : a
+    ),
+  } as ExerciseDef;
+}
+
+/**
+ * Detector-like left/right label swaps of the leg joints without moving
+ * anything: ankles, knees and hips swap on their own schedules (runs of 1–6
+ * frames), as a side-view detector does.
+ */
+function swapLabels(frames: readonly PoseFrame[], seed = 3): PoseFrame[] {
+  const rand = seededNormal(seed);
+  const pairs = [
+    [LM.LEFT_ANKLE, LM.RIGHT_ANKLE],
+    [LM.LEFT_KNEE, LM.RIGHT_KNEE],
+    [LM.LEFT_HIP, LM.RIGHT_HIP],
+    [LM.LEFT_HEEL, LM.RIGHT_HEEL],
+    [LM.LEFT_FOOT_INDEX, LM.RIGHT_FOOT_INDEX],
+  ] as const;
+  const swapped = pairs.map(() => false);
+  const left = pairs.map(() => 0);
+  return frames.map((f) => {
+    const lm = f.lm.map((p) => ({ ...p }));
+    pairs.forEach(([a, b], j) => {
+      if (left[j]! <= 0) {
+        swapped[j] = !swapped[j];
+        left[j] = 1 + Math.floor(Math.abs(rand()) * 4);
+      }
+      left[j]!--;
+      if (swapped[j]) {
+        const t = lm[a]!;
+        lm[a] = lm[b]!;
+        lm[b] = t;
+      }
+    });
+    return { ...f, lm };
+  });
+}
+
+/** How many frames have the ankles' labels swapped against `ref`. */
+function ankleSwaps(a: readonly PoseFrame[], ref: readonly PoseFrame[]) {
+  return a.filter(
+    (f, i) => f.lm[LM.LEFT_ANKLE]!.y !== ref[i]!.lm[LM.LEFT_ANKLE]!.y
+  ).length;
+}
+
 const repsOf = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
     index: i + 1,
     startT: 1500 + i * 3300,
     endT: 1500 + i * 3300 + 2400,
   }));
+
+/** Side-view step-down: free foot level with the stance foot at rest. */
+const STEP_SIDE = { shin: 35, thigh: 40, freeLift: 0, reach: 0.03 };
 
 /** Moderate depth: projected stance thigh stays ≥ 0.8 of its length. */
 const SHALLOW = { drop: 0.05, valgus: 0.035 };
@@ -632,8 +701,10 @@ describe('knee exercises reuse the rep counter v2', () => {
   });
 
   it('counts a side-view step-down and reports stance knee flexion per rep', () => {
+    // Step-down: the free foot rests level with the stance foot and reaches
+    // down (R16 third pass: the count is on the higher ankle).
     const def = loadDef('step-down');
-    const frames = sequence(4, (k) => sidePose(k, { shin: 35, thigh: 40 }), {
+    const frames = sequence(4, (k) => sidePose(k, STEP_SIDE), {
       noise: 0.001,
     });
     const { rec, view } = runEngine(def, frames);
@@ -647,9 +718,9 @@ describe('knee exercises reuse the rep counter v2', () => {
     // A front step-down whose free foot drops towards the floor: above the
     // mid-ankle the hip only drops (0.055 − 0.085 / 2) / 0.41 ≈ 3 % of its
     // rest height (under minAmplitude 0.06); above the stance ankle, 13 %.
-    const def = loadDef('step-down');
-    const hh = def.angles.find((a) => a.id === 'hipHeight')!;
-    expect(hh.points).toEqual(['stance_ankle', 'mid_hip']);
+    // The R16 second-pass tracker (stance_ankle, kept by the single-leg
+    // squat) on the step-down task.
+    const def = withHipHeight(loadDef('step-down'), 'stance_ankle');
     const frames = sequence(4, (k) => stepFrontPose(k, { drop: 0.055 }), {
       noise: 0.001,
     });
@@ -688,13 +759,220 @@ describe('knee exercises reuse the rep counter v2', () => {
   });
 });
 
+describe('step-down stance by position (ADR-0025, R16 third pass)', () => {
+  const side = STEP_SIDE;
+
+  it('defines the step-down on the higher ankle, the single-leg squat unchanged', () => {
+    const step = loadDef('step-down');
+    const sls = loadDef('single-leg-squat');
+    const hh = (d: ExerciseDef) =>
+      d.angles.find((a) => a.id === 'hipHeight')!.points;
+    expect(hh(step)).toEqual(['high_ankle', 'mid_hip']);
+    expect(step.kneeReport).toEqual({ fppa: true, stance: 'higherAnkle' });
+    expect(hh(sls)).toEqual(['stance_ankle', 'mid_hip']);
+    expect(sls.kneeReport).toEqual({ fppa: true });
+  });
+
+  it('picks the higher ankle whatever its label, seen only when both are', () => {
+    const p = stepFrontPose(1, { drop: 0.055 });
+    const a = frame(0, p);
+    const b = frame(0, swapSides(p));
+    const ha = higherAnkle(a.lm, ASPECT)!;
+    const hb = higherAnkle(b.lm, ASPECT)!;
+    expect(ha.y).toBeCloseTo(0.76, 9);
+    expect(hb.y).toBeCloseTo(0.76, 9);
+    const low = frame(0, { ...p, RIGHT_ANKLE: { ...p.RIGHT_ANKLE!, v: 0.2 } });
+    expect(higherAnkle(low.lm, ASPECT)!.v).toBeCloseTo(0.2, 9);
+    // A missing ankle (visibility 0): the point is not seen.
+    expect(higherAnkle(frame(0, { LEFT_ANKLE: p.LEFT_ANKLE }).lm)!.v).toBe(0);
+  });
+
+  it('pairs the higher ankle, the higher knee and its hip, not by label', () => {
+    const p = sidePose(1, side);
+    const P = (k: keyof typeof LM) => ({ x: p[k]!.x, y: p[k]!.y });
+    const j = {
+      lHip: P('LEFT_HIP'),
+      rHip: P('RIGHT_HIP'),
+      lKnee: P('LEFT_KNEE'),
+      rKnee: P('RIGHT_KNEE'),
+      lAnkle: P('LEFT_ANKLE'),
+      rAnkle: P('RIGHT_ANKLE'),
+    };
+    const c = higherAnkleChain(j)!;
+    expect(c.ankle).toEqual(j.lAnkle);
+    expect(c.knee).toEqual(j.lKnee);
+    // Side view: the hips nearly coincide, either gives the same flexion.
+    expect(Math.abs(kneeFlexionDeg(c.hip, c.knee, c.ankle) - 75)).toBeLessThan(
+      2
+    );
+    // Each pair's labels swapped on its own: the same chain comes out.
+    const s = higherAnkleChain({
+      lHip: j.lHip,
+      rHip: j.rHip,
+      lKnee: j.rKnee,
+      rKnee: j.lKnee,
+      lAnkle: j.rAnkle,
+      rAnkle: j.lAnkle,
+    })!;
+    expect(s).toEqual(c);
+    expect(higherAnkleChain({ ...j, rKnee: { x: NaN, y: NaN } })).toBeNull();
+
+    // Front view: the hip is the one above the stance knee, labels or not.
+    const f = stepFrontPose(1, { drop: 0.055, valgus: 0.03 });
+    const F = (k: keyof typeof LM) => ({ x: f[k]!.x, y: f[k]!.y });
+    const front = {
+      lHip: F('LEFT_HIP'),
+      rHip: F('RIGHT_HIP'),
+      lKnee: F('LEFT_KNEE'),
+      rKnee: F('RIGHT_KNEE'),
+      lAnkle: F('LEFT_ANKLE'),
+      rAnkle: F('RIGHT_ANKLE'),
+    };
+    const want = {
+      hip: front.lHip,
+      knee: front.lKnee,
+      ankle: front.lAnkle,
+      otherHip: front.rHip,
+    };
+    expect(higherAnkleChain(front)).toEqual(want);
+    expect(
+      higherAnkleChain({
+        lHip: front.rHip,
+        rHip: front.lHip,
+        lKnee: front.rKnee,
+        rKnee: front.lKnee,
+        lAnkle: front.lAnkle,
+        rAnkle: front.rAnkle,
+      })
+    ).toEqual(want);
+  });
+
+  it('gives the same count signal with swapped labels', () => {
+    const def = loadDef('step-down');
+    for (const frames of [
+      sequence(3, (k) => sidePose(k, side), { noise: 0.0015 }),
+      sequence(3, (k) => stepFrontPose(k, { drop: 0.055 }), { noise: 0.0015 }),
+    ]) {
+      const swapped = swapLabels(frames);
+      expect(ankleSwaps(swapped, frames)).toBeGreaterThan(frames.length / 4);
+      const a = new AngleMeter(def.angles, 0.3);
+      const b = new AngleMeter(def.angles, 0.3);
+      const fa = new HighAnkleFilter(0.3);
+      const fb = new HighAnkleFilter(0.3);
+      frames.forEach((f, i) => {
+        const g = swapped[i]!;
+        // Engine order: smoothed frame first, raw frame for high_ankle.
+        expect(b.measure(g.lm, ASPECT, g.t, g.lm).hipHeight).toBe(
+          a.measure(f.lm, ASPECT, f.t, f.lm).hipHeight
+        );
+        expect(fb.update(g.lm, ASPECT, g.t)).toEqual(
+          fa.update(f.lm, ASPECT, f.t)
+        );
+      });
+    }
+  });
+
+  it('counts the same reps with and without label swaps (engine)', () => {
+    const def = loadDef('step-down');
+    for (const frames of [
+      sequence(4, (k) => sidePose(k, side), { noise: 0.001 }),
+      sequence(4, (k) => stepFrontPose(k, { drop: 0.055 }), { noise: 0.001 }),
+    ]) {
+      const plain = runEngine(def, frames);
+      const swapped = runEngine(def, swapLabels(frames));
+      expect(plain.rec.report(plain.view)!.reps).toHaveLength(4);
+      expect(swapped.rec.report(swapped.view ?? plain.view)!.reps).toHaveLength(
+        4
+      );
+    }
+  });
+
+  it('measures the high ankle on the raw frame, then smooths it', () => {
+    // Labels swapped every other frame: smoothing per label first would
+    // blend the two ankles; picking on the raw frame does not.
+    const frames = sequence(1, (k) => stepFrontPose(k, { drop: 0.055 }));
+    const f = new HighAnkleFilter(0.3, false);
+    for (const g of swapLabels(frames)) {
+      expect(f.update(g.lm, ASPECT, g.t)!.y).toBeCloseTo(0.76, 9);
+    }
+    const missing = frame(0, { LEFT_ANKLE: { x: 0.3, y: 0.7 } });
+    expect(new HighAnkleFilter(0.3).update(missing.lm, ASPECT, 0)).toBeNull();
+  });
+
+  it('reports the stance knee flexion of the higher-ankle chain, swaps or not', () => {
+    const def = { fppa: true, stance: 'higherAnkle' as const };
+    const frames = sequence(3, (k) => sidePose(k, side), { noise: 0.0015 });
+    const run = (fr: PoseFrame[]) =>
+      analyzeKneeSet({ frames: fr, reps: repsOf(3), view: 'side', def });
+    const r = run(frames);
+    const q = run(swapLabels(frames));
+    expect(r.stanceRule).toBe('higherAnkle');
+    for (const rep of r.reps) {
+      expect(rep.stance).toBeNull();
+      expect(rep.flexWithheld).toBeNull();
+      expect(Math.abs(rep.flex! - 75)).toBeLessThan(3);
+    }
+    expect(q.reps.map((x) => x.flex)).toEqual(r.reps.map((x) => x.flex));
+    expect(q.reps.map((x) => x.trunkLeanBottom)).toEqual(
+      r.reps.map((x) => x.trunkLeanBottom)
+    );
+    // The label rule of the second pass is thrown off by the same swaps.
+    const old = analyzeKneeSet({
+      frames: swapLabels(frames),
+      reps: repsOf(3),
+      view: 'side',
+      def: { fppa: true },
+    });
+    expect(
+      old.reps.every((x) => x.flex !== null && Math.abs(x.flex - 75) < 3)
+    ).toBe(false);
+  });
+
+  it('reports the stance FPPA of the higher-ankle chain in a front view', () => {
+    const def = { fppa: true, stance: 'higherAnkle' as const };
+    const o = { drop: 0.04, valgus: 0.03 };
+    const frames = sequence(2, (k) => stepFrontPose(k, o), { noise: 0.0005 });
+    const step = 0.76;
+    const hipY = step - SHIN - THIGH + o.drop;
+    const kneeY = step - SHIN + 0.02;
+    const want =
+      (Math.atan2(o.valgus, kneeY - hipY) +
+        Math.atan2(o.valgus, step - kneeY)) *
+      DEG;
+    for (const fr of [frames, swapLabels(frames)]) {
+      const r = analyzeKneeSet({
+        frames: fr,
+        reps: repsOf(2),
+        view: 'front',
+        def,
+      });
+      expect(r.frontal!.ok).toBe(true);
+      for (const rep of r.reps) {
+        expect(rep.fppaWithheld).toBeNull();
+        expect(Math.abs(rep.fppa! - want)).toBeLessThan(2);
+      }
+    }
+  });
+
+  it('withholds a rep with no usable frame as not visible', () => {
+    const def = { fppa: true, stance: 'higherAnkle' as const };
+    const frames = sequence(1, (k) => {
+      const p = sidePose(k, side);
+      return { ...p, RIGHT_KNEE: { ...p.RIGHT_KNEE!, v: 0.1 } };
+    });
+    const r = analyzeKneeSet({ frames, reps: repsOf(1), view: 'side', def });
+    expect(r.reps[0]!.flex).toBeNull();
+    expect(r.reps[0]!.flexWithheld).toBe('notVisible');
+  });
+});
+
 describe('existing exercises are unchanged', () => {
   const dir = path.join(ROOT, 'content/exercises');
   const all = readdirSync(dir)
     .filter((f) => f.endsWith('.json') && !f.startsWith('_'))
     .map((f) => loadDef(f.replace(/\.json$/, '')));
 
-  it('keeps knee reports and stance_ankle off every other exercise', () => {
+  it('keeps knee reports, stance_ankle and high_ankle off every other exercise', () => {
     const knee = new Set(['single-leg-squat', 'step-down']);
     for (const def of all) {
       if (knee.has(def.id)) continue;
@@ -704,6 +982,8 @@ describe('existing exercises are unchanged', () => {
         ...(JSON.stringify(def.formRules).match(/stance_ankle/g) ?? []),
       ];
       expect(refs).not.toContain('stance_ankle');
+      expect(refs).not.toContain('high_ankle');
+      expect(JSON.stringify(def)).not.toContain('high_ankle');
       expect(def.catalog).not.toBe('beta');
     }
   });
@@ -711,11 +991,38 @@ describe('existing exercises are unchanged', () => {
   it('measures the same angles with and without frame times', () => {
     const frames = sequence(2, (k) => frontPose(k, SHALLOW), { noise: 0.002 });
     for (const def of all) {
-      if (def.angles.some((a) => a.points.includes('stance_ankle'))) continue;
+      if (
+        def.angles.some(
+          (a) =>
+            a.points.includes('stance_ankle') || a.points.includes('high_ankle')
+        )
+      ) {
+        continue;
+      }
       const a = new AngleMeter(def.angles, def.postureGate.minVisibility);
       const b = new AngleMeter(def.angles, def.postureGate.minVisibility);
       for (const f of frames) {
         expect(b.measure(f.lm, ASPECT, f.t)).toEqual(a.measure(f.lm, ASPECT));
+      }
+    }
+  });
+
+  it('measures the same angles with and without the raw frame', () => {
+    const frames = sequence(2, (k) => frontPose(k, SHALLOW), { noise: 0.002 });
+    const shifted = (lm: readonly Landmark[]) =>
+      lm.map((p) => ({ ...p, y: p.y + 0.05 }));
+    for (const def of all) {
+      if (def.angles.some((a) => a.points.includes('high_ankle'))) continue;
+      const a = new AngleMeter(def.angles, def.postureGate.minVisibility);
+      const b = new AngleMeter(def.angles, def.postureGate.minVisibility, {
+        minCutoff: 1,
+        beta: 0,
+        dCutoff: 1,
+      });
+      for (const f of frames) {
+        expect(b.measure(f.lm, ASPECT, f.t, shifted(f.lm))).toEqual(
+          a.measure(f.lm, ASPECT, f.t)
+        );
       }
     }
   });

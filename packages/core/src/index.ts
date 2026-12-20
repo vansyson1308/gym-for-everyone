@@ -14,6 +14,8 @@ export { validatePoseFrame, isPoseFrame } from './validate';
 export {
   JOINT_INDEX,
   SIDED_JOINTS,
+  HIGH_ANKLE,
+  higherAnkle,
   isKnownJointRef,
   lowerAnkle,
   resolvePoint,
@@ -140,6 +142,7 @@ export {
 } from './knee';
 export {
   decideStance,
+  HighAnkleFilter,
   repStance,
   STANCE_MARGIN,
   STANCE_MIN_SEEN,

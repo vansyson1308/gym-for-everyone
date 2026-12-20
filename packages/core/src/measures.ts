@@ -1,6 +1,7 @@
 import type { AngleDef, CameraView, SideChoice } from './exercise';
 import { distance, heightAboveLine, jointAngle, tiltAngle } from './geometry';
 import {
+  HIGH_ANKLE,
   isSideless,
   minVisibility,
   resolvePoint,
@@ -10,7 +11,8 @@ import {
   type Side,
 } from './joints';
 import type { Landmark } from './pose';
-import { StanceTracker } from './stance';
+import type { OneEuroParams } from './smoothing';
+import { HighAnkleFilter, StanceTracker } from './stance';
 
 /** Visibility margin the other side needs before `best` switches sides. */
 const SIDE_SWITCH_MARGIN = 0.15;
@@ -19,15 +21,21 @@ function usesSides(refs: readonly JointRef[]): boolean {
   return refs.some((r) => isSideless(r));
 }
 
-/** Measures one angle definition on a fixed side; NaN if not visible. */
+/**
+ * Measures one angle definition on a fixed side; NaN if not visible.
+ * `fixed` gives points resolved elsewhere (the engine's `high_ankle`).
+ */
 export function measureAngleOnSide(
   def: AngleDef,
   lm: readonly Landmark[],
   side: Side,
   aspect: number,
-  minVis: number
+  minVis: number,
+  fixed?: ReadonlyMap<JointRef, Point | null>
 ): number {
-  const pts = def.points.map((ref) => resolvePoint(lm, ref, side, aspect));
+  const pts = def.points.map((ref) =>
+    fixed?.has(ref) ? fixed.get(ref)! : resolvePoint(lm, ref, side, aspect)
+  );
   const seen = (p: Point | null | undefined): p is Point =>
     !!p && p.v >= minVis;
   if (def.kind === 'clearance') {
@@ -91,6 +99,7 @@ export type AngleValues = Record<string, number>;
 type StancePair = { left: AngleDef; right: AngleDef };
 
 const usesStance = (def: AngleDef) => def.points.includes(STANCE_ANKLE);
+const usesHighAnkle = (def: AngleDef) => def.points.includes(HIGH_ANKLE);
 
 /** `def` with `stance_ankle` replaced by the given side's ankle. */
 function onStance(def: AngleDef, side: Side): AngleDef {
@@ -106,10 +115,18 @@ export class AngleMeter {
   private readonly stance: StanceTracker | null;
   private readonly stanceDefs = new Map<string, StancePair>();
   private stanceSide: Side | null = null;
+  /** Engine-side `high_ankle` (ADR-0025 third pass); only when used. */
+  private readonly highAnkle: HighAnkleFilter | null;
+  private fixed: Map<JointRef, Point | null> | undefined;
 
+  /**
+   * `smoothing`: the engine's One Euro parameters (false: smoothing off),
+   * applied to `high_ankle`, which is picked from the raw frame.
+   */
   constructor(
     private readonly defs: readonly AngleDef[],
-    private readonly minVis: number
+    private readonly minVis: number,
+    smoothing?: OneEuroParams | false
   ) {
     for (const def of defs) {
       this.selectors.set(def.id, new SideSelector(def.side ?? 'best'));
@@ -121,15 +138,29 @@ export class AngleMeter {
       }
     }
     this.stance = this.stanceDefs.size > 0 ? new StanceTracker(minVis) : null;
+    this.highAnkle = defs.some(usesHighAnkle)
+      ? new HighAnkleFilter(minVis, smoothing)
+      : null;
   }
 
   /**
    * Per-frame values. `t` (ms) feeds the stance tracker of `stance_ankle`;
-   * without it `stance_ankle` is the lower ankle (stateless).
+   * without it `stance_ankle` is the lower ankle (stateless). With `t`,
+   * `high_ankle` is picked from `raw` (the unsmoothed frame; `lm` when not
+   * given) and smoothed over time; without `t` it is stateless on `lm`.
    */
-  measure(lm: readonly Landmark[], aspect: number, t?: number): AngleValues {
+  measure(
+    lm: readonly Landmark[],
+    aspect: number,
+    t?: number,
+    raw?: readonly Landmark[]
+  ): AngleValues {
     this.stanceSide =
       this.stance && t !== undefined ? this.stance.update(lm, aspect, t) : null;
+    this.fixed =
+      this.highAnkle && t !== undefined
+        ? new Map([[HIGH_ANKLE, this.highAnkle.update(raw ?? lm, aspect, t)]])
+        : undefined;
     const out: AngleValues = {};
     for (const def of this.defs) {
       out[def.id] = this.measureOne(def, lm, aspect);
@@ -162,15 +193,37 @@ export class AngleMeter {
         lm,
         this.stanceSide,
         aspect,
-        this.minVis
+        this.minVis,
+        this.fixed
       );
     }
     if (!usesSides(def.points)) {
-      return measureAngleOnSide(def, lm, 'left', aspect, this.minVis);
+      return measureAngleOnSide(
+        def,
+        lm,
+        'left',
+        aspect,
+        this.minVis,
+        this.fixed
+      );
     }
     if (def.side === 'mean' || def.side === 'min' || def.side === 'max') {
-      const l = measureAngleOnSide(def, lm, 'left', aspect, this.minVis);
-      const r = measureAngleOnSide(def, lm, 'right', aspect, this.minVis);
+      const l = measureAngleOnSide(
+        def,
+        lm,
+        'left',
+        aspect,
+        this.minVis,
+        this.fixed
+      );
+      const r = measureAngleOnSide(
+        def,
+        lm,
+        'right',
+        aspect,
+        this.minVis,
+        this.fixed
+      );
       if (Number.isNaN(l)) return r;
       if (Number.isNaN(r)) return l;
       if (def.side === 'min') return Math.min(l, r);
@@ -178,13 +231,15 @@ export class AngleMeter {
       return (l + r) / 2;
     }
     const side = this.selectors.get(def.id)!.select(lm, def.points);
-    return measureAngleOnSide(def, lm, side, aspect, this.minVis);
+    return measureAngleOnSide(def, lm, side, aspect, this.minVis, this.fixed);
   }
 
   reset(): void {
     this.selectors.forEach((s) => s.reset());
     this.stance?.reset();
     this.stanceSide = null;
+    this.highAnkle?.reset();
+    this.fixed = undefined;
   }
 }
 

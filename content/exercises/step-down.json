@@ -64,7 +64,7 @@
       "id": "hipHeight",
       "kind": "height",
       "points": [
-        "stance_ankle",
+        "high_ankle",
         "mid_hip"
       ]
     }
@@ -178,10 +178,11 @@
     "shoulder"
   ],
   "kneeReport": {
-    "fppa": true
+    "fppa": true,
+    "stance": "higherAnkle"
   },
   "source": {
     "license": "MIT",
-    "notes": "New in R16 (ADR-0025), not from upstream; catalog beta (shown as \"Thử nghiệm\"). Counted with the rep counter v2 on the hip height above the stance ankle (stance_ankle: the ankle that moves least, R16 second pass) at rest scale in both views; ROM target only scales the counter's evidence, minPct 0 (no validated correct depth). No form rule: no 2D fault cut-off is validated for this task. kneeReport: per-rep knee values of the stance leg in the set summary, descriptive only; FPPA only with a square camera and a moderate depth. Lower the free heel towards the floor from a step and come back up; side view measures the knee flexion of the stance leg, front view its FPPA."
+    "notes": "New in R16 (ADR-0025), not from upstream; catalog beta (shown as \"Thử nghiệm\"). Counted with the rep counter v2 on the hip height above the higher ankle (high_ankle: the stance foot stays on the step while the free foot goes down, so the stance ankle is the higher one, picked by position not by label, R16 third pass) at rest scale in both views; ROM target only scales the counter's evidence, minPct 0 (no validated correct depth). No form rule: no 2D fault cut-off is validated for this task. kneeReport: per-rep knee values of the stance leg (in each frame the chain of the higher ankle and the higher knee, picked by position) in the set summary, descriptive only; FPPA only with a square camera and a moderate depth. Lower the free heel towards the floor from a step and come back up; side view measures the knee flexion of the stance leg, front view its FPPA."
   }
 }

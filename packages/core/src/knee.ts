@@ -5,6 +5,11 @@
  * reimplemented here, with the R16 second-pass rules of ADR-0025:
  * - values of the stance (weight-bearing) leg only, the leg whose ankle moves
  *   least during the rep (stance.ts); the free leg is not reported;
+ * - step-down (`stance: 'higherAnkle'`, R16 third pass): in each frame the
+ *   stance leg is the chain of the higher ankle and the higher knee, with
+ *   the hip paired to that knee by the smallest total distance, so swapped
+ *   left/right labels do not matter; the chain is smoothed after it is
+ *   picked;
  * - front view: frontal plane projection angle (FPPA), single-leg tasks only,
  *   only when the camera is square to the body (hip depth difference of the
  *   standing frames, FRONTAL_MAX_YAW_DEG) and the rep stays at a moderate
@@ -17,7 +22,7 @@
  * are descriptive: no risk label, no target, no "correct depth". Changes
  * smaller than KNEE_MDC_DEG between sessions are within measurement error.
  */
-import type { CameraView, KneeReportDef } from './exercise';
+import type { CameraView, KneeReportDef, KneeStanceRule } from './exercise';
 import type { Side } from './joints';
 import type { Landmark } from './pose';
 import { LM } from './pose';
@@ -209,11 +214,69 @@ export type KneeSeries = {
   thighRefRight: number;
   /** Leg length: quantile of hip → ankle, larger side. */
   legLength: number;
+  /**
+   * Stance chain picked by position in each frame (`higherAnkle` rule only,
+   * NaN otherwise or when a joint of the six is missing): knee flexion, FPPA
+   * (thigh gate applied), projected thigh and its reference.
+   */
+  chainFlex: Float64Array;
+  chainFppa: Float64Array;
+  chainThigh: Float64Array;
+  chainThighRef: number;
 };
+
+const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * Pairs two points (a1, a2) with two others (b1, b2) by the smaller total
+ * distance: true when a1–b1 / a2–b2, false when a1–b2 / a2–b1.
+ */
+export function pairStraight(a1: P, a2: P, b1: P, b2: P): boolean {
+  return dist(a1, b1) + dist(a2, b2) <= dist(a1, b2) + dist(a2, b1);
+}
+
+/** Hip, knee, ankle of the stance chain and the other hip. */
+export type StanceChain = { hip: P; knee: P; ankle: P; otherHip: P };
+
+/**
+ * Stance chain of one frame by position (ADR-0025 third pass, 3a): the
+ * higher ankle (smaller y), the higher knee (the free leg hangs straight from
+ * the hip, so its knee is as low as it gets; the stance thigh bends), and the
+ * hip paired with that knee by the smallest total distance. Null when any of
+ * the six joints is missing (non-finite).
+ */
+export function higherAnkleChain(j: {
+  lHip: P;
+  rHip: P;
+  lKnee: P;
+  rKnee: P;
+  lAnkle: P;
+  rAnkle: P;
+}): StanceChain | null {
+  const all = [j.lHip, j.rHip, j.lKnee, j.rKnee, j.lAnkle, j.rAnkle];
+  if (!all.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
+    return null;
+  }
+  const ankle = j.lAnkle.y <= j.rAnkle.y ? j.lAnkle : j.rAnkle;
+  const knee = j.lKnee.y <= j.rKnee.y ? j.lKnee : j.rKnee;
+  const otherKnee = knee === j.lKnee ? j.rKnee : j.lKnee;
+  const straight = pairStraight(knee, otherKnee, j.lHip, j.rHip);
+  return {
+    hip: straight ? j.lHip : j.rHip,
+    knee,
+    ankle,
+    otherHip: straight ? j.rHip : j.lHip,
+  };
+}
 
 export function kneeSeries(
   frames: readonly KneeFrameInput[],
-  opts: { fppa: boolean; minVisibility?: number; smoothHalfMs?: number }
+  opts: {
+    fppa: boolean;
+    minVisibility?: number;
+    smoothHalfMs?: number;
+    stance?: KneeStanceRule;
+  }
 ): KneeSeries {
   const tr = tracks(frames, opts.minVisibility ?? KNEE_MIN_VISIBILITY);
   const half = opts.smoothHalfMs ?? KNEE_SMOOTH_HALF_MS;
@@ -288,6 +351,7 @@ export function kneeSeries(
     quantile(legL, THIGH_REF_QUANTILE),
     quantile(legR, THIGH_REF_QUANTILE)
   );
+  const chain = chainSeries(tr, t, half, n, opts.fppa, opts.stance);
   return {
     t,
     hipY,
@@ -303,7 +367,94 @@ export function kneeSeries(
     thighRefLeft: refL,
     thighRefRight: refR,
     legLength,
+    ...chain,
   };
+}
+
+type ChainPart = 'hip' | 'knee' | 'ankle' | 'otherHip';
+const CHAIN_PARTS: readonly ChainPart[] = ['hip', 'knee', 'ankle', 'otherHip'];
+
+/**
+ * Stance chain series of the `higherAnkle` rule: picked frame by frame from
+ * the raw joints, then smoothed (picking after smoothing by label would blend
+ * the two legs when the labels swap).
+ */
+function chainSeries(
+  tr: Record<JointKey, Track>,
+  t: number[],
+  half: number,
+  n: number,
+  fppa: boolean,
+  rule: KneeStanceRule | undefined
+): Pick<
+  KneeSeries,
+  'chainFlex' | 'chainFppa' | 'chainThigh' | 'chainThighRef'
+> {
+  const chainFlex = new Float64Array(n).fill(Number.NaN);
+  const chainFppa = new Float64Array(n).fill(Number.NaN);
+  const chainThigh = new Float64Array(n).fill(Number.NaN);
+  if (rule !== 'higherAnkle') {
+    return { chainFlex, chainFppa, chainThigh, chainThighRef: Number.NaN };
+  }
+  const raw = {} as Record<ChainPart, { x: Float64Array; y: Float64Array }>;
+  for (const k of CHAIN_PARTS) {
+    raw[k] = {
+      x: new Float64Array(n).fill(Number.NaN),
+      y: new Float64Array(n).fill(Number.NaN),
+    };
+  }
+  const at = (k: JointKey, i: number): P => ({
+    x: tr[k].x[i]!,
+    y: tr[k].y[i]!,
+  });
+  for (let i = 0; i < n; i++) {
+    const c = higherAnkleChain({
+      lHip: at('lHip', i),
+      rHip: at('rHip', i),
+      lKnee: at('lKnee', i),
+      rKnee: at('rKnee', i),
+      lAnkle: at('lAnkle', i),
+      rAnkle: at('rAnkle', i),
+    });
+    if (!c) continue;
+    for (const k of CHAIN_PARTS) {
+      raw[k].x[i] = c[k].x;
+      raw[k].y[i] = c[k].y;
+    }
+  }
+  const sm = {} as Record<ChainPart, { x: Float64Array; y: Float64Array }>;
+  for (const k of CHAIN_PARTS) {
+    sm[k] = {
+      x: smoothSeries(t, raw[k].x, half),
+      y: smoothSeries(t, raw[k].y, half),
+    };
+  }
+  const pt = (k: ChainPart, i: number): P => ({
+    x: sm[k].x[i]!,
+    y: sm[k].y[i]!,
+  });
+  const thighs: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const hip = pt('hip', i);
+    const knee = pt('knee', i);
+    chainThigh[i] = dist(hip, knee);
+    thighs.push(chainThigh[i]!);
+    chainFlex[i] = kneeFlexionDeg(hip, knee, pt('ankle', i));
+  }
+  const chainThighRef = quantile(thighs, THIGH_REF_QUANTILE);
+  if (fppa) {
+    for (let i = 0; i < n; i++) {
+      if (chainThigh[i]! >= FPPA_THIGH_GATE * chainThighRef) {
+        chainFppa[i] = fppaDeg(
+          pt('hip', i),
+          pt('knee', i),
+          pt('ankle', i),
+          pt('otherHip', i)
+        );
+      }
+    }
+  }
+  return { chainFlex, chainFppa, chainThigh, chainThighRef };
 }
 
 /** Why a value is not reported for the whole set. */
@@ -327,7 +478,10 @@ export type KneeRep = {
   endT: number;
   /** Frame with the lowest mid-hip (deepest point). */
   bottomT: number | null;
-  /** Stance (weight-bearing) leg of the rep, by the detector's labels. */
+  /**
+   * Stance (weight-bearing) leg of the rep, by the detector's labels (null:
+   * not told apart, or the `higherAnkle` rule, which picks it by position).
+   */
   stance: Side | null;
   /** FPPA of the stance leg (largest magnitude, sign kept). */
   fppa: number | null;
@@ -363,6 +517,8 @@ export type FrontalCheck = {
 
 export type KneeSetReport = {
   view: CameraView;
+  /** How the stance leg was found (ADR-0025). */
+  stanceRule: KneeStanceRule;
   /** FPPA is defined for this set (single-leg task, front view). */
   fppa: boolean;
   /** Knee flexion is defined for this set (side view). */
@@ -479,7 +635,9 @@ export function analyzeKneeSet(o: {
   const flexion = o.view === 'side';
   const frames = [...o.frames].sort((a, b) => a.t - b.t);
   const minVis = o.minVisibility ?? KNEE_MIN_VISIBILITY;
-  const s = kneeSeries(frames, { fppa, minVisibility: minVis });
+  const rule: KneeStanceRule = o.def.stance ?? 'stillest';
+  const byChain = rule === 'higherAnkle';
+  const s = kneeSeries(frames, { fppa, minVisibility: minVis, stance: rule });
   const frontal = fppa
     ? frontalCheck(frames, o.reps, { minVisibility: minVis })
     : null;
@@ -509,32 +667,44 @@ export function analyzeKneeSet(o: {
       if (fin(y) && (bottom < 0 || y > s.hipY[bottom]!)) bottom = i;
     }
     const stance =
-      Number.isFinite(margin) && margin > 0
+      !byChain && Number.isFinite(margin) && margin > 0
         ? repStance(s.ankleLeftY, s.ankleRightY, a, b, margin)
         : null;
-    const thighMin =
-      stance === null
+    const found = byChain || stance !== null;
+    const thighMin = byChain
+      ? minRatio(s.chainThigh, s.chainThighRef, a, b)
+      : stance === null
         ? null
         : stance === 'left'
           ? minRatio(s.thighLeft, s.thighRefLeft, a, b)
           : minRatio(s.thighRight, s.thighRefRight, a, b);
+    const fppaSeries = byChain
+      ? s.chainFppa
+      : stance === 'left'
+        ? s.fppaLeft
+        : s.fppaRight;
+    const flexSeries = byChain
+      ? s.chainFlex
+      : stance === 'left'
+        ? s.flexLeft
+        : s.flexRight;
     let fppaV: number | null = null;
     let fppaWhy: KneeRepReason | null = setFppaReason;
     if (fppaWhy === null) {
-      if (stance === null) fppaWhy = 'noStance';
+      if (!found) fppaWhy = 'noStance';
       else if (thighMin !== null && thighMin < FPPA_DEPTH_THIGH_MIN) {
         fppaWhy = 'depth';
       } else {
-        fppaV = peakSigned(stance === 'left' ? s.fppaLeft : s.fppaRight, a, b);
+        fppaV = peakSigned(fppaSeries, a, b);
         if (fppaV === null) fppaWhy = 'notVisible';
       }
     }
     let flexV: number | null = null;
     let flexWhy: KneeRepReason | null = flexion ? null : 'frontView';
     if (flexWhy === null) {
-      if (stance === null) flexWhy = 'noStance';
+      if (!found) flexWhy = 'noStance';
       else {
-        flexV = peakMax(stance === 'left' ? s.flexLeft : s.flexRight, a, b);
+        flexV = peakMax(flexSeries, a, b);
         if (flexV === null) flexWhy = 'notVisible';
       }
     }
@@ -561,6 +731,7 @@ export function analyzeKneeSet(o: {
   ) as Record<KneeMetric, KneeStat | null>;
   return {
     view: o.view,
+    stanceRule: rule,
     fppa,
     flexion,
     frontal,
