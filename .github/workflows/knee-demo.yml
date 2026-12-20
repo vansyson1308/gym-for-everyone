@@ -19,6 +19,10 @@ on:
       - tools/fixtures/knee_demo.py
       - tools/fixtures/knee.ts
       - tools/fixtures/kneeLib.ts
+      - packages/core/src/knee.ts
+      - packages/core/src/stance.ts
+      - content/exercises/single-leg-squat.json
+      - content/exercises/step-down.json
   workflow_dispatch:
 
 permissions:
@@ -39,6 +43,23 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Knee analysis of the committed fixtures (PM labels)
+        run: |
+          {
+            echo "## Committed knee demo fixtures (ADR-0025, R16 second pass) · builder numbers"
+            echo
+            echo "Commit: \`${GITHUB_SHA}\`."
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          for ex in single-leg-squat step-down; do
+            for f in fixtures/$ex/*-dvids-*.landmarks.json; do
+              out=".cache/$(basename "$f" .landmarks.json).committed.md"
+              mkdir -p .cache
+              yarn tsx tools/fixtures/knee.ts "$f" "$ex" --labels "${f%.landmarks.json}.labels.json" > "$out"
+              sed '/^BEGIN HIP TRACE/,/^END HIP TRACE/d' "$out" | tee -a "$GITHUB_STEP_SUMMARY"
+            done
+          done
+
       - name: Install the fixture pipeline
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgles2
@@ -52,7 +73,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           {
-            echo "## Knee demo (ADR-0025) · builder numbers, reps not labelled"
+            echo "## Knee demo, extracted on this runner (ADR-0025) · builder numbers"
             echo
             echo "Commit: \`${GITHUB_SHA}\`. Videos: DVIDS, public domain, Capt. Matthew Holfinger, U.S. Marine Corps Training and Education Command."
             echo
