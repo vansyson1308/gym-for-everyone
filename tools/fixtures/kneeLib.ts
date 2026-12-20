@@ -7,11 +7,14 @@
  */
 import {
   ExerciseEngine,
+  FRONTAL_MAX_YAW_DEG,
   KneeRecorder,
   LM,
   sourceSupport,
   type CameraView,
   type ExerciseDef,
+  type KneeNullReason,
+  type KneeRepReason,
   type KneeSetReport,
   type PoseFrame,
 } from '@gfe/core';
@@ -53,43 +56,75 @@ const num = (x: number | null, unit = '°') =>
   x === null ? '—' : `${x.toFixed(1).replace('.', ',')}${unit}`;
 const sec = (ms: number | null) =>
   ms === null ? '—' : (ms / 1000).toFixed(2).replace('.', ',');
+const ratio = (x: number | null) =>
+  x === null ? '—' : x.toFixed(2).replace('.', ',');
 
-/** Markdown: one row per counted rep, then the set summary. */
+/** Vietnamese text of why a knee value is withheld (as the app says it). */
+export const KNEE_REASON_VI: Readonly<
+  Record<KneeRepReason | KneeNullReason, string>
+> = {
+  sideView: 'góc nhìn ngang không đo FPPA',
+  frontView: 'góc nhìn trước không đo gập gối',
+  bilateral: 'FPPA chỉ cho bài một chân',
+  frontalFail: 'Camera chưa thẳng trước mặt nên không đo góc lệch gối',
+  frontalUnknown:
+    'Chưa kiểm tra được camera có thẳng trước mặt hay không nên không đo góc lệch gối',
+  noStance: 'Không xác định được chân trụ ở rep này nên không đo gối',
+  depth:
+    'Rep này xuống sâu hơn mức đo được góc lệch gối (đùi chĩa vào camera)',
+  notVisible: 'Không thấy rõ gối chân trụ ở rep này',
+};
+
+const valueOr = (v: number | null, why: KneeRepReason | null) =>
+  v !== null ? num(v) : why ? `— (${KNEE_REASON_VI[why]})` : '—';
+const stanceVi = (s: 'left' | 'right' | null) =>
+  s === null ? '—' : s === 'left' ? 'trái' : 'phải';
+
+/** Markdown: one row per counted rep (stance leg only), then the set summary. */
 export function kneeMarkdown(id: string, r: KneeClipResult): string {
   const lines: string[] = [];
   const rep = r.report;
   lines.push(
     `### ${id}`,
     '',
-    `Rep app đếm: **${r.reps}** · góc máy engine chốt: ${r.engineView ?? '—'}` +
-      (rep?.nearSide ? ` · chân gần camera: ${rep.nearSide}` : ''),
+    `Rep app đếm: **${r.reps}** · góc máy engine chốt: ${r.engineView ?? '—'}`,
     ''
   );
   if (!rep) {
     lines.push('Không có báo cáo gối (engine chưa chốt góc máy).', '');
     return lines.join('\n');
   }
+  if (rep.frontal) {
+    const f = rep.frontal;
+    lines.push(
+      `Kiểm tra camera thẳng trước mặt: góc xoay ước lượng ${num(f.yawDeg)} ` +
+        `(ngưỡng ${FRONTAL_MAX_YAW_DEG}°), ${f.refFrames} khung đứng tham chiếu → ` +
+        (f.ok === true ? 'đạt' : f.ok === false ? 'không đạt' : 'không kiểm tra được'),
+      ''
+    );
+  }
   lines.push(
-    '| Rep | Bắt đầu – kết thúc (s) | Đáy (s) | FPPA trái | FPPA phải | Chênh FPPA | Gập gối trái | Gập gối phải | Gập gối chân gần | Nghiêng thân ở đáy |',
-    '|---|---|---|---|---|---|---|---|---|---|'
+    '| Rep | Bắt đầu – kết thúc (s) | Đáy (s) | Chân trụ | FPPA chân trụ | Đùi trụ chiếu nhỏ nhất / tham chiếu | Gập gối chân trụ | Nghiêng thân ở đáy |',
+    '|---|---|---|---|---|---|---|---|'
   );
   for (const x of rep.reps) {
     lines.push(
-      `| ${x.index} | ${sec(x.startT)} – ${sec(x.endT)} | ${sec(x.bottomT)} | ${num(x.fppaLeft)} | ${num(x.fppaRight)} | ${num(x.fppaDiff)} | ${num(x.flexLeft)} | ${num(x.flexRight)} | ${num(x.flexNear)} | ${num(x.trunkLeanBottom)} |`
+      `| ${x.index} | ${sec(x.startT)} – ${sec(x.endT)} | ${sec(x.bottomT)} | ${stanceVi(x.stance)} | ${valueOr(x.fppa, x.fppaWithheld)} | ${ratio(x.thighMinRatio)} | ${valueOr(x.flex, x.flexWithheld)} | ${num(x.trunkLeanBottom)} |`
     );
   }
   lines.push('');
   const s = rep.summary;
   const stat = (k: keyof typeof s) => {
     const v = s[k];
-    if (!v) return `— (${rep.nullReasons[k] ?? 'không có rep'})`;
+    if (!v) {
+      const why = rep.nullReasons[k];
+      return `— (${why ? KNEE_REASON_VI[why] : 'không rep nào có số đo'})`;
+    }
     return `TB ${num(v.mean)}, nhỏ nhất ${num(v.min)}, lớn nhất ${num(v.max)} (n = ${v.n})`;
   };
   lines.push(
-    `- FPPA trái: ${stat('fppaLeft')}`,
-    `- FPPA phải: ${stat('fppaRight')}`,
-    `- Chênh FPPA trái – phải: ${stat('fppaDiff')}`,
-    `- Gập gối chân gần: ${stat('flexNear')}`,
+    `- FPPA chân trụ: ${stat('fppa')}`,
+    `- Gập gối chân trụ: ${stat('flex')}`,
     `- Nghiêng thân ở đáy: ${stat('trunkLeanBottom')}`,
     `- Thay đổi dưới ~${Math.round(rep.mdcDeg)}° nằm trong sai số đo (MDC ${String(rep.mdcDeg).replace('.', ',')}°). Số đo tham khảo, không phải chẩn đoán.`,
     ''

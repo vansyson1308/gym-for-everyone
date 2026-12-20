@@ -32,21 +32,27 @@ function frontSet(reps: number): PoseFrame[] {
 }
 
 describe('knee demo analysis (ADR-0025)', () => {
-  it('counts with the engine and reports FPPA per rep from the front', () => {
+  it('counts with the engine and prints why FPPA is withheld', () => {
+    // Synthetic frames have no depth (z): the camera check cannot run.
     const r = runKneeClip(frontSet(4), defs.get('single-leg-squat')!);
     expect(r.reps).toBe(4);
     expect(r.engineView).toBe('front');
     expect(r.report!.reps).toHaveLength(4);
+    expect(r.report!.frontal).toEqual({ yawDeg: null, refFrames: 0, ok: null });
     for (const x of r.report!.reps) {
-      expect(x.fppaLeft).not.toBeNull();
-      expect(x.fppaLeft!).toBeGreaterThan(0); // knees move towards the midline
-      expect(x.flexNear).toBeNull();
+      expect(x.fppa).toBeNull();
+      expect(x.fppaWithheld).toBe('frontalUnknown');
+      expect(x.flex).toBeNull();
     }
     const md = kneeMarkdown('clip-a', r);
     expect(md).toContain('Rep app đếm: **4**');
     expect(md.split('\n').filter((l) => /^\| \d+ \|/.test(l))).toHaveLength(4);
     expect(md).toContain('MDC 9,2°');
-    expect(md).toContain('Gập gối chân gần: — (frontView)');
+    expect(md).toContain('không kiểm tra được');
+    expect(md).toContain(
+      'FPPA chân trụ: — (Chưa kiểm tra được camera có thẳng trước mặt hay không nên không đo góc lệch gối)'
+    );
+    expect(md).toContain('Gập gối chân trụ: — (góc nhìn trước không đo gập gối)');
   });
 
   it('refuses an exercise without a knee report', () => {
