@@ -4,11 +4,13 @@ import {
   isSideless,
   minVisibility,
   resolvePoint,
+  STANCE_ANKLE,
   type JointRef,
   type Point,
   type Side,
 } from './joints';
 import type { Landmark } from './pose';
+import { StanceTracker } from './stance';
 
 /** Visibility margin the other side needs before `best` switches sides. */
 const SIDE_SWITCH_MARGIN = 0.15;
@@ -86,8 +88,25 @@ export class SideSelector {
 /** Per-frame angle values keyed by angle id (NaN = not measurable). */
 export type AngleValues = Record<string, number>;
 
+const usesStance = (def: AngleDef) => def.points.includes(STANCE_ANKLE);
+
+/** `def` with `stance_ankle` replaced by the given side's ankle. */
+function onStance(def: AngleDef, side: Side): AngleDef {
+  return {
+    ...def,
+    points: def.points.map((p) => (p === STANCE_ANKLE ? `${side}_ankle` : p)),
+  } as AngleDef;
+}
+
 export class AngleMeter {
   private readonly selectors = new Map<string, SideSelector>();
+  /** Tracks `stance_ankle` (ADR-0025); only for defs that use it. */
+  private readonly stance: StanceTracker | null;
+  private readonly stanceDefs = new Map<
+    string,
+    { left: AngleDef; right: AngleDef }
+  >();
+  private stanceSide: Side | null = null;
 
   constructor(
     private readonly defs: readonly AngleDef[],
@@ -95,15 +114,33 @@ export class AngleMeter {
   ) {
     for (const def of defs) {
       this.selectors.set(def.id, new SideSelector(def.side ?? 'best'));
+      if (usesStance(def)) {
+        this.stanceDefs.set(def.id, {
+          left: onStance(def, 'left'),
+          right: onStance(def, 'right'),
+        });
+      }
     }
+    this.stance = this.stanceDefs.size > 0 ? new StanceTracker(minVis) : null;
   }
 
-  measure(lm: readonly Landmark[], aspect: number): AngleValues {
+  /**
+   * Per-frame values. `t` (ms) feeds the stance tracker of `stance_ankle`;
+   * without it `stance_ankle` is the lower ankle (stateless).
+   */
+  measure(lm: readonly Landmark[], aspect: number, t?: number): AngleValues {
+    this.stanceSide =
+      this.stance && t !== undefined ? this.stance.update(lm, aspect, t) : null;
     const out: AngleValues = {};
     for (const def of this.defs) {
       out[def.id] = this.measureOne(def, lm, aspect);
     }
     return out;
+  }
+
+  /** Stance side the tracker has settled on (null: undecided or unused). */
+  get stanceSideNow(): Side | null {
+    return this.stanceSide;
   }
 
   private measureOne(
@@ -119,6 +156,16 @@ export class AngleMeter {
     lm: readonly Landmark[],
     aspect: number
   ): number {
+    const stanceDef = this.stanceDefs.get(def.id);
+    if (stanceDef && this.stanceSide) {
+      return measureAngleOnSide(
+        stanceDef[this.stanceSide],
+        lm,
+        this.stanceSide,
+        aspect,
+        this.minVis
+      );
+    }
     if (!usesSides(def.points)) {
       return measureAngleOnSide(def, lm, 'left', aspect, this.minVis);
     }
@@ -137,6 +184,8 @@ export class AngleMeter {
 
   reset(): void {
     this.selectors.forEach((s) => s.reset());
+    this.stance?.reset();
+    this.stanceSide = null;
   }
 }
 

@@ -4,13 +4,17 @@
  * counter v2.
  */
 import { describe, expect, it } from '@jest/globals';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { ExerciseEngine } from '../engine';
 import type { ExerciseDef } from '../exercise';
+import { lowerAnkle } from '../joints';
 import {
   analyzeKneeSet,
+  FPPA_DEPTH_THIGH_MIN,
   fppaDeg,
+  FRONTAL_MAX_YAW_DEG,
+  frontalCheck,
   KNEE_MDC_DEG,
   kneeFlexionDeg,
   KneeRecorder,
@@ -18,7 +22,9 @@ import {
   smoothSeries,
   trunkLeanDeg,
 } from '../knee';
+import { AngleMeter } from '../measures';
 import { LANDMARK_COUNT, LM, type Landmark, type PoseFrame } from '../pose';
+import { decideStance, StanceTracker, verticalRange } from '../stance';
 import { seededNormal } from '../synth';
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -29,7 +35,9 @@ const loadDef = (id: string) =>
 
 const DEG = 180 / Math.PI;
 type V = { x: number; y: number };
-type Pts = Partial<Record<keyof typeof LM, V & { v?: number }>>;
+type Pts = Partial<
+  Record<keyof typeof LM, V & { v?: number; z?: number | null }>
+>;
 
 /** Frames 720×1280; points are in aspect-correct units (x scaled like y). */
 const W = 720;
@@ -47,6 +55,8 @@ function frame(t: number, pts: Pts, noise = 0, rand = () => 0): PoseFrame {
     lm[LM[name as keyof typeof LM]] = {
       x: (p.x + noise * rand()) / ASPECT,
       y: p.y + noise * rand(),
+      // MediaPipe-like depth in image-width units (0 = square to the camera).
+      ...(p.z === null ? {} : { z: p.z ?? 0 }),
       v: p.v ?? 0.95,
     };
   }
@@ -74,12 +84,18 @@ const TORSO = 0.25;
  * the floor. Knee y stays at hip + thigh·(1 − 0.6·k): the thigh shortens
  * on the image as it points forward.
  */
-function frontPose(k: number, o: { drop: number; valgus: number }): Pts {
+function frontPose(
+  k: number,
+  o: { drop: number; valgus: number; yawDeg?: number; noZ?: boolean }
+): Pts {
   const cx = 0.28;
   const floor = 0.86;
   const hipY = floor - SHIN - THIGH + o.drop * k;
-  const lHip = { x: cx + 0.055, y: hipY };
-  const rHip = { x: cx - 0.055, y: hipY };
+  // Hip depth difference of a pelvis turned `yawDeg` (image-width units).
+  const dz =
+    ((0.11 / ASPECT) * Math.tan(((o.yawDeg ?? 0) * Math.PI) / 180)) / 2;
+  const lHip = { x: cx + 0.055, y: hipY, z: o.noZ ? null : dz };
+  const rHip = { x: cx - 0.055, y: hipY, z: o.noZ ? null : -dz };
   const lAnkle = { x: cx + 0.055, y: floor };
   const lKnee = { x: cx + 0.055 - o.valgus * k, y: floor - SHIN + 0.02 * k };
   const lift = 0.05;
@@ -251,172 +267,369 @@ describe('knee geometry (ADR-0025)', () => {
   });
 });
 
-describe('analyzeKneeSet on synthetic sets', () => {
-  const geo = { drop: 0.09, valgus: 0.035 };
 
-  it('front view, single-leg: FPPA peak per leg, L/R difference, no flexion', () => {
-    const frames = sequence(4, (k) => frontPose(k, geo));
-    const reps = [0, 1, 2, 3].map((i) => ({
-      index: i + 1,
-      startT: 1500 + i * 3300,
-      endT: 1500 + i * 3300 + 2400,
-    }));
-    const r = analyzeKneeSet({
-      frames,
-      reps,
+/**
+ * Front view step-down on the person's left leg (image right): the stance
+ * foot stands on a step 0.1 above the floor; the free (right) leg hangs
+ * straight from its hip, level with the stance foot at rest, and its foot
+ * reaches 0.03 below the hip drop at the bottom, towards the floor.
+ */
+function stepFrontPose(
+  k: number,
+  o: { drop: number; valgus?: number; mirror?: boolean }
+): Pts {
+  const cx = 0.28;
+  const step = 0.76;
+  const hipY = step - SHIN - THIGH + o.drop * k;
+  const valgus = o.valgus ?? 0;
+  const stanceHip = { x: cx + 0.055, y: hipY };
+  const freeHip = { x: cx - 0.055, y: hipY };
+  const stanceAnkle = { x: cx + 0.055, y: step };
+  const stanceKnee = {
+    x: cx + 0.055 - valgus * k,
+    y: step - SHIN + 0.02 * k,
+  };
+  const freeKnee = { x: freeHip.x, y: hipY + THIGH };
+  const freeAnkle = { x: freeHip.x, y: hipY + THIGH + SHIN + 0.03 * k };
+  const shY = hipY - TORSO;
+  const p: Pts = {
+    NOSE: { x: cx, y: shY - 0.08 },
+    LEFT_SHOULDER: { x: cx + 0.075, y: shY },
+    RIGHT_SHOULDER: { x: cx - 0.075, y: shY },
+    LEFT_ELBOW: { x: cx + 0.09, y: shY + 0.14 },
+    RIGHT_ELBOW: { x: cx - 0.09, y: shY + 0.14 },
+    LEFT_WRIST: { x: cx + 0.095, y: shY + 0.27 },
+    RIGHT_WRIST: { x: cx - 0.095, y: shY + 0.27 },
+    LEFT_HIP: stanceHip,
+    RIGHT_HIP: freeHip,
+    LEFT_KNEE: stanceKnee,
+    RIGHT_KNEE: freeKnee,
+    LEFT_ANKLE: stanceAnkle,
+    RIGHT_ANKLE: freeAnkle,
+    LEFT_HEEL: { x: stanceAnkle.x, y: stanceAnkle.y + 0.015 },
+    RIGHT_HEEL: { x: freeAnkle.x, y: freeAnkle.y + 0.015 },
+    LEFT_FOOT_INDEX: { x: stanceAnkle.x + 0.01, y: stanceAnkle.y + 0.03 },
+    RIGHT_FOOT_INDEX: { x: freeAnkle.x - 0.01, y: freeAnkle.y + 0.03 },
+  };
+  return o.mirror ? swapSides(p) : p;
+}
+
+/** Swaps the left and right labels and mirrors x (stance becomes right). */
+function swapSides(p: Pts): Pts {
+  const out: Pts = {};
+  for (const [name, v] of Object.entries(p) as Array<[keyof typeof LM, V]>) {
+    const other = (
+      name.startsWith('LEFT_')
+        ? name.replace('LEFT_', 'RIGHT_')
+        : name.startsWith('RIGHT_')
+          ? name.replace('RIGHT_', 'LEFT_')
+          : name
+    ) as keyof typeof LM;
+    out[other] = { ...v, x: 2 * 0.28 - v.x };
+  }
+  return out;
+}
+
+const repsOf = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    index: i + 1,
+    startT: 1500 + i * 3300,
+    endT: 1500 + i * 3300 + 2400,
+  }));
+
+/** Moderate depth: projected stance thigh stays ≥ 0.8 of its length. */
+const SHALLOW = { drop: 0.05, valgus: 0.035 };
+
+describe('stance leg (ADR-0025, R16 second pass)', () => {
+  it('decides on the stiller ankle only past the margin, then keeps it', () => {
+    expect(decideStance(0.001, 0.05, 0.02, null)).toBe('left');
+    expect(decideStance(0.05, 0.001, 0.02, null)).toBe('right');
+    expect(decideStance(0.01, 0.02, 0.02, null)).toBeNull();
+    expect(decideStance(0.01, 0.02, 0.02, 'right')).toBe('right');
+    expect(decideStance(0.04, 0.001, 0.02, 'left')).toBe('right');
+    expect(decideStance(Number.NaN, 0.001, 0.02, 'left')).toBe('left');
+    expect(verticalRange([1, Number.NaN, 3, 2], 0, 3)).toBe(2);
+    expect(verticalRange([Number.NaN], 0, 0)).toBeNaN();
+  });
+
+  it('picks the planted leg per rep whether the free foot is lifted or hangs below', () => {
+    // Lifted: free foot above the stance foot (higher ankle = free leg).
+    const lifted = analyzeKneeSet({
+      frames: sequence(2, (k) => frontPose(k, SHALLOW)),
+      reps: repsOf(2),
       view: 'front',
       def: { fppa: true },
     });
-    const want = expectedFrontFppa(geo);
+    // Hanging: free foot below the step (higher ankle = stance leg).
+    const hanging = analyzeKneeSet({
+      frames: sequence(2, (k) => stepFrontPose(k, { drop: 0.05 })),
+      reps: repsOf(2),
+      view: 'front',
+      def: { fppa: true },
+    });
+    const mirrored = analyzeKneeSet({
+      frames: sequence(2, (k) =>
+        stepFrontPose(k, { drop: 0.05, mirror: true })
+      ),
+      reps: repsOf(2),
+      view: 'front',
+      def: { fppa: true },
+    });
+    for (const rep of lifted.reps) expect(rep.stance).toBe('left');
+    for (const rep of hanging.reps) expect(rep.stance).toBe('left');
+    for (const rep of mirrored.reps) expect(rep.stance).toBe('right');
+  });
+
+  it('reports no stance (and no knee value) when both ankles move alike', () => {
+    // Both feet follow the hip: not a single-leg stance.
+    const frames = sequence(1, (k) => {
+      const p = frontPose(k, SHALLOW);
+      p.LEFT_ANKLE = { ...p.LEFT_ANKLE!, y: p.LEFT_ANKLE!.y + 0.05 * k };
+      p.RIGHT_ANKLE = { ...p.RIGHT_ANKLE!, y: p.RIGHT_ANKLE!.y };
+      return p;
+    });
+    const r = analyzeKneeSet({
+      frames,
+      reps: repsOf(1),
+      view: 'front',
+      def: { fppa: true },
+    });
+    expect(r.reps[0]!.stance).toBeNull();
+    expect(r.reps[0]!.fppa).toBeNull();
+    expect(r.reps[0]!.fppaWithheld).toBe('noStance');
+  });
+
+  it('tracks the stance ankle frame by frame, starting from the lower ankle', () => {
+    const tr = new StanceTracker(0.3);
+    const frames = sequence(2, (k) => stepFrontPose(k, { drop: 0.05 }));
+    const sides: Array<'left' | 'right' | null> = [];
+    for (const f of frames) sides.push(tr.update(f.lm, ASPECT, f.t));
+    // Standing still at first: undecided.
+    expect(sides[10]).toBeNull();
+    // Decided during the first descent, and kept to the end.
+    const first = sides.findIndex((s) => s !== null);
+    expect(frames[first]!.t).toBeGreaterThan(1500);
+    expect(frames[first]!.t).toBeLessThan(1500 + 1200);
+    expect(sides.slice(first).every((s) => s === 'left')).toBe(true);
+    // Stateless stand-in: the lower ankle.
+    const bottom = frames[Math.round((1500 + 1200) / (1000 / 30))]!;
+    expect(lowerAnkle(bottom.lm)!.y).toBeCloseTo(
+      bottom.lm[LM.RIGHT_ANKLE]!.y,
+      6
+    );
+  });
+});
+
+describe('analyzeKneeSet on synthetic sets', () => {
+  it('front view: FPPA of the stance leg only, free leg not reported', () => {
+    const frames = sequence(4, (k) => frontPose(k, SHALLOW));
+    const r = analyzeKneeSet({
+      frames,
+      reps: repsOf(4),
+      view: 'front',
+      def: { fppa: true },
+    });
+    const want = expectedFrontFppa(SHALLOW);
     expect(want).toBeGreaterThan(15);
     expect(r.fppa).toBe(true);
     expect(r.flexion).toBe(false);
+    expect(r.frontal).toEqual({ yawDeg: 0, refFrames: expect.any(Number), ok: true });
     expect(r.reps).toHaveLength(4);
     for (const rep of r.reps) {
-      expect(rep.fppaLeft!).toBeCloseTo(want, 0);
-      expect(Math.abs(rep.fppaRight!)).toBeLessThan(1);
-      expect(rep.fppaDiff!).toBeCloseTo(
-        Math.abs(rep.fppaLeft! - rep.fppaRight!),
-        1
-      );
-      expect(rep.flexNear).toBeNull();
+      expect(rep.stance).toBe('left');
+      expect(rep.fppa!).toBeCloseTo(want, 0);
+      expect(rep.fppaWithheld).toBeNull();
+      expect(rep.thighMinRatio!).toBeGreaterThan(0.8);
+      expect(rep.flex).toBeNull();
+      expect(rep.flexWithheld).toBe('frontView');
       expect(rep.bottomT! - rep.startT).toBeGreaterThan(1000);
       expect(rep.bottomT! - rep.startT).toBeLessThan(1400);
       expect(rep.trunkLeanBottom!).toBeLessThan(1);
+      expect(Object.keys(rep)).not.toContain('fppaRight');
     }
-    expect(r.summary.fppaLeft!.n).toBe(4);
-    expect(r.summary.flexNear).toBeNull();
-    expect(r.nullReasons.flexNear).toBe('frontView');
+    expect(r.summary.fppa!.n).toBe(4);
+    expect(r.summary.flex).toBeNull();
+    expect(r.nullReasons.flex).toBe('frontView');
     expect(r.mdcDeg).toBe(KNEE_MDC_DEG);
   });
 
-  it('signs a knee that moves outwards negative', () => {
-    const g = { drop: 0.09, valgus: -0.03 };
-    const frames = sequence(2, (k) => frontPose(k, g));
-    const reps = [0, 1].map((i) => ({
-      index: i + 1,
-      startT: 1500 + i * 3300,
-      endT: 1500 + i * 3300 + 2400,
-    }));
+  it('reports the right leg when the right leg stands (mirrored set)', () => {
+    const g = { drop: 0.05, valgus: 0.03 };
     const r = analyzeKneeSet({
-      frames,
-      reps,
+      frames: sequence(2, (k) => stepFrontPose(k, { ...g, mirror: true })),
+      reps: repsOf(2),
       view: 'front',
       def: { fppa: true },
     });
     for (const rep of r.reps) {
-      expect(rep.fppaLeft!).toBeCloseTo(
-        -expectedFrontFppa({ drop: 0.09, valgus: 0.03 }),
+      expect(rep.stance).toBe('right');
+      expect(rep.fppa!).toBeGreaterThan(10);
+    }
+  });
+
+  it('signs a stance knee that moves outwards negative', () => {
+    const g = { drop: 0.05, valgus: -0.03 };
+    const r = analyzeKneeSet({
+      frames: sequence(2, (k) => frontPose(k, g)),
+      reps: repsOf(2),
+      view: 'front',
+      def: { fppa: true },
+    });
+    for (const rep of r.reps) {
+      expect(rep.fppa!).toBeCloseTo(
+        -expectedFrontFppa({ drop: 0.05, valgus: 0.03 }),
         0
       );
     }
   });
 
-  it('drops FPPA while the projected thigh is shorter than half its length', () => {
-    // Bottom: knee y almost at hip y, thigh projects to ~12 % of its length.
-    const deep = (k: number) => frontPose(k, { drop: 0.17, valgus: 0.03 });
-    const frames = sequence(1, deep);
+  it('passes the frontal check square-on and fails it past 8° of yaw', () => {
+    const run = (o: { yawDeg?: number; noZ?: boolean }) =>
+      analyzeKneeSet({
+        frames: sequence(2, (k) => frontPose(k, { ...SHALLOW, ...o })),
+        reps: repsOf(2),
+        view: 'front',
+        def: { fppa: true },
+      });
+    const ok = run({ yawDeg: 5 });
+    expect(ok.frontal!.ok).toBe(true);
+    expect(ok.frontal!.yawDeg!).toBeCloseTo(5, 0);
+    expect(ok.reps.every((x) => x.fppa !== null)).toBe(true);
+
+    const turned = run({ yawDeg: 12 });
+    expect(turned.frontal!.ok).toBe(false);
+    expect(turned.frontal!.yawDeg!).toBeCloseTo(12, 0);
+    expect(turned.nullReasons.fppa).toBe('frontalFail');
+    expect(turned.summary.fppa).toBeNull();
+    for (const rep of turned.reps) {
+      expect(rep.fppa).toBeNull();
+      expect(rep.fppaWithheld).toBe('frontalFail');
+      expect(rep.stance).toBe('left'); // still known, only FPPA is withheld
+    }
+
+    const noDepth = run({ noZ: true });
+    expect(noDepth.frontal).toEqual({ yawDeg: null, refFrames: 0, ok: null });
+    expect(noDepth.nullReasons.fppa).toBe('frontalUnknown');
+    expect(noDepth.reps[0]!.fppaWithheld).toBe('frontalUnknown');
+  });
+
+  it('needs standing frames outside the reps for the frontal check', () => {
+    const frames = sequence(1, (k) => frontPose(k, SHALLOW));
+    const c = frontalCheck(frames, [
+      { index: 1, startT: 0, endT: frames[frames.length - 1]!.t },
+    ]);
+    expect(c).toEqual({ yawDeg: null, refFrames: 0, ok: null });
+    expect(FRONTAL_MAX_YAW_DEG).toBe(8);
+  });
+
+  it('withholds FPPA of a rep deeper than the depth limit, keeps the shallow ones', () => {
+    // Rep 1 shallow (thigh ≥ 0.8), rep 2 deep (thigh ~0.67): same valgus.
+    const deepAt = (t: number) => t > 1500 + 3300 - 400;
+    const frames: PoseFrame[] = [];
+    const rand = seededNormal(3);
+    for (let t = 0; t <= 1500 + 2 * 3300 + 2500; t += 1000 / 30) {
+      const g = deepAt(t) ? { drop: 0.09, valgus: 0.035 } : SHALLOW;
+      frames.push(frame(Math.round(t), frontPose(profile(t, 2), g), 0, rand));
+    }
     const r = analyzeKneeSet({
       frames,
-      reps: [{ index: 1, startT: 1500, endT: 3900 }],
+      reps: repsOf(2),
       view: 'front',
       def: { fppa: true },
     });
-    const ungated = expectedFrontFppa({ drop: 0.17, valgus: 0.03 });
-    expect(ungated).toBeGreaterThan(30);
-    expect(r.reps[0]!.fppaLeft!).toBeLessThan(ungated * 0.7);
-    // At the bottom frame the stance thigh projects to ~29 %: no FPPA there,
-    // while the free leg (full thigh length) keeps its value.
+    expect(r.reps[0]!.fppa!).toBeCloseTo(expectedFrontFppa(SHALLOW), 0);
+    expect(r.reps[1]!.fppa).toBeNull();
+    expect(r.reps[1]!.fppaWithheld).toBe('depth');
+    expect(r.reps[1]!.thighMinRatio!).toBeLessThan(FPPA_DEPTH_THIGH_MIN);
+    expect(r.summary.fppa!.n).toBe(1);
+  });
+
+  it('still drops single frames whose thigh is shorter than half its length', () => {
+    const deep = (k: number) => frontPose(k, { drop: 0.17, valgus: 0.03 });
+    const frames = sequence(1, deep);
     const s = kneeSeries(frames, { fppa: true });
+    const r = analyzeKneeSet({
+      frames,
+      reps: repsOf(1),
+      view: 'front',
+      def: { fppa: true },
+    });
     const bottom = s.t.indexOf(r.reps[0]!.bottomT!);
     expect(s.fppaLeft[bottom]).toBeNaN();
-    expect(Number.isFinite(s.fppaRight[bottom]!)).toBe(true);
+    expect(r.reps[0]!.fppaWithheld).toBe('depth');
   });
 
   it('reports no FPPA for a bilateral task (kneeReport.fppa false)', () => {
-    const frames = sequence(2, (k) => frontPose(k, geo));
     const r = analyzeKneeSet({
-      frames,
-      reps: [{ index: 1, startT: 1500, endT: 3900 }],
+      frames: sequence(2, (k) => frontPose(k, SHALLOW)),
+      reps: repsOf(1),
       view: 'front',
       def: { fppa: false },
     });
     expect(r.fppa).toBe(false);
-    expect(r.reps[0]!.fppaLeft).toBeNull();
-    expect(r.summary.fppaLeft).toBeNull();
-    expect(r.nullReasons.fppaLeft).toBe('bilateral');
+    expect(r.frontal).toBeNull();
+    expect(r.reps[0]!.fppa).toBeNull();
+    expect(r.reps[0]!.fppaWithheld).toBe('bilateral');
+    expect(r.summary.fppa).toBeNull();
+    expect(r.nullReasons.fppa).toBe('bilateral');
   });
 
-  it('side view: near-leg knee flexion peak, no FPPA', () => {
+  it('side view: knee flexion of the stance leg, no FPPA', () => {
     const g = { shin: 35, thigh: 40 };
-    const frames = sequence(3, (k) => sidePose(k, g), { noise: 0.0015 });
-    const reps = [0, 1, 2].map((i) => ({
-      index: i + 1,
-      startT: 1500 + i * 3300,
-      endT: 1500 + i * 3300 + 2400,
-    }));
     const r = analyzeKneeSet({
-      frames,
-      reps,
+      frames: sequence(3, (k) => sidePose(k, g), { noise: 0.0015 }),
+      reps: repsOf(3),
       view: 'side',
       def: { fppa: true },
     });
-    expect(r.nearSide).toBe('left');
     expect(r.fppa).toBe(false);
-    expect(r.nullReasons.fppaLeft).toBe('sideView');
+    expect(r.frontal).toBeNull();
+    expect(r.nullReasons.fppa).toBe('sideView');
     for (const rep of r.reps) {
-      expect(Math.abs(rep.flexNear! - 75)).toBeLessThan(3);
-      expect(rep.flexNear).toBe(rep.flexLeft);
-      expect(rep.fppaLeft).toBeNull();
+      expect(rep.stance).toBe('left');
+      expect(Math.abs(rep.flex! - 75)).toBeLessThan(3);
+      expect(rep.fppa).toBeNull();
+      expect(rep.fppaWithheld).toBe('sideView');
       expect(Math.abs(rep.trunkLeanBottom! - 25)).toBeLessThan(3);
     }
-    expect(r.summary.flexNear!.n).toBe(3);
+    expect(r.summary.flex!.n).toBe(3);
   });
 
   it('gives null, not 0, when the joints are not visible', () => {
     const frames = sequence(1, (k) => {
-      const p = frontPose(k, geo);
+      const p = frontPose(k, SHALLOW);
       for (const key of Object.keys(p) as Array<keyof Pts>)
         p[key] = { ...p[key]!, v: 0.1 };
       return p;
     });
     const r = analyzeKneeSet({
       frames,
-      reps: [{ index: 1, startT: 1500, endT: 3900 }],
+      reps: repsOf(1),
       view: 'front',
       def: { fppa: true },
     });
-    expect(r.reps[0]!.fppaLeft).toBeNull();
+    expect(r.reps[0]!.fppa).toBeNull();
     expect(r.reps[0]!.trunkLeanBottom).toBeNull();
-    expect(r.summary.fppaLeft).toBeNull();
+    expect(r.summary.fppa).toBeNull();
   });
 });
 
 describe('knee exercises reuse the rep counter v2', () => {
-  it('counts a front-view single-leg squat and reports FPPA per rep', () => {
+  it('counts a front-view single-leg squat and reports the stance FPPA per rep', () => {
     const def = loadDef('single-leg-squat');
-    const frames = sequence(
-      5,
-      (k) => frontPose(k, { drop: 0.09, valgus: 0.035 }),
-      {
-        noise: 0.001,
-      }
-    );
+    const frames = sequence(5, (k) => frontPose(k, SHALLOW), { noise: 0.001 });
     const { rec, view } = runEngine(def, frames);
     expect(view).toBe('front');
     const r = rec.report(view)!;
     expect(r.reps).toHaveLength(5);
     expect(r.view).toBe('front');
     for (const rep of r.reps) {
-      expect(
-        Math.abs(
-          rep.fppaLeft! - expectedFrontFppa({ drop: 0.09, valgus: 0.035 })
-        )
-      ).toBeLessThan(2);
+      expect(rep.stance).toBe('left');
+      expect(Math.abs(rep.fppa! - expectedFrontFppa(SHALLOW))).toBeLessThan(2);
     }
   });
 
-  it('counts a side-view step-down and reports knee flexion per rep', () => {
+  it('counts a side-view step-down and reports stance knee flexion per rep', () => {
     const def = loadDef('step-down');
     const frames = sequence(4, (k) => sidePose(k, { shin: 35, thigh: 40 }), {
       noise: 0.001,
@@ -425,23 +638,83 @@ describe('knee exercises reuse the rep counter v2', () => {
     expect(view).toBe('side');
     const r = rec.report(view)!;
     expect(r.reps).toHaveLength(4);
-    for (const rep of r.reps)
-      expect(Math.abs(rep.flexNear! - 75)).toBeLessThan(3);
+    for (const rep of r.reps) expect(Math.abs(rep.flex! - 75)).toBeLessThan(3);
+  });
+
+  it('counts on the hip height above the stance ankle, not the mid-ankle', () => {
+    // A front step-down whose free foot drops towards the floor: above the
+    // mid-ankle the hip only drops (0.055 − 0.085 / 2) / 0.41 ≈ 3 % of its
+    // rest height (under minAmplitude 0.06); above the stance ankle, 13 %.
+    const def = loadDef('step-down');
+    const hh = def.angles.find((a) => a.id === 'hipHeight')!;
+    expect(hh.points).toEqual(['stance_ankle', 'mid_hip']);
+    const frames = sequence(4, (k) => stepFrontPose(k, { drop: 0.055 }), {
+      noise: 0.001,
+    });
+    const now = runEngine(def, frames);
+    expect(now.rec.report(now.view)!.reps).toHaveLength(4);
+    const midAnkle = {
+      ...def,
+      angles: def.angles.map((a) =>
+        a.id === 'hipHeight' ? { ...a, points: ['mid_ankle', 'mid_hip'] } : a
+      ),
+    } as ExerciseDef;
+    const before = runEngine(midAnkle, frames);
+    expect(before.rec.report(before.view ?? 'front')!.reps).toHaveLength(0);
+
+    // The meter's hipHeight is the hip above the stance (left) ankle.
+    const meter = new AngleMeter(def.angles, 0.3);
+    let last = Number.NaN;
+    for (const f of frames) last = meter.measure(f.lm, ASPECT, f.t).hipHeight!;
+    const f = frames[frames.length - 1]!;
+    expect(meter.stanceSideNow).toBe('left');
+    expect(last).toBeCloseTo(
+      f.lm[LM.LEFT_ANKLE]!.y -
+        (f.lm[LM.LEFT_HIP]!.y + f.lm[LM.RIGHT_HIP]!.y) / 2,
+      6
+    );
   });
 
   it('does not count standing still', () => {
     const def = loadDef('single-leg-squat');
-    const frames = sequence(0, (k) => frontPose(k, { drop: 0.09, valgus: 0 }), {
+    const frames = sequence(0, (k) => frontPose(k, { drop: 0.05, valgus: 0 }), {
       noise: 0.001,
       tailMs: 8000,
     });
     const { rec, view } = runEngine(def, frames);
     expect(rec.report(view ?? 'front')!.reps).toHaveLength(0);
   });
+});
 
-  it('keeps knee reports off the existing exercises', () => {
-    for (const id of ['squat', 'lunge', 'side-lunge', 'sumo-squat']) {
-      expect(loadDef(id).kneeReport).toBeUndefined();
+describe('existing exercises are unchanged', () => {
+  const dir = path.join(ROOT, 'content/exercises');
+  const all = readdirSync(dir)
+    .filter((f) => f.endsWith('.json') && !f.startsWith('_'))
+    .map((f) => loadDef(f.replace(/\.json$/, '')));
+
+  it('keeps knee reports and stance_ankle off every other exercise', () => {
+    const knee = new Set(['single-leg-squat', 'step-down']);
+    for (const def of all) {
+      if (knee.has(def.id)) continue;
+      expect(def.kneeReport).toBeUndefined();
+      const refs = [
+        ...def.angles.flatMap((a) => a.points),
+        ...JSON.stringify(def.formRules).match(/stance_ankle/g) ?? [],
+      ];
+      expect(refs).not.toContain('stance_ankle');
+      expect(def.catalog).not.toBe('beta');
+    }
+  });
+
+  it('measures the same angles with and without frame times', () => {
+    const frames = sequence(2, (k) => frontPose(k, SHALLOW), { noise: 0.002 });
+    for (const def of all) {
+      if (def.angles.some((a) => a.points.includes('stance_ankle'))) continue;
+      const a = new AngleMeter(def.angles, def.postureGate.minVisibility);
+      const b = new AngleMeter(def.angles, def.postureGate.minVisibility);
+      for (const f of frames) {
+        expect(b.measure(f.lm, ASPECT, f.t)).toEqual(a.measure(f.lm, ASPECT));
+      }
     }
   });
 });

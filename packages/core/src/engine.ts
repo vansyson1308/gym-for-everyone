@@ -743,7 +743,7 @@ export class ExerciseEngine {
     const lm = this.smoother ? this.smoother.smooth(frame.lm, t) : frame.lm;
     const minVis = this.def.postureGate.minVisibility;
     if (this.counter) this.body.add(t, lm, aspect);
-    this.angles = this.meter.measure(lm, aspect);
+    this.angles = this.meter.measure(lm, aspect, t);
     const rawView = estimateView(lm, aspect, minVis);
     this.view = rawView ?? this.view;
     // Checked before the posture gate: a wrong view often keeps it closed.

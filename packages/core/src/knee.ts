@@ -2,10 +2,15 @@
  * Per-rep knee measurements for single-leg knee exercises (ADR-0025).
  *
  * Design after athletics-tracking D-053 (MIT, docs/KNEE_EXERCISE.md),
- * reimplemented here:
- * - front view: frontal plane projection angle (FPPA) of each knee, single-leg
- *   tasks only, dropped while the projected thigh is shorter than half its
- *   reference length (thigh pointing at the camera);
+ * reimplemented here, with the R16 second-pass rules of ADR-0025:
+ * - values of the stance (weight-bearing) leg only, the leg whose ankle moves
+ *   least during the rep (stance.ts); the free leg is not reported;
+ * - front view: frontal plane projection angle (FPPA), single-leg tasks only,
+ *   only when the camera is square to the body (hip depth difference of the
+ *   standing frames, FRONTAL_MAX_YAW_DEG) and the rep stays at a moderate
+ *   depth (projected stance thigh ≥ FPPA_DEPTH_THIGH_MIN of its reference);
+ *   frames whose projected thigh is shorter than half its reference are
+ *   dropped;
  * - side view: knee flexion (0° = straight leg);
  * - both: trunk lean at the bottom of the rep.
  * Reps are the engine's REP_DONE intervals; nothing here counts reps. Values
@@ -13,13 +18,29 @@
  * smaller than KNEE_MDC_DEG between sessions are within measurement error.
  */
 import type { CameraView, KneeReportDef } from './exercise';
+import type { Side } from './joints';
 import type { Landmark } from './pose';
 import { LM } from './pose';
+import { repStance, STANCE_MARGIN } from './stance';
 
 /** Minimal detectable change of 2D FPPA, degrees (Mansfield 2022). */
 export const KNEE_MDC_DEG = 9.2;
 /** FPPA only while the projected thigh is at least this share of its reference. */
 export const FPPA_THIGH_GATE = 0.5;
+/**
+ * A rep's FPPA is withheld when the projected stance thigh gets shorter than
+ * this share of its reference (thigh ≈ 37° from vertical, knee flexion about
+ * 50–60°: the moderate depth of published FPPA protocols).
+ */
+export const FPPA_DEPTH_THIGH_MIN = 0.8;
+/**
+ * Largest camera yaw (degrees) for FPPA: at the depth limit above, a yaw θ
+ * leaks sagittal knee bend into the frontal angle by about
+ * atan(tan 37° · sin θ) + atan(tan 20° · sin θ), 8.9° at 8°, under the MDC.
+ */
+export const FRONTAL_MAX_YAW_DEG = 8;
+/** Standing frames needed to estimate the camera yaw. */
+export const FRONTAL_MIN_REF_FRAMES = 5;
 /** Reference thigh length: this quantile of the set's projected thigh lengths. */
 export const THIGH_REF_QUANTILE = 0.9;
 /**
@@ -178,6 +199,16 @@ export type KneeSeries = {
   flexLeft: Float64Array;
   flexRight: Float64Array;
   trunkLean: Float64Array;
+  /** Ankle image y (aspect units), NaN when not seen. */
+  ankleLeftY: Float64Array;
+  ankleRightY: Float64Array;
+  /** Projected thigh length (hip → knee) and its reference (quantile). */
+  thighLeft: Float64Array;
+  thighRight: Float64Array;
+  thighRefLeft: number;
+  thighRefRight: number;
+  /** Leg length: quantile of hip → ankle, larger side. */
+  legLength: number;
 };
 
 export function kneeSeries(
@@ -204,6 +235,10 @@ export function kneeSeries(
   const trunkLean = new Float64Array(n);
   const thighL: number[] = [];
   const thighR: number[] = [];
+  const legL: number[] = [];
+  const legR: number[] = [];
+  const ankleLeftY = new Float64Array(n);
+  const ankleRightY = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const lh = pt('lHip', i);
     const rh = pt('rHip', i);
@@ -214,6 +249,12 @@ export function kneeSeries(
     flexRight[i] = kneeFlexionDeg(rh, rk, pt('rAnkle', i));
     thighL.push(Math.hypot(lk.x - lh.x, lk.y - lh.y));
     thighR.push(Math.hypot(rk.x - rh.x, rk.y - rh.y));
+    const la = pt('lAnkle', i);
+    const ra = pt('rAnkle', i);
+    ankleLeftY[i] = la.y;
+    ankleRightY[i] = ra.y;
+    legL.push(Math.hypot(la.x - lh.x, la.y - lh.y));
+    legR.push(Math.hypot(ra.x - rh.x, ra.y - rh.y));
     const ls = pt('lShoulder', i);
     const rs = pt('rShoulder', i);
     trunkLean[i] = trunkLeanDeg(
@@ -221,9 +262,9 @@ export function kneeSeries(
       { x: (ls.x + rs.x) / 2, y: (ls.y + rs.y) / 2 }
     );
   }
+  const refL = quantile(thighL, THIGH_REF_QUANTILE);
+  const refR = quantile(thighR, THIGH_REF_QUANTILE);
   if (opts.fppa) {
-    const refL = quantile(thighL, THIGH_REF_QUANTILE);
-    const refR = quantile(thighR, THIGH_REF_QUANTILE);
     for (let i = 0; i < n; i++) {
       if (thighL[i]! >= FPPA_THIGH_GATE * refL) {
         fppaLeft[i] = fppaDeg(
@@ -243,14 +284,41 @@ export function kneeSeries(
       }
     }
   }
-  return { t, hipY, fppaLeft, fppaRight, flexLeft, flexRight, trunkLean };
+  const legLength = Math.max(
+    quantile(legL, THIGH_REF_QUANTILE),
+    quantile(legR, THIGH_REF_QUANTILE)
+  );
+  return {
+    t,
+    hipY,
+    fppaLeft,
+    fppaRight,
+    flexLeft,
+    flexRight,
+    trunkLean,
+    ankleLeftY,
+    ankleRightY,
+    thighLeft: Float64Array.from(thighL),
+    thighRight: Float64Array.from(thighR),
+    thighRefLeft: refL,
+    thighRefRight: refR,
+    legLength,
+  };
 }
 
-/** Why a value is not reported. */
+/** Why a value is not reported for the whole set. */
 export type KneeNullReason =
   | 'sideView' // FPPA needs a front view
   | 'frontView' // knee flexion needs a side view
   | 'bilateral' // FPPA is only for single-leg tasks
+  | 'frontalFail' // camera not square to the body (yaw above the limit)
+  | 'frontalUnknown'; // yaw could not be estimated (no depth, few frames)
+
+/** Why a value is not reported for one rep. */
+export type KneeRepReason =
+  | KneeNullReason
+  | 'noStance' // stance leg not told apart
+  | 'depth' // rep deeper than FPPA can be read (thigh towards the camera)
   | 'notVisible'; // no usable frame in the rep
 
 export type KneeRep = {
@@ -259,14 +327,16 @@ export type KneeRep = {
   endT: number;
   /** Frame with the lowest mid-hip (deepest point). */
   bottomT: number | null;
-  fppaLeft: number | null;
-  fppaRight: number | null;
-  /** |fppaLeft − fppaRight|. */
-  fppaDiff: number | null;
-  flexLeft: number | null;
-  flexRight: number | null;
-  /** Knee flexion of the near leg (side view). */
-  flexNear: number | null;
+  /** Stance (weight-bearing) leg of the rep, by the detector's labels. */
+  stance: Side | null;
+  /** FPPA of the stance leg (largest magnitude, sign kept). */
+  fppa: number | null;
+  fppaWithheld: KneeRepReason | null;
+  /** Smallest projected stance thigh / its reference in the rep. */
+  thighMinRatio: number | null;
+  /** Largest knee flexion of the stance leg (side view). */
+  flex: number | null;
+  flexWithheld: KneeRepReason | null;
   trunkLeanBottom: number | null;
 };
 
@@ -277,15 +347,19 @@ export type KneeStat = {
   n: number;
 };
 
-export const KNEE_METRICS = [
-  'fppaLeft',
-  'fppaRight',
-  'fppaDiff',
-  'flexNear',
-  'trunkLeanBottom',
-] as const;
+export const KNEE_METRICS = ['fppa', 'flex', 'trunkLeanBottom'] as const;
 
 export type KneeMetric = (typeof KNEE_METRICS)[number];
+
+/** Camera squareness check of a front-view set (FPPA only). */
+export type FrontalCheck = {
+  /** Estimated yaw of the pelvis to the camera, degrees; null if unknown. */
+  yawDeg: number | null;
+  /** Standing frames used for the estimate. */
+  refFrames: number;
+  /** true: square enough; false: not; null: could not tell. */
+  ok: boolean | null;
+};
 
 export type KneeSetReport = {
   view: CameraView;
@@ -293,16 +367,17 @@ export type KneeSetReport = {
   fppa: boolean;
   /** Knee flexion is defined for this set (side view). */
   flexion: boolean;
-  /** Leg closer to the camera (side view), by knee visibility. */
-  nearSide: 'left' | 'right' | null;
+  /** Squareness check (front view, FPPA), null when FPPA is not defined. */
+  frontal: FrontalCheck | null;
   reps: KneeRep[];
   summary: Record<KneeMetric, KneeStat | null>;
-  /** Why a metric is null for the whole set (view or task). */
+  /** Why a metric is null for the whole set (view, task or camera). */
   nullReasons: Partial<Record<KneeMetric, KneeNullReason>>;
   mdcDeg: number;
 };
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const fin = (x: number | undefined): x is number =>
   x !== undefined && Number.isFinite(x);
 
@@ -325,6 +400,57 @@ function peakMax(v: Float64Array, a: number, b: number): number | null {
   return best === null ? null : r1(best);
 }
 
+function minRatio(v: Float64Array, ref: number, a: number, b: number) {
+  if (!(ref > 0)) return null;
+  let best: number | null = null;
+  for (let i = a; i <= b; i++) {
+    const x = v[i];
+    if (fin(x) && (best === null || x < best)) best = x;
+  }
+  return best === null ? null : best / ref;
+}
+
+function median(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+}
+
+/**
+ * Yaw of the pelvis to the camera from the hips' depth difference (MediaPipe
+ * z is on the scale of x, both in image-width units) over the standing
+ * frames: frames outside every counted rep with both hips seen and z given.
+ */
+export function frontalCheck(
+  frames: readonly KneeFrameInput[],
+  reps: readonly KneeRepInput[],
+  o: { minVisibility?: number; maxYawDeg?: number; minFrames?: number } = {}
+): FrontalCheck {
+  const minVis = o.minVisibility ?? KNEE_MIN_VISIBILITY;
+  const dx: number[] = [];
+  const dz: number[] = [];
+  for (const f of frames) {
+    if (reps.some((r) => f.t >= r.startT && f.t <= r.endT)) continue;
+    const l = f.lm[LM.LEFT_HIP];
+    const r = f.lm[LM.RIGHT_HIP];
+    if (!l || !r || l.v < minVis || r.v < minVis) continue;
+    if (!fin(l.z) || !fin(r.z) || !fin(l.x) || !fin(r.x)) continue;
+    dx.push(l.x - r.x);
+    dz.push(l.z - r.z);
+  }
+  const refFrames = dx.length;
+  if (refFrames < (o.minFrames ?? FRONTAL_MIN_REF_FRAMES)) {
+    return { yawDeg: null, refFrames, ok: null };
+  }
+  const yaw =
+    Math.atan2(Math.abs(median(dz)), Math.abs(median(dx))) * RAD;
+  return {
+    yawDeg: r1(yaw),
+    refFrames,
+    ok: yaw <= (o.maxYawDeg ?? FRONTAL_MAX_YAW_DEG),
+  };
+}
+
 export function kneeStat(
   values: ReadonlyArray<number | null>
 ): KneeStat | null {
@@ -339,9 +465,9 @@ export function kneeStat(
 }
 
 /**
- * Knee report of one set: per-rep FPPA (front view, single-leg tasks),
- * knee flexion (side view) and trunk lean at the bottom, for the reps the
- * engine counted.
+ * Knee report of one set: per counted rep, the stance leg, its FPPA (front
+ * view, single-leg tasks, square camera, moderate depth) or knee flexion
+ * (side view), and the trunk lean at the bottom.
  */
 export function analyzeKneeSet(o: {
   frames: readonly KneeFrameInput[];
@@ -353,19 +479,21 @@ export function analyzeKneeSet(o: {
   const fppa = o.def.fppa && o.view === 'front';
   const flexion = o.view === 'side';
   const frames = [...o.frames].sort((a, b) => a.t - b.t);
-  const s = kneeSeries(frames, {
-    fppa,
-    ...(o.minVisibility !== undefined
-      ? { minVisibility: o.minVisibility }
-      : {}),
-  });
-  let nearSide: 'left' | 'right' | null = null;
-  if (flexion && frames.length > 0) {
-    const meanVis = (i: number) =>
-      frames.reduce((sum, f) => sum + (f.lm[i]?.v ?? 0), 0) / frames.length;
-    nearSide =
-      meanVis(LM.LEFT_KNEE) >= meanVis(LM.RIGHT_KNEE) ? 'left' : 'right';
-  }
+  const minVis = o.minVisibility ?? KNEE_MIN_VISIBILITY;
+  const s = kneeSeries(frames, { fppa, minVisibility: minVis });
+  const frontal = fppa
+    ? frontalCheck(frames, o.reps, { minVisibility: minVis })
+    : null;
+  const setFppaReason: KneeNullReason | null = !o.def.fppa
+    ? 'bilateral'
+    : o.view !== 'front'
+      ? 'sideView'
+      : frontal?.ok === false
+        ? 'frontalFail'
+        : frontal?.ok === null
+          ? 'frontalUnknown'
+          : null;
+  const margin = STANCE_MARGIN * s.legLength;
   const reps: KneeRep[] = o.reps.map((r) => {
     let a = s.t.findIndex((t) => t >= r.startT);
     let b = -1;
@@ -381,33 +509,58 @@ export function analyzeKneeSet(o: {
       const y = s.hipY[i];
       if (fin(y) && (bottom < 0 || y > s.hipY[bottom]!)) bottom = i;
     }
-    const fl = fppa ? peakSigned(s.fppaLeft, a, b) : null;
-    const fr = fppa ? peakSigned(s.fppaRight, a, b) : null;
-    const xl = flexion ? peakMax(s.flexLeft, a, b) : null;
-    const xr = flexion ? peakMax(s.flexRight, a, b) : null;
+    const stance =
+      Number.isFinite(margin) && margin > 0
+        ? repStance(s.ankleLeftY, s.ankleRightY, a, b, margin)
+        : null;
+    const thighMin =
+      stance === null
+        ? null
+        : stance === 'left'
+          ? minRatio(s.thighLeft, s.thighRefLeft, a, b)
+          : minRatio(s.thighRight, s.thighRefRight, a, b);
+    let fppaV: number | null = null;
+    let fppaWhy: KneeRepReason | null = setFppaReason;
+    if (fppaWhy === null) {
+      if (stance === null) fppaWhy = 'noStance';
+      else if (thighMin !== null && thighMin < FPPA_DEPTH_THIGH_MIN) {
+        fppaWhy = 'depth';
+      } else {
+        fppaV = peakSigned(
+          stance === 'left' ? s.fppaLeft : s.fppaRight,
+          a,
+          b
+        );
+        if (fppaV === null) fppaWhy = 'notVisible';
+      }
+    }
+    let flexV: number | null = null;
+    let flexWhy: KneeRepReason | null = flexion ? null : 'frontView';
+    if (flexWhy === null) {
+      if (stance === null) flexWhy = 'noStance';
+      else {
+        flexV = peakMax(stance === 'left' ? s.flexLeft : s.flexRight, a, b);
+        if (flexV === null) flexWhy = 'notVisible';
+      }
+    }
     const lean = bottom >= 0 ? s.trunkLean[bottom] : undefined;
     return {
       index: r.index,
       startT: r.startT,
       endT: r.endT,
       bottomT: bottom >= 0 ? s.t[bottom]! : null,
-      fppaLeft: fl,
-      fppaRight: fr,
-      fppaDiff: fl !== null && fr !== null ? r1(Math.abs(fl - fr)) : null,
-      flexLeft: xl,
-      flexRight: xr,
-      flexNear: nearSide === 'left' ? xl : nearSide === 'right' ? xr : null,
+      stance,
+      fppa: fppaV,
+      fppaWithheld: fppaWhy,
+      thighMinRatio: thighMin === null ? null : r3(thighMin),
+      flex: flexV,
+      flexWithheld: flexWhy,
       trunkLeanBottom: fin(lean) ? r1(lean) : null,
     };
   });
   const nullReasons: Partial<Record<KneeMetric, KneeNullReason>> = {};
-  if (!fppa) {
-    const why: KneeNullReason = !o.def.fppa ? 'bilateral' : 'sideView';
-    nullReasons.fppaLeft = why;
-    nullReasons.fppaRight = why;
-    nullReasons.fppaDiff = why;
-  }
-  if (!flexion) nullReasons.flexNear = 'frontView';
+  if (setFppaReason) nullReasons.fppa = setFppaReason;
+  if (!flexion) nullReasons.flex = 'frontView';
   const summary = Object.fromEntries(
     KNEE_METRICS.map((m) => [m, kneeStat(reps.map((r) => r[m]))])
   ) as Record<KneeMetric, KneeStat | null>;
@@ -415,7 +568,7 @@ export function analyzeKneeSet(o: {
     view: o.view,
     fppa,
     flexion,
-    nearSide,
+    frontal,
     reps,
     summary,
     nullReasons,
