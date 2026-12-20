@@ -18,6 +18,11 @@ const SOFTWARE: ReadonlyArray<{ name: string; license: string; url: string }> =
     { name: 'React, React DOM', license: 'MIT', url: 'https://react.dev' },
     { name: 'Vite', license: 'MIT', url: 'https://vite.dev' },
     {
+      name: 'athletics-tracking (knee exercise design D-053, reimplemented)',
+      license: 'MIT',
+      url: 'https://github.com/vansyson1308/athletics-tracking',
+    },
+    {
       name: 'Gym for Everyone (fork of react-native-nitro-pose-exercises)',
       license: 'MIT',
       url: 'https://github.com/vansyson1308/gym-for-everyone',
