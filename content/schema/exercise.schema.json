@@ -28,7 +28,7 @@
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "enum": ["none", "chair", "wall", "bottle", "table", "bar"] }
+      "items": { "enum": ["none", "chair", "wall", "bottle", "table", "bar", "step"] }
     },
     "muscles": {
       "type": "object",
@@ -160,6 +160,13 @@
     },
     "demoClip": { "type": ["string", "null"] },
     "requiresLandmarks": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/joint" } },
+    "kneeReport": {
+      "description": "Per-rep knee measurements in the set summary (ADR-0025): knee flexion from a side view; with fppa, the frontal plane projection angle from a front view (single-leg tasks only).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fppa"],
+      "properties": { "fppa": { "type": "boolean" } }
+    },
     "source": {
       "type": "object",
       "additionalProperties": false,

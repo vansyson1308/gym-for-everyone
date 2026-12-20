@@ -321,6 +321,12 @@ export type HoldDef = {
 
 export type Reference = { title: string; url: string; org?: string };
 
+/** See ExerciseDef.kneeReport. */
+export type KneeReportDef = {
+  /** Single-leg task: FPPA is measured from a front view. */
+  fppa: boolean;
+};
+
 export type ExerciseDef = {
   id: string;
   name: LocalizedText;
@@ -336,7 +342,9 @@ export type ExerciseDef = {
     | 'stretch'
     | 'yoga';
   level: 'beginner' | 'intermediate' | 'advanced';
-  equipment: Array<'none' | 'chair' | 'wall' | 'bottle' | 'table' | 'bar'>;
+  equipment: Array<
+    'none' | 'chair' | 'wall' | 'bottle' | 'table' | 'bar' | 'step'
+  >;
   muscles: { primary: string[]; secondary: string[] };
   mode: ExerciseMode;
   camera: {
@@ -374,6 +382,13 @@ export type ExerciseDef = {
   references: Reference[];
   demoClip: string | null;
   requiresLandmarks: JointRef[];
+  /**
+   * Per-rep knee measurements in the set summary (ADR-0025, knee.ts):
+   * knee flexion from a side view, and with `fppa` the frontal plane
+   * projection angle from a front view (single-leg tasks only). Absent: no
+   * knee report.
+   */
+  kneeReport?: KneeReportDef;
   /** Where the definition came from (upstream config file, licence). */
   source?: { upstream?: string; license?: string; notes?: string };
 };
