@@ -25,6 +25,7 @@ import pathlib
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 
 from common import ROOT, USER_AGENT, load_manifest, sha256_of
@@ -64,10 +65,36 @@ def wait(spacing: float) -> None:
     _last = time.monotonic()
 
 
-def get_text(url: str) -> str:
+def get_text(url: str) -> str | None:
+    """The page's HTML, or None after printing why the site refused it.
+
+    A refusal is reported, never worked around (no other user agent, no
+    retry through another route): the unblock path is to register the clip
+    in the manifest with its mp4 URL.
+    """
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return r.read().decode("utf-8", "replace")
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        body = e.read(4096).decode("utf-8", "replace")
+        challenge = e.headers.get("cf-mitigated") == "challenge" or "Just a moment" in body
+        print(
+            f"BLOCKED: {url} answered HTTP {e.code} (server: {e.headers.get('server')}, "
+            f"cf-mitigated: {e.headers.get('cf-mitigated')}, bot check page: {'yes' if challenge else 'no'})",
+            flush=True,
+        )
+        return None
+
+
+def probe(url: str) -> None:
+    """HEAD of a DVIDS mp4 already in the manifest: is the video host reachable?"""
+    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            print(f"video host check: {url} -> HTTP {r.status}", flush=True)
+    except urllib.error.HTTPError as e:
+        print(f"video host check: {url} -> HTTP {e.code}", flush=True)
 
 
 def mp4_url(html: str, dod: str) -> str:
@@ -115,16 +142,28 @@ def main(argv: list[str]) -> None:
     registered = {v["id"]: v for v in manifest.get("videos") or []}
     work = ROOT / ".cache" / "knee-demo"
     work.mkdir(parents=True, exist_ok=True)
+    blocked: list[str] = []
     for clip in CLIPS:
         if only and clip["id"] not in only:
             continue
         print(f"== {clip['id']}", flush=True)
-        wait(spacing)
-        html = get_text(clip["license_page"])
-        if "public domain" not in html.lower():
-            raise SystemExit(f"BLOCKED: {clip['license_page']} does not say PUBLIC DOMAIN")
-        url = mp4_url(html, clip["dod"])
-        print(f"page {clip['license_page']}\nmp4 {url}", flush=True)
+        reg = registered.get(clip["id"])
+        if reg and reg.get("url", "").endswith(".mp4"):
+            # Registered (URL read from the page in a browser): no page fetch.
+            url = reg["url"]
+            print(f"page {clip['license_page']} (manifest)\nmp4 {url}", flush=True)
+        else:
+            wait(spacing)
+            html = get_text(clip["license_page"])
+            if html is None:
+                blocked.append(clip["id"])
+                continue
+            if "public domain" not in html.lower():
+                print(f"BLOCKED: {clip['license_page']} does not say PUBLIC DOMAIN", flush=True)
+                blocked.append(clip["id"])
+                continue
+            url = mp4_url(html, clip["dod"])
+            print(f"page {clip['license_page']}\nmp4 {url}", flush=True)
         video = work / f"{clip['dod']}.mp4"
         wait(spacing)
         fetch(url, video)
@@ -154,6 +193,15 @@ def main(argv: list[str]) -> None:
         print_b64(entry["id"], data)
     for leftover in work.glob("*.mp4*"):
         leftover.unlink()
+    if blocked:
+        known = next((v["url"] for v in registered.values() if v.get("platform") == "dvids"), None)
+        if known:
+            wait(spacing)
+            probe(known)
+        raise SystemExit(
+            f"BLOCKED: {', '.join(blocked)}: the DVIDS page could not be read from this runner. To unblock, register "
+            "the clip in tools/fixtures/manifest.yaml with the page's mp4 URL (and its sha256 once known) and rerun."
+        )
 
 
 if __name__ == "__main__":

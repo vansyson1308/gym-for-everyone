@@ -49,6 +49,7 @@ jobs:
         run: .cache/fixtures-venv/bin/python tools/fixtures/knee_demo.py .cache/knee-out --spacing 30
 
       - name: Knee analysis (TS core), table and mid-hip trace
+        if: ${{ !cancelled() }}
         run: |
           {
             echo "## Knee demo (ADR-0025) · builder numbers, reps not labelled"
@@ -57,6 +58,7 @@ jobs:
             echo
           } >> "$GITHUB_STEP_SUMMARY"
           for f in .cache/knee-out/*/*.landmarks.json; do
+            [ -e "$f" ] || { echo "No landmarks extracted (see the step above)." >> "$GITHUB_STEP_SUMMARY"; continue; }
             ex=$(basename "$(dirname "$f")")
             yarn tsx tools/fixtures/knee.ts "$f" "$ex" --trace-hz 5 > ".cache/knee-out/$(basename "$f" .landmarks.json).md"
             cat ".cache/knee-out/$(basename "$f" .landmarks.json).md"
