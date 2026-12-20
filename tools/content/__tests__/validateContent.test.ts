@@ -44,7 +44,10 @@ describe('validate:content', () => {
     }
     const knee = content.exercises
       .filter((e) => (e.data as ExerciseDef).kneeReport)
-      .map((e) => [(e.data as ExerciseDef).id, (e.data as ExerciseDef).catalog]);
+      .map((e) => [
+        (e.data as ExerciseDef).id,
+        (e.data as ExerciseDef).catalog,
+      ]);
     expect(knee).toEqual([
       ['single-leg-squat', 'hidden'],
       ['step-down', 'hidden'],

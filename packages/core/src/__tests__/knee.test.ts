@@ -128,10 +128,19 @@ function sidePose(k: number, o: { shin: number; thigh: number }): Pts {
   const ankle = { x: 0.25, y: 0.86 };
   const sa = o.shin * k * r;
   const ta = o.thigh * k * r;
-  const knee = { x: ankle.x + SHIN * Math.sin(sa), y: ankle.y - SHIN * Math.cos(sa) };
-  const hip = { x: knee.x - THIGH * Math.sin(ta), y: knee.y - THIGH * Math.cos(ta) };
+  const knee = {
+    x: ankle.x + SHIN * Math.sin(sa),
+    y: ankle.y - SHIN * Math.cos(sa),
+  };
+  const hip = {
+    x: knee.x - THIGH * Math.sin(ta),
+    y: knee.y - THIGH * Math.cos(ta),
+  };
   const lean = 25 * k * r;
-  const sh = { x: hip.x + TORSO * Math.sin(lean), y: hip.y - TORSO * Math.cos(lean) };
+  const sh = {
+    x: hip.x + TORSO * Math.sin(lean),
+    y: hip.y - TORSO * Math.cos(lean),
+  };
   const far = 0.6;
   const fHip = { x: hip.x + 0.008, y: hip.y, v: far };
   const fKnee = { x: fHip.x + 0.01, y: fHip.y + THIGH, v: far };
@@ -165,7 +174,9 @@ function sequence(
   const rand = seededNormal(7);
   const out: PoseFrame[] = [];
   for (let t = 0; t <= end; t += 1000 / fps) {
-    out.push(frame(Math.round(t), pose(profile(t, reps)), opts.noise ?? 0, rand));
+    out.push(
+      frame(Math.round(t), pose(profile(t, reps)), opts.noise ?? 0, rand)
+    );
   }
   return out;
 }
@@ -216,9 +227,18 @@ describe('knee geometry (ADR-0025)', () => {
   });
 
   it('measures trunk lean from vertical, whichever way the person leans', () => {
-    expect(trunkLeanDeg({ x: 0.3, y: 0.5 }, { x: 0.3, y: 0.25 })).toBeCloseTo(0, 6);
-    expect(trunkLeanDeg({ x: 0.3, y: 0.5 }, { x: 0.55, y: 0.25 })).toBeCloseTo(45, 6);
-    expect(trunkLeanDeg({ x: 0.3, y: 0.5 }, { x: 0.05, y: 0.25 })).toBeCloseTo(45, 6);
+    expect(trunkLeanDeg({ x: 0.3, y: 0.5 }, { x: 0.3, y: 0.25 })).toBeCloseTo(
+      0,
+      6
+    );
+    expect(trunkLeanDeg({ x: 0.3, y: 0.5 }, { x: 0.55, y: 0.25 })).toBeCloseTo(
+      45,
+      6
+    );
+    expect(trunkLeanDeg({ x: 0.3, y: 0.5 }, { x: 0.05, y: 0.25 })).toBeCloseTo(
+      45,
+      6
+    );
   });
 
   it('smooths with a centered window and keeps missing samples missing', () => {
@@ -241,7 +261,12 @@ describe('analyzeKneeSet on synthetic sets', () => {
       startT: 1500 + i * 3300,
       endT: 1500 + i * 3300 + 2400,
     }));
-    const r = analyzeKneeSet({ frames, reps, view: 'front', def: { fppa: true } });
+    const r = analyzeKneeSet({
+      frames,
+      reps,
+      view: 'front',
+      def: { fppa: true },
+    });
     const want = expectedFrontFppa(geo);
     expect(want).toBeGreaterThan(15);
     expect(r.fppa).toBe(true);
@@ -250,7 +275,10 @@ describe('analyzeKneeSet on synthetic sets', () => {
     for (const rep of r.reps) {
       expect(rep.fppaLeft!).toBeCloseTo(want, 0);
       expect(Math.abs(rep.fppaRight!)).toBeLessThan(1);
-      expect(rep.fppaDiff!).toBeCloseTo(Math.abs(rep.fppaLeft! - rep.fppaRight!), 1);
+      expect(rep.fppaDiff!).toBeCloseTo(
+        Math.abs(rep.fppaLeft! - rep.fppaRight!),
+        1
+      );
       expect(rep.flexNear).toBeNull();
       expect(rep.bottomT! - rep.startT).toBeGreaterThan(1000);
       expect(rep.bottomT! - rep.startT).toBeLessThan(1400);
@@ -270,9 +298,17 @@ describe('analyzeKneeSet on synthetic sets', () => {
       startT: 1500 + i * 3300,
       endT: 1500 + i * 3300 + 2400,
     }));
-    const r = analyzeKneeSet({ frames, reps, view: 'front', def: { fppa: true } });
+    const r = analyzeKneeSet({
+      frames,
+      reps,
+      view: 'front',
+      def: { fppa: true },
+    });
     for (const rep of r.reps) {
-      expect(rep.fppaLeft!).toBeCloseTo(-expectedFrontFppa({ drop: 0.09, valgus: 0.03 }), 0);
+      expect(rep.fppaLeft!).toBeCloseTo(
+        -expectedFrontFppa({ drop: 0.09, valgus: 0.03 }),
+        0
+      );
     }
   });
 
@@ -319,7 +355,12 @@ describe('analyzeKneeSet on synthetic sets', () => {
       startT: 1500 + i * 3300,
       endT: 1500 + i * 3300 + 2400,
     }));
-    const r = analyzeKneeSet({ frames, reps, view: 'side', def: { fppa: true } });
+    const r = analyzeKneeSet({
+      frames,
+      reps,
+      view: 'side',
+      def: { fppa: true },
+    });
     expect(r.nearSide).toBe('left');
     expect(r.fppa).toBe(false);
     expect(r.nullReasons.fppaLeft).toBe('sideView');
@@ -354,16 +395,24 @@ describe('analyzeKneeSet on synthetic sets', () => {
 describe('knee exercises reuse the rep counter v2', () => {
   it('counts a front-view single-leg squat and reports FPPA per rep', () => {
     const def = loadDef('single-leg-squat');
-    const frames = sequence(5, (k) => frontPose(k, { drop: 0.09, valgus: 0.035 }), {
-      noise: 0.001,
-    });
+    const frames = sequence(
+      5,
+      (k) => frontPose(k, { drop: 0.09, valgus: 0.035 }),
+      {
+        noise: 0.001,
+      }
+    );
     const { rec, view } = runEngine(def, frames);
     expect(view).toBe('front');
     const r = rec.report(view)!;
     expect(r.reps).toHaveLength(5);
     expect(r.view).toBe('front');
     for (const rep of r.reps) {
-      expect(Math.abs(rep.fppaLeft! - expectedFrontFppa({ drop: 0.09, valgus: 0.035 }))).toBeLessThan(2);
+      expect(
+        Math.abs(
+          rep.fppaLeft! - expectedFrontFppa({ drop: 0.09, valgus: 0.035 })
+        )
+      ).toBeLessThan(2);
     }
   });
 
@@ -376,7 +425,8 @@ describe('knee exercises reuse the rep counter v2', () => {
     expect(view).toBe('side');
     const r = rec.report(view)!;
     expect(r.reps).toHaveLength(4);
-    for (const rep of r.reps) expect(Math.abs(rep.flexNear! - 75)).toBeLessThan(3);
+    for (const rep of r.reps)
+      expect(Math.abs(rep.flexNear! - 75)).toBeLessThan(3);
   });
 
   it('does not count standing still', () => {

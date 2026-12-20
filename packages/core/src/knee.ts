@@ -74,8 +74,7 @@ export function fppaDeg(hip: P, knee: P, ankle: P, otherHip: P): number {
   if (Number.isNaN(mag)) return Number.NaN;
   const dx = ankle.x - hip.x;
   const dy = ankle.y - hip.y;
-  const side = (p: P) =>
-    Math.sign(dx * (p.y - hip.y) - dy * (p.x - hip.x));
+  const side = (p: P) => Math.sign(dx * (p.y - hip.y) - dy * (p.x - hip.x));
   const ref = side(otherHip);
   if (ref === 0) return Number.NaN; // other hip on the line: side unknown
   return mag * side(knee) * ref; // knee on the line: mag is 0
@@ -331,7 +330,9 @@ function peakMax(v: Float64Array, a: number, b: number): number | null {
   return best === null ? null : r1(best);
 }
 
-export function kneeStat(values: ReadonlyArray<number | null>): KneeStat | null {
+export function kneeStat(
+  values: ReadonlyArray<number | null>
+): KneeStat | null {
   const xs = values.filter((x): x is number => x !== null);
   if (xs.length === 0) return null;
   return {
