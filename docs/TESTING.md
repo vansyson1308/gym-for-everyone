@@ -32,6 +32,10 @@ Tư thế bắt đầu của hiệp (ADR-0021): `yarn tsx tools/fixtures/startSt
 phân bố của đại lượng trên dev, ngưỡng theo luật, kết quả bỏ-một-người và rep ảo khi tắt/bật. `<replay-fixtures>` và
 `<web-detector>` là hai artifact cùng tên của một lần chạy Device (tải bằng `gh run download`, để trong `.cache/`).
 
+Khái quát hoá qua người (ADR-0024, R16): `yarn tsx tools/fixtures/r16Study.ts faults|phantom|counting` (chẩn đoán: LOSO lỗi
+push-up, rep ảo trên clip âm × 4 bài dưới nhiễu và bỏ khung, nhóm lõi dưới nhiễu loạn hình học và nhịp) và `phantom-check`
+(rep ảo của engine hiện tại trên mọi điều kiện đó). Chỉ dùng fixture dev. Hai lưới chọn của ADR-0024 chạy ở commit `2b68665`.
+
 Emulator cần Android SDK và KVM. Có máy Linux có KVM:
 
 ```bash

@@ -142,3 +142,7 @@ Không phải lỗi: gối vượt mũi chân (phụ thuộc tỉ lệ cơ thể
   `info`. `plank.hipPike` `warn` → `info` như push-up.
 - R07: thêm mục "Mức độ nhìn bằng mắt" (rõ/nhẹ) và sửa "Phạm vi chấm M1-7" theo QC-R06: chỉ lỗi `đo được` có giọng,
   nhãn rõ; nhãn nhẹ báo cáo riêng. Viết trước khi xem lại clip và trước khi chạy engine.
+- R16 (ADR-0024): `pushup.hipSag` 15° → **22,5°**. Đặt lại ngưỡng 15° theo luật R06 mà bỏ một người (LOSO) cho precision gộp
+  58%, người kém nhất 0% (s004: lệch "bình thường" theo rep tới 13,1° trên `mp-full`, khung lệch vượt 15°). Luật mới: giá
+  trị theo rep lớn nhất của clip không gắn lỗi, làm tròn lên 2,5°, cộng lề 7,5° (chọn theo luật viết trước, LOSO 100%,
+  nhãn rõ trúng 124/124 lượt). `pushup.hipPike` giữ 20°. Chấm theo rep (thay vì từng khung) đã thử và thua theo luật.
