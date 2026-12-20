@@ -321,7 +321,7 @@ vị trí, không theo nhãn**:
 - cổ chân trụ = cổ chân cao hơn (mục 1);
 - gối trụ: ghép hai gối với hai cổ chân theo cách ghép có **tổng khoảng cách nhỏ nhất** (mỗi gối nối với cẳng chân của
   chính nó); gối trụ = gối ghép với cổ chân trụ. Ghép theo tổng thay vì "gối gần cổ chân trụ nhất" vì nhìn ngang hai gối có
-  thể gần nhau, và gối tự do có thể gần cổ chân trụ cỡ một cẳng chân;
+  thể gần nhau, và gối tự do có thể gần cổ chân trụ cỡ một cẳng chân; **(đã sửa ở mục 3a: gối trụ = gối cao hơn)**
 - hông trụ: ghép hai hông với hai gối cũng theo tổng khoảng cách nhỏ nhất; hông trụ = hông ghép với gối trụ; hông còn lại
   dùng cho dấu của FPPA (như định nghĩa FPPA ở trên);
 - thiếu một trong sáu điểm (hai cổ chân, hai gối, hai hông) → khung đó không có số đo chân trụ.
@@ -340,9 +340,29 @@ Hạn chế biết trước: khi hai cổ chân ngang nhau (đầu và cuối re
 trộn hai chân ở các khung đó; lúc đó hai chân cùng gần thẳng nên giá trị nhỏ, còn giá trị lớn nhất của rep nằm ở đáy, lúc
 cổ chân tự do thấp hẳn hơn.
 
+### 3a. Sửa cách ghép gối ở mục 3 (viết trước khi đo)
+
+Sửa trong lúc viết test bằng khung tổng hợp, **trước** khi chạy luật lần 3 trên bất kỳ clip nào. Ghép gối theo tổng khoảng
+cách nhỏ nhất **sai** ở chính tư thế bước xuống bục nhìn ngang của test: hông nằm gần như ngay trên bàn chân trụ (giữ thăng
+bằng), chân tự do buông thẳng từ hông nên gối tự do cũng nằm ngay trên cổ chân trụ, chỉ cách cổ chân trụ khoảng 0,6 lần
+cẳng chân. Ở đáy (cẳng chân trụ nghiêng 35°, đùi 40°), ghép chéo có tổng 0,38 còn ghép đúng 0,39 (đơn vị chiều cao ảnh),
+nên luật chọn nhầm gối tự do và gập gối ra 64° thay vì 75°.
+
+Luật thay thế, cũng từ định nghĩa bài: **gối trụ = gối cao hơn trên ảnh** (y nhỏ hơn trong hai gối). Chân tự do duỗi thẳng
+và hạ xuống từ hông, nên gối tự do ở thấp nhất có thể (hông cộng chiều dài đùi chiếu); đùi trụ gập (nhìn ngang: nghiêng
+khỏi phương đứng; nhìn trước: chĩa về phía camera nên chiếu ngắn lại), nên gối trụ cao hơn. Ở tư thế đứng hai gối ngang
+nhau và hai chân cùng thẳng, nên chọn gối nào cũng cho giá trị gần như nhau. Luật vẫn chỉ dùng vị trí, không dùng nhãn,
+không thêm hằng số. Ghép hông giữ như mục 3 (tổng khoảng cách nhỏ nhất của hai hông với hai gối): nhìn ngang hai hông gần
+trùng nhau nên chọn hông nào cũng gần như nhau, nhìn trước mỗi gối nằm dưới hông của nó.
+
+Cũng từ test tổng hợp (không từ clip): khi cổ chân tự do ở tư thế đứng **cao hơn** cổ chân trụ (chân tự do nhấc lên, trái
+với định nghĩa bài ở mục 1), tín hiệu đếm đo trên cổ chân tự do lúc nghỉ nên mất phần biên độ bằng độ nhấc đó (test: 1 cm
+trên 41 cm). Đây là hệ quả của luật, ghi lại để PM biết; không đổi hằng số nào.
+
 ### 4. Đo sau khi viết mục này
 
-Bổ sung này **không thêm hằng số mới** (luật chọn là hình học: cao hơn, tổng khoảng cách nhỏ nhất), và không hằng số cũ
+Bổ sung này **không thêm hằng số mới** (luật chọn là hình học: cổ chân cao hơn, gối cao hơn, tổng khoảng cách nhỏ nhất cho
+hông), và không hằng số cũ
 nào chỉnh theo hai clip demo. Sau commit này builder chạy phân tích trên hai fixture đã commit (bun tại máy) và trong CI
 (workflow `knee-demo`), và báo **nguyên số, dù ra thế nào**:
 
