@@ -161,4 +161,4 @@ Không có. Không tải video, không thêm nguồn hay workout MM-Fit mới, k
 
 Tắt mọi tiến trình đã chạy. Xoá worktree tạm `.cache/wtA`, `.cache/wtB`, `.cache/wtC` và tệp tạm trong `.cache/`.
 
-Branch: `m1-r16-engine` · PR: (ghi sau khi mở) · Commit cuối: xem PR
+Branch: `m1-r16-engine` · PR: #13 (nháp, vào `main`) · Commit cuối: xem PR
