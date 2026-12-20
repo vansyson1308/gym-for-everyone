@@ -288,3 +288,103 @@ logic). Builder chưa xem giao diện bằng mắt.
   round sau, có ADR riêng (mục L2.3).
 - Hai bài nay ở danh mục `beta`, có trong thư viện app native và demo web với nhãn "Thử nghiệm". PM quyết có giữ hiển thị
   khi bước xuống bục chưa đếm đúng trên clip demo hay không.
+
+---
+
+## Lần 3 — 20/12/2026 (số của builder)
+
+Vấn đề từ lần 2: bước xuống bục (nhìn ngang) đếm **0/3** rep theo nhãn PM (lần 1: 2/3), vì bộ nhận dạng đổi nhãn trái /
+phải của hai cổ chân khoảng 25 lần trong 140 khung, làm luật "cổ chân di chuyển ít nhất" (theo nhãn) đổi chân trụ qua lại.
+Squat một chân đếm 4/4 và giữ nguyên. Thứ tự làm như lần 2: gộp `main`, viết luật trước, code + test, rồi mới đo, báo
+nguyên số.
+
+### L3.1 Commit
+
+| Commit | Nội dung |
+|---|---|
+| `07f19da` | Gộp `main` @ `d938caa` (PR #13) vào nhánh, không xung đột |
+| **`a716fe4`** | **Bổ sung ADR-0025 "Bổ sung R16 lần 3 (viết trước khi đo)"**, commit và push riêng (07:05 UTC) trước mọi lần chạy phân tích của lần 3: chân trụ bước xuống bục = cổ chân cao hơn trên ảnh từng khung (theo vị trí, không theo nhãn); tín hiệu đếm = hông trên cổ chân cao hơn (`high_ankle`, lấy trên khung thô rồi làm mượt One Euro cùng tham số engine); số đo mỗi rep dùng chuỗi hông – gối – cổ chân của cổ chân cao hơn, chọn trên toạ độ thô rồi mới làm mượt; squat một chân giữ luật lần 2; không thêm hằng số; cam kết báo nguyên số |
+| **`cdc3358`** | **Sửa mục 3 của bổ sung (viết trước khi đo)**, push riêng trước khi đo: ghép gối theo tổng khoảng cách nhỏ nhất sai ở chính tư thế test tổng hợp (chân tự do buông thẳng từ hông nằm ngay trên cổ chân trụ: ghép chéo 0,38 < ghép đúng 0,39, gập gối ra 64° thay vì 75°); thay bằng **gối trụ = gối cao hơn** (từ định nghĩa bài: chân tự do duỗi thẳng, đùi trụ gập). Ghi thêm hệ quả thấy trên test tổng hợp: chân tự do lúc nghỉ cao hơn chân trụ thì tín hiệu mất phần biên độ bằng độ nhấc đó |
+| `acb65d8` | Core: điểm `high_ankle` (`joints.ts`, `sources.ts`), `HighAnkleFilter` (`stance.ts`), `AngleMeter` nhận khung thô và tham số làm mượt của engine (chỉ dùng cho `high_ankle`), `engine.ts` truyền khung thô; `knee.ts`: luật `kneeReport.stance: "higherAnkle"` (`higherAnkleChain`, chuỗi chân trụ chọn từng khung rồi làm mượt), `stanceRule` trong báo cáo; `step-down.json` (`["high_ankle", "mid_hip"]`, `stance: "higherAnkle"`); schema; 10 test mới |
+| `976d4fe` | Demo web và `kneeLib.ts`: cột chân trụ ghi "chân trên bục" / "cổ chân cao hơn" cho bước xuống bục; test |
+| (commit này) | `docs/KNEE_EXERCISES.md`, mục này |
+
+Bài cũ và squat một chân: không bài nào khác dùng `high_ankle` hay `stance: "higherAnkle"` (test). `AngleMeter` cho đúng
+cùng giá trị khi truyền hay không truyền khung thô (khung thô lệch 0,05) và tham số làm mượt, với mọi bài không dùng
+`high_ankle` (test `measures the same angles with and without the raw frame`). `eval:fixtures --split dev` trên nhánh
+(`976d4fe`) và trên `main` (`d938caa`) in ra **giống hệt** (209 dòng, `diff` rỗng). Squat một chân trên fixture demo cho
+**cùng kết quả JSON** như lần 2 (`8392c32`), chỉ thêm trường `stanceRule`.
+
+### L3.2 Kết quả trên hai clip demo
+
+Lệnh (tại máy, bun 1.4.4, commit `976d4fe`):
+
+```bash
+bun tools/fixtures/knee.ts fixtures/single-leg-squat/single-leg-squat-dvids-548723.landmarks.json single-leg-squat \
+  --labels fixtures/single-leg-squat/single-leg-squat-dvids-548723.labels.json
+bun tools/fixtures/knee.ts fixtures/step-down/step-down-dvids-551038.landmarks.json step-down \
+  --labels fixtures/step-down/step-down-dvids-551038.labels.json
+```
+
+| Clip | Nhãn PM | Lần 1 | Lần 2 | Lần 3 |
+|---|---|---|---|---|
+| single-leg-squat-dvids-548723 (front) | 4 | 4 | 4 | **4** |
+| step-down-dvids-551038 (side) | 3 | 2 | 0 | **2** |
+
+**step-down-dvids-551038** (góc máy engine chốt: side). App đếm **2** rep (nhãn PM 3).
+
+| Rep | Bắt đầu – kết thúc (s) | Đáy (s) | Chân trụ | Gập gối chân trụ | Đùi trụ chiếu nhỏ nhất / tham chiếu | Nghiêng thân ở đáy |
+|---|---|---|---|---|---|---|
+| 1 | 27,09 – 29,30 | 28,30 | cổ chân cao hơn | 100,9° | 0,66 | 16,0° |
+| 2 | 31,00 – 33,67 | 32,80 | cổ chân cao hơn | 120,9° | 0,78 | 15,7° |
+
+FPPA: không báo (góc nhìn ngang). Tóm tắt: gập gối chân trụ TB 110,9° (100,9–120,9°, n = 2); nghiêng thân ở đáy TB 15,9°.
+
+Chi tiết (script chẩn đoán tạm trong `.cache/`, đã xoá; không đổi hằng số nào):
+- Trong 20–36 s, 441/452 khung thấy được cả hai cổ chân (visibility ≥ 0,3), nên `high_ankle` có giá trị ở gần như mọi khung.
+- Tín hiệu `hipHeight` (đơn vị ảnh) có **ba lần hạ** rõ: xuống 0,133 ở khoảng 23,5 s, 0,137 ở 28,5 s, 0,132 ở 32,5 s (lúc
+  đứng 0,28–0,29). Hai lần sau là hai rep app đếm; lần đầu là lần hạ ở 22–25 s mà lần 1 (mục 4.3) đã ghi là có thể là rep bị sót.
+- Sự kiện bộ đếm: REP_PENDING 23,86 s (chu kỳ 22,29–23,72 s) → **REP_CANCELLED 25,73 s**; REP_PENDING 29,30 s (27,09–29,30
+  s); REP_DONE ×2 ở 33,67 s (27,09–29,30 và 31,00–33,67 s).
+- Lý do rep đầu bị bỏ (đọc từ code bộ đếm, không chỉnh): rep đầu được giữ chờ làm rep mở hiệp (ADR-0010, R11); chu kỳ kế
+  tiếp bắt đầu 27,09 s, cách cuối chu kỳ đầu 3,37 s, quá giới hạn ghép cặp `max(PAIR_GAP_MS = 2000 ms, thời lượng chu kỳ
+  đầu 1,43 s)`, nên chuỗi chờ hết hạn (`expireChain`) và rep đầu bị huỷ. Hiệp mở bằng rep 2 và 3 (cách nhau 1,70 s). Đây
+  là luật mở hiệp chung của bộ đếm, không phải luật chân trụ.
+- Gập gối 100,9° và 120,9°: lần 1 báo chân phải (chân gần) 97,3° và 120,9°. Builder không kiểm chứng được số nào đúng (không
+  có số đo tham chiếu); rep 2 trùng lần 1, rep 1 khác 3,6°.
+
+**single-leg-squat-dvids-548723**: giống hệt lần 2 (L2.2): 4 rep, đáy 24,99 / 28,46 / 31,86 / 35,40 s, camera xoay ước lượng
+69,5° (906 khung đứng) → không báo FPPA; chân trụ phải / — / phải / phải; đùi trụ chiếu nhỏ nhất 0,72 / — / 0,72 / 0,73;
+nghiêng thân 26,9 / 25,8 / 23,7 / 24,7°.
+
+CI: workflow `knee-demo` run **50595650661** (job 156118977981, commit `976d4fe`, success) cho **đúng từng số** như tại
+máy, cả ở bước phân tích hai fixture đã commit lẫn ở bước tải lại video (cùng sha256 `3dd6502a…5e916262` và
+`8f89ffa5…2d7a44` như lần 1 và 2) và trích lại landmark trên runner.
+
+### L3.3 Điều builder thấy sau khi đo (không sửa, theo mục 4 của bổ sung lần 3)
+
+1. Luật theo vị trí gỡ được vấn đề đổi nhãn: bước xuống bục từ 0 lên 2 rep, tín hiệu có ba lần hạ rõ cùng độ sâu (nhãn PM là 3 rep).
+2. Rep còn thiếu (rep đầu, 22,3–23,7 s) bị **luật mở hiệp** của bộ đếm bỏ (khoảng nghỉ 3,37 s giữa rep 1 và rep 2 > giới
+   hạn ghép cặp 2 s), không phải do tín hiệu. Lần 1 cũng thiếu đúng rep này. Sửa (nếu PM muốn) là việc của round sau, có ADR
+   riêng: luật mở hiệp là chung cho mọi bài, đổi nó ảnh hưởng mọi bài cũ.
+3. Hệ quả biết trước (từ test tổng hợp, không từ clip): nếu lúc nghỉ chân tự do cao hơn chân trụ (nhấc lên, trái với định
+   nghĩa bài), tín hiệu mất phần biên độ bằng độ nhấc đó.
+
+### L3.4 Test và CI
+
+| Lệnh | Kết quả |
+|---|---|
+| `bun test --timeout 60000 --preload bunpre/preload.ts packages/core packages/session content tools/content tools/fixtures tools/device fixtures example/src/content apps/web-demo/src/__tests__/knee.test.ts` | **1248 pass, 3 fail**. Ba test fail là thông báo đường dẫn lỗi schema của validate:content do sandbox chỉ có ajv 6 (cùng ba test như lần 1 và 2; CI dùng ajv 8) |
+| `bun test … packages/core/src/__tests__/knee.test.ts` | 35 pass, trong đó 10 test mới của lần 3: định nghĩa hai bài (bước xuống bục `high_ankle` + `higherAnkle`, squat một chân không đổi); `higherAnkle` không phụ thuộc nhãn, chỉ "thấy" khi cả hai cổ chân thấy; chuỗi cổ chân cao hơn – gối cao hơn – hông ghép (nhìn ngang và nhìn trước, nhãn đổi từng cặp); **tín hiệu đếm giống hệt từng khung khi nhãn bị đổi** (nhìn ngang và nhìn trước, hơn ¼ số khung đổi nhãn cổ chân); **engine đếm 4/4 có và không đổi nhãn**; `high_ankle` lấy trên khung thô; gập gối / FPPA của chuỗi chân trụ giống hệt khi nhãn bị đổi, còn luật lần 2 thì sai trên cùng khung đổi nhãn; rep không có khung đủ khớp → `notVisible`; bài cũ không đổi khi có khung thô |
+| `bun tools/fixtures/eval.ts --split dev` trên nhánh và trên `d938caa` | giống hệt (209 dòng) |
+| `bun tools/content/validate.ts` | ✓ content is valid |
+| `tsc -p tsconfig.json --noEmit` | không lỗi ở `packages/`, `tools/`, `apps/`; các lỗi còn lại là thiếu `@types` React Native ở `example/` và `src/` (sandbox không có `yarn install`). CI là trọng tài |
+
+CI trên commit code `976d4fe` và trên commit cuối (commit này, chỉ đổi tài liệu): số run CI / Device / knee-demo và kết quả
+ghi ở PR #12 và trong báo cáo gửi PM.
+
+### L3.5 Chưa xong / câu hỏi cho PM
+
+- Bước xuống bục 2/3: rep đầu bị luật mở hiệp bỏ (L3.3 mục 2). PM quyết có mở round sửa luật mở hiệp (ảnh hưởng mọi bài)
+  hay chấp nhận.
+- Builder chưa xem giao diện demo web bằng mắt (không có trình duyệt với bản build trong sandbox).

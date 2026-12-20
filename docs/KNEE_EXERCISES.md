@@ -13,22 +13,34 @@ demo lấy từ đâu.
 Cả hai nằm trong danh mục **`beta`** ("Thử nghiệm", R16 lần 2): có trong thư viện bài của app native (sau 22 bài v1, có
 nhãn "Thử nghiệm" và câu về độ tin cậy của số đo) và trong bản demo web (Tập thử, Chấm video, có nhãn "Thử nghiệm").
 
-**Chân trụ** (ADR-0025, bổ sung R16 lần 2): chân chịu lực, bàn chân đặt cố định nên cổ chân gần như đứng yên trên ảnh;
-chân tự do thì đi theo hông, hạ xuống sàn hoặc nhấc lên. App coi chân trụ là chân có cổ chân di chuyển ít hơn (theo chiều
-dọc), khi hai chân chênh nhau quá 5 % chiều dài chân. Không dùng luật "cổ chân cao hơn", vì nó sai khi chân tự do nhấc khỏi
-sàn (như tư thế bắt đầu squat một chân của chính app).
+**Chân trụ** là chân chịu lực. Hai bài tìm chân trụ theo hai luật khác nhau (ADR-0025):
 
-**Đếm rep:** dùng lại bộ đếm v2. Tín hiệu là chiều cao trung điểm hông so với **cổ chân trụ** (điểm `stance_ankle`; tỉ lệ
-so với lúc đứng nghỉ), ở cả hai góc máy. Trong lúc tập, chân trụ được xác định từng khung bằng biên độ dọc của cổ chân
-trong 1 giây vừa qua; khi chưa xác định được (đầu hiệp, hai chân đứng yên) thì dùng cổ chân thấp hơn. Không có luật form
-nào: chưa có ngưỡng lỗi được kiểm chứng cho hai bài này trên camera 2D, nên app không trừ điểm, không nói lời sửa, không
-đánh rep "thiếu biên độ".
+- **Squat một chân** (bổ sung R16 lần 2): bàn chân trụ đặt cố định nên cổ chân gần như đứng yên trên ảnh; chân tự do thì
+  đi theo hông hoặc nhấc lên. App coi chân trụ là chân có cổ chân di chuyển ít hơn (theo chiều dọc), khi hai chân chênh
+  nhau quá 5 % chiều dài chân. Không dùng "cổ chân cao hơn" ở bài này, vì tư thế bắt đầu của nó nhấc chân tự do khỏi sàn.
+- **Bước xuống bục** (bổ sung R16 lần 3): bàn chân trụ ở trên bục, chân tự do hạ xuống dưới mép bục, nên ở mỗi khung chân
+  trụ là chân có **cổ chân cao hơn** trên ảnh, và gối trụ là **gối cao hơn** (chân tự do duỗi thẳng từ hông, đùi trụ gập).
+  Luật dùng vị trí, không dùng nhãn trái / phải, vì nhìn ngang bộ nhận dạng hay đổi nhãn hai chân cho nhau (trên clip demo
+  khoảng 25 lần trong 140 khung); luật "cổ chân di chuyển ít nhất" theo nhãn làm bài này đếm 0/3 ở lần 2. Bảng ghi chân
+  trụ là "chân trên bục" (demo web) / "cổ chân cao hơn" (`knee.ts`), không ghi trái / phải.
+
+**Đếm rep:** dùng lại bộ đếm v2. Tín hiệu là chiều cao trung điểm hông so với cổ chân trụ (tỉ lệ so với lúc đứng nghỉ), ở
+cả hai góc máy:
+
+- squat một chân: điểm `stance_ankle`, chân trụ xác định từng khung bằng biên độ dọc của cổ chân trong 1 giây vừa qua; khi
+  chưa xác định được (đầu hiệp, hai chân đứng yên) thì dùng cổ chân thấp hơn;
+- bước xuống bục: điểm `high_ankle`, cổ chân cao hơn, lấy trên **khung thô** (trước bộ làm mượt theo nhãn của engine, vốn
+  trộn hai cổ chân khi nhãn đổi chỗ), cần cả hai cổ chân thấy được, rồi làm mượt bằng bộ lọc One Euro cùng tham số của
+  engine.
+
+Không có luật form nào: chưa có ngưỡng lỗi được kiểm chứng cho hai bài này trên camera 2D, nên app không trừ điểm, không
+nói lời sửa, không đánh rep "thiếu biên độ".
 
 ## App đo gì (mỗi rep app đếm, chỉ chân trụ)
 
 | Số đo | Góc máy | Định nghĩa |
 |---|---|---|
-| Chân trụ | cả hai | chân có cổ chân di chuyển ít hơn trong rep (chênh > 5 % chiều dài chân, hai cổ chân thấy được ở ít nhất nửa số khung) |
+| Chân trụ | cả hai | squat một chân: chân có cổ chân di chuyển ít hơn trong rep (chênh > 5 % chiều dài chân, hai cổ chân thấy được ở ít nhất nửa số khung); bước xuống bục: ở mỗi khung, chuỗi cổ chân cao hơn – gối cao hơn – hông ghép với gối đó (tổng khoảng cách nhỏ nhất), cần đủ hai cổ chân, hai gối, hai hông; chọn trên toạ độ thô rồi mới làm mượt |
 | FPPA lớn nhất của chân trụ | trước | 180° − góc hông – gối – cổ chân trên ảnh; + khi gối nằm phía trong đường hông → cổ chân (gối đổ vào trong), − khi ra ngoài; giữ dấu của giá trị lớn nhất |
 | Gập gối lớn nhất của chân trụ | ngang | 180° − góc hông – gối – cổ chân; 0° = chân thẳng |
 | Nghiêng thân ở đáy | cả hai | góc đoạn trung điểm hông → trung điểm vai so với phương đứng, ở khung hông thấp nhất |
@@ -46,7 +58,8 @@ Chân tự do không được báo. Không còn cột "chênh FPPA trái – ph�
 - **Độ sâu vừa phải:** rep nào có khung đùi trụ chiếu ngắn hơn **0,80** lần đùi lúc đứng (đùi nghiêng quá ~37°, gập gối
   quá khoảng 50–60°) thì không báo FPPA của rep đó: "Rep này xuống sâu hơn mức đo được góc lệch gối (đùi chĩa vào
   camera)". Rep vẫn được đếm. Luật cũ vẫn giữ: khung có đùi chiếu ngắn hơn nửa đùi lúc đứng bị bỏ.
-- Không xác định được chân trụ: "Không xác định được chân trụ ở rep này nên không đo gối" (cả FPPA và gập gối).
+- Không xác định được chân trụ (squat một chân): "Không xác định được chân trụ ở rep này nên không đo gối" (cả FPPA và gập
+  gối). Bước xuống bục: rep không có khung nào đủ sáu khớp thì "Không thấy rõ gối chân trụ ở rep này".
 
 Chung: khớp có độ tin cậy (visibility) dưới 0,3 coi như không thấy; số đo không có thì ghi "—" kèm lý do, không ghi 0;
 toạ độ được làm mượt bằng trung bình trượt ±80 ms (tương đương lọc 6 Hz cho động tác chậm), không trễ pha.
@@ -92,7 +105,7 @@ Nguồn đầy đủ trong ADR-0025 (bảng "Bằng chứng") và trong `docs/KN
 
   Repo chỉ có toạ độ khớp (điểm mặt chi tiết = 0), không có video hay ảnh. Split `demo`: không dùng để tinh chỉnh hay
   nghiệm thu. Nhãn rep do PM gắn (R16): squat một chân **4**, bước xuống bục **3** ("PM đếm trên video DVIDS và quỹ đạo
-  hông thô"). Kết quả đo: `docs/rounds/R16-knee.md`, mục "Lần 2".
+  hông thô"). Kết quả đo: `docs/rounds/R16-knee.md`, mục "Lần 2" và "Lần 3".
 
 ## Chạy lại
 
