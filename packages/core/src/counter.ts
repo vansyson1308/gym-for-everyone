@@ -8,7 +8,7 @@
 import type { BodyUnits } from './bodyUnits';
 import type { CounterSignal, RepCountAt, Severity } from './exercise';
 import { repOutcome, romPercent, scoreRep, type RepRecord } from './metrics';
-import { NoiseFloor } from './noise';
+import { NOISE_READY_MS, NoiseFloor } from './noise';
 
 /** A rep ends once the signal has come back this share of its amplitude. */
 export const RETURN_FRACTION = 0.65;
@@ -267,6 +267,8 @@ export type CounterOptions = {
    * family declares no start pose.
    */
   startMinRise?: number;
+  /** Start posture measured before the floor is used (ADR-0024, ms). */
+  noiseReadyMs?: number;
 };
 
 export class RepCounter {
@@ -286,6 +288,7 @@ export class RepCounter {
   private extremeL: number | null = null;
   private extremeR: number | null = null;
   private faults = new Map<string, Severity>();
+  private lastRecord: RepRecord | null = null;
   /** First time this cycle reached PEAK_FRACTION of the reference. */
   private crossT: number | null = null;
   /** `peak` mode: the record already counted for this cycle. */
@@ -431,7 +434,12 @@ export class RepCounter {
   get noise(): CounterNoise | null {
     const sig = this.signal;
     if (!sig) return null;
-    const jitter = this.floor()?.jitter ?? Number.NaN;
+    // ADR-0024: the floor counts once enough start posture was measured.
+    const floor = this.floor();
+    const jitter =
+      floor && floor.measuredMs >= (this.opts.noiseReadyMs ?? NOISE_READY_MS)
+        ? floor.jitter
+        : Number.NaN;
     const limit = sig.rom
       ? NOISE_ROM_LIMIT * Math.abs(sig.rom.target - sig.rom.start)
       : Infinity;
@@ -470,6 +478,36 @@ export class RepCounter {
   /** End time of the last completed cycle, or null. */
   get lastCycleEnd(): number | null {
     return this.lastEnd;
+  }
+
+  /**
+   * Record of the last completed cycle (counted, held or later refused),
+   * the same object the rep is or will be reported with (ADR-0024).
+   */
+  get lastCycleRecord(): RepRecord | null {
+    return this.lastRecord;
+  }
+
+  /**
+   * Adds faults judged on a whole rep (ADR-0024) to its record, with the
+   * outcome and score they imply.
+   */
+  addRecordFaults(
+    record: RepRecord,
+    faults: ReadonlyArray<{ ruleId: string; severity: Severity }>
+  ): void {
+    for (const f of faults) {
+      if (!record.faults.some((x) => x.ruleId === f.ruleId)) {
+        record.faults.push({ ruleId: f.ruleId, severity: f.severity });
+      }
+    }
+    const rom = this.signal?.rom;
+    record.outcome = repOutcome(
+      record.faults,
+      record.romPct,
+      rom ? rom.minPct : null
+    );
+    record.formScore = scoreRep(record.faults, record.romPct);
   }
 
   /**
@@ -833,6 +871,7 @@ export class RepCounter {
         counted,
         this.buildRecord(counted.index, start, t, counted.countT)
       );
+      this.lastRecord = counted;
       this.noteCycle(t, dur, amplitude);
     } else if (this.drifted()) {
       // A step, not a rep: it also breaks the held chain (ADR-0004 §8).
@@ -860,6 +899,7 @@ export class RepCounter {
         legUnit: this.body?.length('leg') ?? Number.NaN,
         topRise: this.topRiseNow(),
       };
+      this.lastRecord = cycle.record;
       out.push(...this.gate(cycle));
       this.noteCycle(t, dur, amplitude);
     }
@@ -1187,6 +1227,7 @@ export class RepCounter {
     this.signal = null;
     this.key = null;
     this.lastEnd = null;
+    this.lastRecord = null;
     this.lastDur = 0;
     this.amplitudes = [];
     this.count = 0;

@@ -19,7 +19,13 @@ import {
   type EvidenceParams,
 } from './counter';
 import { NOISE_SETTLE_MS } from './noise';
-import { FaultTracker, RuleEvaluator } from './formRules';
+import {
+  FaultTracker,
+  RepRuleJudge,
+  repJudgedRules,
+  RuleEvaluator,
+  type LineFaultMode,
+} from './formRules';
 import { distance } from './geometry';
 import { isSideless, resolvePoint, type Side } from './joints';
 import {
@@ -153,7 +159,16 @@ export type EngineOptions = {
    * off. Default: the posture family's (`startMinRise`).
    */
   startMinRise?: number | null;
+  /** Start posture before the noise floor is used (ADR-0024; evaluation). */
+  noiseReadyMs?: number;
+  /** Line rules judged per frame or per rep (ADR-0024), for evaluation. */
+  lineFaults?: LineFaultMode;
+  /** Diagnosis only (tools): the value of every rep a line rule judged. */
+  onRuleRep?: (ruleId: string, value: number, t: number) => void;
 };
+
+/** ADR-0024 default (filled in when the round's selection is made). */
+export const LINE_FAULTS: LineFaultMode = { mode: 'frame' };
 
 export type EngineSnapshot = {
   t: number;
@@ -592,6 +607,9 @@ export class ExerciseEngine {
   private readonly debouncer: PhaseDebouncer;
   private readonly rules: RuleEvaluator;
   private readonly faults: FaultTracker;
+  /** Line rules judged once per rep (ADR-0024), null when none. */
+  private readonly repRules: RepRuleJudge | null;
+  private lastJudged: RepRecord | null = null;
   private readonly reps: RepTracker;
   private readonly counter: RepCounter | null;
   /** The person's segment lengths (R11, ADR-0011). */
@@ -650,7 +668,20 @@ export class ExerciseEngine {
     this.debouncer = new PhaseDebouncer(def.tempo.minPhaseMs ?? 100);
     this.rules = new RuleEvaluator(def.formRules);
     this.angleDefs = new Map(def.angles.map((a) => [a.id, a]));
-    this.faults = new FaultTracker(def.formRules, this.angleDefs);
+    const perRep = repJudgedRules(
+      def.formRules,
+      def.mode === 'rep' && def.counter !== undefined,
+      options.lineFaults ?? LINE_FAULTS
+    );
+    const lineFaults = options.lineFaults ?? LINE_FAULTS;
+    this.repRules =
+      perRep.length && lineFaults.mode === 'rep'
+        ? new RepRuleJudge(perRep, lineFaults.consecutive, options.onRuleRep)
+        : null;
+    this.faults = new FaultTracker(
+      def.formRules.filter((r) => !perRep.includes(r)),
+      this.angleDefs
+    );
     this.reps = new RepTracker(
       def.repSequence,
       def.tempo.minRepMs,
@@ -677,6 +708,7 @@ export class ExerciseEngine {
             countAt: def.countAt,
             maxHipDrift: def.counter.maxHipDrift,
             noiseK: options.noiseK,
+            noiseReadyMs: options.noiseReadyMs,
             armed: options.armed,
             evidence: options.evidence,
             onCycle: options.onCycle,
@@ -965,6 +997,7 @@ export class ExerciseEngine {
       for (const onset of this.faults.update(readings, t)) {
         events.push({ type: 'FORM_FAULT', t, ...onset });
       }
+      this.repRules?.add(t, readings);
     }
     if (!selected) return;
     if (selected.switched) {
@@ -991,6 +1024,29 @@ export class ExerciseEngine {
       );
     }
     this.feedCounter(f, selected.sig, selected.v, events, emitT);
+    this.judgeRep(events, emitT);
+  }
+
+  /** ADR-0024: judge the line rules on the cycle that just ended. */
+  private judgeRep(events: EngineEvent[], emitT: number): void {
+    const judge = this.repRules;
+    const record = this.counter?.lastCycleRecord ?? null;
+    if (!judge || !record || record === this.lastJudged) return;
+    this.lastJudged = record;
+    const { onsets, recordFaults } = judge.judge(
+      record.startT,
+      record.endT,
+      emitT
+    );
+    for (const onset of onsets) {
+      events.push({ type: 'FORM_FAULT', t: emitT, ...onset });
+    }
+    if (recordFaults.length) {
+      this.counter!.addRecordFaults(
+        record,
+        recordFaults.map((r) => ({ ruleId: r.id, severity: r.severity }))
+      );
+    }
   }
 
   private feedCounter(
@@ -1121,6 +1177,7 @@ export class ExerciseEngine {
   /** Wrong camera view: drop the rep in progress, stop holds and faults. */
   private onViewBlocked(t: number, events: EngineEvent[]): void {
     this.faults.clearActive();
+    this.repRules?.clearActive();
     if (this.def.mode === 'hold') {
       events.push(...this.hold.update(t, false, [], 1));
       return;
@@ -1132,6 +1189,7 @@ export class ExerciseEngine {
 
   private onPostureFail(t: number, events: EngineEvent[]): void {
     this.faults.clearActive();
+    this.repRules?.clearActive();
     if (this.def.mode === 'hold') {
       events.push(...this.hold.update(t, false, [], 1));
     } else if (this.gate.failingFor(t) >= this.abandonRepAfterMs) {
@@ -1185,7 +1243,10 @@ export class ExerciseEngine {
         heldMs: Math.round(this.hold.heldMs),
         breaks: this.hold.breaks,
       },
-      activeFaults: [...this.faults.activeIds],
+      activeFaults: [
+        ...this.faults.activeIds,
+        ...(this.repRules?.activeIds ?? []),
+      ],
       armed: this.armedAt !== null,
     };
   }
@@ -1218,6 +1279,8 @@ export class ExerciseEngine {
     this.debouncer.reset();
     this.rules.reset();
     this.faults.reset();
+    this.repRules?.reset();
+    this.lastJudged = null;
     this.reps.reset();
     this.counter?.reset();
     this.body.reset();
