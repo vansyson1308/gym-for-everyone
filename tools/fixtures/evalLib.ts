@@ -51,7 +51,12 @@ export type Evaluation = {
   faultsComplete?: boolean;
 };
 
-export type Split = 'dev' | 'holdout';
+/**
+ * `demo` (R16, ADR-0025): public demo clips of exercises without a dev set;
+ * never used for tuning or acceptance, so loadClips leaves them out unless
+ * asked and SPLITS (the scored splits) does not list them.
+ */
+export type Split = 'dev' | 'holdout' | 'demo';
 export const SPLITS: readonly Split[] = ['dev', 'holdout'];
 
 export type ClipLabels = {
@@ -801,7 +806,11 @@ export function readJsonMaybeGz(file: string): unknown {
  */
 export const APP_DETECTOR = 'mp-full';
 
-export function loadClips(dir: string, detector?: string): Clip[] {
+export function loadClips(
+  dir: string,
+  detector?: string,
+  opts: { includeDemo?: boolean } = {}
+): Clip[] {
   const clips: Clip[] = [];
   const walk = (d: string) => {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
@@ -811,6 +820,7 @@ export function loadClips(dir: string, detector?: string): Clip[] {
       } else if (entry.name.endsWith('.labels.json')) {
         const labels = JSON.parse(readFileSync(full, 'utf8')) as ClipLabels;
         if (labels.excluded) continue;
+        if (labels.split === 'demo' && !opts.includeDemo) continue;
         const lmFile = landmarkFile(full, detector);
         if (!lmFile) {
           if (detector) continue;
