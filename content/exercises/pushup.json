@@ -114,7 +114,7 @@
         "hip",
         "ankle"
       ],
-      "maxDeg": 15,
+      "maxDeg": 22.5,
       "direction": "below",
       "severity": "warn",
       "cueConcept": "hips-up"
