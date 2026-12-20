@@ -1779,3 +1779,32 @@ videos:
     trim: [327.4, 356.0]
     sha256: 612b3f4f4ba09c558bc53bc7e99df1a1ff0b9201d806db5fff6bf12fdbd3a835
     split: dev  # R10 hard negative (QC-R09), between labelled sets of a dev session
+
+  # R16 (ADR-0025): knee exercise demo clips. DVIDS, public domain (each page marked "PUBLIC DOMAIN"). Split demo:
+  # never used for tuning or acceptance; rep labels by the PM. Downloaded and extracted on a GitHub runner by
+  # .github/workflows/knee-demo.yml (run 50572330035); mp4 URL read from the page HTML there.
+  - id: single-leg-squat-dvids-548723
+    url: https://d34w7g4gy10iej.cloudfront.net/video/1708/DOD_104811545/DOD_104811545-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/548723/dumbbell-single-leg-squat
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Capt. Matthew Holfinger, U.S. Marine Corps Training and Education Command (DVIDS video 548723)
+    person: dvids-548723
+    exercise: single-leg-squat
+    view: front
+    trim: null
+    sha256: 3dd6502ae52e42a7409bcd0c71f30fdaca1ccceed7bb4957fca8d4555e916262
+    split: demo
+
+  - id: step-down-dvids-551038
+    url: https://d34w7g4gy10iej.cloudfront.net/video/1709/DOD_104836141/DOD_104836141-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/551038/dumbbell-single-leg-step-down
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Capt. Matthew Holfinger, U.S. Marine Corps Training and Education Command (DVIDS video 551038)
+    person: dvids-551038
+    exercise: step-down
+    view: side
+    trim: null
+    sha256: 8f89ffa57c1bb9293b2f55b2e7b32436f354afb4a8197b2bcd5d6b17aa7d7a44
+    split: demo
