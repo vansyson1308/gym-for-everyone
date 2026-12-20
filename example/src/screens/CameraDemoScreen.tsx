@@ -47,7 +47,12 @@ import {
   type DemoMessage,
   type FaultCount,
 } from '../camera-demo/session';
-import { CUES, V1_EXERCISES } from '../content/exercises';
+import {
+  APP_EXERCISES,
+  CUES,
+  isBeta,
+  V1_EXERCISES,
+} from '../content/exercises';
 import {
   applyDetector,
   type DetectorId,
@@ -132,7 +137,8 @@ export function CameraDemoScreen({
 
   const [exercise, setExercise] = useState<ExerciseDef>(
     () =>
-      V1_EXERCISES.find((e) => e.id === auto?.exerciseId) ?? V1_EXERCISES[3]!
+      APP_EXERCISES.find((e) => e.id === auto?.exerciseId) ??
+      V1_EXERCISES[3]!
   );
   const [appPhase, setAppPhase] = useState<AppPhase>('setup');
   const [ready, setReady] = useState(false);
@@ -524,12 +530,15 @@ export function CameraDemoScreen({
             <Text style={styles.subtitleText}>
               {ready ? setupHint : t('camera.loadingEngine')}
             </Text>
+            {isBeta(exercise) && (
+              <Text style={styles.subtitleText}>{t('exercise.betaNote')}</Text>
+            )}
             <Text style={styles.subtitleText}>
               {t('camera.chooseExercise')}
             </Text>
             <ScrollView style={styles.pickerScroll}>
               <View style={styles.exercisePicker}>
-                {V1_EXERCISES.map((item) => (
+                {APP_EXERCISES.map((item) => (
                   <TouchableOpacity
                     key={item.id}
                     accessibilityState={{ selected: item.id === exercise.id }}
@@ -541,6 +550,7 @@ export function CameraDemoScreen({
                   >
                     <Text style={styles.exerciseChipText}>
                       {item.name[locale]}
+                      {isBeta(item) ? ` · ${t('exercise.beta')}` : ''}
                     </Text>
                   </TouchableOpacity>
                 ))}
