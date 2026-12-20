@@ -13,7 +13,6 @@ import {
   type EngineEvent,
   type EvidenceParams,
   type ExerciseDef,
-  type LineFaultMode,
   type PoseFrame,
 } from '@gfe/core';
 
@@ -327,12 +326,6 @@ export type EvalEngineOptions = {
   onCycle?: (c: CycleTrace) => void;
   /** Start pose (ADR-0021, startStudy.ts): a bound, or null for off. */
   startMinRise?: number | null;
-  /** ADR-0024 study (r16Study.ts): line rules per frame or per rep. */
-  lineFaults?: LineFaultMode;
-  /** ADR-0024 study: start posture before the noise floor is used. */
-  noiseReadyMs?: number;
-  /** ADR-0024 study: value of every rep a line rule judged. */
-  onRuleRep?: (ruleId: string, value: number, t: number) => void;
 };
 
 export function predictWithEngine(

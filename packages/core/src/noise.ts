@@ -36,18 +36,10 @@ export const NOISE_MIN_SAMPLES = 4;
 const MAX_RANGES = 600;
 const MAX_VALUES = 600;
 
-/**
- * ADR-0024: start posture (ms, every stretch together) the floor must have
- * measured before the counter uses it (too noisy, minimum amplitude).
- * 0 = as soon as one window is measured (filled in at the round's selection).
- */
-export const NOISE_READY_MS = 0;
-
 export class NoiseFloor {
   private ranges: number[] = [];
   private values: number[] = [];
   private run: Array<{ t: number; v: number }> = [];
-  private measured = 0;
 
   constructor(private readonly relative: boolean) {}
 
@@ -56,7 +48,6 @@ export class NoiseFloor {
     if (!Number.isFinite(v)) return;
     const prev = this.run.at(-1);
     if (prev && t <= prev.t) return;
-    if (prev) this.measured += t - prev.t;
     this.run.push({ t, v });
     this.values.push(v);
     if (this.values.length > MAX_VALUES) this.values.shift();
@@ -81,11 +72,6 @@ export class NoiseFloor {
     return this.ranges.length > 0;
   }
 
-  /** Start posture measured so far (ms, every stretch together). */
-  get measuredMs(): number {
-    return this.measured;
-  }
-
   /**
    * Typical peak-to-peak jitter of a NOISE_WINDOW_MS window, in the
    * signal's units (fraction of the rest value for `scale: rest`); NaN
@@ -108,7 +94,6 @@ export class NoiseFloor {
     this.ranges = [];
     this.values = [];
     this.run = [];
-    this.measured = 0;
   }
 }
 

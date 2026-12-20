@@ -44,9 +44,6 @@ export {
   SIDE_FAULT_MIN_MS,
   isSideSpecific,
   faultMinDurationMs,
-  RepRuleJudge,
-  REP_LEAD_MS,
-  type LineFaultMode,
 } from './formRules';
 export {
   scoreRep,
@@ -61,7 +58,6 @@ export {
 } from './metrics';
 export {
   ExerciseEngine,
-  LINE_FAULTS,
   type EngineEvent,
   type EngineEventType,
   type EngineOptions,
@@ -100,7 +96,6 @@ export {
   NOISE_MIN_SAMPLES,
   NOISE_MIN_SPAN_MS,
   NOISE_SETTLE_MS,
-  NOISE_READY_MS,
 } from './noise';
 export {
   ExerciseBlockedError,
