@@ -3,7 +3,7 @@
  * stepped frame by frame (seek), each frame goes through the detector and the
  * same engine + session as the other modes. Nothing leaves the page.
  */
-import type { ExerciseDef, PoseFrame } from '@gfe/core';
+import type { ExerciseDef, KneeSetReport, PoseFrame } from '@gfe/core';
 import type { Locale, SessionState } from '@gfe/session';
 import type { Detector } from './detector';
 import { sampleLuma } from './detector';
@@ -26,6 +26,8 @@ export type VideoResult = {
   meanKeyVisibility: number | null;
   /** Joint coordinates per frame (no image): [t, x0, y0, v0, …]. */
   landmarks: number[][];
+  /** Per-rep knee values (ADR-0025), for exercises with a knee report. */
+  knee: KneeSetReport | null;
   wallMs: number;
 };
 
@@ -109,6 +111,7 @@ export async function scoreVideo(opts: {
     meanLuma: lumaN ? lumaSum / lumaN : 0,
     meanKeyVisibility: visN ? visSum / visN : null,
     landmarks,
+    knee: runner.knee(),
     wallMs: performance.now() - t0,
   };
 }

@@ -6,10 +6,12 @@
  */
 import {
   ExerciseEngine,
+  KneeRecorder,
   sourceSupport,
   type EngineEvent,
   type EngineSnapshot,
   type ExerciseDef,
+  type KneeSetReport,
   type PoseFrame,
   type PoseSource,
 } from '@gfe/core';
@@ -36,6 +38,8 @@ export class Runner {
   readonly engine: ExerciseEngine;
   readonly session: SetSession;
   readonly def: ExerciseDef;
+  /** Frames and counted reps of exercises with a knee report (ADR-0025). */
+  private readonly kneeRec: KneeRecorder | null;
 
   constructor(o: RunnerOptions) {
     const source = o.source ?? 'mediapipe';
@@ -49,6 +53,7 @@ export class Runner {
       armed: o.armed ?? true,
       ...(targetHoldMs !== null ? { targetHoldMs } : {}),
     });
+    this.kneeRec = o.def.kneeReport ? new KneeRecorder(o.def.kneeReport) : null;
     this.session = new SetSession({
       def: o.def,
       content: SESSION_CONTENT,
@@ -66,6 +71,11 @@ export class Runner {
       ? this.engine.process(frame)
       : this.engine.process(null, t);
     const snapshot = this.engine.snapshot();
+    if (this.kneeRec) {
+      if (frame) this.kneeRec.frame(frame);
+      for (const e of events)
+        if (e.type === 'REP_DONE') this.kneeRec.rep(e.rep, snapshot.view);
+    }
     const state = this.session.update({
       t: frame?.t ?? t,
       events,
@@ -74,6 +84,14 @@ export class Runner {
       aspect: frame ? frame.width / frame.height : undefined,
     });
     return { state, snapshot, events };
+  }
+
+  /**
+   * Per-rep knee values of the set so far (ADR-0025), for exercises with a
+   * knee report; null otherwise or before the camera view is known.
+   */
+  knee(): KneeSetReport | null {
+    return this.kneeRec?.report(this.engine.snapshot().view) ?? null;
   }
 
   arm(t: number): void {

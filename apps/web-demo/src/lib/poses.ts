@@ -12,9 +12,11 @@ import {
   postureOf,
 } from '@gfe/avatar';
 import {
+  dirFromUp,
   SEGMENTS,
   sideBody,
   toLandmarks,
+  type Vec,
 } from '../../../../packages/core/src/synth';
 
 export const POSE_ASPECT = 720 / 1280;
@@ -62,8 +64,52 @@ function shoulderAt(ankle: { x: number; y: number }, a: number) {
   return { x: ankle.x + Math.sin(r) * l, y: ankle.y - Math.cos(r) * l };
 }
 
+/**
+ * A side-on standing figure on its near (left) leg; the far (right) leg is
+ * the free one: thigh and shin directions in degrees from up, positive
+ * towards the facing side (R16, ADR-0025).
+ */
+function oneLeg(
+  ankleY: number,
+  free: { thigh: number; shin: number }
+): Landmark[] {
+  const body = sideBody({
+    ankle: { x: 0.3, y: ankleY },
+    facing: 1,
+    shin: 3,
+    thigh: -3,
+    torso: 6,
+    upperArm: 175,
+    forearm: 170,
+  });
+  const lm = toLandmarks(body, { mirrorFarSide: 0.3, aspect: POSE_ASPECT });
+  const hip = body.LEFT_HIP!;
+  const knee = {
+    x: hip.x + 0.008 + dirFromUp(180 - free.thigh).x * SEGMENTS.thigh,
+    y: hip.y + dirFromUp(180 - free.thigh).y * SEGMENTS.thigh,
+  };
+  const ankle = {
+    x: knee.x + dirFromUp(180 - free.shin).x * SEGMENTS.shin,
+    y: knee.y + dirFromUp(180 - free.shin).y * SEGMENTS.shin,
+  };
+  const foot = (p: Vec, dx: number) => ({ x: p.x + dx, y: p.y });
+  const put = (i: number, p: Vec) => {
+    lm[i] = { x: p.x / POSE_ASPECT, y: p.y, v: 0.3 };
+  };
+  put(26, knee); // right knee
+  put(28, ankle); // right ankle
+  put(30, foot(ankle, -0.02)); // right heel
+  put(32, foot(ankle, SEGMENTS.foot)); // right foot index
+  return lm;
+}
+
 const POSES: Record<string, () => Landmark[]> = {
-  pushup: () =>
+  // Free knee bent behind, foot off the floor.
+  'single-leg-squat': () => oneLeg(0.86, { thigh: 10, shin: -80 }),
+  // Standing on a step (ankle above the floor line), free leg hanging
+  // slightly forward over the edge.
+  'step-down': () => oneLeg(0.8, { thigh: 12, shin: 8 }),
+  'pushup': () =>
     onFloor(
       (a) => {
         const ankle = { x: 0.08, y: 0.62 };
@@ -86,7 +132,7 @@ const POSES: Record<string, () => Landmark[]> = {
       },
       ['hand']
     ),
-  plank: () =>
+  'plank': () =>
     onFloor(
       (a) =>
         toLandmarks(
@@ -105,7 +151,7 @@ const POSES: Record<string, () => Landmark[]> = {
         ),
       ['forearm']
     ),
-  squat: () =>
+  'squat': () =>
     toLandmarks(
       sideBody({
         ankle: { x: 0.28, y: 0.86 },

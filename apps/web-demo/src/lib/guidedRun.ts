@@ -4,7 +4,7 @@
  * (engine + set session) per set. No React and no DOM here, so the whole
  * flow is tested in Node with the replay source.
  */
-import type { ExerciseDef, PoseFrame } from '@gfe/core';
+import type { ExerciseDef, KneeSetReport, PoseFrame } from '@gfe/core';
 import {
   precheck,
   setResult,
@@ -38,6 +38,8 @@ export type GuidedSnapshot = {
   session: SessionState | null;
   /** The last finished set (for the rest screen). */
   lastSet: SessionState | null;
+  /** Per-rep knee values of the last finished set (ADR-0025), or null. */
+  lastKnee: KneeSetReport | null;
   frame: PoseFrame | null;
   precheck: PrecheckItem[];
   /** Start pose held so far, ms (precheck). */
@@ -59,6 +61,7 @@ export class GuidedRun {
   private runner: Runner | null = null;
   private session: SessionState | null = null;
   private lastSet: SessionState | null = null;
+  private lastKnee: KneeSetReport | null = null;
   private frame: PoseFrame | null = null;
   private items: PrecheckItem[] = [];
   private holdSince: number | null = null;
@@ -150,6 +153,7 @@ export class GuidedRun {
     const final = r.session.finish(now);
     this.speak(final, now);
     this.lastSet = final;
+    this.lastKnee = r.knee();
     if (this.recorder) this.reelList.push(this.recorder.finish());
     this.recorder = null;
     this.session = null;
@@ -243,6 +247,7 @@ export class GuidedRun {
       workout: this.workout.state(),
       session: this.session,
       lastSet: this.lastSet,
+      lastKnee: this.lastKnee,
       frame: this.frame,
       precheck: this.items,
       heldMs: this.heldMs,

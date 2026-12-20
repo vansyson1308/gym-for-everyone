@@ -10,6 +10,7 @@ import { scoreVideo, type VideoResult } from '../lib/videoScore';
 import { Skeleton } from '../components/Skeleton';
 import { StatusIcon } from '../components/StatusIcon';
 import { WorkoutPanel } from '../components/WorkoutPanel';
+import { KneeReport } from '../components/KneeReport';
 
 declare global {
   interface Window {
@@ -93,6 +94,7 @@ export function VideoScore({ params = {} }: { params?: VideoParams }) {
         meanLuma: r.meanLuma,
         meanKeyVisibility: r.meanKeyVisibility,
         landmarks: r.landmarks,
+        knee: r.knee,
         wallMs: r.wallMs,
         reps: s.confirmedReps,
         validReps: s.validReps,
@@ -171,6 +173,7 @@ export function VideoScore({ params = {} }: { params?: VideoParams }) {
           {state && <WorkoutPanel state={state} />}
         </div>
       )}
+      {result?.knee && <KneeReport report={result.knee} exercise={exercise} />}
       {result && result.framesWithPerson === 0 && (
         <p className="message attention" data-testid="video-none">
           <StatusIcon tone="attention" /> {t('video.none')}
