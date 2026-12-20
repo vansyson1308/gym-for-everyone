@@ -49,9 +49,12 @@ describe('knee exercises in the demo (ADR-0025)', () => {
     expect(isBetaExercise('squat')).toBe(false);
     for (const id of ['single-leg-squat', 'step-down'] as const) {
       expect(isBetaExercise(id)).toBe(true);
-      expect(EXERCISES[id]!.kneeReport).toEqual({ fppa: true });
+      expect(EXERCISES[id]!.kneeReport!.fppa).toBe(true);
       expect(startPose(id)).not.toBe(startPose('squat'));
     }
+    // R16 third pass: the step-down finds its stance leg by position.
+    expect(EXERCISES['step-down']!.kneeReport!.stance).toBe('higherAnkle');
+    expect(EXERCISES['single-leg-squat']!.kneeReport!.stance).toBeUndefined();
     expect(EXERCISES.squat!.kneeReport).toBeUndefined();
   });
 
@@ -75,6 +78,7 @@ describe('knee exercises in the demo (ADR-0025)', () => {
   it('shows the stance FPPA column and per-rep reasons when the camera is square', () => {
     const report: KneeSetReport = {
       view: 'front',
+      stanceRule: 'stillest',
       fppa: true,
       flexion: false,
       frontal: { yawDeg: 3, refFrames: 40, ok: true },

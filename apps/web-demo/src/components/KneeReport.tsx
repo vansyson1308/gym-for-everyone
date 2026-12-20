@@ -88,9 +88,11 @@ export function KneeReport({
   const repNotes = kneeRepNotes(report);
   const mean = (c: Col): KneeStat | null => report.summary[c.summary];
   const stance = (r: KneeRep) =>
-    r.stance === null
-      ? '—'
-      : t(r.stance === 'left' ? 'knee.stance.left' : 'knee.stance.right');
+    report.stanceRule === 'higherAnkle'
+      ? t('knee.stance.higherAnkle')
+      : r.stance === null
+        ? '—'
+        : t(r.stance === 'left' ? 'knee.stance.left' : 'knee.stance.right');
   return (
     <section
       className="kneeReport"

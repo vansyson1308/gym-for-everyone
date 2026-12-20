@@ -12,6 +12,7 @@ import {
   LM,
   sourceSupport,
   type CameraView,
+  type KneeStanceRule,
   type ExerciseDef,
   type KneeRepReason,
   type KneeSetReport,
@@ -73,8 +74,14 @@ export const KNEE_REASON_VI: Record<KneeRepReason, string> = {
 
 const valueOr = (v: number | null, why: KneeRepReason | null) =>
   v !== null ? num(v) : why ? `— (${KNEE_REASON_VI[why]})` : '—';
-const stanceVi = (s: 'left' | 'right' | null) =>
-  s === null ? '—' : s === 'left' ? 'trái' : 'phải';
+const stanceVi = (s: 'left' | 'right' | null, rule: KneeStanceRule) =>
+  rule === 'higherAnkle'
+    ? 'cổ chân cao hơn'
+    : s === null
+      ? '—'
+      : s === 'left'
+        ? 'trái'
+        : 'phải';
 
 /** Markdown: one row per counted rep (stance leg only), then the set summary. */
 export function kneeMarkdown(id: string, r: KneeClipResult): string {
@@ -109,7 +116,7 @@ export function kneeMarkdown(id: string, r: KneeClipResult): string {
   );
   for (const x of rep.reps) {
     lines.push(
-      `| ${x.index} | ${sec(x.startT)} – ${sec(x.endT)} | ${sec(x.bottomT)} | ${stanceVi(x.stance)} | ${valueOr(x.fppa, x.fppaWithheld)} | ${ratio(x.thighMinRatio)} | ${valueOr(x.flex, x.flexWithheld)} | ${num(x.trunkLeanBottom)} |`
+      `| ${x.index} | ${sec(x.startT)} – ${sec(x.endT)} | ${sec(x.bottomT)} | ${stanceVi(x.stance, rep.stanceRule)} | ${valueOr(x.fppa, x.fppaWithheld)} | ${ratio(x.thighMinRatio)} | ${valueOr(x.flex, x.flexWithheld)} | ${num(x.trunkLeanBottom)} |`
     );
   }
   lines.push('');
