@@ -95,7 +95,9 @@ export type ValidationReport = {
   errors: string[];
   /** Every exercise on every pose source (R09). */
   sources: SourceSupport[];
-  counts: { total: number; v1: number; hidden: number; rules: number };
+  counts: { total: number; v1: number;
+    beta: number;
+    hidden: number; rules: number };
 };
 
 export function validateContent(
@@ -170,7 +172,8 @@ export function validateContent(
     counts: {
       total: defs.length,
       v1: v1.length,
-      hidden: defs.length - v1.length,
+      beta: defs.filter((d) => d.catalog === 'beta').length,
+      hidden: defs.filter((d) => d.catalog === 'hidden').length,
       rules: defs.reduce((s, d) => s + d.formRules.length, 0),
     },
   };

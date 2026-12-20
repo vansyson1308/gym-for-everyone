@@ -21,7 +21,7 @@
         "en": { "type": "string", "minLength": 1 }
       }
     },
-    "catalog": { "enum": ["v1", "hidden"] },
+    "catalog": { "enum": ["v1", "beta", "hidden"] },
     "category": { "enum": ["warmup", "cardio", "lower", "upper", "core", "posture", "stretch", "yoga"] },
     "level": { "enum": ["beginner", "intermediate", "advanced"] },
     "equipment": {

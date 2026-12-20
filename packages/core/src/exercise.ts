@@ -330,8 +330,12 @@ export type KneeReportDef = {
 export type ExerciseDef = {
   id: string;
   name: LocalizedText;
-  /** `v1` = in docs/EXERCISE_CATALOG.md; `hidden` = kept but not offered. */
-  catalog: 'v1' | 'hidden';
+  /**
+   * `v1` = in docs/EXERCISE_CATALOG.md; `beta` = offered as "Thử nghiệm"
+   * (experimental, with a measurement note; ADR-0025); `hidden` = kept but
+   * not offered.
+   */
+  catalog: 'v1' | 'beta' | 'hidden';
   category:
     | 'warmup'
     | 'cardio'

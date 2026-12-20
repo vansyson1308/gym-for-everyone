@@ -27,7 +27,12 @@ describe('validate:content', () => {
     const report = validateContent(content, { expectedV1: expected });
     expect(report.errors).toEqual([]);
     // 41 converted from upstream + 2 knee exercises of R16 (ADR-0025).
-    expect(report.counts).toMatchObject({ total: 43, v1: 22, hidden: 21 });
+    expect(report.counts).toMatchObject({
+      total: 43,
+      v1: 22,
+      beta: 2,
+      hidden: 19,
+    });
   });
 
   it('accepts a knee report and the step equipment, and only in that shape (ADR-0025)', () => {
@@ -49,8 +54,8 @@ describe('validate:content', () => {
         (e.data as ExerciseDef).catalog,
       ]);
     expect(knee).toEqual([
-      ['single-leg-squat', 'hidden'],
-      ['step-down', 'hidden'],
+      ['single-leg-squat', 'beta'],
+      ['step-down', 'beta'],
     ]);
   });
 
