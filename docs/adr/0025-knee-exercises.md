@@ -1,0 +1,171 @@
+# ADR-0025: Bài gối một chân (squat một chân, bước xuống bục) và số đo FPPA / gập gối mỗi rep
+
+- Trạng thái: **Đề xuất** (R16, phần bài gối). Toàn bộ ADR này viết và commit **trước khi đo** trên bất kỳ clip nào; số đo
+  của builder nằm ở `docs/rounds/R16-knee.md`, nhãn rep của clip demo do PM gắn.
+- Liên quan: ADR-0004 (bộ đếm v2, tín hiệu theo góc máy), ADR-0010 (bằng chứng mở hiệp), ADR-0011 (đơn vị cơ thể),
+  `docs/FAULT_TAXONOMY.md`, CLAUDE.md luật 3 (license), 4 (không mặt người), 6 (an toàn trước), 7 (logic trong TS core).
+- Nguồn thiết kế: repo `vansyson1308/athletics-tracking` (MIT, PR #9, quyết định D-053): `docs/KNEE_EXERCISE.md`,
+  `backend/athletics/exercise.py`, `backend/athletics/knee_exercise_rules.py`. Chỉ lấy ý tưởng và số liệu tài liệu; code
+  TypeScript viết lại, không dán code Python. Ghi công trong `NOTICE`.
+- Code: `packages/core/src/knee.ts`, `content/exercises/single-leg-squat.json`, `content/exercises/step-down.json`,
+  `apps/web-demo/src/components/KneeReport.tsx`, `tools/fixtures/knee.ts`, `tools/fixtures/knee_demo.py`,
+  `.github/workflows/knee-demo.yml`.
+
+## Bối cảnh
+
+App đã có squat và lunge nhưng chỉ đếm rep và chấm vài lỗi form. Chủ dự án muốn có bài gối một chân như trong phục hồi
+gối và tập sức mạnh: **squat một chân** và **bước xuống bục** (step-down), với một số đo gối mỗi rep:
+
+- nhìn trước: **FPPA** (frontal plane projection angle), góc lệch của gối so với đường hông – cổ chân trên ảnh;
+- nhìn ngang: **gập gối** lớn nhất mỗi rep.
+
+Repo athletics-tracking đã làm việc này cho video chạy offline (RTMPose) và đã tra tài liệu (Undermind, 19/12/2026). Câu
+hỏi của ADR: đưa vào app thế nào mà không thêm cơ chế đếm mới, không đổi hành vi bài cũ, và không nói quá những gì một
+camera 2D đo được.
+
+## Phạm vi
+
+Có trong R16 (phần bài gối):
+
+1. Hai định nghĩa bài mới trong `content/exercises/` (catalog `hidden`: chưa vào thư viện 22 bài v1 của app native, vì
+   danh sách v1 theo `docs/EXERCISE_CATALOG.md`; đưa vào v1 hay không là quyết định của PM).
+2. Hàm thuần trong `packages/core/src/knee.ts`: FPPA từng khung, gập gối từng khung, nghiêng thân, đỉnh mỗi rep, chênh
+   trái – phải, tóm tắt hiệp.
+3. Bản demo web: hai bài có trong danh sách chọn bài (Tập thử và Chấm video); tổng kết hiệp có bảng số đo gối mỗi rep,
+   lời nhắc an toàn trước, rồi câu miễn trừ và ghi chú sai số.
+4. Hai clip demo công khai (DVIDS, public domain) → fixture toạ độ khớp, split `demo`, nhãn rep để PM gắn.
+
+Không có trong R16: luật form mới cho hai bài, giọng HLV mới, avatar chuyển động riêng (app chưa có motion clip theo bài,
+`content/motion/` còn trống), đưa vào APK native.
+
+## Đếm rep: dùng lại bộ đếm v2, không thêm cơ chế
+
+Không có cơ chế đếm mới. Hai bài dùng đúng bộ đếm v2 (ADR-0004), cổng tư thế `standingUpright` và phép đo `height` đã có
+(squat nhìn trước đã dùng `hipHeight`):
+
+- Tín hiệu đếm **cả hai góc máy**: `hipHeight` = khoảng cách dọc từ trung điểm hai cổ chân lên trung điểm hai hông,
+  `scale: rest` (tỉ lệ so với lúc đứng nghỉ, không phụ thuộc khoảng cách tới máy), chiều `decrease`.
+- Lý do chọn trung điểm hai cổ chân chứ không chọn một chân: trong bài một chân, app không biết chân nào là chân trụ. Đo
+  góc gối với `side: min` (gối gập hơn) hỏng khi chân tự do co gối ra sau (gối đó gập sẵn ~90°); `side: max` hỏng khi
+  chân tự do buông thẳng. Với trung điểm cổ chân, khi hông hạ một đoạn d:
+  - chân tự do buông thẳng theo hông (bước xuống bục, squat một chân trên bục): tín hiệu giảm d/2;
+  - chân tự do co ra sau, cổ chân đi theo hông: tín hiệu giảm d/2;
+  - chân tự do đưa ra trước và nâng lên: tín hiệu giảm hơn d.
+  Nên tín hiệu luôn giảm ít nhất một nửa độ hạ hông, ở mọi cách giữ chân tự do.
+- `minAmplitude` = **0,06** (tỉ lệ so với lúc nghỉ). Cách tính, không dùng dữ liệu: athletics coi một lần hông hạ ít nhất
+  10 % chiều dài chân là một rep (`MIN_DEPTH`); với độ nhạy tệ nhất một nửa, tín hiệu giảm 5 % chiều dài chân; lúc nghỉ
+  tín hiệu bằng 0,75–1 chiều dài chân, nên 0,05 / 0,85 ≈ 0,06.
+- `rom` của tín hiệu: `start` 1, `target` **0,8** (hông thấp hơn lúc đứng khoảng 20 % chiều dài chân, mức điển hình của hai
+  bài này), `minPct` **0**. `target` chỉ để bộ đếm co giãn bằng chứng độ sâu (ADR-0010) và giới hạn nhiễu
+  (`NOISE_ROM_LIMIT`). `minPct` 0 để **không rep nào bị đánh dấu thiếu biên độ**: không có "độ sâu đúng" được kiểm chứng
+  cho hai bài này (Iiz26).
+- `tempo.minRepMs` 600 (athletics `MIN_REP_S` = 0,6 s). `maxHipDrift` 0,5 và `peakLimits` thân nghiêng ≤ 75° như squat
+  (bước đi và cúi nhặt đồ không phải rep).
+- Không đặt `start` (tư thế bắt đầu theo đơn vị cơ thể, ADR-0011): ngưỡng của squat chọn từ dữ liệu squat hai chân; chưa
+  có dữ liệu bài một chân để chọn.
+- Góc máy: squat một chân `front` (đo FPPA) và `altViews: side`; bước xuống bục `side` (đo gập gối) và `altViews: front`.
+- `formRules` rỗng: không có lỗi form nào của hai bài có ngưỡng được kiểm chứng trên camera 2D (bảng Bằng chứng), nên
+  không chấm, không trừ điểm, không nói lời sửa. Không thêm cue vào `_cues.json`.
+
+Không đổi gì ở bộ đếm, cổng, ngưỡng hay định nghĩa của bài cũ. `ExerciseDef` có thêm một trường tuỳ chọn `kneeReport`
+(xem dưới); bài cũ không có trường này nên chạy y như trước (có test).
+
+## Định nghĩa số đo
+
+Toạ độ ảnh có tỉ lệ đúng (x nhân với rộng / cao, như `resolvePoint`), y hướng xuống. Khớp có visibility < 0,3 (bằng
+`postureGate.minVisibility` của hai bài, cũng là `KP_THR` của athletics) bị coi là thiếu. Toạ độ được làm mượt trước khi
+tính góc: trung bình trượt **±80 ms** quanh mỗi khung (cửa sổ 160 ms, điểm không đầu tiên của đáp ứng tần số ở 6,25 Hz,
+tương đương bộ lọc 6 Hz mà athletics dùng cho động tác chậm, theo Winter), không trễ pha vì cửa sổ đối xứng.
+
+- **Gập gối** (một chân): 180° − góc hông – gối – cổ chân. 0° = chân thẳng. Chỉ báo từ góc **nhìn ngang**.
+- **FPPA** (một chân): độ lớn 180° − góc hông – gối – cổ chân trên ảnh nhìn trước; dấu **+** khi gối nằm phía trong đường
+  hông → cổ chân (cùng phía với hông bên kia: gối đổ vào trong), **−** khi ở phía ngoài. Dấu không đổi khi ảnh bị lật
+  gương vì nó so với hông bên kia, không so với trục x.
+- **Cổng đùi chiếu ngắn**: ở mỗi khung, nếu chiều dài đùi trên ảnh (hông → gối) < **0,5** lần chiều dài đùi tham chiếu
+  (phân vị 90 % của chiều dài đùi trên ảnh trong cả hiệp, ≈ lúc đứng), FPPA của chân đó ở khung đó bị bỏ: đùi đang chĩa vào
+  camera và góc chiếu không còn nghĩa là vẹo gối.
+- **FPPA chỉ cho bài một chân** (trường `kneeReport.fppa: true`). Squat hai chân không có FPPA (lần chạy demo đầu của
+  athletics cho −94…−104° ở đáy squat sâu nhìn trước).
+- **Nghiêng thân**: góc của đoạn trung điểm hông → trung điểm vai so với phương đứng (không dấu).
+- **Rep**: khoảng `startT`–`endT` của `REP_DONE` do engine đếm (không phân đoạn lại). **Đáy rep** = khung có trung điểm
+  hông thấp nhất trong khoảng đó.
+
+Mỗi rep:
+
+| Số đo | Góc máy | Cách lấy |
+|---|---|---|
+| FPPA lớn nhất, chân trái / chân phải | trước, bài một chân | giá trị có độ lớn lớn nhất trong rep (giữ dấu) |
+| Chênh FPPA trái – phải | trước, bài một chân | \|FPPA trái − FPPA phải\| của rep |
+| Gập gối lớn nhất, chân trái / chân phải; chân gần camera | ngang | lớn nhất trong rep; chân gần = chân có visibility gối trung bình cao hơn trong hiệp |
+| Nghiêng thân ở đáy | cả hai | giá trị ở khung đáy |
+
+Tóm tắt hiệp: trung bình, nhỏ nhất, lớn nhất và số rep có số đo, cho từng số đo. Góc máy của hiệp = góc máy engine đã chốt
+khi đếm (đa số các rep). Số đo không đo được ở góc máy đó là `null` kèm lý do, không phải 0.
+
+## App báo gì và không báo gì
+
+Báo (tổng kết hiệp, demo web), theo thứ tự:
+
+1. **An toàn trước** (luật 6): đứng cạnh tường hoặc ghế để vịn; đau tăng, sưng hay kẹt gối thì dừng bài.
+2. Bảng số đo mỗi rep (cột theo góc máy), và dòng tóm tắt.
+3. "Thay đổi dưới khoảng **9°** giữa các lần đo nằm trong sai số đo" (MDC 9,2°, Man22; SDD 7,5–8,9°, Mun12).
+4. Câu miễn trừ (phỏng theo `DISCLAIMER` của athletics): số đo tham khảo từ video 2D, không phải chẩn đoán; chỉ so một
+   người với chính họ, cùng cách đặt máy; đau, sưng, kẹt khớp cần bác sĩ hoặc chuyên viên vật lý trị liệu đánh giá.
+5. Số đã công bố **chỉ làm bối cảnh**, kèm trích dẫn, ở bài squat một chân nhìn trước (Nak20, Her14); không so số đo của
+   người tập với ngưỡng đó.
+
+Không báo: nhãn "nguy cơ", chẩn đoán, lời khuyên y tế, "độ sâu đúng", ngưỡng bất đối xứng, đánh giá tốt/xấu theo FPPA,
+FPPA từ góc ngang, gập gối từ góc trước, FPPA của squat hai chân.
+
+## Bằng chứng
+
+Nguồn: `docs/KNEE_EXERCISE.md` và `knee_exercise_rules.py` của athletics-tracking (D-053).
+
+| Mã | Nguồn | Kết quả | Hệ quả trong app |
+|---|---|---|---|
+| Hab22 | Haberkamp 2022, J Biomech 111333, [doi:10.2139/ssrn.4118107](https://doi.org/10.2139/ssrn.4118107) | Squat một chân đo bằng ước lượng tư thế: góc mặt phẳng dọc r = 0,68–0,94 so với 3D, góc gối mặt phẳng trán r = 0,20 | Góc máy quyết định số đo; FPPA chỉ để theo dõi trong cùng người |
+| Asa24 | Asaeda 2024, [doi:10.1016/j.heliyon.2024.e36338](https://doi.org/10.1016/j.heliyon.2024.e36338) | MediaPipe: góc vẹo lệch tuyệt đối ~19°, thay đổi trong cùng lần thì khớp | Như trên |
+| Ino24 | Ino 2024, [doi:10.52082/jssm.2024.515](https://doi.org/10.52082/jssm.2024.515) | OpenPose, nhảy chuẩn hoá nhìn thẳng: sai số trung bình góc gối mặt phẳng trán 2,4° | Như trên |
+| Rod25 | Rode 2025, [doi:10.1038/s41598-025-22626-7](https://doi.org/10.1038/s41598-025-22626-7) | Gập gối 2D khi tập: sai số trung bình 9,3–21,9° tuỳ model (RTMPose tốt nhất 9,3°) | Sai số ghi trên mọi báo cáo |
+| Mun12 | Munro 2012, [doi:10.1123/JSR.21.1.7](https://doi.org/10.1123/JSR.21.1.7) | FPPA 2D: SDD 7,5–8,9° | Thay đổi < ~9° không gọi là thật |
+| Man22 | Mansfield 2022, [doi:10.1016/j.knee.2022.04.010](https://doi.org/10.1016/j.knee.2022.04.010) | Bước xuống ngang: MDC 9,2°; FPPA không tương quan với đau hay chức năng | Như trên; không suy ra đau từ FPPA |
+| Nak20 | Nakagawa 2020, [doi:10.1016/j.ptsp.2020.05.011](https://doi.org/10.1016/j.ptsp.2020.05.011) | Squat một chân, nam tân binh: FPPA ≥ 4,81° đi kèm đau gối trước về sau (OR 4,65) | Chỉ hiện làm bối cảnh ở squat một chân |
+| Her14 | Herrington 2014, [doi:10.1016/j.knee.2013.11.011](https://doi.org/10.1016/j.knee.2013.11.011) | Squat một chân, nữ: không đau 8,4 ± 5,1°, đau gối trước 16,8 ± 5,4° | Như trên |
+| Wil08 | Willson 2008, [doi:10.2519/jospt.2008.2706](https://doi.org/10.2519/jospt.2008.2706) | FPPA liên quan khép hông / xoay gối nhưng không đo được xoay 3D | Ghi là góc chiếu |
+| Her10 | Herrington 2010, [doi:10.1016/j.ptsp.2009.11.004](https://doi.org/10.1016/j.ptsp.2009.11.004) | Người khoẻ: góc vẹo khi tiếp đất đối xứng hai bên | Báo chênh trái – phải, không có ngưỡng |
+| Iiz26 | Iizuka 2026, [doi:10.3389/fspor.2026.1831625](https://doi.org/10.3389/fspor.2026.1831625) | Góc gối squat nhìn ngang: RMSE 10,9° → 3,9° sau hiệu chỉnh theo cách đặt máy; mục tiêu 120° chưa kiểm chứng | Không có "độ sâu đúng" |
+| Nak12 | Nakagawa 2012, [doi:10.2519/jospt.2012.3987](https://doi.org/10.2519/jospt.2012.3987) | Nhóm đau gối trước: thân nghiêng, chậu đổ, gối vẹo nhiều hơn; cơ dạng hông yếu hơn ~18 % | Chỉ nêu trong tài liệu, app không tự kê bài |
+
+Không nghiên cứu nào trong lần tra kiểm chứng một luật đau, lịch tăng tải, giới hạn gối vượt mũi chân hay ngưỡng nhịp từ
+góc camera, nên app không đưa ra.
+
+## Clip demo
+
+Hai video DVIDS, **public domain** (tác phẩm của nhân viên chính phủ Mỹ trong công vụ; trang ghi "PUBLIC DOMAIN"), của
+Capt. Matthew Holfinger, U.S. Marine Corps Training and Education Command:
+
+- `single-leg-squat-dvids-548723`: https://www.dvidshub.net/video/548723/dumbbell-single-leg-squat (39 s, nhìn trước);
+- `step-down-dvids-551038`: https://www.dvidshub.net/video/551038/dumbbell-single-leg-step-down (35 s, nhìn ngang).
+
+Sandbox của builder không vào được dvidshub.net; runner GitHub vào được. Workflow `knee-demo.yml` (chạy trên PR khi đổi
+chính các file của nó, và chạy tay) trên runner: lấy URL mp4 từ HTML trang, tải cách nhau ≥ 30 s, in sha256, trích
+landmark MediaPipe theo đúng quy ước `extract.py` (điểm mặt chi tiết = 0), chạy hàm TS của ADR này, in bảng (rep app đếm,
+số đo mỗi rep) vào log và `$GITHUB_STEP_SUMMARY`, in vết dọc của trung điểm hông ở 5 Hz (số trần, để PM đếm rep độc lập
+với app), và in landmark dạng gzip + base64 giữa hai dấu BEGIN / END để builder giải mã từ log và commit làm fixture.
+Video xoá khỏi runner; không commit video hay ảnh.
+
+Split `demo`: không dùng để chỉnh ngưỡng (không phải dev), không phải holdout. `loadClips` bỏ qua clip `demo`, nên
+`eval:fixtures`, dev-gates và device-replay không đổi. Nhãn rep (`reps: null`) do PM gắn.
+
+Quy tắc trước khi đo (builder): các hằng số ở trên (0,06; 0,8; 0,5; ±80 ms; 0,3) không chỉnh theo hai clip demo. Nếu số
+rep app đếm khác nhãn PM, ghi vào round log; sửa (nếu có) là việc của round sau, có ADR riêng.
+
+## Hệ quả
+
+- `ExerciseDef` thêm trường tuỳ chọn `kneeReport: { fppa: boolean }` (schema và kiểu TS), và dụng cụ `step` (bục, bậc
+  cầu thang) cho bài bước xuống bục. Bài cũ không đổi.
+- Kiểu `Split` của `tools/fixtures/evalLib.ts` thêm `demo`; test fixture chấp nhận split `demo`; `loadClips` bỏ qua `demo` trừ khi gọi rõ.
+- Số đo gối là mô tả. Nếu sau này muốn chấm hay đặt mục tiêu theo FPPA, cần bằng chứng mới và ADR mới.
+- Rủi ro: tín hiệu trung điểm cổ chân chỉ nhạy một nửa khi chân tự do đi theo hông; rep nông (hông hạ < 10 % chân) có thể
+  không được đếm. Nhãn landmark trái / phải của MediaPipe có thể đổi chỗ trên ảnh lật gương, nên "chân trái / phải" trên
+  bảng là theo nhãn của bộ nhận dạng.
