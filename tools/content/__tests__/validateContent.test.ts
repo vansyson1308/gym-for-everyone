@@ -26,7 +26,29 @@ describe('validate:content', () => {
     expect(expected).toHaveLength(22);
     const report = validateContent(content, { expectedV1: expected });
     expect(report.errors).toEqual([]);
-    expect(report.counts).toMatchObject({ total: 41, v1: 22, hidden: 19 });
+    // 41 converted from upstream + 2 knee exercises of R16 (ADR-0025).
+    expect(report.counts).toMatchObject({ total: 43, v1: 22, hidden: 21 });
+  });
+
+  it('accepts a knee report and the step equipment, and only in that shape (ADR-0025)', () => {
+    const def = squat() as unknown as Record<string, unknown>;
+    def.kneeReport = { fppa: false };
+    def.equipment = ['step'];
+    const own = (errors: string[]) =>
+      errors.filter((e) => !e.startsWith('_cues.json'));
+    expect(own(validateContent(withSquat(def)).errors)).toEqual([]);
+    for (const bad of [{}, { fppa: 'yes' }, { fppa: true, risk: 1 }]) {
+      def.kneeReport = bad;
+      const { errors } = validateContent(withSquat(def));
+      expect(errors.some((e) => e.includes('schema /kneeReport'))).toBe(true);
+    }
+    const knee = content.exercises
+      .filter((e) => (e.data as ExerciseDef).kneeReport)
+      .map((e) => [(e.data as ExerciseDef).id, (e.data as ExerciseDef).catalog]);
+    expect(knee).toEqual([
+      ['single-leg-squat', 'hidden'],
+      ['step-down', 'hidden'],
+    ]);
   });
 
   it('rejects schema violations', () => {
