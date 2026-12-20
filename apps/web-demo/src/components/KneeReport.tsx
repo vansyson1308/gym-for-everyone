@@ -46,14 +46,15 @@ export function kneeColumns(report: KneeSetReport): Col[] {
   return cols;
 }
 
-const SUMMARY_OF: Partial<Record<MessageKey, keyof KneeSetReport['summary']>> =
-  {
-    'knee.fppaLeft': 'fppaLeft',
-    'knee.fppaRight': 'fppaRight',
-    'knee.fppaDiff': 'fppaDiff',
-    'knee.flex': 'flexNear',
-    'knee.lean': 'trunkLeanBottom',
-  };
+type SummaryKey = keyof KneeSetReport['summary'];
+
+const SUMMARY_OF: Partial<Record<MessageKey, SummaryKey>> = {
+  'knee.fppaLeft': 'fppaLeft',
+  'knee.fppaRight': 'fppaRight',
+  'knee.fppaDiff': 'fppaDiff',
+  'knee.flex': 'flexNear',
+  'knee.lean': 'trunkLeanBottom',
+};
 
 export function KneeReport({
   report,

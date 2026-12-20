@@ -63,6 +63,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const SPLIT_TITLE: Record<Split, string> = {
   dev: 'Tập dev (dùng để tinh chỉnh)',
   holdout: 'Tập holdout (ngưỡng nghiệm thu tính trên tập này)',
+  demo: 'Clip demo (không dùng để tinh chỉnh, không chấm)',
 };
 
 function parseSplit(argv: string[]): Split | null {

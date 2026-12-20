@@ -277,20 +277,15 @@ export type KneeStat = {
   n: number;
 };
 
-export type KneeMetric =
-  | 'fppaLeft'
-  | 'fppaRight'
-  | 'fppaDiff'
-  | 'flexNear'
-  | 'trunkLeanBottom';
-
-export const KNEE_METRICS: readonly KneeMetric[] = [
+export const KNEE_METRICS = [
   'fppaLeft',
   'fppaRight',
   'fppaDiff',
   'flexNear',
   'trunkLeanBottom',
-];
+] as const;
+
+export type KneeMetric = (typeof KNEE_METRICS)[number];
 
 export type KneeSetReport = {
   view: CameraView;
