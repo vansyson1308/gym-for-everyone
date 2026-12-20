@@ -1,9 +1,10 @@
 /**
- * Per-rep knee values of a set (ADR-0025): safety first, then the values
- * the camera view allows (FPPA per leg from the front for single-leg tasks,
- * knee bend from the side), the measurement-error note, published values
- * as context only (with citations) and the disclaimer. No risk label, no
- * target, no "correct depth".
+ * Per-rep knee values of a set (ADR-0025, R16 second pass): safety first,
+ * then the values of the stance leg that the camera view allows (FPPA from
+ * the front for single-leg tasks, only with a square camera and a moderate
+ * depth; knee bend from the side), why a value is withheld, the
+ * measurement-error note, published values as context only (with citations)
+ * and the disclaimer. No risk label, no target, no "correct depth".
  */
 import type { KneeRep, KneeSetReport, KneeStat } from '@gfe/core';
 import { useI18n, type MessageKey } from '../lib/i18n';
@@ -30,31 +31,49 @@ export function deg(x: number | null | undefined, locale: 'vi' | 'en') {
   return `${locale === 'vi' ? s.replace('.', ',') : s}°`;
 }
 
-type Col = { key: MessageKey; value: (r: KneeRep) => number | null };
+type SummaryKey = keyof KneeSetReport['summary'];
+
+type Col = {
+  key: MessageKey;
+  value: (r: KneeRep) => number | null;
+  summary: SummaryKey;
+};
 
 export function kneeColumns(report: KneeSetReport): Col[] {
   const cols: Col[] = [];
-  if (report.fppa) {
-    cols.push(
-      { key: 'knee.fppaLeft', value: (r) => r.fppaLeft },
-      { key: 'knee.fppaRight', value: (r) => r.fppaRight },
-      { key: 'knee.fppaDiff', value: (r) => r.fppaDiff }
-    );
+  if (report.fppa && !report.nullReasons.fppa) {
+    cols.push({ key: 'knee.fppa', value: (r) => r.fppa, summary: 'fppa' });
   }
-  if (report.flexion) cols.push({ key: 'knee.flex', value: (r) => r.flexNear });
-  cols.push({ key: 'knee.lean', value: (r) => r.trunkLeanBottom });
+  if (report.flexion) {
+    cols.push({ key: 'knee.flex', value: (r) => r.flex, summary: 'flex' });
+  }
+  cols.push({
+    key: 'knee.lean',
+    value: (r) => r.trunkLeanBottom,
+    summary: 'trunkLeanBottom',
+  });
   return cols;
 }
 
-type SummaryKey = keyof KneeSetReport['summary'];
+/** Per-rep reasons a stance value is withheld (set-wide reasons excluded). */
+export function kneeRepNotes(
+  report: KneeSetReport
+): Array<{ rep: number; key: MessageKey }> {
+  const out: Array<{ rep: number; key: MessageKey }> = [];
+  for (const r of report.reps) {
+    const why = report.flexion ? r.flexWithheld : r.fppaWithheld;
+    if (why === 'noStance' || why === 'depth' || why === 'notVisible') {
+      out.push({ rep: r.index, key: `knee.why.${why}` as MessageKey });
+    }
+  }
+  return out;
+}
 
-const SUMMARY_OF: Partial<Record<MessageKey, SummaryKey>> = {
-  'knee.fppaLeft': 'fppaLeft',
-  'knee.fppaRight': 'fppaRight',
-  'knee.fppaDiff': 'fppaDiff',
-  'knee.flex': 'flexNear',
-  'knee.lean': 'trunkLeanBottom',
-};
+/** Set-wide reason a knee value is not shown (view, task or camera). */
+export function kneeSetNote(report: KneeSetReport): MessageKey | null {
+  const why = report.nullReasons.fppa ?? report.nullReasons.flex;
+  return why ? (`knee.null.${why}` as MessageKey) : null;
+}
 
 export function KneeReport({
   report,
@@ -65,11 +84,13 @@ export function KneeReport({
 }) {
   const { t, locale } = useI18n();
   const cols = kneeColumns(report);
-  const reason = report.nullReasons.fppaLeft ?? report.nullReasons.flexNear;
-  const mean = (c: Col): KneeStat | null => {
-    const k = SUMMARY_OF[c.key];
-    return k ? report.summary[k] : null;
-  };
+  const setNote = kneeSetNote(report);
+  const repNotes = kneeRepNotes(report);
+  const mean = (c: Col): KneeStat | null => report.summary[c.summary];
+  const stance = (r: KneeRep) =>
+    r.stance === null
+      ? '—'
+      : t(r.stance === 'left' ? 'knee.stance.left' : 'knee.stance.right');
   return (
     <section
       className="kneeReport"
@@ -83,15 +104,6 @@ export function KneeReport({
       <h3>{t('knee.title')}</h3>
       <p className="muted small">
         {t(report.view === 'front' ? 'knee.view.front' : 'knee.view.side')}
-        {report.flexion && report.nearSide && (
-          <>
-            {' ('}
-            {t(
-              report.nearSide === 'left' ? 'knee.near.left' : 'knee.near.right'
-            )}
-            {')'}
-          </>
-        )}
       </p>
       {report.reps.length === 0 ? (
         <p data-testid="knee-none">{t('knee.noReps')}</p>
@@ -100,6 +112,7 @@ export function KneeReport({
           <thead>
             <tr>
               <th>{t('knee.rep')}</th>
+              <th>{t('knee.stance')}</th>
               {cols.map((c) => (
                 <th key={c.key}>{t(c.key)}</th>
               ))}
@@ -109,6 +122,7 @@ export function KneeReport({
             {report.reps.map((r) => (
               <tr key={r.index} data-testid="knee-row">
                 <td>{r.index}</td>
+                <td>{stance(r)}</td>
                 {cols.map((c) => (
                   <td key={c.key}>{deg(c.value(r), locale)}</td>
                 ))}
@@ -118,6 +132,7 @@ export function KneeReport({
           <tfoot>
             <tr>
               <th>{t('knee.mean')}</th>
+              <td />
               {cols.map((c) => (
                 <td key={c.key}>{deg(mean(c)?.mean, locale)}</td>
               ))}
@@ -125,10 +140,19 @@ export function KneeReport({
           </tfoot>
         </table>
       )}
-      {reason && (
+      {setNote && (
         <p className="muted small" data-testid="knee-null">
-          {t(`knee.null.${reason}` as MessageKey)}
+          {t(setNote)}
         </p>
+      )}
+      {repNotes.length > 0 && (
+        <ul className="muted small" data-testid="knee-rep-notes">
+          {repNotes.map((n) => (
+            <li key={n.rep}>
+              {t('knee.rep')} {n.rep}: {t(n.key)}
+            </li>
+          ))}
+        </ul>
       )}
       <p className="small" data-testid="knee-mdc">
         {t('knee.mdc')}

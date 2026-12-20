@@ -239,21 +239,24 @@ const vi = {
   'camera.picking': 'Đang chọn GPU hay CPU cho máy này…',
   'estimate': '≈',
   'noData': '—',
+  'exercise.beta': 'Thử nghiệm',
+  'exercise.betaNote':
+    'Bài thử nghiệm: đếm rep và số đo gối là tham khảo từ camera 2D, chưa được kiểm chứng đầy đủ; không phải chẩn đoán.',
   'knee.title': 'Số đo gối mỗi rep',
   'knee.safety':
     'An toàn trước: đứng cạnh tường hoặc ghế để vịn khi mất thăng bằng. Đau tăng, sưng hoặc kẹt gối thì dừng bài.',
   'knee.view.front':
-    'Nhìn trước: FPPA, góc gối lệch khỏi đường hông – cổ chân (+ = gối vào trong, − = ra ngoài).',
-  'knee.view.side': 'Nhìn ngang: gập gối sâu nhất mỗi rep (0° = chân thẳng).',
+    'Nhìn trước: FPPA của chân trụ, góc gối lệch khỏi đường hông – cổ chân (+ = gối vào trong, − = ra ngoài). Chỉ đo khi camera thẳng trước mặt và rep xuống vừa phải.',
+  'knee.view.side':
+    'Nhìn ngang: gập gối sâu nhất của chân trụ mỗi rep (0° = chân thẳng).',
   'knee.rep': 'Rep',
-  'knee.fppaLeft': 'FPPA trái',
-  'knee.fppaRight': 'FPPA phải',
-  'knee.fppaDiff': 'Chênh trái – phải',
-  'knee.flex': 'Gập gối',
+  'knee.stance': 'Chân trụ',
+  'knee.stance.left': 'trái',
+  'knee.stance.right': 'phải',
+  'knee.fppa': 'FPPA chân trụ',
+  'knee.flex': 'Gập gối chân trụ',
   'knee.lean': 'Nghiêng thân ở đáy',
   'knee.mean': 'Trung bình',
-  'knee.near.left': 'chân trái, gần camera',
-  'knee.near.right': 'chân phải, gần camera',
   'knee.noReps': 'Chưa có rep nào được đếm nên chưa có số đo gối.',
   'knee.null.bilateral':
     'FPPA chỉ đo ở bài chịu lực một chân, như trong các nghiên cứu.',
@@ -261,6 +264,14 @@ const vi = {
     'Góc nhìn ngang không thấy gối lệch vào trong; muốn đo FPPA, đặt máy trước mặt.',
   'knee.null.frontView':
     'Góc nhìn trước không đo được gập gối; muốn đo, đặt máy ngang người.',
+  'knee.null.frontalFail':
+    'Camera chưa thẳng trước mặt nên không đo góc lệch gối.',
+  'knee.null.frontalUnknown':
+    'Chưa kiểm tra được camera có thẳng trước mặt hay không nên không đo góc lệch gối.',
+  'knee.why.noStance': 'Không xác định được chân trụ ở rep này nên không đo gối.',
+  'knee.why.depth':
+    'Rep này xuống sâu hơn mức đo được góc lệch gối (đùi chĩa vào camera).',
+  'knee.why.notVisible': 'Không thấy rõ gối chân trụ ở rep này.',
   'knee.mdc':
     'Thay đổi dưới khoảng 9° giữa các lần đo nằm trong sai số đo (MDC 9,2°). Chỉ so với chính bạn, cùng cách đặt máy.',
   'knee.disclaimer':
@@ -514,21 +525,24 @@ const en: Record<MessageKey, string> = {
   'camera.picking': 'Choosing GPU or CPU for this device…',
   'estimate': '≈',
   'noData': '—',
+  'exercise.beta': 'Experimental',
+  'exercise.betaNote':
+    'Experimental exercise: rep counts and knee values are estimates from a 2D camera, not fully validated; not a diagnosis.',
   'knee.title': 'Knee values per rep',
   'knee.safety':
     'Safety first: stand next to a wall or chair to hold if you lose balance. Stop if pain increases or the knee swells or locks.',
   'knee.view.front':
-    'Front view: FPPA, how far the knee sits off the hip–ankle line (+ = knee inwards, − = outwards).',
-  'knee.view.side': 'Side view: deepest knee bend per rep (0° = straight leg).',
+    'Front view: FPPA of the stance leg, how far the knee sits off the hip–ankle line (+ = knee inwards, − = outwards). Only with the camera square in front and a moderate depth.',
+  'knee.view.side':
+    'Side view: deepest knee bend of the stance leg per rep (0° = straight leg).',
   'knee.rep': 'Rep',
-  'knee.fppaLeft': 'FPPA left',
-  'knee.fppaRight': 'FPPA right',
-  'knee.fppaDiff': 'Left – right',
-  'knee.flex': 'Knee bend',
+  'knee.stance': 'Stance leg',
+  'knee.stance.left': 'left',
+  'knee.stance.right': 'right',
+  'knee.fppa': 'Stance FPPA',
+  'knee.flex': 'Stance knee bend',
   'knee.lean': 'Trunk lean at the bottom',
   'knee.mean': 'Average',
-  'knee.near.left': 'left leg, near the camera',
-  'knee.near.right': 'right leg, near the camera',
   'knee.noReps': 'No rep counted yet, so no knee values.',
   'knee.null.bilateral':
     'FPPA is only measured on single-leg tasks, as in the studies.',
@@ -536,6 +550,15 @@ const en: Record<MessageKey, string> = {
     'A side view cannot see the knee move inwards; for FPPA, place the phone in front of you.',
   'knee.null.frontView':
     'A front view cannot measure knee bend; for it, place the phone side-on.',
+  'knee.null.frontalFail':
+    'The camera is not square in front of you, so the knee angle is not measured.',
+  'knee.null.frontalUnknown':
+    'Could not check that the camera is square in front of you, so the knee angle is not measured.',
+  'knee.why.noStance':
+    'The stance leg could not be told apart in this rep, so no knee value.',
+  'knee.why.depth':
+    'This rep went deeper than the knee angle can be read (thigh pointing at the camera).',
+  'knee.why.notVisible': 'The stance knee was not clearly seen in this rep.',
   'knee.mdc':
     'Changes under about 9° between sessions are within measurement error (MDC 9.2°). Compare only with yourself, with the same phone placement.',
   'knee.disclaimer':

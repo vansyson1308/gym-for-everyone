@@ -28,6 +28,10 @@ export const EXERCISE_IDS = [
 ] as const;
 export type ExerciseId = (typeof EXERCISE_IDS)[number];
 
+/** Experimental exercise (catalog `beta`, ADR-0025): shown as "Thử nghiệm". */
+export const isBetaExercise = (id: string) =>
+  EXERCISES[id]?.catalog === 'beta';
+
 export const CUES = cues as unknown as CueMap;
 export const SESSION_CONTENT = lines as unknown as SessionContent;
 export const FLOW_LINES: FlowLines = {

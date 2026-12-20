@@ -2,7 +2,12 @@
 import { useRef, useState } from 'react';
 import type { PoseFrame } from '@gfe/core';
 import type { SessionState } from '@gfe/session';
-import { EXERCISES, EXERCISE_IDS, type ExerciseId } from '../lib/content';
+import {
+  EXERCISES,
+  EXERCISE_IDS,
+  isBetaExercise,
+  type ExerciseId,
+} from '../lib/content';
 import { delegateWithoutBench, webglRenderer } from '../lib/delegate';
 import { createDetector, type Detector } from '../lib/detector';
 import { useI18n } from '../lib/i18n';
@@ -131,6 +136,7 @@ export function VideoScore({ params = {} }: { params?: VideoParams }) {
             {EXERCISE_IDS.map((id) => (
               <option key={id} value={id}>
                 {EXERCISES[id]!.name[locale]}
+                {isBetaExercise(id) ? ` (${t('exercise.beta')})` : ''}
               </option>
             ))}
           </select>

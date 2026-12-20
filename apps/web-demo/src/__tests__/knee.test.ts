@@ -4,13 +4,20 @@
  */
 import { describe, expect, it } from '@jest/globals';
 import type { PoseFrame } from '@gfe/core';
-import { EXERCISES, EXERCISE_IDS } from '../lib/content';
+import { EXERCISES, EXERCISE_IDS, isBetaExercise } from '../lib/content';
 import { GuidedRun } from '../lib/guidedRun';
 import { STRINGS } from '../lib/i18n';
 import { startPose } from '../lib/poses';
 import { Runner } from '../lib/runner';
 import { ReplaySource } from '../lib/sources';
-import { deg, kneeColumns, KNEE_CONTEXT } from '../components/KneeReport';
+import {
+  deg,
+  kneeColumns,
+  KNEE_CONTEXT,
+  kneeRepNotes,
+  kneeSetNote,
+} from '../components/KneeReport';
+import type { KneeSetReport } from '@gfe/core';
 import {
   frontBody,
   renderSequence,
@@ -35,18 +42,22 @@ function frontSet(reps: number): PoseFrame[] {
 }
 
 describe('knee exercises in the demo (ADR-0025)', () => {
-  it('lists both knee exercises, each with its own start pose', () => {
+  it('lists both knee exercises as experimental, each with its own start pose', () => {
     expect(EXERCISE_IDS).toEqual(
       expect.arrayContaining(['single-leg-squat', 'step-down'])
     );
+    expect(isBetaExercise('squat')).toBe(false);
     for (const id of ['single-leg-squat', 'step-down'] as const) {
+      expect(isBetaExercise(id)).toBe(true);
       expect(EXERCISES[id]!.kneeReport).toEqual({ fppa: true });
       expect(startPose(id)).not.toBe(startPose('squat'));
     }
     expect(EXERCISES.squat!.kneeReport).toBeUndefined();
   });
 
-  it('gives the per-rep FPPA of a set through the runner', () => {
+  it('gives the knee report of a set through the runner, FPPA withheld without a camera check', () => {
+    // Synthetic landmarks carry no depth (z): the squareness check cannot
+    // run, so FPPA is withheld with its reason, never shown as a number.
     const def = EXERCISES['single-leg-squat']!;
     const runner = new Runner({ def, locale: 'vi', armed: true });
     for (const f of frontSet(4)) runner.feed(f, f.t);
@@ -54,13 +65,61 @@ describe('knee exercises in the demo (ADR-0025)', () => {
     expect(r.view).toBe('front');
     expect(r.reps).toHaveLength(4);
     expect(r.fppa).toBe(true);
-    expect(kneeColumns(r).map((c) => c.key)).toEqual([
-      'knee.fppaLeft',
-      'knee.fppaRight',
-      'knee.fppaDiff',
+    expect(r.frontal!.ok).toBeNull();
+    expect(r.nullReasons.fppa).toBe('frontalUnknown');
+    expect(kneeSetNote(r)).toBe('knee.null.frontalUnknown');
+    expect(kneeColumns(r).map((c) => c.key)).toEqual(['knee.lean']);
+    for (const rep of r.reps) expect(rep.fppa).toBeNull();
+  });
+
+  it('shows the stance FPPA column and per-rep reasons when the camera is square', () => {
+    const report: KneeSetReport = {
+      view: 'front',
+      fppa: true,
+      flexion: false,
+      frontal: { yawDeg: 3, refFrames: 40, ok: true },
+      reps: [
+        {
+          index: 1,
+          startT: 0,
+          endT: 2000,
+          bottomT: 1000,
+          stance: 'left',
+          fppa: 12.3,
+          fppaWithheld: null,
+          thighMinRatio: 0.85,
+          flex: null,
+          flexWithheld: 'frontView',
+          trunkLeanBottom: 10,
+        },
+        {
+          index: 2,
+          startT: 3000,
+          endT: 5000,
+          bottomT: 4000,
+          stance: 'left',
+          fppa: null,
+          fppaWithheld: 'depth',
+          thighMinRatio: 0.6,
+          flex: null,
+          flexWithheld: 'frontView',
+          trunkLeanBottom: 12,
+        },
+      ],
+      summary: {
+        fppa: { mean: 12.3, min: 12.3, max: 12.3, n: 1 },
+        flex: null,
+        trunkLeanBottom: { mean: 11, min: 10, max: 12, n: 2 },
+      },
+      nullReasons: { flex: 'frontView' },
+      mdcDeg: 9.2,
+    };
+    expect(kneeColumns(report).map((c) => c.key)).toEqual([
+      'knee.fppa',
       'knee.lean',
     ]);
-    for (const rep of r.reps) expect(rep.fppaLeft!).toBeGreaterThan(0);
+    expect(kneeRepNotes(report)).toEqual([{ rep: 2, key: 'knee.why.depth' }]);
+    expect(kneeSetNote(report)).toBe('knee.null.frontView');
   });
 
   it('has no knee report for the other exercises', () => {
@@ -104,6 +163,7 @@ describe('knee exercises in the demo (ADR-0025)', () => {
       expect(s['knee.safety'].length).toBeGreaterThan(40);
       expect(s['knee.mdc']).toMatch(/9[,.]2°/);
       expect(s['knee.disclaimer'].length).toBeGreaterThan(60);
+      expect(s['exercise.betaNote'].length).toBeGreaterThan(40);
       // Descriptive only: no risk labels or targets in any knee text.
       for (const [k, v] of Object.entries(s)) {
         if (!k.startsWith('knee.')) continue;
