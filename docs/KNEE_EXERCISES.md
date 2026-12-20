@@ -10,32 +10,52 @@ demo lấy từ đâu.
 | `single-leg-squat` | Squat một chân | trước mặt (FPPA) | ngang người (gập gối) | không, hoặc bục |
 | `step-down` | Bước xuống bục | ngang người (gập gối) | trước mặt (FPPA) | bục / bậc cầu thang (`step`) |
 
-Cả hai nằm trong catalog `hidden` (chưa vào 22 bài v1 của app native) và có trong bản demo web (Tập thử, Chấm video).
+Cả hai nằm trong danh mục **`beta`** ("Thử nghiệm", R16 lần 2): có trong thư viện bài của app native (sau 22 bài v1, có
+nhãn "Thử nghiệm" và câu về độ tin cậy của số đo) và trong bản demo web (Tập thử, Chấm video, có nhãn "Thử nghiệm").
 
-**Đếm rep:** dùng lại bộ đếm v2. Tín hiệu là chiều cao trung điểm hông so với trung điểm hai cổ chân (tỉ lệ so với lúc
-đứng nghỉ), ở cả hai góc máy, vì app không biết chân nào là chân trụ. Không có luật form nào: chưa có ngưỡng lỗi được
-kiểm chứng cho hai bài này trên camera 2D, nên app không trừ điểm, không nói lời sửa, không đánh rep "thiếu biên độ".
+**Chân trụ** (ADR-0025, bổ sung R16 lần 2): chân chịu lực, bàn chân đặt cố định nên cổ chân gần như đứng yên trên ảnh;
+chân tự do thì đi theo hông, hạ xuống sàn hoặc nhấc lên. App coi chân trụ là chân có cổ chân di chuyển ít hơn (theo chiều
+dọc), khi hai chân chênh nhau quá 5 % chiều dài chân. Không dùng luật "cổ chân cao hơn", vì nó sai khi chân tự do nhấc khỏi
+sàn (như tư thế bắt đầu squat một chân của chính app).
 
-## App đo gì (mỗi rep app đếm)
+**Đếm rep:** dùng lại bộ đếm v2. Tín hiệu là chiều cao trung điểm hông so với **cổ chân trụ** (điểm `stance_ankle`; tỉ lệ
+so với lúc đứng nghỉ), ở cả hai góc máy. Trong lúc tập, chân trụ được xác định từng khung bằng biên độ dọc của cổ chân
+trong 1 giây vừa qua; khi chưa xác định được (đầu hiệp, hai chân đứng yên) thì dùng cổ chân thấp hơn. Không có luật form
+nào: chưa có ngưỡng lỗi được kiểm chứng cho hai bài này trên camera 2D, nên app không trừ điểm, không nói lời sửa, không
+đánh rep "thiếu biên độ".
+
+## App đo gì (mỗi rep app đếm, chỉ chân trụ)
 
 | Số đo | Góc máy | Định nghĩa |
 |---|---|---|
-| FPPA lớn nhất, chân trái / chân phải | trước | 180° − góc hông – gối – cổ chân trên ảnh; + khi gối nằm phía trong đường hông → cổ chân (gối đổ vào trong), − khi ra ngoài; giữ dấu của giá trị lớn nhất |
-| Chênh FPPA trái – phải | trước | \|FPPA trái − FPPA phải\| trong cùng rep |
-| Gập gối lớn nhất | ngang | 180° − góc hông – gối – cổ chân; 0° = chân thẳng; báo chân gần camera (khớp gối thấy rõ hơn) |
+| Chân trụ | cả hai | chân có cổ chân di chuyển ít hơn trong rep (chênh > 5 % chiều dài chân, hai cổ chân thấy được ở ít nhất nửa số khung) |
+| FPPA lớn nhất của chân trụ | trước | 180° − góc hông – gối – cổ chân trên ảnh; + khi gối nằm phía trong đường hông → cổ chân (gối đổ vào trong), − khi ra ngoài; giữ dấu của giá trị lớn nhất |
+| Gập gối lớn nhất của chân trụ | ngang | 180° − góc hông – gối – cổ chân; 0° = chân thẳng |
 | Nghiêng thân ở đáy | cả hai | góc đoạn trung điểm hông → trung điểm vai so với phương đứng, ở khung hông thấp nhất |
 
-Điều kiện:
+Chân tự do không được báo. Không còn cột "chênh FPPA trái – phải".
 
-- FPPA **chỉ cho bài chịu lực một chân**, chỉ từ góc trước. Squat hai chân không có FPPA.
-- Khung nào đùi trên ảnh ngắn hơn một nửa chiều dài đùi lúc đứng (đùi chĩa vào camera) thì bỏ FPPA của chân đó ở khung đó.
-- Khớp có độ tin cậy (visibility) dưới 0,3 coi như không thấy. Số đo không có thì ghi "—", không ghi 0.
-- Toạ độ được làm mượt bằng trung bình trượt ±80 ms (tương đương lọc 6 Hz cho động tác chậm), không trễ pha.
+Điều kiện của FPPA (các quy trình FPPA đặt camera vuông góc với mặt phẳng trán và đo ở độ sâu vừa phải):
+
+- Chỉ cho bài chịu lực một chân, chỉ từ góc trước. Squat hai chân không có FPPA.
+- **Camera thẳng trước mặt:** góc xoay của hông so với camera, ước lượng từ chênh độ sâu z của hai hông (MediaPipe) trên
+  các khung đứng ngoài rep (cần ≥ 5 khung), phải ≤ **8°**. Không đạt: "Camera chưa thẳng trước mặt nên không đo góc lệch
+  gối". Không có z hoặc thiếu khung: "Chưa kiểm tra được camera có thẳng trước mặt hay không nên không đo góc lệch gối".
+  Lý do 8°: ở độ sâu giới hạn dưới đây, camera xoay θ làm gập gối hiện thành độ lệch giả ≈ atan(tan 37° · sin θ) +
+  atan(tan 20° · sin θ), 8,9° ở θ = 8° (dưới MDC 9,2°).
+- **Độ sâu vừa phải:** rep nào có khung đùi trụ chiếu ngắn hơn **0,80** lần đùi lúc đứng (đùi nghiêng quá ~37°, gập gối
+  quá khoảng 50–60°) thì không báo FPPA của rep đó: "Rep này xuống sâu hơn mức đo được góc lệch gối (đùi chĩa vào
+  camera)". Rep vẫn được đếm. Luật cũ vẫn giữ: khung có đùi chiếu ngắn hơn nửa đùi lúc đứng bị bỏ.
+- Không xác định được chân trụ: "Không xác định được chân trụ ở rep này nên không đo gối" (cả FPPA và gập gối).
+
+Chung: khớp có độ tin cậy (visibility) dưới 0,3 coi như không thấy; số đo không có thì ghi "—" kèm lý do, không ghi 0;
+toạ độ được làm mượt bằng trung bình trượt ±80 ms (tương đương lọc 6 Hz cho động tác chậm), không trễ pha.
 
 ## Tổng kết hiệp trong demo web
 
-Theo thứ tự: lời nhắc **an toàn** (vịn tường hoặc ghế; đau tăng, sưng, kẹt gối thì dừng) → bảng số đo mỗi rep và dòng
-trung bình → lý do khi một số đo không có ở góc máy này → "thay đổi dưới khoảng 9° giữa các lần đo nằm trong sai số đo
+Theo thứ tự: lời nhắc **an toàn** (vịn tường hoặc ghế; đau tăng, sưng, kẹt gối thì dừng) → bảng số đo mỗi rep (chân trụ,
+số đo của chân trụ) và dòng trung bình → lý do khi một số đo không có (góc máy, camera chưa thẳng, rep quá sâu, không xác
+định được chân trụ) → "thay đổi dưới khoảng 9° giữa các lần đo nằm trong sai số đo
 (MDC 9,2°)" → số đã công bố làm bối cảnh, có trích dẫn (chỉ ở squat một chân nhìn trước) → câu miễn trừ.
 
 Không có: nhãn "nguy cơ", chẩn đoán, lời khuyên y tế, "độ sâu đúng", ngưỡng bất đối xứng, điểm tốt/xấu theo FPPA.
@@ -71,14 +91,20 @@ Nguồn đầy đủ trong ADR-0025 (bảng "Bằng chứng") và trong `docs/KN
     `fixtures/step-down/step-down-dvids-551038.landmarks.json` (nhìn ngang).
 
   Repo chỉ có toạ độ khớp (điểm mặt chi tiết = 0), không có video hay ảnh. Split `demo`: không dùng để tinh chỉnh hay
-  nghiệm thu; nhãn rep do PM gắn.
+  nghiệm thu. Nhãn rep do PM gắn (R16): squat một chân **4**, bước xuống bục **3** ("PM đếm trên video DVIDS và quỹ đạo
+  hông thô"). Kết quả đo: `docs/rounds/R16-knee.md`, mục "Lần 2".
 
 ## Chạy lại
 
 ```bash
 # trên runner GitHub (sandbox của builder không vào được dvidshub.net): Actions → knee-demo → Run workflow
-yarn tsx tools/fixtures/knee.ts fixtures/single-leg-squat/single-leg-squat-dvids-548723.landmarks.json single-leg-squat
-yarn tsx tools/fixtures/knee.ts fixtures/step-down/step-down-dvids-551038.landmarks.json step-down
+yarn tsx tools/fixtures/knee.ts fixtures/single-leg-squat/single-leg-squat-dvids-548723.landmarks.json single-leg-squat \
+  --labels fixtures/single-leg-squat/single-leg-squat-dvids-548723.labels.json
+yarn tsx tools/fixtures/knee.ts fixtures/step-down/step-down-dvids-551038.landmarks.json step-down \
+  --labels fixtures/step-down/step-down-dvids-551038.labels.json
 ```
 
-`knee.ts` in bảng số đo mỗi rep rồi vết dọc thô của trung điểm hông ở 5 Hz (để đếm rep độc lập với app).
+`knee.ts` in kết quả kiểm tra camera, bảng số đo mỗi rep (chân trụ, số đo hoặc lý do không báo, tỉ lệ đùi chiếu nhỏ
+nhất), dòng so với nhãn, rồi vết dọc thô của trung điểm hông ở 5 Hz (để đếm rep độc lập với app). Workflow `knee-demo` chạy
+cùng lệnh trên hai fixture đã commit (bước "Knee analysis of the committed fixtures"), rồi tải lại video và trích lại
+landmark trên runner.
