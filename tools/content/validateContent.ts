@@ -95,9 +95,13 @@ export type ValidationReport = {
   errors: string[];
   /** Every exercise on every pose source (R09). */
   sources: SourceSupport[];
-  counts: { total: number; v1: number;
+  counts: {
+    total: number;
+    v1: number;
     beta: number;
-    hidden: number; rules: number };
+    hidden: number;
+    rules: number;
+  };
 };
 
 export function validateContent(

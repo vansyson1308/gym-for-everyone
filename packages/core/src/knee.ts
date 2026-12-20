@@ -442,8 +442,7 @@ export function frontalCheck(
   if (refFrames < (o.minFrames ?? FRONTAL_MIN_REF_FRAMES)) {
     return { yawDeg: null, refFrames, ok: null };
   }
-  const yaw =
-    Math.atan2(Math.abs(median(dz)), Math.abs(median(dx))) * RAD;
+  const yaw = Math.atan2(Math.abs(median(dz)), Math.abs(median(dx))) * RAD;
   return {
     yawDeg: r1(yaw),
     refFrames,
@@ -526,11 +525,7 @@ export function analyzeKneeSet(o: {
       else if (thighMin !== null && thighMin < FPPA_DEPTH_THIGH_MIN) {
         fppaWhy = 'depth';
       } else {
-        fppaV = peakSigned(
-          stance === 'left' ? s.fppaLeft : s.fppaRight,
-          a,
-          b
-        );
+        fppaV = peakSigned(stance === 'left' ? s.fppaLeft : s.fppaRight, a, b);
         if (fppaV === null) fppaWhy = 'notVisible';
       }
     }

@@ -35,9 +35,8 @@ const loadDef = (id: string) =>
 
 const DEG = 180 / Math.PI;
 type V = { x: number; y: number };
-type Pts = Partial<
-  Record<keyof typeof LM, V & { v?: number; z?: number | null }>
->;
+type P3 = V & { v?: number; z?: number | null };
+type Pts = Partial<Record<keyof typeof LM, P3>>;
 
 /** Frames 720×1280; points are in aspect-correct units (x scaled like y). */
 const W = 720;
@@ -267,7 +266,6 @@ describe('knee geometry (ADR-0025)', () => {
   });
 });
 
-
 /**
  * Front view step-down on the person's left leg (image right): the stance
  * foot stands on a step 0.1 above the floor; the free (right) leg hangs
@@ -433,7 +431,11 @@ describe('analyzeKneeSet on synthetic sets', () => {
     expect(want).toBeGreaterThan(15);
     expect(r.fppa).toBe(true);
     expect(r.flexion).toBe(false);
-    expect(r.frontal).toEqual({ yawDeg: 0, refFrames: expect.any(Number), ok: true });
+    expect(r.frontal).toEqual({
+      yawDeg: 0,
+      refFrames: expect.any(Number),
+      ok: true,
+    });
     expect(r.reps).toHaveLength(4);
     for (const rep of r.reps) {
       expect(rep.stance).toBe('left');
@@ -699,7 +701,7 @@ describe('existing exercises are unchanged', () => {
       expect(def.kneeReport).toBeUndefined();
       const refs = [
         ...def.angles.flatMap((a) => a.points),
-        ...JSON.stringify(def.formRules).match(/stance_ankle/g) ?? [],
+        ...(JSON.stringify(def.formRules).match(/stance_ankle/g) ?? []),
       ];
       expect(refs).not.toContain('stance_ankle');
       expect(def.catalog).not.toBe('beta');

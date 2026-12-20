@@ -268,7 +268,8 @@ const vi = {
     'Camera chưa thẳng trước mặt nên không đo góc lệch gối.',
   'knee.null.frontalUnknown':
     'Chưa kiểm tra được camera có thẳng trước mặt hay không nên không đo góc lệch gối.',
-  'knee.why.noStance': 'Không xác định được chân trụ ở rep này nên không đo gối.',
+  'knee.why.noStance':
+    'Không xác định được chân trụ ở rep này nên không đo gối.',
   'knee.why.depth':
     'Rep này xuống sâu hơn mức đo được góc lệch gối (đùi chĩa vào camera).',
   'knee.why.notVisible': 'Không thấy rõ gối chân trụ ở rep này.',

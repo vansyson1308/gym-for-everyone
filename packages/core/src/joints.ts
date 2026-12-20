@@ -97,10 +97,7 @@ export function resolvePoint(
  * foot or level with it on the same step, so the lower ankle is the stance
  * ankle or level with it (ADR-0025, R16 second pass).
  */
-export function lowerAnkle(
-  lm: readonly Landmark[],
-  aspect = 1
-): Point | null {
+export function lowerAnkle(lm: readonly Landmark[], aspect = 1): Point | null {
   const l = resolvePoint(lm, 'left_ankle', 'left', aspect);
   const r = resolvePoint(lm, 'right_ankle', 'right', aspect);
   if (!l) return r;

@@ -13,7 +13,6 @@ import {
   sourceSupport,
   type CameraView,
   type ExerciseDef,
-  type KneeNullReason,
   type KneeRepReason,
   type KneeSetReport,
   type PoseFrame,
@@ -60,9 +59,7 @@ const ratio = (x: number | null) =>
   x === null ? '—' : x.toFixed(2).replace('.', ',');
 
 /** Vietnamese text of why a knee value is withheld (as the app says it). */
-export const KNEE_REASON_VI: Readonly<
-  Record<KneeRepReason | KneeNullReason, string>
-> = {
+export const KNEE_REASON_VI: Record<KneeRepReason, string> = {
   sideView: 'góc nhìn ngang không đo FPPA',
   frontView: 'góc nhìn trước không đo gập gối',
   bilateral: 'FPPA chỉ cho bài một chân',
@@ -70,8 +67,7 @@ export const KNEE_REASON_VI: Readonly<
   frontalUnknown:
     'Chưa kiểm tra được camera có thẳng trước mặt hay không nên không đo góc lệch gối',
   noStance: 'Không xác định được chân trụ ở rep này nên không đo gối',
-  depth:
-    'Rep này xuống sâu hơn mức đo được góc lệch gối (đùi chĩa vào camera)',
+  depth: 'Rep này xuống sâu hơn mức đo được góc lệch gối (đùi chĩa vào camera)',
   notVisible: 'Không thấy rõ gối chân trụ ở rep này',
 };
 
@@ -99,7 +95,11 @@ export function kneeMarkdown(id: string, r: KneeClipResult): string {
     lines.push(
       `Kiểm tra camera thẳng trước mặt: góc xoay ước lượng ${num(f.yawDeg)} ` +
         `(ngưỡng ${FRONTAL_MAX_YAW_DEG}°), ${f.refFrames} khung đứng tham chiếu → ` +
-        (f.ok === true ? 'đạt' : f.ok === false ? 'không đạt' : 'không kiểm tra được'),
+        (f.ok === true
+          ? 'đạt'
+          : f.ok === false
+            ? 'không đạt'
+            : 'không kiểm tra được'),
       ''
     );
   }

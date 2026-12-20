@@ -52,7 +52,9 @@ describe('knee demo analysis (ADR-0025)', () => {
     expect(md).toContain(
       'FPPA chân trụ: — (Chưa kiểm tra được camera có thẳng trước mặt hay không nên không đo góc lệch gối)'
     );
-    expect(md).toContain('Gập gối chân trụ: — (góc nhìn trước không đo gập gối)');
+    expect(md).toContain(
+      'Gập gối chân trụ: — (góc nhìn trước không đo gập gối)'
+    );
   });
 
   it('refuses an exercise without a knee report', () => {

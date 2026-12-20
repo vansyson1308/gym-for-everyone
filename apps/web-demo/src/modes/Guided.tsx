@@ -443,10 +443,7 @@ export function Guided({ params }: { params: GuidedParams }) {
               />
               <span>{EXERCISES[id]!.name[locale]}</span>
               {isBetaExercise(id) && (
-                <span
-                  className="badge attention"
-                  data-testid={`beta-${id}`}
-                >
+                <span className="badge attention" data-testid={`beta-${id}`}>
                   {t('exercise.beta')}
                 </span>
               )}

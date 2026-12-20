@@ -137,8 +137,7 @@ export function CameraDemoScreen({
 
   const [exercise, setExercise] = useState<ExerciseDef>(
     () =>
-      APP_EXERCISES.find((e) => e.id === auto?.exerciseId) ??
-      V1_EXERCISES[3]!
+      APP_EXERCISES.find((e) => e.id === auto?.exerciseId) ?? V1_EXERCISES[3]!
   );
   const [appPhase, setAppPhase] = useState<AppPhase>('setup');
   const [ready, setReady] = useState(false);

@@ -88,6 +88,8 @@ export class SideSelector {
 /** Per-frame angle values keyed by angle id (NaN = not measurable). */
 export type AngleValues = Record<string, number>;
 
+type StancePair = { left: AngleDef; right: AngleDef };
+
 const usesStance = (def: AngleDef) => def.points.includes(STANCE_ANKLE);
 
 /** `def` with `stance_ankle` replaced by the given side's ankle. */
@@ -102,10 +104,7 @@ export class AngleMeter {
   private readonly selectors = new Map<string, SideSelector>();
   /** Tracks `stance_ankle` (ADR-0025); only for defs that use it. */
   private readonly stance: StanceTracker | null;
-  private readonly stanceDefs = new Map<
-    string,
-    { left: AngleDef; right: AngleDef }
-  >();
+  private readonly stanceDefs = new Map<string, StancePair>();
   private stanceSide: Side | null = null;
 
   constructor(
