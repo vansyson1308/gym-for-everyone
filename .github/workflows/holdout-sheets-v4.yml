@@ -1,0 +1,117 @@
+# PM only (holdout v4). Runs only on a push to the sealed branch data/holdout-v4 whose
+# head commit message contains "[discover]" or "[sheets]". Never runs the engine.
+#   [discover]: prints public source metadata (Mendeley file list + sha256, MM-Fit w13
+#               labels read by HTTP range requests, w13 video sha256, DVIDS file URLs + sha256).
+#   [sheets]:   renders labelling sheets / slit-scans / scan sheets (heads pixelated),
+#               encrypts them to the PM's public key (holdout/v4/sheets-key.pub.pem) and
+#               prints only the ciphertext. Videos, landmarks and images are deleted on the runner.
+name: Holdout v4 sheets (PM)
+on:
+  push:
+    branches:
+      - data/holdout-v4
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    if: contains(github.event.head_commit.message, '[discover]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Mendeley
+        run: python3 holdout/v4/tools/discover.py mendeley
+      - name: MM-Fit labels
+        run: python3 holdout/v4/tools/discover.py mmfit
+      - name: DVIDS
+        run: python3 holdout/v4/tools/discover.py dvids
+      - name: MM-Fit w13 video
+        run: python3 holdout/v4/tools/discover.py w13
+
+  sheets:
+    if: contains(github.event.head_commit.message, '[sheets]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgles2
+          python3 -m pip install -r tools/fixtures/requirements.txt
+      - name: Download, locate the person, render
+        working-directory: tools/fixtures
+        env:
+          OUT: ${{ runner.temp }}/v4out
+        run: |
+          # Holdout and scan entries join the manifest on the runner only.
+          cat manifest.holdout-v4.yaml >> manifest.yaml
+          if [ -f "$GITHUB_WORKSPACE/holdout/v4/scan-manifest.yaml" ]; then
+            cat "$GITHUB_WORKSPACE/holdout/v4/scan-manifest.yaml" >> manifest.yaml
+          fi
+          sed -i 's/entry.get("split") != "dev"/entry.get("split") not in ("dev", "holdout")/' contact_sheet.py
+          mkdir -p "$OUT/sheets" "$OUT/slit" "$OUT/scan"
+          : > "$OUT/status.txt"
+          req() { if [ -f "$1" ]; then grep -v '^#' "$1" | grep -v '^\s*$' | tr '\n' ' '; fi; }
+          ids=$(req "$GITHUB_WORKSPACE/holdout/v4/sheets-request.txt")
+          for id in $ids; do
+            if python3 download.py "$id" && python3 extract.py "$id"; then
+              python3 contact_sheet.py "$OUT/sheets" "$id" || echo "$id sheet-failed" >> "$OUT/status.txt"
+              case "$id" in squat-*|pushup-*)
+                python3 contact_sheet.py "$OUT/slit" --slit "$id" || echo "$id slit-failed" >> "$OUT/status.txt";;
+              esac
+              python3 - "$id" >> "$OUT/status.txt" <<'PY'
+          import json, sys, yaml, pathlib
+          vid = sys.argv[1]
+          m = yaml.safe_load(open('manifest.yaml'))
+          e = next(v for v in m['videos'] if v['id'] == vid)
+          d = json.load(open(pathlib.Path('../../fixtures') / e['exercise'] / f'{vid}.landmarks.json'))
+          f = d['frames']
+          print(vid, 'ok', 'frames', len(f), 'durMs', round(f[-1]['t']) if f else 0, 'size', f[0].get('width'), f[0].get('height'))
+          PY
+            else
+              echo "$id download-or-extract-failed" >> "$OUT/status.txt"
+            fi
+          done
+          scan=$(req "$GITHUB_WORKSPACE/holdout/v4/scan-request.txt")
+          for id in $scan; do
+            if python3 download.py "$id" && python3 extract.py "$id"; then
+              python3 "$GITHUB_WORKSPACE/holdout/v4/tools/scan_sheets.py" "$OUT/scan" "$id" >> "$OUT/status.txt" 2>&1 \
+                || echo "$id scan-failed" >> "$OUT/status.txt"
+            else
+              echo "$id download-or-extract-failed" >> "$OUT/status.txt"
+            fi
+          done
+          cat "$OUT/status.txt"
+          rm -rf "$GITHUB_WORKSPACE/.cache/videos" "$GITHUB_WORKSPACE/.cache/preview"
+          git -C "$GITHUB_WORKSPACE" clean -fdq fixtures
+          git -C "$GITHUB_WORKSPACE" checkout -- fixtures tools/fixtures
+
+      - name: Encrypt and print (ciphertext only)
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/v4out
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          [ -d v4out ] || exit 0
+          du -sh v4out
+          tar -C v4out -cf bundle.tar .
+          pass=$(openssl rand -hex 32)
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in bundle.tar -out bundle.enc -pass "pass:$pass"
+          printf '%s' "$pass" | openssl pkeyutl -encrypt -pubin \
+            -inkey "$GITHUB_WORKSPACE/holdout/v4/sheets-key.pub.pem" -pkeyopt rsa_padding_mode:oaep -out key.enc
+          unset pass
+          sha256sum bundle.enc
+          echo "V4-BEGIN-KEY"; base64 -w 96 key.enc; echo "V4-END-KEY"
+          echo "V4-BEGIN-DATA"; base64 -w 96 bundle.enc; echo "V4-END-DATA"
+          rm -rf v4out bundle.tar bundle.enc key.enc
