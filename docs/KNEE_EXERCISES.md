@@ -78,7 +78,7 @@ Hai bài thử nghiệm có một lời nhắc an toàn trước khi tập, lấ
 app và web; `validate:content` bắt buộc mọi bài `beta` phải có):
 
 - Squat một chân: "Đứng cạnh tường hoặc ghế chắc để vịn. Gối đau thì dừng lại."
-- Bước xuống bục: "Dùng bục thấp, đứng cạnh tường hoặc ghế chắc để vịn. Gối đau thì dừng lại."
+- Bước xuống bục: "Dùng bục thấp. Đứng cạnh tường hoặc ghế chắc để vịn. Gối đau thì dừng lại."
 
 App hiện lời nhắc trên màn chọn bài (trước nút bắt đầu). Web hiện ở màn chọn bài, màn đặt máy và màn kiểm tra tư thế
 trước hiệp; huấn luyện viên nói câu này ở mức ưu tiên an toàn khi bắt đầu (clip `safety.start.<id>.<n>`, mỗi câu một

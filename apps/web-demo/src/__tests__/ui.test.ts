@@ -257,10 +257,11 @@ describe('lines to clips', () => {
     expect(texts['line.session.hold.done.01']).toBe('Xong! Hạ xuống nghỉ.');
     expect(SAFETY_CUES).toContain('hips-up-now');
     // R17: the pre-start safety lines, one clip per sentence.
-    expect(texts['safety.start.step-down.1']).toBe(
-      'Dùng bục thấp, đứng cạnh tường hoặc ghế chắc để vịn.'
+    expect(texts['safety.start.step-down.1']).toBe('Dùng bục thấp.');
+    expect(texts['safety.start.step-down.2']).toBe(
+      'Đứng cạnh tường hoặc ghế chắc để vịn.'
     );
-    expect(texts['safety.start.step-down.2']).toBe('Gối đau thì dừng lại.');
+    expect(texts['safety.start.step-down.3']).toBe('Gối đau thì dừng lại.');
     expect(texts['safety.start.single-leg-squat.1']).toBe(
       'Đứng cạnh tường hoặc ghế chắc để vịn.'
     );
@@ -269,7 +270,7 @@ describe('lines to clips', () => {
     );
     expect(
       Object.keys(texts).filter((k) => k.startsWith('safety.start.'))
-    ).toHaveLength(4);
+    ).toHaveLength(5);
   });
 
   it('says the pre-start safety line whole, at safety priority, with clips the pack has (R17)', () => {
@@ -277,7 +278,8 @@ describe('lines to clips', () => {
       const u = startSafetyUtterance(id, START_SAFETY[id]!.vi, 5);
       expect(u.priority).toBe('safety');
       expect(u.rep).toBeNull();
-      expect(u.parts.map((p) => p.role)).toEqual(['number', 'number']);
+      expect(u.parts.length).toBeGreaterThanOrEqual(2);
+      expect(u.parts.every((p) => p.role === 'number')).toBe(true);
       expect(u.parts.map((p) => p.text).join(' ')).toBe(START_SAFETY[id]!.vi);
       for (const p of u.parts) expect(texts[p.clip]).toBe(p.text);
     }
