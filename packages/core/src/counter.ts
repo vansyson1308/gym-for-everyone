@@ -267,21 +267,6 @@ export type CounterOptions = {
    * family declares no start pose.
    */
   startMinRise?: number;
-  /**
-   * ADR-0026 study (F2): a start-posture window at least the content
-   * minimum amplitude whose quadratic residual range is at most this share
-   * of its linear one is movement: it ends the measure and is not jitter.
-   * Undefined: off.
-   */
-  noiseMoveShare?: number;
-  /**
-   * ADR-0026 study (F4): longest pause after a held cycle that still lets
-   * it count as the set's first rep (rule a), and keeps it when the held
-   * chain expires: a number of ms (at least the cycle's duration) or
-   * `idle` (the pause a set tolerates, max(IDLE_MS, IDLE_FACTOR × its
-   * duration)). Undefined: PAIR_GAP_MS as before.
-   */
-  firstGap?: number | 'idle';
 };
 
 export class RepCounter {
@@ -436,12 +421,11 @@ export class RepCounter {
     if (!this.signal || this.key === null) return null;
     let f = this.floors.get(this.key);
     if (!f) {
-      const share = this.opts.noiseMoveShare;
+      // A window of movement at least the content minimum is not jitter
+      // (ADR-0026).
       f = new NoiseFloor(
         this.signal.scale === 'rest',
-        share === undefined
-          ? undefined
-          : { min: this.signal.minAmplitude, share }
+        this.signal.minAmplitude
       );
       this.floors.set(this.key, f);
     }
@@ -670,7 +654,9 @@ export class RepCounter {
    * (a rep counted, or half the ROM span from the start posture's level).
    * Once the floor is measured, leaving rest past the threshold it set ends
    * it, so slow movement never dilutes the jitter. Without a ROM the first
-   * departure from rest ends it.
+   * departure from rest ends it. A window that is movement (a smooth curve
+   * at least the content minimum, ADR-0026) ends it too and is not jitter:
+   * the gate may settle during a rep.
    */
   private sampleNoise(t: number, v: number): void {
     const floor = this.floor();
@@ -689,6 +675,7 @@ export class RepCounter {
     }
     if (this.settled && !this.moved) {
       floor.add(t, v);
+      // ADR-0026: a window of movement means the set began.
       if (floor.sawMovement) this.markMoved();
     } else floor.break();
   }
@@ -928,18 +915,7 @@ export class RepCounter {
     if (!p || this.activeSet) return;
     if (this.leaveT - p.endT > Math.max(PAIR_GAP_MS, p.endT - p.startT)) {
       this.dropChain();
-      // It may still be the set's first rep (rule a) after a longer pause.
-      if (this.opts.firstGap !== undefined) this.held = p;
     }
-  }
-
-  /** Longest pause after held cycle `h` for rule (a) (ADR-0026). */
-  private firstGapMs(h: Cycle): number {
-    const dur = h.endT - h.startT;
-    const g = this.opts.firstGap;
-    if (g === undefined) return Math.max(PAIR_GAP_MS, dur);
-    if (g === 'idle') return Math.max(IDLE_MS, IDLE_FACTOR * dur);
-    return Math.max(g, dur);
   }
 
   /** True when `rest` is on the start side of the declared ROM. */
@@ -1002,8 +978,7 @@ export class RepCounter {
       this.chain.push(c);
     } else {
       this.dropChain();
-      this.held =
-        p ?? (this.opts.firstGap !== undefined ? this.held : null);
+      this.held = p ?? null;
       this.chain = [c];
     }
     if (this.chain.length < 2 || this.chainEvidence() < this.ev.threshold) {
@@ -1109,7 +1084,7 @@ export class RepCounter {
   private countsAsFirst(h: Cycle, p: Cycle): Cycle | null {
     const min = this.minAmp;
     const fromRest = this.leftFromRest(h, p);
-    const near = p.startT - h.endT <= this.firstGapMs(h);
+    const near = p.startT - h.endT <= Math.max(PAIR_GAP_MS, h.endT - h.startT);
     const sameSignal = h.key === p.key && h.key === this.key;
     const ok = sameSignal && fromRest && h.amplitude >= min && near;
     return ok && this.startOk(h) ? h : null;

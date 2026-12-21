@@ -23,7 +23,13 @@
  * under the gate conditions; `phantom` is the F3 check of ADR-0024 (every
  * dev negative clip × squat / push-up / lunge / sit-up × every condition).
  *
- * `--opts` is a JSON object of evaluation options (EvalEngineOptions).
+ * `--opts` is a JSON object of evaluation options (EvalEngineOptions). The
+ * candidates of ADR-0026 (`{"noiseMoveShare": Q}`, `{"firstGap": G}`) ran
+ * on the study commit 638155a, whose engine carried them as evaluation-only
+ * options; the chosen one is now the engine's behaviour and the options are
+ * gone (check out 638155a to run a candidate again). `f2-windows` reads the
+ * floor's windows as main had them (on 638155a with no options).
+ *
  * Every number comes from the committed dev fixtures (`mp-full`, its
  * frame-skip replays and the two knee demo fixtures); no holdout clip is
  * read.
@@ -281,11 +287,25 @@ function f2Windows(): void {
   }
   const q = (xs: number[], p: number) => {
     const s = [...xs].sort((a, b) => a - b);
-    return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))]! : NaN;
+    return s.length
+      ? s[Math.min(s.length - 1, Math.floor(p * s.length))]!
+      : NaN;
   };
   const describe = (name: string, ws: Win[]) =>
     console.log(
-      `${name}: ${ws.length} windows; share p50 ${q(ws.map((w) => w.share), 0.5).toFixed(3)} p90 ${q(ws.map((w) => w.share), 0.9).toFixed(3)} max ${q(ws.map((w) => w.share), 1).toFixed(3)}; size p50 ${q(ws.map((w) => w.size), 0.5).toFixed(4)}`
+      `${name}: ${ws.length} windows; share p50 ${q(
+        ws.map((w) => w.share),
+        0.5
+      ).toFixed(3)} p90 ${q(
+        ws.map((w) => w.share),
+        0.9
+      ).toFixed(3)} max ${q(
+        ws.map((w) => w.share),
+        1
+      ).toFixed(3)}; size p50 ${q(
+        ws.map((w) => w.size),
+        0.5
+      ).toFixed(4)}`
     );
   describe('lost-set runs (all windows)', lostWins);
   console.log(`runs counted: ${normalAll} windows in all`);
@@ -296,8 +316,12 @@ function f2Windows(): void {
 
 function f4Pause(opts: EvalEngineOptions, argv: string[]): void {
   const pauses = [0, 2000, 3000, 4000, 5000];
-  const tally = new Map<number, { exact: number; total: number; minus1: number; more: number }>();
-  for (const p of pauses) tally.set(p, { exact: 0, total: 0, minus1: 0, more: 0 });
+  const tally = new Map<
+    number,
+    { exact: number; total: number; minus1: number; more: number }
+  >();
+  for (const p of pauses)
+    tally.set(p, { exact: 0, total: 0, minus1: 0, more: 0 });
   const losses = new Map<string, number>();
   for (const run of shard(positiveRuns(loadDev()), argv)) {
     const def = DEFS.get(run.exercise)!;
@@ -330,8 +354,12 @@ function f4Pause(opts: EvalEngineOptions, argv: string[]): void {
 
 function f4Slow(opts: EvalEngineOptions, argv: string[]): void {
   const speeds = [1, 0.7, 0.6, 0.5];
-  const tally = new Map<number, { exact: number; total: number; minus1: number; more: number }>();
-  for (const s of speeds) tally.set(s, { exact: 0, total: 0, minus1: 0, more: 0 });
+  const tally = new Map<
+    number,
+    { exact: number; total: number; minus1: number; more: number }
+  >();
+  for (const s of speeds)
+    tally.set(s, { exact: 0, total: 0, minus1: 0, more: 0 });
   const misses = new Map<string, number>();
   for (const run of shard(positiveRuns(loadDev()), argv)) {
     const def = DEFS.get(run.exercise)!;
@@ -352,7 +380,9 @@ function f4Slow(opts: EvalEngineOptions, argv: string[]): void {
       }
     }
   }
-  console.log(JSON.stringify({ cmd: 'f4-slow', tally: Object.fromEntries(tally) }));
+  console.log(
+    JSON.stringify({ cmd: 'f4-slow', tally: Object.fromEntries(tally) })
+  );
   for (const [k, v] of misses) console.log(`  miss: ${k} ×${v}`);
 }
 
@@ -450,13 +480,24 @@ function positives(opts: EvalEngineOptions, argv: string[]): void {
         if (eb < ea) better++;
         if (eb > ea) worse++;
         if (a !== b) {
-          diffs.push(`${cond.name} seed ${sd} ${run.clip.id}:${run.exercise} label ${run.reps}: ${a} → ${b}`);
+          diffs.push(
+            `${cond.name} seed ${sd} ${run.clip.id}:${run.exercise} label ${run.reps}: ${a} → ${b}`
+          );
         }
       }
     }
   }
   console.log(
-    JSON.stringify({ cmd: 'positives', total, exactBase, exactOpts, overBase, over, better, worse })
+    JSON.stringify({
+      cmd: 'positives',
+      total,
+      exactBase,
+      exactOpts,
+      overBase,
+      over,
+      better,
+      worse,
+    })
   );
   for (const d of diffs) console.log(`  diff: ${d}`);
 }
@@ -476,7 +517,8 @@ function phantom(opts: EvalEngineOptions, argv: string[]): void {
           const r = phantomRun(fr, def, opts);
           runs++;
           reps += r.reps;
-          if (r.reps) bad.push(`${cond.name} seed ${sd} ${c.id}:${ex} ${r.reps}`);
+          if (r.reps)
+            bad.push(`${cond.name} seed ${sd} ${c.id}:${ex} ${r.reps}`);
         }
       }
     }

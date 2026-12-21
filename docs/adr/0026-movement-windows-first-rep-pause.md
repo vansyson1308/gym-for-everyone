@@ -1,7 +1,9 @@
 # ADR-0026: Cửa sổ chuyển động không tính vào mức nhiễu, và rep đầu được giữ qua khoảng nghỉ trước hiệp
 
-- Trạng thái: **Đề xuất** (R17, gói engine; số của builder, PM đo lại). Toàn bộ văn bản này viết **sau chẩn đoán trên engine
-  hiện tại (`main` @ `9564da0`) và trước khi đo bất kỳ ứng viên nào**, commit riêng. Phần "Kết quả" và "Quyết định" thêm sau.
+- Trạng thái: **Chấp nhận một phần** (R17, gói engine; số của builder, PM đo lại). Mọi mục trước "Kết quả" viết **sau chẩn
+  đoán trên engine hiện tại (`main` @ `9564da0`) và trước khi đo bất kỳ ứng viên nào**, commit riêng `df61b27`. Đo ở commit
+  nghiên cứu `638155a` (hai cơ chế sau tuỳ chọn chỉ để đo). Theo luật: **cơ chế 1 vào engine** (Q = 0,25); **cơ chế 2 không vào
+  engine** (cả hai điểm lưới trượt R4; luật dừng).
 - Liên quan: ADR-0024 (F2, cơ chế D không qua luật), ADR-0004 §2 (neo lại) và §4 (chuỗi), ADR-0009, ADR-0010 (bằng chứng mở
   hiệp), ADR-0011, ADR-0020 (số hiện trên màn hình), ADR-0021, `docs/rounds/R16-engine.md` mục 4, `docs/rounds/R17-engine.md`.
 
@@ -155,4 +157,74 @@ sửa ngưỡng cổng, không bỏ test, A6 giữ ngưỡng.
 
 ## Kết quả
 
-(Thêm sau khi đo.)
+Lệnh ở `638155a`: `bun tools/fixtures/r17Study.ts <lệnh> --opts '<JSON>' [--shard i/3]` (mỗi lệnh chạy ba phần, cộng lại);
+cổng, test, `scan-count-ux`, demo gối chạy trên cây có giá trị mặc định là ứng viên (Q = 0,25). Số của builder.
+
+### Cơ chế 1: Q
+
+Mục tiêu (bộ P, 3456 lượt, `f2-floor --opts '{"noiseMoveShare":Q}'`):
+
+| Q | Lượt đúng | Lượt mất cả hiệp | Lượt chuyển hẹn giờ |
+|---|---|---|---|
+| `main` | 3284 | 36 | 36 |
+| **0,25** | **3296** | **0** | **0** |
+| 0,35 | 3296 | 0 | 0 |
+| 0,5 | 3296 | 0 | 0 |
+
+Hoà → **Q = 0,25** (nhỏ nhất), kiểm ràng buộc trước:
+
+- R1: `phantom --opts '{"noiseMoveShare":0.25}'`: **26 304 lượt, 0 rep ảo**.
+- R2: `bun test --timeout 300000 --preload <jest-globals> packages/core packages/session tools content fixtures`: 1267 đạt,
+  2 lỗi nạp tệp do môi trường (`ajv`, `typescript` không có trong sandbox; cùng hai lỗi trên `main`). Không test nào sửa; 5 test
+  `noiseAdaptive.test.ts` và test chế độ hẹn giờ của `tools/fixtures` qua.
+- R3: `eval.ts --detector mp-full --gates`, `--g6` và `scan-count-ux` in ra **giống hệt `main`** (`diff` rỗng): G1 lõi 46/48,
+  0 rep ảo; G2 f_min 7,5; G3 100% / 100%; G5 đạt; G6 10 khung/s 44/48, 0 rep ảo; A3 0 clip, A4 48/48, A5 0, A6 10/48 lượt (12 lần),
+  rút chậm nhất 6,10 s (như `main`). Demo: single-leg squat 4/4, step-down 2/3 (như `main`).
+- R4: `positives --opts '{"noiseMoveShare":0.25}'` (71 lượt dương × mọi điều kiện của R1, 19 385 lượt): đúng 18 417 = `main`,
+  đếm thừa 79 = `main`, **0 lượt đổi số**.
+
+Q = 0,25 qua mọi ràng buộc → **chọn**.
+
+### Cơ chế 2: G
+
+Mục tiêu (bộ khoảng nghỉ 2/3/4/5 s, 8804 lượt, `f4-pause --opts '{"firstGap":G}'`):
+
+| G | 2 s | 3 s | 4 s | 5 s | Tổng đúng | Khoảng nghỉ 0 (gốc, 2201 lượt) |
+|---|---|---|---|---|---|---|
+| `main` | 412 | 84 | 62 | 62 | 620 | 2109 đúng, 2 thừa |
+| 3000 ms | 670 | 141 | 71 | 62 | 944 | **2080** đúng, **31** thừa |
+| `idle` | 738 | 463 | 252 | 142 | 1595 | **2080** đúng, **31** thừa |
+
+Kiểm ràng buộc theo thứ tự mục tiêu (`idle`, rồi 3000): cả hai **trượt R4** ngay trên clip dev gốc. `situp-mmfit-w05-s1` (nhãn
+10) thành **11** ở mọi seed: một chu kỳ nhỏ 300–1000 ms (21°, biên độ tối thiểu 18°, rời từ mức nghỉ của hiệp, đúng tư thế bắt đầu)
+cách hiệp 2,17 s, `main` bỏ nhờ khoảng cặp 2 s, cơ chế 2 đếm nó là rep đầu. (Cùng lúc `pushup-mendeley-s016-bad` 15 → 16, nhãn 17:
+vẫn sai.) Lượt đúng thấp hơn và lượt đếm thừa cao hơn `main` → **luật dừng** cho cơ chế 2. `positives --opts
+'{"firstGap":"idle"}'` đầy đủ (19 385 lượt): đúng 18 417 → **18 213**, đếm thừa 79 → **283** (244 lượt gần nhãn hơn, 204 xa hơn).
+
+Thêm (ghi lại, không dùng để chọn): bộ khoảng nghỉ đặt khung đứng yên tại thời điểm rep 2 rời nghỉ; vì bộ lọc One Euro trễ, khung
+thô ở đó đã bắt đầu đi xuống, nên một phần khoảng nghỉ rơi vào rep 2 (`squat-mendeley-s001-good`, nghỉ 2 s: rep 2 thành 3 s). Điều
+này làm bộ mô phỏng khắt khe hơn với mọi ứng viên như nhau; không đổi kết luận (cả hai G trượt R4 ở khoảng nghỉ 0, nơi không có
+khung chèn).
+
+### Cùng nhau
+
+Chỉ cơ chế 1 được chọn; số của commit cuối (cài đặt không còn tuỳ chọn) ở round log mục 4: bộ P 3296 / 0 / 0, cổng và
+`scan-count-ux` giống hệt `main`, rep ảo 0.
+
+## Quyết định
+
+1. `noise.ts`: `MOVEMENT_QUAD_SHARE = 0,25`, `quadraticRange`; `NoiseFloor` nhận biên độ tối thiểu nội dung, cửa sổ ≥ giá trị đó
+   mà phần dư bậc hai ≤ 0,25 × phần dư tuyến tính là chuyển động (`sawMovement`), không vào mức nhiễu. `counter.ts`: tạo mức nhiễu
+   với `minAmplitude` của tín hiệu; thấy chuyển động thì kết thúc phép đo (như hiệp bắt đầu).
+2. Cơ chế 2 không vào engine (luật dừng). F4 còn mở.
+3. Tuỳ chọn đo của hai cơ chế đã gỡ khỏi `packages/core` và `evalLib.ts`; tái lập ở `638155a`.
+
+## Hệ quả
+
+- Trên bộ P không còn lượt mất cả hiệp (36 → 0, hai người); dev ở tốc độ gốc và mọi cổng không đổi một con số.
+- Một tín hiệu ồn thật mà đường cong bậc hai giải thích ≥ 75% phần dư trong 500 ms (ví dụ bộ nhận dạng theo sai một chuyển động trơn
+  lớn hơn biên độ tối thiểu) không còn chuyển hẹn giờ ở cửa sổ đó; engine dùng giá trị nội dung. Trường hợp đã biết (`mp-lite`,
+  0,58) vẫn chuyển.
+- F4 còn nguyên. Hai nguyên nhân cho round sau: (1) khoảng nghỉ trước hiệp: nới khoảng của luật (a) bắt cả chuyển động nhỏ trước
+  hiệp, nên cần thêm điều kiện cho rep đầu cách xa (ví dụ biên độ giống chu kỳ đầu của hiệp, tỉ số ≤ 2, khi cách hơn
+  `PAIR_GAP_MS`); (2) neo lại ở đáy rep đầu khi chưa có biên độ tham chiếu (demo step-down). Mỗi cái là một cơ chế, ADR riêng.

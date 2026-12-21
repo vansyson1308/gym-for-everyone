@@ -19,6 +19,9 @@
  * chosen on real clips was 10 times too large for white noise: ADR-0006
  * "Chọn k".) `scale: rest` signals are divided by the median value (their
  * unit is a fraction of rest).
+ *
+ * A window of movement (MOVEMENT_QUAD_SHARE, ADR-0026) is not jitter: it
+ * ends the measure, as the set starting does.
  */
 
 /** Gate ok this long before the start posture is measured. */
@@ -37,11 +40,17 @@ const MAX_RANGES = 600;
 const MAX_VALUES = 600;
 
 /**
- * A window that is movement, not jitter (ADR-0026, study option): its range
- * is at least `min` (the floor's unit) and a quadratic follows it, i.e. its
- * quadratic residual range is at most `share` of its linear one.
+ * A start-posture window is movement, not jitter, when a smooth curve
+ * explains it (ADR-0026): its quadratic residual range is at most this
+ * share of its linear one (`detrendedRange`), and its range is at least the
+ * signal's content minimum amplitude. The gate can settle during a rep
+ * (a fast start, a fast tempo); such a window is a body moving, and as
+ * jitter it would switch the set to timer mode. Jitter that large leaves a
+ * residual after a smooth curve. ADR-0026 chose 0.25 on dev: windows of the
+ * lost sets 0.14-0.20; a detector mistracking the first rep 0.58;
+ * frame-to-frame jitter about 1.
  */
-export type NoiseMovement = { min: number; share: number };
+export const MOVEMENT_QUAD_SHARE = 0.25;
 
 export class NoiseFloor {
   private ranges: number[] = [];
@@ -49,9 +58,15 @@ export class NoiseFloor {
   private run: Array<{ t: number; v: number }> = [];
   private moving = false;
 
+  /**
+   * `minMovement`: the signal's content minimum amplitude, in the floor's
+   * unit (fraction of the level for `relative`). A window at least this
+   * large that a smooth curve explains is movement (ADR-0026). Without it
+   * every window is jitter.
+   */
   constructor(
     private readonly relative: boolean,
-    private readonly movement?: NoiseMovement
+    private readonly minMovement = Infinity
   ) {}
 
   /** Adds one eligible sample; consecutive samples form one stretch. */
@@ -80,10 +95,12 @@ export class NoiseFloor {
   }
 
   private isMovement(range: number): boolean {
-    const m = this.movement;
-    if (!m || !(range > 0)) return false;
+    if (!(range > 0) || !Number.isFinite(this.minMovement)) return false;
     const size = this.relative ? range / this.level : range;
-    return size >= m.min && quadraticRange(this.run) <= m.share * range;
+    return (
+      size >= this.minMovement &&
+      quadraticRange(this.run) <= MOVEMENT_QUAD_SHARE * range
+    );
   }
 
   /**
