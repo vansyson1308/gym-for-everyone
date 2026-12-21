@@ -1,0 +1,11 @@
+{
+  "$comment": "Pre-start safety lines (R17, golden rule 6): shown on the exercise start screen and spoken by the coach before the set, every time, never dropped. One per exercise id; every beta exercise needs one (validate:content). Short, how to stay safe, no medical advice.",
+  "single-leg-squat": {
+    "vi": "Đứng cạnh tường hoặc ghế chắc để vịn. Gối đau thì dừng lại.",
+    "en": "Stand next to a wall or sturdy chair to hold on to. Stop if your knee hurts."
+  },
+  "step-down": {
+    "vi": "Dùng bục thấp, đứng cạnh tường hoặc ghế chắc để vịn. Gối đau thì dừng lại.",
+    "en": "Use a low step and stand next to a wall or sturdy chair to hold on to. Stop if your knee hurts."
+  }
+}

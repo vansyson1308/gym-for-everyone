@@ -5,7 +5,9 @@
  * - every cueConcept has a Vietnamese and English cue in _cues.json, and
  *   cues stay short (≤ 10 words, docs/COACH_BRAIN.md);
  * - progressions point to existing exercises;
- * - the v1 catalog flags match the expected list.
+ * - the v1 catalog flags match the expected list;
+ * - every beta exercise has a pre-start safety line (R17,
+ *   content/coach/session/start-safety.json), and only known ids have one.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
@@ -29,6 +31,54 @@ export type Cue = { vi: string; en: string };
 export type CueMap = Record<string, Cue>;
 
 export const MAX_CUE_WORDS = 10;
+
+export const START_SAFETY_PATH = path.join(
+  CONTENT_DIR,
+  'coach/session/start-safety.json'
+);
+/** A pre-start safety line stays short (two plain sentences). */
+export const MAX_START_SAFETY_WORDS = 20;
+
+/** Pre-start safety lines by exercise id (`$` keys are comments). */
+export function loadStartSafety(file = START_SAFETY_PATH): CueMap {
+  const raw = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(raw).filter(([k]) => !k.startsWith('$'))
+  ) as CueMap;
+}
+
+/**
+ * R17 (golden rule 6): every beta exercise carries a pre-start safety line
+ * in both languages, short; a line for an unknown exercise is a typo.
+ */
+export function checkStartSafety(
+  lines: CueMap,
+  exercises: ReadonlyArray<Pick<ExerciseDef, 'id' | 'catalog'>>
+): string[] {
+  const errors: string[] = [];
+  const ids = new Set(exercises.map((e) => e.id));
+  for (const e of exercises) {
+    if (e.catalog === 'beta' && !lines[e.id]) {
+      errors.push(`start-safety.json: beta exercise "${e.id}" needs a line`);
+    }
+  }
+  for (const [id, line] of Object.entries(lines)) {
+    if (!ids.has(id)) {
+      errors.push(`start-safety.json: unknown exercise "${id}"`);
+      continue;
+    }
+    if (!line?.vi || !line?.en) {
+      errors.push(`start-safety.json: "${id}" needs vi and en`);
+      continue;
+    }
+    if (words(line.vi) > MAX_START_SAFETY_WORDS) {
+      errors.push(
+        `start-safety.json: "${id}" vi line is longer than ${MAX_START_SAFETY_WORDS} words`
+      );
+    }
+  }
+  return errors;
+}
 
 export type LoadedContent = {
   exercises: Array<{ file: string; data: unknown }>;
