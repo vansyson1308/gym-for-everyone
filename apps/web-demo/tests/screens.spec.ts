@@ -135,6 +135,32 @@ for (const size of SIZES) {
           );
           // A number that went up pulses once.
           await expect(page.locator('.wsNum')).toHaveClass(/pulse/);
+          // MVP checklist A6: a number not confirmed yet has its own style:
+          // lighter, muted colour, dashed underline.
+          await expect(page.getByTestId('count')).toHaveAttribute(
+            'data-provisional',
+            'true'
+          );
+          const num = page.locator('.wsNum');
+          await expect(num).toHaveClass(/unconfirmed/);
+          // The light number is drawn over the unseen bold one (same box).
+          const drawn = await num.evaluate((el) => {
+            const a = getComputedStyle(el, '::after');
+            return {
+              content: a.content,
+              color: a.color,
+              weight: Number(a.fontWeight),
+              line: a.textDecorationLine,
+              style: a.textDecorationStyle,
+              under: getComputedStyle(el).color,
+            };
+          });
+          expect(drawn.content).not.toBe('none');
+          expect(drawn.color).toBe('rgb(165, 180, 204)'); // --c-text-muted
+          expect(drawn.weight).toBeLessThanOrEqual(500);
+          expect(drawn.line).toBe('underline');
+          expect(drawn.style).toBe('dashed');
+          expect(drawn.under).toBe('rgba(0, 0, 0, 0)');
         }
         if (s.id === 'recount') {
           // Back to the confirmed count, in neutral words, no warning card.
@@ -146,6 +172,20 @@ for (const size of SIZES) {
           await expect(page.getByTestId('correction')).toHaveCount(0);
           // A number taken back does not pulse.
           await expect(page.locator('.wsNum')).not.toHaveClass(/pulse/);
+          // It is the confirmed count: the normal style (A6).
+          await expect(page.getByTestId('count')).toHaveAttribute(
+            'data-provisional',
+            'false'
+          );
+          await expect(page.locator('.wsNum')).not.toHaveClass(/unconfirmed/);
+          await expect(page.locator('.wsNum')).toHaveCSS(
+            'text-decoration-line',
+            'none'
+          );
+          await expect(page.locator('.wsNum')).toHaveCSS(
+            'color',
+            'rgb(248, 250, 252)'
+          );
           // The count that was taken back is not left on the coach strip.
           await expect(page.getByTestId('coach-line')).not.toContainText('Một');
         }

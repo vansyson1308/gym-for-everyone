@@ -274,6 +274,30 @@ body.wsOpen { overflow: hidden; }
   color: var(--c-text-muted); font-size: 13px; font-weight: 600; line-height: 1.25; letter-spacing: 0;
 }
 .wsProv.recount { border-style: solid; color: var(--c-text); }
+/* MVP checklist A6: a shown number not confirmed yet (ADR-0020) has its own
+   style (lighter, muted, dashed underline) and turns normal once confirmed.
+   textMuted keeps >= 4.5:1 on the background, the surface and the scrim over
+   a white pixel (packages/tokens test); large text needs 3:1.
+   The box must not change: on the stage the count is a keep-out area, and a
+   box one pixel off moves the avatar when a rep is confirmed
+   (tests/stage.spec.ts). So the bold number stays in the flow, unseen, and
+   the light one is drawn over it (`::after`, out of the flow, no alt text:
+   the in-flow number is the one read out). */
+.wsNum.unconfirmed, .bigNum.unconfirmed { display: inline-block; position: relative; color: transparent; }
+.wsNum.unconfirmed::after, .bigNum.unconfirmed::after {
+  content: attr(data-n); content: attr(data-n) / '';
+  position: absolute; inset: 0; text-align: center; white-space: nowrap;
+  color: var(--c-text-muted); font-weight: 400;
+  text-decoration-line: underline; text-decoration-style: dashed; text-decoration-color: var(--c-text-muted);
+  text-decoration-thickness: 0.05em; text-underline-offset: 0.06em; text-decoration-skip-ink: none;
+}
+/* The pulse of a held number: the bounce only (its colour stays muted). */
+.wsNum.unconfirmed.pulse { animation-name: gfePulseShape; }
+@keyframes gfePulseShape {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
 .wsCoach {
   width: 100%; min-height: 48px; display: flex; align-items: center; padding: 8px 12px;
   background: var(--scrim); border-left: 6px solid var(--c-info); border-radius: var(--r-md);

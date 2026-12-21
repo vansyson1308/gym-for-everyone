@@ -4,11 +4,12 @@
  */
 import type { SessionState } from '@gfe/session';
 import { clock, seconds, useI18n } from '../lib/i18n';
+import { isProvisional } from '../lib/countStyle';
 import { angleKey } from '../lib/messages';
 import { SignalTrace } from './SignalTrace';
 import { StatusIcon } from './StatusIcon';
 
-function BigNumber({ state }: { state: SessionState }) {
+export function BigNumber({ state }: { state: SessionState }) {
   const { t } = useI18n();
   if (state.support.timerMode) {
     return (
@@ -37,6 +38,7 @@ function BigNumber({ state }: { state: SessionState }) {
     );
   }
   const r = state.reps;
+  const provisional = isProvisional(r);
   return (
     <div className="big" data-testid="big-number">
       <div className="bigRow">
@@ -45,8 +47,14 @@ function BigNumber({ state }: { state: SessionState }) {
           data-testid="count"
           data-confirmed={r.confirmed}
           data-held={r.held}
+          data-provisional={provisional ? 'true' : 'false'}
         >
-          {r.shown}
+          <span
+            className={provisional ? 'bigNum unconfirmed' : 'bigNum'}
+            data-n={r.shown}
+          >
+            {r.shown}
+          </span>
           {r.target !== null && <span className="bigTarget">/{r.target}</span>}
         </div>
         {r.withdrawn !== null ? (

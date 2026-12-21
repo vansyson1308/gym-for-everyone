@@ -249,6 +249,12 @@ Viết **trước khi** code, theo QC-R14 ("0 nhảy lên 3"). Engine không đ�
 - **Số hiện** = số đã xác nhận + số chu kỳ engine đang giữ. Số lớn, hiệu ứng nảy và giọng đếm đều theo số hiện. Rep đầu
   xong là màn hình lên `1` và HLV đọc "Một.".
 - Trong lúc còn rep đang giữ, cạnh số lớn có nhãn nhỏ "đang xác nhận" (chỗ của số tạm cũ; không còn con số thứ hai).
+- Số chưa xác nhận **khác kiểu chữ** (MVP A6, anh Sơn chốt sau QC-R15; làm ở R17-ux2): trong lúc còn rep đang giữ,
+  chính số lớn vẽ nét mảnh (400 thay vì 800), màu `textMuted`, gạch chân nét đứt; số đã xác nhận vẽ đặc, màu `text`. Rep
+  được xác nhận là số trở lại kiểu thường ngay; số bị rút là số đã xác nhận nên cũng kiểu thường (và không nảy). Ô số
+  không đổi kích thước (trên sân khấu nó là vùng cấm): số đậm vẫn nằm dưới, trong suốt; số mảnh vẽ đè lên. Số đang giữ
+  nảy không loé màu `ok`.
+  `textMuted` đạt ≥ 6,4:1 trên mọi nền của số (nền, mặt thẻ, lớp phủ trên điểm ảnh trắng), trên mức 3:1 cho chữ lớn.
 - Mục tiêu (`3/5`) so với số hiện; hiệp tự kết khi số **đã xác nhận** đủ mục tiêu.
 
 ### Giọng đếm
