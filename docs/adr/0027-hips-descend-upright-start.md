@@ -162,6 +162,49 @@ người gập và người đứng thẳng). Không test nào khác được l�
 - Hiệp thật quay từ trên xuống hoặc máy nghiêng: hông hạ ít hơn trên ảnh. Dev không có góc này; lề phía thật cho biết còn bao nhiêu.
 - Người đứng khom sẵn trên 45° không mở được hiệp squat, lunge, dang tay.
 
-## Kết quả
+## Kết quả lần 1: trượt C1, không ứng viên nào vào engine
+
+Luật đặt ngưỡng (`r18Study.ts bounds`, 2620 chu kỳ squat dev): κ = **0,55** (p1 0,81), λ = **0,30** (p1 0,49; dự đoán 0,35 sai một bậc).
+Bỏ `s002` thì κ 0,60 và λ 0,35; bỏ bất kỳ ai khác không đổi.
+
+Mục tiêu, 216 lượt gần ngưỡng của seed 1–10 (`hard --seeds 10 --near …`; engine không tuỳ chọn cho đúng từng dòng số nền):
+
+| Ứng viên | Lượt mở hiệp ảo | Bằng chứng lớn nhất khi chưa mở |
+|---|---|---|
+| `main` | 184 | 1,99 |
+| 1a | 68 | 1,99 |
+| **1b** | **37** | 1,99 |
+| 2a | 141 | 1,98 |
+| **2b** | **141** | 1,98 |
+| 1a + 2a · 1a + 2b | 37 · 37 | 1,72 |
+| 1b + 2a · **1b + 2b** | 6 · **6** | 1,72 |
+
+Luật chọn cho 1b (ít nhất) và 2b (hoà với 2a, không thêm code). **C1 trượt**: kiểm chéo bỏ một người trên 8220 lượt squat, cặp làm mất
+**7** lượt đúng, cả 7 ở `squat-mendeley-s001-good-side` (18 → 15), khi có nhiễu.
+
+- 1a và 1b mất cả 7; 2b mất 4. 2a cũng trượt: `rise` giữ không bao giờ lớn hơn `rise` lớn nhất, nên 2a từ chối mọi chu kỳ 2b từ chối.
+- Theo luật dừng: **cả hai cơ chế, như viết ở trên, không vào engine.**
+
+Nguyên nhân (vết chu kỳ của 7 lượt): ở rep 3, nhiễu làm tín hiệu nảy ở **đáy**; luật neo lại (ADR-0004 §2) đóng chu kỳ ở điểm nảy và
+mở chu kỳ mới **từ đáy**. Nửa sau đó có `share` −0,43 đến 0,04 và `rise` 0,67–0,72, vì nó không hề bắt đầu ở đầu rep. Từ chối nó phá
+chuỗi, mất rep 1–3. Luật ở trên không nói gì về chu kỳ neo lại; đó là chỗ thiếu của luật, không phải của ngưỡng.
+
+## Phụ lục: lần 2, chu kỳ neo lại (viết trước khi đo)
+
+Viết sau khi biết kết quả lần 1 và trước khi đo lần 2. Đây là **lần thử thứ hai trên cùng dữ liệu dev**, nên bằng chứng yếu hơn một
+luật viết một lần; PM nên đọc kết quả với điều đó trong đầu. Vẫn đúng hai cơ chế, cùng ngưỡng, không thử lại lưới nào.
+
+**Bổ sung (một câu):** một chu kỳ neo lại không có đầu rep của riêng nó, nên nó **nhận câu trả lời của chu kỳ ngay trước nó** cho hai
+câu hỏi mới (hông hạ; `rise` ≥ 0,70). Chu kỳ trước bị từ chối thì nó cũng bị từ chối. Với `rise` của chính nó, nó vẫn phải qua ngưỡng cũ
+0,55, nên không chỗ nào dễ hơn `main`.
+
+**Ứng viên:** chỉ cặp 1b + 2b với bổ sung này. Nếu cặp trượt một ràng buộc: thử 1b một mình, rồi 2b một mình, theo thứ tự đó, và nhận cái
+đầu tiên qua.
+
+**Ràng buộc:** C1–C5 như trên, không nới. Thêm **C6**: trên 216 lượt gần ngưỡng, số lượt mở hiệp ảo phải ít hơn `main` (184).
+
+**Luật dừng:** không có lần 3. Trượt hết thì engine không đổi và F3 ghi là chưa sửa.
+
+## Kết quả lần 2
 
 *(điền sau khi đo)*
