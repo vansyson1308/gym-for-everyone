@@ -42,13 +42,13 @@
   },
   "flow.restStart": {
    "file": "flow.restStart.mp3",
-   "sha256": "84fe236792e74626e93acf3ff2330dda2c640ead0d14af0844654a62738304c5",
-   "ms": 1224,
+   "sha256": "b4097f0ad9bb6525091ab292cf1225aef17acfd0030ab2aee7a761ee651b2a64",
+   "ms": 1128,
    "text": "Nghỉ chút, thở đều nhé.",
    "hash": "893c57cf4d9d8ce8",
    "rev": "R14-web",
    "asr": {
-    "heard": "Nghỉ chút thở đều nhé!",
+    "heard": "Nghỉ chút, thở đều nhé.",
     "match": true,
     "method": "pad"
    }
@@ -112,6 +112,19 @@
    "rev": "R14-web",
    "asr": {
     "heard": "Nửa chặng rồi, thở đều",
+    "match": true,
+    "method": "pad"
+   }
+  },
+  "line.session.recount.01": {
+   "file": "line.session.recount.01.mp3",
+   "sha256": "3d2a63e0b1d55435a5973fb56f73892502101b9d7a55ad8249ea46f8877a5e14",
+   "ms": 1512,
+   "text": "Chưa rõ nhịp, mình đếm lại nhé.",
+   "hash": "c127d5f0e602e730",
+   "rev": "R14-web",
+   "asr": {
+    "heard": "Chưa rõ nhịp, mình đếm lại nhé.",
     "match": true,
     "method": "pad"
    }
@@ -253,7 +266,7 @@
   },
   "num.2": {
    "file": "num.2.mp3",
-   "sha256": "df55febc0267b7735689274d9119d9f221b05327d9f45498cb48b14ddd4e0a59",
+   "sha256": "193441d1902e2b79fa4311b38ac2cd3083edcbbc93de788b781569c47d41c683",
    "ms": 456,
    "text": "Hai.",
    "hash": "1433f0af985156e3",
@@ -326,14 +339,14 @@
   },
   "num.7": {
    "file": "num.7.mp3",
-   "sha256": "352df70d86f1b2a8d5a26c909b7b0abb8854b8e2d7a161649168a3b05ec5b8bc",
-   "ms": 408,
+   "sha256": "a48136783a257a5cc2f683a3f97d8ee504a8548d31f12b59e0023b2525010f4b",
+   "ms": 384,
    "text": "Bảy.",
    "hash": "1094639587386804",
    "rev": "R14-web",
    "asr": {
-    "heard": "Bảy",
-    "match": true,
+    "heard": "Bày",
+    "match": false,
     "method": "pad"
    }
   },
