@@ -1,6 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 import { numberWords } from '@gfe/session';
-import { CUES, FLOW_LINES, SAFETY_CUES, SESSION_CONTENT } from '../lib/content';
+import {
+  CUES,
+  FLOW_LINES,
+  SAFETY_CUES,
+  SESSION_CONTENT,
+  START_SAFETY,
+} from '../lib/content';
 import {
   chooseDelegate,
   delegateWithoutBench,
@@ -12,6 +18,7 @@ import {
   clipTexts,
   flowToUtterance,
   lineToUtterance,
+  startSafetyUtterance,
   VoiceQueue,
   type Part,
   type Player,
@@ -225,8 +232,13 @@ describe('voice queue (DESIGN §6.10)', () => {
 });
 
 describe('lines to clips', () => {
-  const texts = clipTexts(SESSION_CONTENT, CUES, FLOW_LINES, SAFETY_CUES, (n) =>
-    numberWords(n, 'vi')
+  const texts = clipTexts(
+    SESSION_CONTENT,
+    CUES,
+    FLOW_LINES,
+    SAFETY_CUES,
+    START_SAFETY,
+    (n) => numberWords(n, 'vi')
   );
 
   it('the pack covers counts 1–20, every line, flow and safety cues', () => {
@@ -244,6 +256,31 @@ describe('lines to clips', () => {
     expect(texts['flow.go']).toBe('Bắt đầu!');
     expect(texts['line.session.hold.done.01']).toBe('Xong! Hạ xuống nghỉ.');
     expect(SAFETY_CUES).toContain('hips-up-now');
+    // R17: the pre-start safety lines, one clip per sentence.
+    expect(texts['safety.start.step-down.1']).toBe(
+      'Dùng bục thấp, đứng cạnh tường hoặc ghế chắc để vịn.'
+    );
+    expect(texts['safety.start.step-down.2']).toBe('Gối đau thì dừng lại.');
+    expect(texts['safety.start.single-leg-squat.1']).toBe(
+      'Đứng cạnh tường hoặc ghế chắc để vịn.'
+    );
+    expect(texts['safety.start.single-leg-squat.2']).toBe(
+      'Gối đau thì dừng lại.'
+    );
+    expect(
+      Object.keys(texts).filter((k) => k.startsWith('safety.start.'))
+    ).toHaveLength(4);
+  });
+
+  it('says the pre-start safety line whole, at safety priority, with clips the pack has (R17)', () => {
+    for (const id of ['single-leg-squat', 'step-down']) {
+      const u = startSafetyUtterance(id, START_SAFETY[id]!.vi, 5);
+      expect(u.priority).toBe('safety');
+      expect(u.rep).toBeNull();
+      expect(u.parts.map((p) => p.role)).toEqual(['number', 'number']);
+      expect(u.parts.map((p) => p.text).join(' ')).toBe(START_SAFETY[id]!.vi);
+      for (const p of u.parts) expect(texts[p.clip]).toBe(p.text);
+    }
   });
 
   it('every utterance of a session line names clips the pack has', () => {

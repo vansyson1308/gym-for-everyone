@@ -124,6 +124,42 @@ export type FlowLines = Readonly<
 
 const NUM = /^\{n\}\.\s*/;
 
+/** Pre-start safety lines by exercise id (content/coach/session/start-safety.json). */
+export type StartSafetyLines = Readonly<
+  Record<string, { vi: string; en: string }>
+>;
+
+/**
+ * R17 (golden rule 6): the pre-start safety line of an exercise, one clip
+ * per sentence (each stays a short clip), every part kept (never dropped
+ * like a count's extra phrase).
+ */
+export function startSafetyParts(id: string, vi: string): Part[] {
+  const sentences = vi.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [];
+  return sentences
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((text, i) => ({
+      clip: `safety.start.${id}.${i + 1}`,
+      text,
+      role: 'number' as const,
+    }));
+}
+
+/** The pre-start safety line as an utterance: safety priority, not a count. */
+export function startSafetyUtterance(
+  id: string,
+  vi: string,
+  t: number
+): Utterance {
+  return {
+    key: `safety.start.${id}@${t}`,
+    parts: startSafetyParts(id, vi),
+    priority: 'safety',
+    rep: null,
+  };
+}
+
 /** Clip id of a confirmed-rep number (1–20 are in the pack). */
 export const numberClip = (n: number) => `num.${n}`;
 
@@ -136,6 +172,7 @@ export function clipTexts(
   cues: CueMap,
   flow: FlowLines,
   safetyCues: readonly string[],
+  startSafety: StartSafetyLines,
   numberWords: (n: number) => string,
   maxNumber = 20
 ): Record<string, string> {
@@ -168,6 +205,8 @@ export function clipTexts(
     if (t) out[`cue.${c}`] = `${t}.`;
   }
   for (const [k, v] of Object.entries(flow)) out[`flow.${k}`] = v.vi;
+  for (const [id, line] of Object.entries(startSafety))
+    for (const p of startSafetyParts(id, line.vi)) out[p.clip] = p.text;
   return out;
 }
 

@@ -14,6 +14,7 @@ import {
   FLOW_LINES,
   SAFETY_CUES,
   SESSION_CONTENT,
+  START_SAFETY,
 } from '../../apps/web-demo/src/lib/content';
 import { clipTexts } from '../../apps/web-demo/src/lib/voiceCore';
 import { normalizeVi } from './normalize';
@@ -21,8 +22,13 @@ import { normalizeVi } from './normalize';
 export type ClipSpec = { id: string; text: string; tts: string; hash: string };
 
 export function voiceClips(): ClipSpec[] {
-  const texts = clipTexts(SESSION_CONTENT, CUES, FLOW_LINES, SAFETY_CUES, (n) =>
-    numberWords(n, 'vi')
+  const texts = clipTexts(
+    SESSION_CONTENT,
+    CUES,
+    FLOW_LINES,
+    SAFETY_CUES,
+    START_SAFETY,
+    (n) => numberWords(n, 'vi')
   );
   return Object.entries(texts)
     .map(([id, text]) => {

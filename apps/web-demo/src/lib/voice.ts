@@ -17,6 +17,7 @@ import type { CoachLine, CueMap, SessionContent } from '@gfe/session';
 import {
   flowToUtterance,
   lineToUtterance,
+  startSafetyUtterance,
   VoiceQueue,
   type FlowCueLike,
   type Manifest,
@@ -215,6 +216,16 @@ class VoiceController {
   flow(c: FlowCueLike, t: number): void {
     if (this.status.muted || !this.queue || this.locale !== 'vi') return;
     this.queue.say(flowToUtterance(c, t));
+  }
+
+  /**
+   * R17 (golden rule 6): the exercise's pre-start safety line (Vietnamese
+   * text, the pack's clips), at safety priority. Muted or English: the
+   * screen shows the same line as text.
+   */
+  startSafety(id: string, vi: string, t: number): void {
+    if (this.status.muted || !this.queue || this.locale !== 'vi') return;
+    this.queue.say(startSafetyUtterance(id, vi, t));
   }
 
   /** Clips played so far (the showcase mixes audio from this). */
