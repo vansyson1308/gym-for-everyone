@@ -3,19 +3,21 @@
  * then the values of the stance leg that the camera view allows (FPPA from
  * the front for single-leg tasks, only with a square camera and a moderate
  * depth; knee bend from the side), why a value is withheld, the
- * measurement-error note, published values as context only (with citations)
- * and the disclaimer. No risk label, no target, no "correct depth".
+ * measurement-error note, published values as context only (with citations,
+ * and only beside an FPPA the set actually shows) and the disclaimer. No
+ * risk label, no target, no "correct depth".
  */
 import type { KneeRep, KneeSetReport, KneeStat } from '@gfe/core';
 import { useI18n, type MessageKey } from '../lib/i18n';
 import { StatusIcon } from './StatusIcon';
 
-/** Published FPPA values shown as context, single-leg squat seen from the front. */
+/**
+ * Published FPPA values shown as context, single-leg squat seen from the
+ * front. R17: the prospective pain cut-off (Nakagawa 2020) is not shown to
+ * people (it reads as a risk statement next to their own value); it stays
+ * as background in docs/KNEE_EXERCISES.md.
+ */
 export const KNEE_CONTEXT: ReadonlyArray<{ key: MessageKey; url: string }> = [
-  {
-    key: 'knee.context.nak20',
-    url: 'https://doi.org/10.1016/j.ptsp.2020.05.011',
-  },
   {
     key: 'knee.context.her14',
     url: 'https://doi.org/10.1016/j.knee.2013.11.011',
@@ -73,6 +75,23 @@ export function kneeRepNotes(
 export function kneeSetNote(report: KneeSetReport): MessageKey | null {
   const why = report.nullReasons.fppa ?? report.nullReasons.flex;
   return why ? (`knee.null.${why}` as MessageKey) : null;
+}
+
+/**
+ * Published values are context for a shown FPPA only (R17): never when FPPA
+ * is withheld for the set, or no rep has an FPPA value.
+ */
+export function showKneeContext(
+  report: KneeSetReport,
+  exercise: string
+): boolean {
+  return (
+    CONTEXT_EXERCISES.has(exercise) &&
+    report.fppa &&
+    !report.nullReasons.fppa &&
+    report.summary.fppa !== null &&
+    report.reps.some((r) => r.fppa !== null)
+  );
 }
 
 export function KneeReport({
@@ -159,7 +178,7 @@ export function KneeReport({
       <p className="small" data-testid="knee-mdc">
         {t('knee.mdc')}
       </p>
-      {report.fppa && CONTEXT_EXERCISES.has(exercise) && (
+      {showKneeContext(report, exercise) && (
         <div className="small" data-testid="knee-context">
           <div className="muted">{t('knee.context')}</div>
           <ul>
