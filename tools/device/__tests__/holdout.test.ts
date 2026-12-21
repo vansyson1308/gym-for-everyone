@@ -8,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import {
@@ -18,9 +19,9 @@ import {
   type Evaluation,
 } from '../../fixtures/evalLib';
 import {
-  HOLDOUT_LABELS,
-  HOLDOUT_MANIFEST,
+  checkHoldoutVersion,
   holdoutEntries,
+  holdoutPaths,
   labelClipInfos,
   mergeHoldout,
   readLabels,
@@ -29,6 +30,7 @@ import {
   exerciseVerdict,
   holdoutMarkdown,
   holdoutRows,
+  reportHeader,
   scoredView,
   withStrict,
   worstPhantom,
@@ -62,7 +64,78 @@ describe('holdoutEntries', () => {
   });
 });
 
+describe('holdout versions (R17)', () => {
+  it('builds the two contract paths from a version, v3 as before', () => {
+    expect(holdoutPaths('v3')).toEqual({
+      manifest: 'tools/fixtures/manifest.holdout-v3.yaml',
+      labels: 'holdout/v3/labels',
+    });
+    expect(holdoutPaths('v4')).toEqual({
+      manifest: 'tools/fixtures/manifest.holdout-v4.yaml',
+      labels: 'holdout/v4/labels',
+    });
+    expect(holdoutPaths('v12').labels).toBe('holdout/v12/labels');
+  });
+
+  it('refuses anything but v<number>', () => {
+    for (const bad of [
+      undefined,
+      '',
+      'v',
+      '3',
+      'V4',
+      'v4a',
+      'v4 ',
+      ' v4',
+      'v4\n',
+      'v-1',
+      'v1.2',
+      'v4/../v3',
+      '../v4',
+      'v4;rm',
+      'dev',
+    ]) {
+      expect(() => checkHoldoutVersion(bad)).toThrow(/bad holdout version/);
+      if (bad !== undefined)
+        expect(() => holdoutPaths(bad)).toThrow(/bad holdout version/);
+    }
+    expect(checkHoldoutVersion('v5')).toBe('v5');
+  });
+
+  it('names the version in the report header', () => {
+    const h = reportHeader('v4', 'abc', 'def').join('\n');
+    expect(h).toMatch(/^# Máy đo holdout v4\n/);
+    expect(h).toContain('Bộ holdout: `v4`');
+    expect(h).toContain('nhánh dữ liệu: `abc`');
+    expect(h).toContain('engine: `def`');
+    expect(reportHeader('v3')[1]).toContain('nhánh dữ liệu: `?`');
+    expect(() => reportHeader('v4x')).toThrow(/bad holdout version/);
+  });
+
+  it('the fetch script refuses a bad version before fetching anything', () => {
+    const script = path.join(ROOT, 'tools/device/holdout-fetch.sh');
+    const tmp = mkdtempSync(path.join(tmpdir(), 'holdout-fetch-'));
+    try {
+      for (const v of ['', 'v4;true', '../v3', 'v3/x', 'V3']) {
+        const r = spawnSync('bash', [script, 'main', path.join(tmp, 'd'), v], {
+          cwd: tmp,
+          encoding: 'utf8',
+        });
+        expect({ v, status: r.status, out: r.stdout.trim() }).toEqual({
+          v,
+          status: 1,
+          out: 'bad holdout version',
+        });
+      }
+      expect(existsSync(path.join(tmp, 'd'))).toBe(false);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('mergeHoldout', () => {
+  const P = holdoutPaths('v4');
   const labels = (id: string, extra: Partial<ClipLabels> = {}) => ({
     id,
     split: 'holdout',
@@ -84,16 +157,16 @@ describe('mergeHoldout', () => {
       path.join(root, 'tools/fixtures/manifest.yaml'),
       `videos:\n${entry('dev-1').replace('holdout', 'dev')}`
     );
-    mkdirSync(path.join(src, path.dirname(HOLDOUT_MANIFEST)), {
+    mkdirSync(path.join(src, path.dirname(P.manifest)), {
       recursive: true,
     });
     writeFileSync(
-      path.join(src, HOLDOUT_MANIFEST),
+      path.join(src, P.manifest),
       `${entry('h-1')}\n${entry('h-2', '\n    excluded: bad source')}`
     );
-    mkdirSync(path.join(src, HOLDOUT_LABELS, 'squat'), { recursive: true });
+    mkdirSync(path.join(src, P.labels, 'squat'), { recursive: true });
     writeFileSync(
-      path.join(src, HOLDOUT_LABELS, 'squat', 'h-1.labels.json'),
+      path.join(src, P.labels, 'squat', 'h-1.labels.json'),
       JSON.stringify(labels('h-1'))
     );
     return { tmp, root, src };
@@ -102,7 +175,7 @@ describe('mergeHoldout', () => {
   it('appends entries and copies labels without touching dev', () => {
     const { tmp, root, src } = setup();
     try {
-      const c = mergeHoldout(src, root);
+      const c = mergeHoldout(src, 'v4', root);
       expect(c).toEqual({
         entries: 1,
         excluded: 1,
@@ -138,15 +211,33 @@ describe('mergeHoldout', () => {
   it('refuses ids the dev data already has', () => {
     const { tmp, root, src } = setup();
     try {
-      writeFileSync(path.join(src, HOLDOUT_MANIFEST), entry('dev-1'));
-      expect(() => mergeHoldout(src, root)).toThrow(/already in the manifest/);
+      writeFileSync(path.join(src, P.manifest), entry('dev-1'));
+      expect(() => mergeHoldout(src, 'v4', root)).toThrow(
+        /already in the manifest/
+      );
       const s2 = setup();
       cpSync(
-        path.join(s2.src, HOLDOUT_LABELS, 'squat', 'h-1.labels.json'),
+        path.join(s2.src, P.labels, 'squat', 'h-1.labels.json'),
         path.join(s2.root, 'fixtures/squat/h-1.labels.json')
       );
-      expect(() => mergeHoldout(s2.src, s2.root)).toThrow(/already exists/);
+      expect(() => mergeHoldout(s2.src, 'v4', s2.root)).toThrow(
+        /already exists/
+      );
       rmSync(s2.tmp, { recursive: true, force: true });
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('reads only the paths of the version asked for', () => {
+    const { tmp, root, src } = setup();
+    try {
+      // The sealed data is v4: asking for v3 finds no v3 manifest.
+      expect(() => mergeHoldout(src, 'v3', root)).toThrow(/ENOENT/);
+      expect(() => mergeHoldout(src, 'v4x', root)).toThrow(
+        /bad holdout version/
+      );
+      expect(mergeHoldout(src, 'v4', root).entries).toBe(1);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -298,21 +389,50 @@ describe('holdout.yml contract (QC-R13)', () => {
     'utf8'
   );
 
-  it('is dispatched with the three inputs and the PM confirmation', () => {
-    for (const input of ['holdout_ref:', 'engine_ref:', 'confirm:'])
-      expect(wf).toContain(`      ${input}`);
-    expect(wf).toContain('if [ "$CONFIRM" != "PM-QC-R14" ]; then');
+  it('is dispatched with the five inputs and the PM confirmation', () => {
+    for (const input of [
+      'holdout_ref:',
+      'holdout_version:',
+      'engine_ref:',
+      'qc_round:',
+      'confirm:',
+    ])
+      expect(wf).toContain(`      ${input}\n        description:`);
+    // Every input is required (R17: the round and version too).
+    expect(wf.match(/        required: true\n/g)).toHaveLength(5);
+    // The confirmation: PM-QC-<round>, the round strictly R<number>.
+    expect(wf).toContain('if ! [[ "$QC_ROUND" =~ ^R[0-9]+$ ]]; then');
+    expect(wf).toContain('if [ "$CONFIRM" != "PM-QC-$QC_ROUND" ]; then');
+    expect(wf).toContain('if ! [[ "$HOLDOUT_VERSION" =~ ^v[0-9]+$ ]]; then');
+    expect(wf).toContain('HOLDOUT_VERSION: ${{ inputs.holdout_version }}');
     // A push only registers the workflow: no job runs on it.
     expect(wf).toContain("if: github.event_name == 'workflow_dispatch'");
     expect(wf).not.toMatch(/pull_request|schedule:/);
   });
 
-  it('takes exactly the two contract paths', () => {
+  it('takes exactly the two contract paths of the version asked for', () => {
     expect(fetch).toContain(
-      'git archive FETCH_HEAD -- tools/fixtures/manifest.holdout-v3.yaml holdout/v3/labels'
+      'git archive FETCH_HEAD -- "tools/fixtures/manifest.holdout-${VERSION}.yaml" "holdout/${VERSION}/labels"'
     );
-    expect(HOLDOUT_MANIFEST).toBe('tools/fixtures/manifest.holdout-v3.yaml');
-    expect(HOLDOUT_LABELS).toBe('holdout/v3/labels');
+    expect(fetch).toContain(
+      'yarn tsx tools/device/holdout.ts merge "$DEST" "$VERSION"'
+    );
+    // The script builds the same paths as holdoutPaths.
+    const P = holdoutPaths('v7');
+    const v7 = (x: string) => x.replace('${VERSION}', 'v7');
+    expect(v7('tools/fixtures/manifest.holdout-${VERSION}.yaml')).toBe(
+      P.manifest
+    );
+    expect(v7('holdout/${VERSION}/labels')).toBe(P.labels);
+    // Every fetch and the report get the version; nothing names v3.
+    const fetches = [...wf.matchAll(/holdout-fetch\.sh .*/g)].map((m) => m[0]);
+    expect(fetches).toHaveLength(3);
+    for (const f of fetches)
+      expect(f).toContain('.cache/holdout-src "$HOLDOUT_VERSION"');
+    expect(wf).toContain(
+      '"$HOLDOUT_VERSION" "${{ needs.clips.outputs.holdout_sha }}" "${{ needs.clips.outputs.engine_sha }}"'
+    );
+    expect(wf).not.toMatch(/holdout-v3|holdout\/v3|PM-QC-R14/);
   });
 
   it('cuts two generations and replays each', () => {

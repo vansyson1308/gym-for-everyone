@@ -51,6 +51,7 @@ import {
   APP_EXERCISES,
   CUES,
   isBeta,
+  startSafety,
   V1_EXERCISES,
 } from '../content/exercises';
 import {
@@ -475,6 +476,8 @@ export function CameraDemoScreen({
   }
 
   const isHold = exercise.mode === 'hold';
+  // R17 (golden rule 6): the pre-start safety line, never skipped.
+  const safetyLine = startSafety(exercise)?.[locale] ?? null;
   const message = view.message;
   const messageText =
     message === null
@@ -529,6 +532,18 @@ export function CameraDemoScreen({
             <Text style={styles.subtitleText}>
               {ready ? setupHint : t('camera.loadingEngine')}
             </Text>
+            {safetyLine && (
+              <View
+                accessibilityRole="alert"
+                testID="start-safety"
+                style={styles.safetyContainer}
+              >
+                <Text style={styles.safetyTitle}>
+                  {t('exercise.safetyTitle')}
+                </Text>
+                <Text style={styles.safetyText}>{safetyLine}</Text>
+              </View>
+            )}
             {isBeta(exercise) && (
               <Text style={styles.subtitleText}>{t('exercise.betaNote')}</Text>
             )}

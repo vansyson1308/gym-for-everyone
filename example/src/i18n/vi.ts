@@ -57,6 +57,7 @@ export const vi = {
   'joint.heel': 'gót chân',
   'camera.chooseExercise': 'Chọn bài để thử',
   'exercise.beta': 'Thử nghiệm',
+  'exercise.safetyTitle': 'An toàn trước khi tập',
   'exercise.betaNote':
     'Bài thử nghiệm: đếm rep và số đo gối là tham khảo từ camera 2D, chưa được kiểm chứng đầy đủ; không phải chẩn đoán.',
   'camera.loadingEngine': 'Đang tải bộ nhận diện tư thế...',

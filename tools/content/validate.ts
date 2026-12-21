@@ -1,17 +1,28 @@
 /** `yarn validate:content` — see validateContent.ts. */
 import {
   catalogUpstreamIds,
+  checkStartSafety,
   loadContent,
+  loadStartSafety,
   sourceReport,
   validateContent,
 } from './validateContent';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { checkSessionContent, type SessionContent } from '@gfe/session';
+import type { ExerciseDef } from '@gfe/core';
 
-const report = validateContent(loadContent(), {
+const content = loadContent();
+const report = validateContent(content, {
   expectedV1: catalogUpstreamIds(),
 });
+// R17: pre-start safety lines (golden rule 6).
+report.errors.push(
+  ...checkStartSafety(
+    loadStartSafety(),
+    content.exercises.map((e) => e.data as ExerciseDef)
+  )
+);
 const { total, v1, beta, hidden, rules } = report.counts;
 console.log(
   `exercises: ${total} (v1 ${v1}, beta ${beta}, hidden ${hidden}), form rules: ${rules}`

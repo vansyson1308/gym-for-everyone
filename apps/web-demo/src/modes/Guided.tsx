@@ -27,6 +27,7 @@ import {
   EXERCISES,
   EXERCISE_IDS,
   isBetaExercise,
+  START_SAFETY,
   type ExerciseId,
 } from '../lib/content';
 import { GuidedRun, type GuidedSnapshot } from '../lib/guidedRun';
@@ -40,6 +41,7 @@ import { keepAwake } from '../lib/wakeLock';
 import { AvatarCanvas } from '../components/AvatarCanvas';
 import { PrecheckList } from '../components/PrecheckList';
 import { SetupGuide } from '../components/SetupGuide';
+import { StartSafety } from '../components/StartSafety';
 import { StatusIcon } from '../components/StatusIcon';
 import { WorkoutScreen, type ProcessorInfo } from '../components/WorkoutScreen';
 import { SharePanel } from '../components/SharePanel';
@@ -285,7 +287,7 @@ export function Guided({ params }: { params: GuidedParams }) {
 
   // Start: the person's tap. Sound unlocks here; the camera opens here.
   const start = useCallback(async () => {
-    void voice.unlock();
+    const unlocked = voice.unlock();
     delete window.__gfeFirstCount;
     delete window.__gfeGo;
     setScreen('starting');
@@ -370,6 +372,14 @@ export function Guided({ params }: { params: GuidedParams }) {
     }
     clockRef.current = () => performance.now();
     run.begin(performance.now());
+    // R17 (golden rule 6): the coach says the pre-start safety line once
+    // the voice is ready, before the set; the screen shows it as text.
+    const safety = START_SAFETY[def.id]?.vi;
+    if (safety)
+      void unlocked.then(() => {
+        if (runRef.current === run)
+          voice.startSafety(def.id, safety, performance.now());
+      });
     const loop = () => {
       if (runRef.current !== run) return;
       run.tick(performance.now());
@@ -450,6 +460,7 @@ export function Guided({ params }: { params: GuidedParams }) {
             </button>
           ))}
         </div>
+        <StartSafety id={exercise} />
         {isBetaExercise(exercise) && (
           <p className="muted small" data-testid="beta-note">
             {t('exercise.betaNote')}
@@ -590,6 +601,7 @@ export function Guided({ params }: { params: GuidedParams }) {
       <div className="wsOverlay scroll">
         <section className="wsSheet" data-testid="setup">
           <h2>{t('setup.title')}</h2>
+          <StartSafety id={exercise} />
           <SetupGuide def={def} id={exercise} />
           {replayId && <p className="note">{t('train.source.replay')}</p>}
           <p className="note">{t('setup.audio')}</p>
@@ -619,6 +631,7 @@ export function Guided({ params }: { params: GuidedParams }) {
     overlay = (
       <div className="wsOverlay low">
         <section className="wsSheet compact">
+          <StartSafety id={exercise} />
           <PrecheckList items={snap?.precheck ?? []} />
           <p className="wsHold" data-testid="hold">
             {t('precheck.hold')}{' '}

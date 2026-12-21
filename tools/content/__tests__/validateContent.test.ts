@@ -4,7 +4,9 @@ import { convert, kebab } from '../convert-upstream';
 import {
   catalogUpstreamIds,
   checkRom,
+  checkStartSafety,
   loadContent,
+  loadStartSafety,
   sourceReport,
   validateContent,
   type LoadedContent,
@@ -127,6 +129,49 @@ describe('validate:content', () => {
     expect(errors).toContain('v1 catalog missing: plank');
     expect(checkRom(def)).toEqual([
       'squat: rom.target 150 is outside phase "down"',
+    ]);
+  });
+});
+
+describe('pre-start safety lines (R17)', () => {
+  const defs = content.exercises.map((e) => e.data as ExerciseDef);
+  const lines = loadStartSafety();
+
+  it('has a line for both beta exercises, in both languages, and none for the others', () => {
+    expect(checkStartSafety(lines, defs)).toEqual([]);
+    expect(Object.keys(lines).sort()).toEqual([
+      'single-leg-squat',
+      'step-down',
+    ]);
+    for (const id of ['single-leg-squat', 'step-down']) {
+      expect(lines[id]!.vi).toMatch(/tường hoặc ghế/);
+      expect(lines[id]!.vi).toMatch(/dừng lại/);
+      expect(lines[id]!.en).toMatch(/wall or sturdy chair/);
+    }
+    expect(lines['step-down']!.vi).toMatch(/bục thấp/);
+    expect(lines.squat).toBeUndefined();
+  });
+
+  it('flags a beta exercise without a line, unknown ids, a missing language and long lines', () => {
+    const beta = [
+      { id: 'a', catalog: 'beta' },
+      { id: 'b', catalog: 'v1' },
+    ] as Array<Pick<ExerciseDef, 'id' | 'catalog'>>;
+    expect(checkStartSafety({}, beta)).toEqual([
+      'start-safety.json: beta exercise "a" needs a line',
+    ]);
+    const errors = checkStartSafety(
+      {
+        a: { vi: 'một hai ba '.repeat(7), en: 'x' },
+        b: { vi: 'x', en: '' },
+        ghost: { vi: 'x', en: 'x' },
+      },
+      beta
+    );
+    expect(errors).toEqual([
+      'start-safety.json: "a" vi line is longer than 20 words',
+      'start-safety.json: "b" needs vi and en',
+      'start-safety.json: unknown exercise "ghost"',
     ]);
   });
 });

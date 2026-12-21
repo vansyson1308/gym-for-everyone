@@ -240,6 +240,7 @@ const vi = {
   'estimate': '≈',
   'noData': '—',
   'exercise.beta': 'Thử nghiệm',
+  'exercise.safetyTitle': 'An toàn trước khi tập:',
   'exercise.betaNote':
     'Bài thử nghiệm: đếm rep và số đo gối là tham khảo từ camera 2D, chưa được kiểm chứng đầy đủ; không phải chẩn đoán.',
   'knee.title': 'Số đo gối mỗi rep',
@@ -280,8 +281,6 @@ const vi = {
     'Số đo tham khảo từ video 2D, không phải chẩn đoán. Góc gối đo từ một camera có sai số vài độ đến hơn 9°. Đau gối, sưng hoặc kẹt khớp cần bác sĩ hoặc chuyên viên vật lý trị liệu đánh giá.',
   'knee.context':
     'Số đã công bố (chỉ để tham khảo, đo trong nghiên cứu khác, không phải ngưỡng cho bạn)',
-  'knee.context.nak20':
-    'Nam tân binh, squat một chân: FPPA từ 4,81° trở lên đi kèm đau gối trước về sau (Nakagawa 2020).',
   'knee.context.her14':
     'Nữ, squat một chân: nhóm không đau 8,4 ± 5,1°, nhóm đau gối trước 16,8 ± 5,4° (Herrington 2014).',
 } as const;
@@ -528,6 +527,7 @@ const en: Record<MessageKey, string> = {
   'estimate': '≈',
   'noData': '—',
   'exercise.beta': 'Experimental',
+  'exercise.safetyTitle': 'Safety before you start:',
   'exercise.betaNote':
     'Experimental exercise: rep counts and knee values are estimates from a 2D camera, not fully validated; not a diagnosis.',
   'knee.title': 'Knee values per rep',
@@ -568,8 +568,6 @@ const en: Record<MessageKey, string> = {
     'Reference values from 2D video, not a diagnosis. Knee angles from one camera are off by a few degrees to more than 9°. Knee pain, swelling or locking needs a doctor or physiotherapist.',
   'knee.context':
     'Published values (context only, measured in other studies, not a threshold for you)',
-  'knee.context.nak20':
-    'Male recruits, single-leg squat: FPPA of 4.81° or more went with later front-of-knee pain (Nakagawa 2020).',
   'knee.context.her14':
     'Women, single-leg squat: 8.4 ± 5.1° without pain, 16.8 ± 5.4° with front-of-knee pain (Herrington 2014).',
 };

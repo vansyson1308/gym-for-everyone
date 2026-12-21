@@ -5,8 +5,10 @@
  * runs the seeded simulations on their landmarks.
  *
  *   yarn tsx tools/device/holdoutReport.ts <plan.json> <genA dir> <genB dir> \
- *     <fixtures A> <fixtures B> [holdout sha] [engine sha]
+ *     <fixtures A> <fixtures B> <holdout version> [holdout sha] [engine sha]
  *
+ * <holdout version>: the sealed set measured (v3, v4, …, R17), named in the
+ * report's headers.
  * <genX dir>: the shard outputs (run-<n>/replay-*.json at any depth);
  * <fixtures X>: replay.ts fixtures of that generation with the holdout
  * labels copied next to them.
@@ -46,7 +48,7 @@ import {
   type AppReplayReport,
   type PlannedClip,
 } from './replayLib';
-import { readLabels } from './holdout';
+import { checkHoldoutVersion, readLabels } from './holdout';
 
 const ROOT = path.resolve(__dirname, '../..');
 export const CORE_REP = ['squat', 'pushup'];
@@ -445,12 +447,25 @@ export function simViews(
   return out;
 }
 
+/** The report's title and source line, naming the sealed version (R17). */
+export function reportHeader(
+  version: string,
+  holdoutSha?: string,
+  engineSha?: string
+): string[] {
+  const v = checkHoldoutVersion(version);
+  return [
+    `# Máy đo holdout ${v}\n`,
+    `Bộ holdout: \`${v}\` · nhánh dữ liệu: \`${holdoutSha ?? '?'}\` · engine: \`${engineSha ?? '?'}\` · thế hệ A: cắt trong image đã ghim · thế hệ B: mã hoá lại độc lập bằng ffmpeg của runner\n`,
+  ];
+}
+
 function main() {
-  const [planFile, dirA, dirB, fxA, fxB, holdoutSha, engineSha] =
+  const [planFile, dirA, dirB, fxA, fxB, version, holdoutSha, engineSha] =
     process.argv.slice(2);
-  if (!planFile || !dirA || !dirB || !fxA || !fxB) {
+  if (!planFile || !dirA || !dirB || !fxA || !fxB || !version) {
     console.error(
-      'usage: holdoutReport.ts <plan.json> <genA> <genB> <fixtures A> <fixtures B> [holdout sha] [engine sha]'
+      'usage: holdoutReport.ts <plan.json> <genA> <genB> <fixtures A> <fixtures B> <holdout version> [holdout sha] [engine sha]'
     );
     process.exit(2);
   }
@@ -463,10 +478,7 @@ function main() {
     ])
   );
   const reports = { A: readRuns(dirA), B: readRuns(dirB) };
-  const out: string[] = ['# Máy đo holdout\n'];
-  out.push(
-    `Nhánh dữ liệu: \`${holdoutSha ?? '?'}\` · engine: \`${engineSha ?? '?'}\` · thế hệ A: cắt trong image đã ghim · thế hệ B: mã hoá lại độc lập bằng ffmpeg của runner\n`
-  );
+  const out: string[] = reportHeader(version, holdoutSha, engineSha);
   out.push(
     holdoutMarkdown(
       holdoutRows(plan, reports, labels, defs),
@@ -487,7 +499,9 @@ function main() {
     const clips = loadClips(dir, 'mp-full').filter(
       (c) => c.labels.split === 'holdout'
     );
-    out.push(`## Mô phỏng trên landmark thế hệ ${g} (${clips.length} clip)\n`);
+    out.push(
+      `## Mô phỏng trên landmark thế hệ ${g}, holdout ${version} (${clips.length} clip)\n`
+    );
     out.push(
       'f_min (lấy mẫu thưa có seed) và hồ sơ nhiễu G5 theo `gatesReport.ts`. Chữ ĐẠT/CHƯA ĐẠT trong phần này là ngưỡng **dev** (số tuyệt đối trên 48 lần chạy lõi), chỉ để đọc; ngưỡng holdout là bảng 1 và 2.\n'
     );

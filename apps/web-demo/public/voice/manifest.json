@@ -375,6 +375,71 @@
     "method": "pad"
    }
   },
+  "safety.start.single-leg-squat.1": {
+   "file": "safety.start.single-leg-squat.1.mp3",
+   "sha256": "7263bd1ac96b7eb1a6bd2e5c4d04e689ab68cebd0fdb4f723ed15516070fdd31",
+   "ms": 1680,
+   "text": "Đứng cạnh tường hoặc ghế chắc để vịn.",
+   "hash": "5e92e08dc1f23531",
+   "rev": "R14-web",
+   "asr": {
+    "heard": "Đứng cạnh tường hoặc ghế chắc để vịn.",
+    "match": true,
+    "method": "pad"
+   }
+  },
+  "safety.start.single-leg-squat.2": {
+   "file": "safety.start.single-leg-squat.2.mp3",
+   "sha256": "8f011472a081701b3f422c347f68448b5788a4a3b357c301b019fb2f08fdc988",
+   "ms": 960,
+   "text": "Gối đau thì dừng lại.",
+   "hash": "68594f3cd1a34c7c",
+   "rev": "R14-web",
+   "asr": {
+    "heard": "Gối đau thì dừng lại.",
+    "match": true,
+    "method": "pad"
+   }
+  },
+  "safety.start.step-down.1": {
+   "file": "safety.start.step-down.1.mp3",
+   "sha256": "fc32aef700b33855d71329c81646e838892083b93ff0b22c2e50584d23e29677",
+   "ms": 720,
+   "text": "Dùng bục thấp.",
+   "hash": "d295f7216389217d",
+   "rev": "R14-web",
+   "asr": {
+    "heard": "Dùng bục thấp.",
+    "match": true,
+    "method": "pad"
+   }
+  },
+  "safety.start.step-down.2": {
+   "file": "safety.start.step-down.2.mp3",
+   "sha256": "7263bd1ac96b7eb1a6bd2e5c4d04e689ab68cebd0fdb4f723ed15516070fdd31",
+   "ms": 1680,
+   "text": "Đứng cạnh tường hoặc ghế chắc để vịn.",
+   "hash": "5e92e08dc1f23531",
+   "rev": "R14-web",
+   "asr": {
+    "heard": "Đứng cạnh tường hoặc ghế chắc để vịn.",
+    "match": true,
+    "method": "pad"
+   }
+  },
+  "safety.start.step-down.3": {
+   "file": "safety.start.step-down.3.mp3",
+   "sha256": "8f011472a081701b3f422c347f68448b5788a4a3b357c301b019fb2f08fdc988",
+   "ms": 960,
+   "text": "Gối đau thì dừng lại.",
+   "hash": "68594f3cd1a34c7c",
+   "rev": "R14-web",
+   "asr": {
+    "heard": "Gối đau thì dừng lại.",
+    "match": true,
+    "method": "pad"
+   }
+  },
   "sfx.session.count.half.01": {
    "file": "sfx.session.count.half.01.mp3",
    "sha256": "6b68f018b01a1d6d924ac5d1d5a3c5b5d52a243a7a4caff618497772ee6d0de6",

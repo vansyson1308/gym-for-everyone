@@ -276,6 +276,29 @@ export const styles = StyleSheet.create({
   feedbackDanger: {
     backgroundColor: 'rgba(211, 47, 47, 0.92)',
   },
+  // R17: pre-start safety line on the start screen (golden rule 6).
+  safetyContainer: {
+    backgroundColor: 'rgba(255, 179, 0, 0.16)',
+    borderColor: '#ffb300',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 16,
+    alignSelf: 'stretch',
+  },
+  safetyTitle: {
+    fontSize: 14,
+    fontFamily: 'System',
+    fontWeight: '700',
+    color: '#ffb300',
+    marginBottom: 4,
+  },
+  safetyText: {
+    fontSize: 16,
+    fontFamily: 'System',
+    color: '#fff',
+  },
   statsPanel: {
     position: 'absolute',
     top: 120,

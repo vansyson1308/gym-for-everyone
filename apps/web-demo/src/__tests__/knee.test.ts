@@ -4,7 +4,12 @@
  */
 import { describe, expect, it } from '@jest/globals';
 import type { PoseFrame } from '@gfe/core';
-import { EXERCISES, EXERCISE_IDS, isBetaExercise } from '../lib/content';
+import {
+  EXERCISES,
+  EXERCISE_IDS,
+  isBetaExercise,
+  startSafetyLine,
+} from '../lib/content';
 import { GuidedRun } from '../lib/guidedRun';
 import { STRINGS } from '../lib/i18n';
 import { startPose } from '../lib/poses';
@@ -16,6 +21,7 @@ import {
   KNEE_CONTEXT,
   kneeRepNotes,
   kneeSetNote,
+  showKneeContext,
 } from '../components/KneeReport';
 import type { KneeSetReport } from '@gfe/core';
 import {
@@ -73,6 +79,8 @@ describe('knee exercises in the demo (ADR-0025)', () => {
     expect(kneeSetNote(r)).toBe('knee.null.frontalUnknown');
     expect(kneeColumns(r).map((c) => c.key)).toEqual(['knee.lean']);
     for (const rep of r.reps) expect(rep.fppa).toBeNull();
+    // R17: no published-value context beside a withheld FPPA.
+    expect(showKneeContext(r, 'single-leg-squat')).toBe(false);
   });
 
   it('shows the stance FPPA column and per-rep reasons when the camera is square', () => {
@@ -124,6 +132,39 @@ describe('knee exercises in the demo (ADR-0025)', () => {
     ]);
     expect(kneeRepNotes(report)).toEqual([{ rep: 2, key: 'knee.why.depth' }]);
     expect(kneeSetNote(report)).toBe('knee.null.frontView');
+    // R17: context only beside a shown FPPA, only for the single-leg squat.
+    expect(showKneeContext(report, 'single-leg-squat')).toBe(true);
+    expect(showKneeContext(report, 'step-down')).toBe(false);
+    expect(
+      showKneeContext(
+        {
+          ...report,
+          nullReasons: { ...report.nullReasons, fppa: 'frontalFail' },
+        },
+        'single-leg-squat'
+      )
+    ).toBe(false);
+    expect(
+      showKneeContext(
+        {
+          ...report,
+          reps: report.reps.map((r) => ({ ...r, fppa: null })),
+          summary: { ...report.summary, fppa: null },
+        },
+        'single-leg-squat'
+      )
+    ).toBe(false);
+    expect(
+      showKneeContext(
+        {
+          ...report,
+          view: 'side',
+          fppa: false,
+          nullReasons: { fppa: 'sideView' },
+        },
+        'single-leg-squat'
+      )
+    ).toBe(false);
   });
 
   it('has no knee report for the other exercises', () => {
@@ -178,5 +219,31 @@ describe('knee exercises in the demo (ADR-0025)', () => {
     }
     for (const c of KNEE_CONTEXT)
       expect(c.url).toMatch(/^https:\/\/doi\.org\/10\./);
+    // R17: the prospective pain cut-off is not shown to people.
+    expect(KNEE_CONTEXT.map((c) => c.key)).toEqual(['knee.context.her14']);
+    for (const locale of ['vi', 'en'] as const) {
+      expect(
+        Object.keys(STRINGS[locale]).filter((k) => k.includes('nak20'))
+      ).toEqual([]);
+      expect(Object.values(STRINGS[locale]).join(' ')).not.toMatch(/4[,.]81/);
+    }
+  });
+
+  it('shows a pre-start safety line for both beta exercises, in both languages, and none for the others (R17)', () => {
+    for (const id of ['single-leg-squat', 'step-down']) {
+      expect(startSafetyLine(id, 'vi')).toMatch(/tường hoặc ghế chắc/);
+      expect(startSafetyLine(id, 'vi')).toMatch(/Gối đau thì dừng lại\.$/);
+      expect(startSafetyLine(id, 'en')).toMatch(/Stop if your knee hurts\.$/);
+    }
+    expect(startSafetyLine('step-down', 'vi')).toMatch(/^Dùng bục thấp/);
+    expect(startSafetyLine('step-down', 'en')).toMatch(/low step/);
+    for (const id of EXERCISE_IDS) {
+      if (!isBetaExercise(id)) {
+        expect(startSafetyLine(id, 'vi')).toBeNull();
+        expect(startSafetyLine(id, 'en')).toBeNull();
+      }
+    }
+    for (const locale of ['vi', 'en'] as const)
+      expect(STRINGS[locale]['exercise.safetyTitle']).toBeTruthy();
   });
 });

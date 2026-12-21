@@ -5,9 +5,13 @@ import {
   APP_EXERCISES,
   BETA_EXERCISES,
   CUES,
+  START_SAFETY,
   V1_EXERCISES,
   findExercise,
+  startSafety,
 } from '../exercises';
+import { en } from '../../i18n/en';
+import { vi } from '../../i18n/vi';
 
 const DIR = path.resolve(__dirname, '../../../../content/exercises');
 
@@ -47,5 +51,22 @@ describe('bundled exercise content', () => {
     expect(Object.keys(CUES).some((k) => k.startsWith('$'))).toBe(false);
     expect(findExercise('plank')?.mode).toBe('hold');
     expect(findExercise('bicep-curl')).toBeUndefined();
+  });
+
+  it('shows a pre-start safety line for both beta exercises, none for the others (R17)', () => {
+    for (const e of BETA_EXERCISES) {
+      const line = startSafety(e);
+      expect(line).not.toBeNull();
+      expect(line!.vi).toMatch(/tường hoặc ghế/);
+      expect(line!.vi).toMatch(/[Gg]ối đau thì dừng lại/);
+      expect(line!.en).toMatch(/Stop if your knee hurts/);
+    }
+    expect(startSafety(findExercise('step-down')!)!.vi).toMatch(/bục thấp/);
+    for (const e of V1_EXERCISES) expect(startSafety(e)).toBeNull();
+    expect(Object.keys(START_SAFETY).some((k) => k.startsWith('$'))).toBe(
+      false
+    );
+    expect(vi['exercise.safetyTitle']).toBeTruthy();
+    expect(en['exercise.safetyTitle']).toBeTruthy();
   });
 });

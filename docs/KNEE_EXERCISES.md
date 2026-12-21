@@ -69,7 +69,20 @@ toạ độ được làm mượt bằng trung bình trượt ±80 ms (tương �
 Theo thứ tự: lời nhắc **an toàn** (vịn tường hoặc ghế; đau tăng, sưng, kẹt gối thì dừng) → bảng số đo mỗi rep (chân trụ,
 số đo của chân trụ) và dòng trung bình → lý do khi một số đo không có (góc máy, camera chưa thẳng, rep quá sâu, không xác
 định được chân trụ) → "thay đổi dưới khoảng 9° giữa các lần đo nằm trong sai số đo
-(MDC 9,2°)" → số đã công bố làm bối cảnh, có trích dẫn (chỉ ở squat một chân nhìn trước) → câu miễn trừ.
+(MDC 9,2°)" → số đã công bố làm bối cảnh, có trích dẫn (chỉ ở squat một chân nhìn trước, chỉ Herrington 2014, và chỉ
+khi bộ tập có FPPA; R17) → câu miễn trừ.
+
+## Lời nhắc an toàn trước khi tập (R17)
+
+Hai bài thử nghiệm có một lời nhắc an toàn trước khi tập, lấy từ `content/coach/session/start-safety.json` (một nguồn cho
+app và web; `validate:content` bắt buộc mọi bài `beta` phải có):
+
+- Squat một chân: "Đứng cạnh tường hoặc ghế chắc để vịn. Gối đau thì dừng lại."
+- Bước xuống bục: "Dùng bục thấp. Đứng cạnh tường hoặc ghế chắc để vịn. Gối đau thì dừng lại."
+
+App hiện lời nhắc trên màn chọn bài (trước nút bắt đầu). Web hiện ở màn chọn bài, màn đặt máy và màn kiểm tra tư thế
+trước hiệp; huấn luyện viên nói câu này ở mức ưu tiên an toàn khi bắt đầu (clip `safety.start.<id>.<n>`, mỗi câu một
+clip, không bị bỏ). Tắt tiếng hoặc giao diện tiếng Anh: chỉ hiện chữ.
 
 Không có: nhãn "nguy cơ", chẩn đoán, lời khuyên y tế, "độ sâu đúng", ngưỡng bất đối xứng, điểm tốt/xấu theo FPPA.
 
@@ -89,7 +102,9 @@ Nguồn đầy đủ trong ADR-0025 (bảng "Bằng chứng") và trong `docs/KN
 - Số công bố chỉ để tham khảo (squat một chân): nam tân binh, FPPA ≥ 4,81° đi kèm đau gối trước về sau
   ([Nakagawa 2020](https://doi.org/10.1016/j.ptsp.2020.05.011)); nữ không đau 8,4 ± 5,1°, đau gối trước 16,8 ± 5,4°
   ([Herrington 2014](https://doi.org/10.1016/j.knee.2013.11.011)). Mỗi nghiên cứu có cách đo riêng, nên app không so số
-  của người tập với các số này.
+  của người tập với các số này. Từ R17, báo cáo gối trong app/web **không hiện** ngưỡng Nakagawa 2020 (đặt cạnh số của
+  người tập thì đọc như một lời cảnh báo nguy cơ); số đó chỉ còn là nền tảng trong tài liệu này. Dòng tham khảo
+  Herrington 2014 chỉ hiện khi bộ tập thật sự có FPPA (không hiện khi FPPA bị giữ lại).
 - FPPA là góc chiếu, không đo được xoay 3D của gối ([Willson 2008](https://doi.org/10.2519/jospt.2008.2706)).
 
 ## Ghi công

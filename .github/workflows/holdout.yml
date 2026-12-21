@@ -1,11 +1,13 @@
 # Holdout meter (R14 part C; contract: docs/qc/QC-R13.md "Giao kèo của máy
 # đo holdout"; rules: docs/TESTING.md "Máy đo holdout"). Run by the PM only:
-# `confirm` must be PM-QC-R14. The builder never runs it on a
-# data/holdout-* branch; the rehearsal uses data/rehearsal.
+# `qc_round` is the PM's QC round (R<number>) and `confirm` must be
+# PM-QC-<qc_round>. The builder never runs it on a data/holdout-* branch;
+# the rehearsal uses data/rehearsal.
 #
-# From `holdout_ref` it takes exactly two paths (tools/device/holdout-fetch.sh):
-#   tools/fixtures/manifest.holdout-v3.yaml  appended to manifest.yaml
-#   holdout/v3/labels/<exercise>/<id>.labels.json  copied to fixtures/
+# R17: any sealed version, no code edit. From `holdout_ref` it takes exactly
+# two paths of `holdout_version` (v<number>; tools/device/holdout-fetch.sh):
+#   tools/fixtures/manifest.holdout-<version>.yaml  appended to manifest.yaml
+#   holdout/<version>/labels/<exercise>/<id>.labels.json  copied to fixtures/
 # The engine (APK and scoring) is `engine_ref`. Each source is downloaded
 # once, >= 30 s after the previous one, and cut twice: generation A in the
 # pinned image (tools/device/cut-tools.env), generation B re-encoded once
@@ -29,13 +31,21 @@ on:
         description: 'Branch or commit with the sealed holdout (two paths)'
         required: true
         type: string
+      holdout_version:
+        description: 'Sealed holdout version, v<number> (e.g. v4)'
+        required: true
+        type: string
       engine_ref:
         description: 'Branch or commit of the engine and app to measure'
         required: true
         type: string
         default: main
+      qc_round:
+        description: 'The PM QC round that runs it, R<number> (e.g. R17)'
+        required: true
+        type: string
       confirm:
-        description: 'Type PM-QC-R14 to run'
+        description: 'Type PM-QC-<qc_round> (e.g. PM-QC-R17) to run'
         required: true
         type: string
 
@@ -50,6 +60,7 @@ env:
   API_LEVEL: 34
   X86_APK: example/android/app/build/outputs/apk/release/app-release.apk
   HOLDOUT_REF: ${{ inputs.holdout_ref }}
+  HOLDOUT_VERSION: ${{ inputs.holdout_version }}
   ENGINE_REF: ${{ inputs.engine_ref }}
   CACHE_TAG: holdout-${{ github.run_id }}-${{ github.run_attempt }}
 
@@ -62,9 +73,18 @@ jobs:
       - name: Confirm
         env:
           CONFIRM: ${{ inputs.confirm }}
+          QC_ROUND: ${{ inputs.qc_round }}
         run: |
-          if [ "$CONFIRM" != "PM-QC-R14" ]; then
-            echo "confirm must be PM-QC-R14"
+          if ! [[ "$QC_ROUND" =~ ^R[0-9]+$ ]]; then
+            echo "qc_round must be R<number>"
+            exit 1
+          fi
+          if [ "$CONFIRM" != "PM-QC-$QC_ROUND" ]; then
+            echo "confirm must be PM-QC-<qc_round>"
+            exit 1
+          fi
+          if ! [[ "$HOLDOUT_VERSION" =~ ^v[0-9]+$ ]]; then
+            echo "holdout_version must be v<number>"
             exit 1
           fi
           for r in "$HOLDOUT_REF" "$ENGINE_REF"; do
@@ -74,8 +94,10 @@ jobs:
             fi
           done
           {
+            echo "holdout_version: \`$HOLDOUT_VERSION\`"
             echo "holdout_ref: \`$HOLDOUT_REF\`"
             echo "engine_ref: \`$ENGINE_REF\`"
+            echo "qc_round: \`$QC_ROUND\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # 1. Sources downloaded once, cut into generations A and B.
@@ -103,7 +125,7 @@ jobs:
         id: fetch
         run: |
           mkdir -p .cache
-          bash tools/device/holdout-fetch.sh "$HOLDOUT_REF" .cache/holdout-src | tee .cache/fetch.txt
+          bash tools/device/holdout-fetch.sh "$HOLDOUT_REF" .cache/holdout-src "$HOLDOUT_VERSION" | tee .cache/fetch.txt
           grep '^holdout_sha=' .cache/fetch.txt >> "$GITHUB_OUTPUT"
 
       - name: Plan
@@ -252,7 +274,7 @@ jobs:
         env:
           HOLDOUT_SHA: ${{ needs.clips.outputs.holdout_sha }}
         run: |
-          bash tools/device/holdout-fetch.sh "$HOLDOUT_SHA" .cache/holdout-src > /dev/null
+          bash tools/device/holdout-fetch.sh "$HOLDOUT_SHA" .cache/holdout-src "$HOLDOUT_VERSION" > /dev/null
           mkdir -p .cache/holdout
           yarn tsx tools/device/holdout.ts plan .cache/holdout/plan.json > /dev/null
           yarn tsx tools/device/replay.ts shard .cache/holdout/plan.json ${{ matrix.shard }} .cache/holdout/shard.json
@@ -373,7 +395,7 @@ jobs:
         env:
           HOLDOUT_SHA: ${{ needs.clips.outputs.holdout_sha }}
         run: |
-          bash tools/device/holdout-fetch.sh "$HOLDOUT_SHA" .cache/holdout-src > /dev/null
+          bash tools/device/holdout-fetch.sh "$HOLDOUT_SHA" .cache/holdout-src "$HOLDOUT_VERSION" > /dev/null
           mkdir -p .cache/holdout
           yarn tsx tools/device/holdout.ts plan .cache/holdout/plan.json > /dev/null
 
@@ -398,7 +420,7 @@ jobs:
         run: |
           mkdir -p .cache/holdout-report
           yarn tsx tools/device/holdoutReport.ts .cache/holdout/plan.json .cache/holdout-dl/A .cache/holdout-dl/B .cache/holdout-fx/A .cache/holdout-fx/B \
-            "${{ needs.clips.outputs.holdout_sha }}" "${{ needs.clips.outputs.engine_sha }}" > .cache/holdout-report/holdout-report.md
+            "$HOLDOUT_VERSION" "${{ needs.clips.outputs.holdout_sha }}" "${{ needs.clips.outputs.engine_sha }}" > .cache/holdout-report/holdout-report.md
           tee -a "$GITHUB_STEP_SUMMARY" < .cache/holdout-report/holdout-report.md
 
       - name: Collect landmarks (no labels)

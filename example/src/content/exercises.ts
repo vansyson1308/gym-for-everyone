@@ -6,6 +6,7 @@
  */
 import type { ExerciseDef } from '@gfe/core';
 import cuesJson from '../../../content/exercises/_cues.json';
+import startSafetyJson from '../../../content/coach/session/start-safety.json';
 import kneeRaise from '../../../content/exercises/knee-raise.json';
 import hipAbduction from '../../../content/exercises/hip-abduction.json';
 import overarmReach from '../../../content/exercises/overarm-reach.json';
@@ -80,6 +81,22 @@ export const CUES: Readonly<Record<string, CueText>> = Object.fromEntries(
     ([key]) => !key.startsWith('$')
   )
 ) as Record<string, CueText>;
+
+/**
+ * Pre-start safety lines by exercise id (R17, golden rule 6): shown on the
+ * start screen of the exercises that have one (every beta exercise,
+ * validate:content), always, before the set.
+ */
+export const START_SAFETY: Readonly<Record<string, CueText>> =
+  Object.fromEntries(
+    Object.entries(startSafetyJson as Record<string, unknown>).filter(
+      ([key]) => !key.startsWith('$')
+    )
+  ) as Record<string, CueText>;
+
+export function startSafety(def: ExerciseDef): CueText | null {
+  return START_SAFETY[def.id] ?? null;
+}
 
 export function findExercise(id: string): ExerciseDef | undefined {
   return APP_EXERCISES.find((e) => e.id === id);

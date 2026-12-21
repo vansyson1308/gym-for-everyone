@@ -9,7 +9,8 @@ import stepDown from '../../../../content/exercises/step-down.json';
 import cues from '../../../../content/exercises/_cues.json';
 import lines from '../../../../content/coach/session/lines.json';
 import flow from '../../../../content/coach/session/flow.json';
-import type { FlowLines } from './voiceCore';
+import startSafety from '../../../../content/coach/session/start-safety.json';
+import type { FlowLines, StartSafetyLines } from './voiceCore';
 
 export const EXERCISES: Readonly<Record<string, ExerciseDef>> = {
   'squat': squat as unknown as ExerciseDef,
@@ -39,6 +40,24 @@ export const FLOW_LINES: FlowLines = {
   restOver: flow.restOver,
   workoutDone: flow.workoutDone,
 };
+
+/**
+ * Pre-start safety lines (R17, golden rule 6), by exercise id: shown before
+ * the set and spoken by the coach at the start, never skipped.
+ */
+export const START_SAFETY: StartSafetyLines = Object.fromEntries(
+  Object.entries(startSafety as Record<string, unknown>).filter(
+    ([k]) => !k.startsWith('$')
+  )
+) as StartSafetyLines;
+
+/** The exercise's pre-start safety line, or null (no line for it). */
+export function startSafetyLine(
+  id: string,
+  locale: 'vi' | 'en'
+): string | null {
+  return START_SAFETY[id]?.[locale] ?? null;
+}
 
 /** Cue concepts a safety line can name: the danger rules' cues. */
 export const SAFETY_CUES: readonly string[] = [
