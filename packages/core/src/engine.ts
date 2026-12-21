@@ -153,6 +153,9 @@ export type EngineOptions = {
    * off. Default: the posture family's (`startMinRise`).
    */
   startMinRise?: number | null;
+  /** ADR-0026 study options of the counter (evaluation only). */
+  noiseMoveShare?: number;
+  firstGap?: number | 'idle';
 };
 
 export type EngineSnapshot = {
@@ -677,6 +680,8 @@ export class ExerciseEngine {
             countAt: def.countAt,
             maxHipDrift: def.counter.maxHipDrift,
             noiseK: options.noiseK,
+            noiseMoveShare: options.noiseMoveShare,
+            firstGap: options.firstGap,
             armed: options.armed,
             evidence: options.evidence,
             onCycle: options.onCycle,

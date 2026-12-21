@@ -36,12 +36,23 @@ export const NOISE_MIN_SAMPLES = 4;
 const MAX_RANGES = 600;
 const MAX_VALUES = 600;
 
+/**
+ * A window that is movement, not jitter (ADR-0026, study option): its range
+ * is at least `min` (the floor's unit) and a quadratic follows it, i.e. its
+ * quadratic residual range is at most `share` of its linear one.
+ */
+export type NoiseMovement = { min: number; share: number };
+
 export class NoiseFloor {
   private ranges: number[] = [];
   private values: number[] = [];
   private run: Array<{ t: number; v: number }> = [];
+  private moving = false;
 
-  constructor(private readonly relative: boolean) {}
+  constructor(
+    private readonly relative: boolean,
+    private readonly movement?: NoiseMovement
+  ) {}
 
   /** Adds one eligible sample; consecutive samples form one stretch. */
   add(t: number, v: number): void {
@@ -58,14 +69,35 @@ export class NoiseFloor {
       t - this.run[0]!.t >= NOISE_WINDOW_MS * 0.9 &&
       this.run.length >= NOISE_MIN_SAMPLES
     ) {
-      this.ranges.push(detrendedRange(this.run));
+      const range = detrendedRange(this.run);
+      if (this.isMovement(range)) {
+        this.moving = true;
+        return;
+      }
+      this.ranges.push(range);
       if (this.ranges.length > MAX_RANGES) this.ranges.shift();
     }
+  }
+
+  private isMovement(range: number): boolean {
+    const m = this.movement;
+    if (!m || !(range > 0)) return false;
+    const size = this.relative ? range / this.level : range;
+    return size >= m.min && quadraticRange(this.run) <= m.share * range;
+  }
+
+  /**
+   * The current stretch held a window of movement (ADR-0026): the start
+   * posture is over. Cleared by `break()`.
+   */
+  get sawMovement(): boolean {
+    return this.moving;
   }
 
   /** Ends a stretch (a gap, the posture lost or the set started). */
   break(): void {
     this.run = [];
+    this.moving = false;
   }
 
   get ready(): boolean {
@@ -94,6 +126,7 @@ export class NoiseFloor {
     this.ranges = [];
     this.values = [];
     this.run = [];
+    this.moving = false;
   }
 }
 
@@ -123,6 +156,61 @@ export function detrendedRange(
     if (r > hi) hi = r;
   }
   return hi - lo;
+}
+
+/**
+ * Range of the residuals from the least-squares quadratic (ADR-0026): what
+ * is left of a window once a smooth curve is removed. Jitter keeps most of
+ * its linear residual range; a movement (a descent, a turn at the bottom)
+ * keeps little.
+ */
+export function quadraticRange(
+  pts: ReadonlyArray<{ t: number; v: number }>
+): number {
+  const n = pts.length;
+  if (n < 4) return 0;
+  const t0 = pts[0]!.t;
+  const span = pts[n - 1]!.t - t0;
+  if (!(span > 0)) return 0;
+  // Normal equations of v = c0 + c1 x + c2 x², x in [0, 1].
+  const s = [0, 0, 0, 0, 0];
+  const y = [0, 0, 0];
+  for (const p of pts) {
+    const x = (p.t - t0) / span;
+    let xk = 1;
+    for (let k = 0; k < 5; k++) {
+      s[k]! += xk;
+      if (k < 3) y[k]! += p.v * xk;
+      xk *= x;
+    }
+  }
+  const a = [
+    [s[0]!, s[1]!, s[2]!],
+    [s[1]!, s[2]!, s[3]!],
+    [s[2]!, s[3]!, s[4]!],
+  ];
+  const d = det3(a);
+  if (!(Math.abs(d) > 1e-12)) return detrendedRange(pts);
+  const c = [0, 1, 2].map(
+    (i) => det3(a.map((row, j) => row.map((v, k) => (k === i ? y[j]! : v)))) / d
+  );
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const p of pts) {
+    const x = (p.t - t0) / span;
+    const r = p.v - (c[0]! + c[1]! * x + c[2]! * x * x);
+    if (r < lo) lo = r;
+    if (r > hi) hi = r;
+  }
+  return hi - lo;
+}
+
+function det3(m: number[][]): number {
+  return (
+    m[0]![0]! * (m[1]![1]! * m[2]![2]! - m[1]![2]! * m[2]![1]!) -
+    m[0]![1]! * (m[1]![0]! * m[2]![2]! - m[1]![2]! * m[2]![0]!) +
+    m[0]![2]! * (m[1]![0]! * m[2]![1]! - m[1]![1]! * m[2]![0]!)
+  );
 }
 
 function median(xs: readonly number[]): number {

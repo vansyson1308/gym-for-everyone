@@ -331,6 +331,9 @@ export type EvalEngineOptions = {
   onCycle?: (c: CycleTrace) => void;
   /** Start pose (ADR-0021, startStudy.ts): a bound, or null for off. */
   startMinRise?: number | null;
+  /** ADR-0026 study options (r17Study.ts). */
+  noiseMoveShare?: number;
+  firstGap?: number | 'idle';
 };
 
 export function predictWithEngine(
