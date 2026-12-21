@@ -65,4 +65,5 @@ mình đã có một rep.
 
 Luật này **không làm "Một" ảo ít đi**: việc đó thuộc ADR-0027 và chưa sửa được. Nó chỉ bảo đảm số ảo nào bị rút cũng được nói lại.
 
-Giọng và E5: *(điền khi CI chạy xong)*
+Clip `line.session.recount.01`: `voice-packs` run 50899260751, khớp sau 2 lần đọc (`docs/voice-asr.md`). Run đó cũng tự đọc lại ba clip cũ;
+chúng được trả về bản trước, nên gói giọng chỉ thêm đúng một clip. E5: *(điền khi CI chạy xong)*
