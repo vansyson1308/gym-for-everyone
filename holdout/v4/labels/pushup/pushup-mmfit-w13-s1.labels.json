@@ -1,0 +1,17 @@
+{
+  "id": "pushup-mmfit-w13-s1",
+  "split": "holdout",
+  "inView": false,
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 10,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "Rep count taken from the MM-Fit dataset's own labels (w13_labels.csv: frames 10513-10902 at 30 fps, 10 reps), read from the authors' mm-fit.zip by HTTP range requests, independent of any pose detector; clip = labelled set from 3.0 s before to 1.5 s after (same convention as the dev clips and v3). View: oblique (the exercise definition asks for a side view: reported apart from the M1-6 threshold). No per-rep timestamps, form faults not labelled. The PM looked at the 24-frame sheet of this set (clip start, set, clip end; temporary, deleted): one person, whole body in frame, view as stated. The engine was not run on this clip.",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0); imported by PM (sealed holdout v4)",
+  "reviewed": false
+}
