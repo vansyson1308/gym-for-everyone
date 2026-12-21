@@ -53,6 +53,10 @@ def main(argv: list[str]) -> None:
         trim0 = (entry.get("trim") or [0])[0] * 1000.0
         cap = cv2.VideoCapture(str(video_path(entry)))
         fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+        trim1 = (entry.get("trim") or [0, None])[1]
+        end_ms = None if trim1 is None else trim1 * 1000.0 - trim0
+        if trim0 > 0:
+            cap.set(cv2.CAP_PROP_POS_MSEC, trim0)
         prev = None
         diffs = []
         tiles = []
@@ -60,8 +64,10 @@ def main(argv: list[str]) -> None:
         while True:
             pos = cap.get(cv2.CAP_PROP_POS_MSEC) - trim0
             ok, img = cap.read()
-            if not ok:
+            if not ok or (end_ms is not None and pos > end_ms):
                 break
+            if pos < 0:
+                continue
             small = cv2.cvtColor(cv2.resize(img, (160, 90)), cv2.COLOR_BGR2GRAY).astype(np.float32)
             if prev is not None:
                 diffs.append((pos, float(np.mean(np.abs(small - prev)))))

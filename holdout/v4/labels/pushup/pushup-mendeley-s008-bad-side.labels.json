@@ -1,0 +1,49 @@
+{
+  "id": "pushup-mendeley-s008-bad-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 16900,
+    "reason": "exercise only (cuts getting down or up at the clip edges, if any)"
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 7,
+      "faults": [
+        {
+          "ruleId": "pushup.hipPike",
+          "grade": "mild",
+          "fromMs": 0,
+          "toMs": 16500,
+          "gradeReason": "hips above the shoulder-ankle line by less than about half a torso thickness at tops and bottoms; no clear inverted V"
+        }
+      ],
+      "faultsComplete": true
+    }
+  ],
+  "labellers": {
+    "PM": {
+      "reps": 7,
+      "bottomsS": [
+        2.25,
+        4.1,
+        6.0,
+        8.0,
+        10.25,
+        12.4,
+        14.5
+      ],
+      "startsAtTop": false,
+      "endsAtTop": true,
+      "confidence": "medium",
+      "source": "strip; 1 s sheet consistent"
+    }
+  },
+  "notes": "starts at the bottom (not counted); ~2.1 s per rep; holds the top 15-16.9 s then drops to the knees; close camera, head and upper back cut by the top edge at tops. Body line: camera very close: head and upper back partly cut by the top edge at the tops",
+  "method": "By eye on images of the original video (rendered on a CI runner, encrypted to the PM's key, decrypted only in the PM sandbox and deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks), a 1 s contact sheet and a 4 frames-per-second flip-book strip of the person, heads pixelated. Landmarks were used only to place the slit column, the strip box and the pixelation; no pose engine or counter was run. Counting rule (same as dev and v3): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `repsAlt` lists counts the labeller named as plausible at a clip edge or where the images are ambiguous. Push-up faults graded with the written criteria of holdout/v4/LABEL_PROTOCOL.md (clear/mild; when in doubt the lower grade). Single labeller (PM): the planned second blind labeller could not be run in this session. The engine was not run on this clip.",
+  "labeledBy": "PM (sealed holdout v4): one labeller on slit-scans, contact sheets and flip-book strips",
+  "reviewed": false
+}

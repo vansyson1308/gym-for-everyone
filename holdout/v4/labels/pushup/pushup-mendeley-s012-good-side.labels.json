@@ -1,0 +1,52 @@
+{
+  "id": "pushup-mendeley-s012-good-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 22900,
+    "reason": "exercise only (cuts getting down or up at the clip edges, if any)"
+  },
+  "evaluate": [
+    {
+      "exercise": "pushup",
+      "kind": "positive",
+      "reps": 18,
+      "faults": [],
+      "faultsComplete": true
+    }
+  ],
+  "labellers": {
+    "PM": {
+      "reps": 18,
+      "bottomsS": [
+        0.6,
+        1.9,
+        3.1,
+        4.4,
+        5.6,
+        6.9,
+        8.1,
+        9.4,
+        10.6,
+        11.9,
+        13.2,
+        14.5,
+        15.6,
+        16.9,
+        18.1,
+        19.5,
+        20.7,
+        22.1
+      ],
+      "startsAtTop": true,
+      "endsAtTop": true,
+      "confidence": "medium",
+      "source": "strip"
+    }
+  },
+  "notes": "fast steady push-ups ~1.25 s each (the 1 s contact sheet aliases); top at 22.5-22.75 s then knees down at ~23 s. Body line: straight; gets up at ~23 s",
+  "method": "By eye on images of the original video (rendered on a CI runner, encrypted to the PM's key, decrypted only in the PM sandbox and deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks), a 1 s contact sheet and a 4 frames-per-second flip-book strip of the person, heads pixelated. Landmarks were used only to place the slit column, the strip box and the pixelation; no pose engine or counter was run. Counting rule (same as dev and v3): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `repsAlt` lists counts the labeller named as plausible at a clip edge or where the images are ambiguous. Push-up faults graded with the written criteria of holdout/v4/LABEL_PROTOCOL.md (clear/mild; when in doubt the lower grade). Single labeller (PM): the planned second blind labeller could not be run in this session. The engine was not run on this clip.",
+  "labeledBy": "PM (sealed holdout v4): one labeller on slit-scans, contact sheets and flip-book strips",
+  "reviewed": false
+}

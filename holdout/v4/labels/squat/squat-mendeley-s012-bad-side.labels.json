@@ -1,0 +1,53 @@
+{
+  "id": "squat-mendeley-s012-bad-side",
+  "split": "holdout",
+  "inView": true,
+  "window": {
+    "fromMs": 0,
+    "toMs": 29900,
+    "reason": "exercise only (cuts getting down or up at the clip edges, if any)"
+  },
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "positive",
+      "reps": 14,
+      "repsAlt": [
+        13,
+        14,
+        15
+      ],
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "labellers": {
+    "PM": {
+      "reps": 14,
+      "bottomsS": [
+        2.2,
+        4.3,
+        6.4,
+        8.3,
+        10.3,
+        12.3,
+        14.4,
+        16.3,
+        18.3,
+        20.2,
+        22.3,
+        24.1,
+        26.5,
+        29.3
+      ],
+      "startsAtTop": false,
+      "endsAtTop": true,
+      "confidence": "low",
+      "source": "strip+slit"
+    }
+  },
+  "notes": "mostly quarter squats (hip hinge, small knee bend), two deep ones at 6.4 and 14.4 s; slow quarter-depth hold 25.75-27.5 s; camera moves/person shifts after ~25.8 s (slit loses the band); last squat 29.25 s, walks off at ~30 s; starts in a shallow bend",
+  "method": "By eye on images of the original video (rendered on a CI runner, encrypted to the PM's key, decrypted only in the PM sandbox and deleted after labelling; nothing committed): a slit-scan (one pixel column per frame through the hips for squats or the shoulders for push-ups, 60 px per second, 1 s ticks), a 1 s contact sheet and a 4 frames-per-second flip-book strip of the person, heads pixelated. Landmarks were used only to place the slit column, the strip box and the pixelation; no pose engine or counter was run. Counting rule (same as dev and v3): a rep is one full top-bottom-top cycle that starts inside the clip; a first cycle that starts below about the top quarter of the range and a last cycle cut by the clip end are not counted. `repsAlt` lists counts the labeller named as plausible at a clip edge or where the images are ambiguous. Push-up faults graded with the written criteria of holdout/v4/LABEL_PROTOCOL.md (clear/mild; when in doubt the lower grade). Single labeller (PM): the planned second blind labeller could not be run in this session. The engine was not run on this clip.",
+  "labeledBy": "PM (sealed holdout v4): one labeller on slit-scans, contact sheets and flip-book strips",
+  "reviewed": false
+}
