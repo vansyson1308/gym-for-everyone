@@ -4,8 +4,11 @@
  * sealed branch, merges them into this checkout (never committed), plans
  * the replays of every holdout clip and scores them (holdoutReport.ts).
  *
- *   yarn tsx tools/device/holdout.ts merge <dir with the two paths>
+ *   yarn tsx tools/device/holdout.ts merge <dir with the two paths> <version>
  *   yarn tsx tools/device/holdout.ts plan <out.json>
+ *
+ * <version> names the sealed set (`v3`, `v4`, …, R17): its two paths are
+ * tools/fixtures/manifest.holdout-<version>.yaml and holdout/<version>/labels.
  *
  * The tool prints counts only, never a label or a clip id: the workflow log
  * is readable by the builder, who must not see the sealed data.
@@ -31,9 +34,32 @@ import {
 
 const ROOT = path.resolve(__dirname, '../..');
 
-/** The two paths of the contract, relative to the sealed branch's root. */
-export const HOLDOUT_MANIFEST = 'tools/fixtures/manifest.holdout-v3.yaml';
-export const HOLDOUT_LABELS = 'holdout/v3/labels';
+/** A sealed holdout version: `v` and a number (`v3`, `v4`, …). */
+export const HOLDOUT_VERSION_RE = /^v[0-9]+$/;
+
+/** The version if it is one, else an error (no path is built from it). */
+export function checkHoldoutVersion(version: string | undefined): string {
+  if (version === undefined || !HOLDOUT_VERSION_RE.test(version)) {
+    throw new Error('bad holdout version (expected v<number>, e.g. v4)');
+  }
+  return version;
+}
+
+export type HoldoutPaths = {
+  /** The sealed manifest, relative to the sealed branch's root. */
+  manifest: string;
+  /** The sealed labels folder (`<exercise>/<id>.labels.json`). */
+  labels: string;
+};
+
+/** The two paths of the contract for a sealed version (R17). */
+export function holdoutPaths(version: string): HoldoutPaths {
+  const v = checkHoldoutVersion(version);
+  return {
+    manifest: `tools/fixtures/manifest.holdout-${v}.yaml`,
+    labels: `holdout/${v}/labels`,
+  };
+}
 
 /** Planned length of a clip replayed whole (shard balancing only). */
 export const WHOLE_FILE_MS = 60_000;
@@ -105,12 +131,17 @@ export type MergeCounts = {
  * copies the labels to `<root>/fixtures/<exercise>/`. Refuses an id that
  * the dev data already has, so nothing of dev is overwritten.
  */
-export function mergeHoldout(src: string, root: string = ROOT): MergeCounts {
+export function mergeHoldout(
+  src: string,
+  version: string,
+  root: string = ROOT
+): MergeCounts {
+  const paths = holdoutPaths(version);
   const manifestFile = path.join(root, 'tools/fixtures/manifest.yaml');
   const manifest = readFileSync(manifestFile, 'utf8');
   const known = readManifest(manifest);
   const entries = holdoutEntries(
-    readFileSync(path.join(src, HOLDOUT_MANIFEST), 'utf8')
+    readFileSync(path.join(src, paths.manifest), 'utf8')
   );
   for (const id of entries.ids) {
     if (known.has(id)) throw new Error('holdout id already in the manifest');
@@ -118,12 +149,12 @@ export function mergeHoldout(src: string, root: string = ROOT): MergeCounts {
   if (new Set(entries.ids).size !== entries.ids.length) {
     throw new Error('holdout manifest: duplicate ids');
   }
-  const files = labelFiles(path.join(src, HOLDOUT_LABELS));
+  const files = labelFiles(path.join(src, paths.labels));
   let labelsWithoutEntry = 0;
   const ids = new Set(entries.ids);
   for (const { exercise, file } of files) {
     const labels = JSON.parse(
-      readFileSync(path.join(src, HOLDOUT_LABELS, exercise, file), 'utf8')
+      readFileSync(path.join(src, paths.labels, exercise, file), 'utf8')
     ) as ClipLabels;
     if (`${labels.id}.labels.json` !== file) {
       throw new Error('holdout labels: file name and id differ');
@@ -135,7 +166,7 @@ export function mergeHoldout(src: string, root: string = ROOT): MergeCounts {
     if (existsSync(out)) throw new Error('holdout labels: file already exists');
     if (!ids.has(labels.id) && !labels.excluded) labelsWithoutEntry++;
     mkdirSync(path.dirname(out), { recursive: true });
-    copyFileSync(path.join(src, HOLDOUT_LABELS, exercise, file), out);
+    copyFileSync(path.join(src, paths.labels, exercise, file), out);
   }
   const sep = manifest.endsWith('\n') ? '\n' : '\n\n';
   writeFileSync(
@@ -241,11 +272,11 @@ export function holdoutPlan(root: string = ROOT) {
 }
 
 function main() {
-  const [cmd, a] = process.argv.slice(2);
-  if (cmd === 'merge' && a) {
-    const c = mergeHoldout(a);
+  const [cmd, a, b] = process.argv.slice(2);
+  if (cmd === 'merge' && a && b) {
+    const c = mergeHoldout(a, b);
     process.stdout.write(
-      `holdout merged: ${c.entries} manifest entries (${c.excluded} excluded skipped), ${c.labels} label files, ${c.labelsWithoutEntry} labels without an entry\n`
+      `holdout ${b} merged: ${c.entries} manifest entries (${c.excluded} excluded skipped), ${c.labels} label files, ${c.labelsWithoutEntry} labels without an entry\n`
     );
     return;
   }
@@ -277,7 +308,7 @@ function main() {
     return;
   }
   console.error(
-    'usage: holdout.ts merge <dir> | plan <out.json> | copy-labels <dir>'
+    'usage: holdout.ts merge <dir> <version> | plan <out.json> | copy-labels <dir>'
   );
   process.exit(2);
 }
