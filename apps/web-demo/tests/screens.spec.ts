@@ -135,6 +135,22 @@ for (const size of SIZES) {
           );
           // A number that went up pulses once.
           await expect(page.locator('.wsNum')).toHaveClass(/pulse/);
+          // MVP checklist A6: a number not confirmed yet has its own style:
+          // lighter, muted colour, dashed underline.
+          await expect(page.getByTestId('count')).toHaveAttribute(
+            'data-provisional',
+            'true'
+          );
+          const num = page.locator('.wsNum');
+          await expect(num).toHaveClass(/provisional/);
+          await expect(num).toHaveCSS('text-decoration-line', 'underline');
+          await expect(num).toHaveCSS('text-decoration-style', 'dashed');
+          // --c-text-muted (#A5B4CC), once the pulse is over.
+          await expect(num).toHaveCSS('color', 'rgb(165, 180, 204)');
+          const weight = await num.evaluate((el) =>
+            Number(getComputedStyle(el).fontWeight)
+          );
+          expect(weight).toBeLessThanOrEqual(500);
         }
         if (s.id === 'recount') {
           // Back to the confirmed count, in neutral words, no warning card.
@@ -146,6 +162,20 @@ for (const size of SIZES) {
           await expect(page.getByTestId('correction')).toHaveCount(0);
           // A number taken back does not pulse.
           await expect(page.locator('.wsNum')).not.toHaveClass(/pulse/);
+          // It is the confirmed count: the normal style (A6).
+          await expect(page.getByTestId('count')).toHaveAttribute(
+            'data-provisional',
+            'false'
+          );
+          await expect(page.locator('.wsNum')).not.toHaveClass(/provisional/);
+          await expect(page.locator('.wsNum')).toHaveCSS(
+            'text-decoration-line',
+            'none'
+          );
+          await expect(page.locator('.wsNum')).toHaveCSS(
+            'color',
+            'rgb(248, 250, 252)'
+          );
           // The count that was taken back is not left on the coach strip.
           await expect(page.getByTestId('coach-line')).not.toContainText('Một');
         }
