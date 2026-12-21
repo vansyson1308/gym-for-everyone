@@ -56,6 +56,7 @@ export const en: Messages = {
   'joint.heel': 'heels',
   'camera.chooseExercise': 'Pick an exercise to test',
   'exercise.beta': 'Experimental',
+  'exercise.safetyTitle': 'Safety before you start',
   'exercise.betaNote':
     'Experimental exercise: rep counts and knee values are estimates from a 2D camera, not fully validated; not a diagnosis.',
   'camera.loadingEngine': 'Loading pose engine...',
