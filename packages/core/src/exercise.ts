@@ -321,11 +321,32 @@ export type HoldDef = {
 
 export type Reference = { title: string; url: string; org?: string };
 
+/** See ExerciseDef.kneeReport. */
+/**
+ * How the stance leg of a knee report is found (ADR-0025): `stillest` (the
+ * default, R16 second pass) is the leg whose ankle moves least; `higherAnkle`
+ * (R16 third pass) is, in each frame, the hip–knee–ankle chain of the higher
+ * ankle, matched by position, for tasks whose free foot never rises above the
+ * stance foot (step-down).
+ */
+export type KneeStanceRule = 'stillest' | 'higherAnkle';
+
+export type KneeReportDef = {
+  /** Single-leg task: FPPA is measured from a front view. */
+  fppa: boolean;
+  /** Stance-leg rule; `stillest` when absent. */
+  stance?: KneeStanceRule;
+};
+
 export type ExerciseDef = {
   id: string;
   name: LocalizedText;
-  /** `v1` = in docs/EXERCISE_CATALOG.md; `hidden` = kept but not offered. */
-  catalog: 'v1' | 'hidden';
+  /**
+   * `v1` = in docs/EXERCISE_CATALOG.md; `beta` = offered as "Thử nghiệm"
+   * (experimental, with a measurement note; ADR-0025); `hidden` = kept but
+   * not offered.
+   */
+  catalog: 'v1' | 'beta' | 'hidden';
   category:
     | 'warmup'
     | 'cardio'
@@ -336,7 +357,9 @@ export type ExerciseDef = {
     | 'stretch'
     | 'yoga';
   level: 'beginner' | 'intermediate' | 'advanced';
-  equipment: Array<'none' | 'chair' | 'wall' | 'bottle' | 'table' | 'bar'>;
+  equipment: Array<
+    'none' | 'chair' | 'wall' | 'bottle' | 'table' | 'bar' | 'step'
+  >;
   muscles: { primary: string[]; secondary: string[] };
   mode: ExerciseMode;
   camera: {
@@ -374,6 +397,13 @@ export type ExerciseDef = {
   references: Reference[];
   demoClip: string | null;
   requiresLandmarks: JointRef[];
+  /**
+   * Per-rep knee measurements in the set summary (ADR-0025, knee.ts):
+   * knee flexion from a side view, and with `fppa` the frontal plane
+   * projection angle from a front view (single-leg tasks only). Absent: no
+   * knee report.
+   */
+  kneeReport?: KneeReportDef;
   /** Where the definition came from (upstream config file, licence). */
   source?: { upstream?: string; license?: string; notes?: string };
 };

@@ -224,7 +224,8 @@ describe('dev / holdout split', () => {
   it('gives every real clip a split that matches the manifest', () => {
     expect(real.length).toBeGreaterThan(0);
     for (const l of real) {
-      expect(['dev', 'holdout']).toContain(l.split);
+      // demo (R16, ADR-0025): public demo clips, never tuned on or scored.
+      expect(['dev', 'holdout', 'demo']).toContain(l.split);
       expect({ id: l.id, split: manifest.get(l.id)?.split }).toEqual({
         id: l.id,
         split: l.split,
@@ -247,7 +248,9 @@ describe('dev / holdout split', () => {
     // The holdout set is sealed on branch data/holdout-v2 (QC-R03) and only
     // merged for the final measurement, so a branch may hold dev clips only.
     const all = [...splitsOf.values()].flatMap((x) => [...x]);
-    expect(all.every((s) => s === 'dev' || s === 'holdout')).toBe(true);
+    expect(
+      all.every((s) => s === 'dev' || s === 'holdout' || s === 'demo')
+    ).toBe(true);
     expect(all).toContain('dev');
   });
 });

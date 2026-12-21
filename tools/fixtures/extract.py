@@ -55,28 +55,15 @@ def to_landmarks(pose) -> list[dict]:
     return out
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("video_id")
-    ap.add_argument("--preview", type=float, default=0.0)
-    args = ap.parse_args()
+def extract_frames(src, model_path, trim=None, preview: float = 0.0, preview_dir=None) -> tuple[list[dict], float]:
+    """MediaPipe Pose Landmarker (VIDEO mode, one person) over the trimmed video.
 
-    manifest = load_manifest()
-    entry = find_video(manifest, args.video_id)
-    model = manifest["model"]
-    model_path = ROOT / model["file"]
-    if sha256_of(model_path) != model["sha256"]:
-        raise SystemExit("model sha256 mismatch: run download.py")
-    src = video_path(entry)
-    if not src.exists():
-        raise SystemExit(f"missing {src}: run download.py {entry['id']}")
-    video_sha = sha256_of(src)
-    if entry.get("sha256") and entry["sha256"] != video_sha:
-        raise SystemExit("video sha256 mismatch")
-
+    Returns PoseFrames (time relative to the trim start, detailed face points
+    zeroed, values rounded to 4 decimals, no image) and the video's fps.
+    """
     cap = cv2.VideoCapture(str(src))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    trim = entry.get("trim") or [0, None]
+    trim = trim or [0, None]
     start_ms = int(trim[0] * 1000)
     end_ms = None if trim[1] is None else int(trim[1] * 1000)
 
@@ -85,10 +72,8 @@ def main() -> None:
         running_mode=vision.RunningMode.VIDEO,
         num_poses=1,
     )
-    preview_dir = ROOT / ".cache" / "preview" / entry["id"]
     next_preview = 0.0
     frames = []
-    width = height = 0
     with vision.PoseLandmarker.create_from_options(options) as landmarker:
         # Seek straight to the trim start (long session videos); timestamps stay
         # relative to the source so trims in the manifest keep their meaning.
@@ -116,15 +101,19 @@ def main() -> None:
             frames.append(
                 {"t": t, "lm": lm, "src": "mediapipe", "width": width, "height": height, "mirrored": False}
             )
-            if args.preview > 0 and t / 1000.0 >= next_preview:
+            if preview > 0 and preview_dir is not None and t / 1000.0 >= next_preview:
                 preview_dir.mkdir(parents=True, exist_ok=True)
                 small = cv2.resize(bgr, (320, int(320 * height / width)))
                 cv2.putText(small, f"{t} ms", (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
                 cv2.imwrite(str(preview_dir / f"{t:07d}.jpg"), small)
-                next_preview += args.preview
+                next_preview += preview
     cap.release()
+    return frames, fps
 
-    doc = {
+
+def fixture_doc(entry: dict, frames: list[dict], fps: float, video_sha: str, model: dict) -> dict:
+    """The landmarks document of fixtures/<exercise>/<id>.landmarks.json."""
+    return {
         "meta": {
             "id": entry["id"],
             "exercise": entry["exercise"],
@@ -148,6 +137,31 @@ def main() -> None:
         },
         "frames": frames,
     }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("video_id")
+    ap.add_argument("--preview", type=float, default=0.0)
+    args = ap.parse_args()
+
+    manifest = load_manifest()
+    entry = find_video(manifest, args.video_id)
+    model = manifest["model"]
+    model_path = ROOT / model["file"]
+    if sha256_of(model_path) != model["sha256"]:
+        raise SystemExit("model sha256 mismatch: run download.py")
+    src = video_path(entry)
+    if not src.exists():
+        raise SystemExit(f"missing {src}: run download.py {entry['id']}")
+    video_sha = sha256_of(src)
+    if entry.get("sha256") and entry["sha256"] != video_sha:
+        raise SystemExit("video sha256 mismatch")
+
+    frames, fps = extract_frames(
+        src, model_path, entry.get("trim"), args.preview, ROOT / ".cache" / "preview" / entry["id"]
+    )
+    doc = fixture_doc(entry, frames, fps, video_sha, model)
     out = FIXTURES_DIR / entry["exercise"] / f"{entry['id']}.landmarks.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8") as f:

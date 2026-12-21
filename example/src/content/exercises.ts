@@ -1,7 +1,8 @@
 /**
  * Exercise content bundled into the app: the 22 v1 ExerciseDef JSON files
- * (catalog order, docs/EXERCISE_CATALOG.md) and the cue texts. Hidden
- * exercises stay in content/exercises but are not bundled.
+ * (catalog order, docs/EXERCISE_CATALOG.md), the `beta` exercises offered as
+ * "Thử nghiệm" (ADR-0025) and the cue texts. Hidden exercises stay in
+ * content/exercises but are not bundled.
  */
 import type { ExerciseDef } from '@gfe/core';
 import cuesJson from '../../../content/exercises/_cues.json';
@@ -27,6 +28,8 @@ import vUp from '../../../content/exercises/v-up.json';
 import cobraPose from '../../../content/exercises/cobra-pose.json';
 import childsPose from '../../../content/exercises/childs-pose.json';
 import downwardDog from '../../../content/exercises/downward-dog.json';
+import singleLegSquat from '../../../content/exercises/single-leg-squat.json';
+import stepDown from '../../../content/exercises/step-down.json';
 
 export type CueText = { vi: string; en: string };
 
@@ -58,6 +61,20 @@ export const V1_EXERCISES: readonly ExerciseDef[] = [
   asDef(downwardDog),
 ];
 
+/** Experimental exercises (catalog `beta`), shown with a "Thử nghiệm" tag. */
+export const BETA_EXERCISES: readonly ExerciseDef[] = [
+  asDef(singleLegSquat),
+  asDef(stepDown),
+];
+
+/** Everything the app offers: v1 first, then the beta exercises. */
+export const APP_EXERCISES: readonly ExerciseDef[] = [
+  ...V1_EXERCISES,
+  ...BETA_EXERCISES,
+];
+
+export const isBeta = (def: ExerciseDef) => def.catalog === 'beta';
+
 export const CUES: Readonly<Record<string, CueText>> = Object.fromEntries(
   Object.entries(cuesJson as Record<string, unknown>).filter(
     ([key]) => !key.startsWith('$')
@@ -65,5 +82,5 @@ export const CUES: Readonly<Record<string, CueText>> = Object.fromEntries(
 ) as Record<string, CueText>;
 
 export function findExercise(id: string): ExerciseDef | undefined {
-  return V1_EXERCISES.find((e) => e.id === id);
+  return APP_EXERCISES.find((e) => e.id === id);
 }

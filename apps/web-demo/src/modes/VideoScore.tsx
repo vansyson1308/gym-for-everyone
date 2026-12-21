@@ -2,7 +2,12 @@
 import { useRef, useState } from 'react';
 import type { PoseFrame } from '@gfe/core';
 import type { SessionState } from '@gfe/session';
-import { EXERCISES, EXERCISE_IDS, type ExerciseId } from '../lib/content';
+import {
+  EXERCISES,
+  EXERCISE_IDS,
+  isBetaExercise,
+  type ExerciseId,
+} from '../lib/content';
 import { delegateWithoutBench, webglRenderer } from '../lib/delegate';
 import { createDetector, type Detector } from '../lib/detector';
 import { useI18n } from '../lib/i18n';
@@ -10,6 +15,7 @@ import { scoreVideo, type VideoResult } from '../lib/videoScore';
 import { Skeleton } from '../components/Skeleton';
 import { StatusIcon } from '../components/StatusIcon';
 import { WorkoutPanel } from '../components/WorkoutPanel';
+import { KneeReport } from '../components/KneeReport';
 
 declare global {
   interface Window {
@@ -93,6 +99,7 @@ export function VideoScore({ params = {} }: { params?: VideoParams }) {
         meanLuma: r.meanLuma,
         meanKeyVisibility: r.meanKeyVisibility,
         landmarks: r.landmarks,
+        knee: r.knee,
         wallMs: r.wallMs,
         reps: s.confirmedReps,
         validReps: s.validReps,
@@ -129,6 +136,7 @@ export function VideoScore({ params = {} }: { params?: VideoParams }) {
             {EXERCISE_IDS.map((id) => (
               <option key={id} value={id}>
                 {EXERCISES[id]!.name[locale]}
+                {isBetaExercise(id) ? ` (${t('exercise.beta')})` : ''}
               </option>
             ))}
           </select>
@@ -171,6 +179,7 @@ export function VideoScore({ params = {} }: { params?: VideoParams }) {
           {state && <WorkoutPanel state={state} />}
         </div>
       )}
+      {result?.knee && <KneeReport report={result.knee} exercise={exercise} />}
       {result && result.framesWithPerson === 0 && (
         <p className="message attention" data-testid="video-none">
           <StatusIcon tone="attention" /> {t('video.none')}

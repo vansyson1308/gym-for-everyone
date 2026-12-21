@@ -23,10 +23,16 @@ import {
   type WorkoutSummary,
 } from '@gfe/session';
 import { CameraError, CameraSource } from '../lib/cameraSource';
-import { EXERCISES, EXERCISE_IDS, type ExerciseId } from '../lib/content';
+import {
+  EXERCISES,
+  EXERCISE_IDS,
+  isBetaExercise,
+  type ExerciseId,
+} from '../lib/content';
 import { GuidedRun, type GuidedSnapshot } from '../lib/guidedRun';
 import { clock, seconds, useI18n } from '../lib/i18n';
 import { POSE_ASPECT, poseBox, startPose } from '../lib/poses';
+import { KneeReport } from '../components/KneeReport';
 import { loadFrames } from '../lib/preview';
 import { ReplaySource, type FrameSource } from '../lib/sources';
 import { useVoice, voice } from '../lib/voice';
@@ -436,9 +442,19 @@ export function Guided({ params }: { params: GuidedParams }) {
                 label={EXERCISES[id]!.name[locale]}
               />
               <span>{EXERCISES[id]!.name[locale]}</span>
+              {isBetaExercise(id) && (
+                <span className="badge attention" data-testid={`beta-${id}`}>
+                  {t('exercise.beta')}
+                </span>
+              )}
             </button>
           ))}
         </div>
+        {isBetaExercise(exercise) && (
+          <p className="muted small" data-testid="beta-note">
+            {t('exercise.betaNote')}
+          </p>
+        )}
         <div className="steppers">
           <Stepper
             label={t('train.sets')}
@@ -684,6 +700,9 @@ export function Guided({ params }: { params: GuidedParams }) {
               )}
             </dl>
           )}
+          {snap?.lastKnee && (
+            <KneeReport report={snap.lastKnee} exercise={exercise} />
+          )}
           <p className="muted">
             {t('rest.next')}:{' '}
             {fillSlots(t('setOf'), { n: String(setNo), m: String(plan.sets) })}
@@ -761,6 +780,9 @@ export function Guided({ params }: { params: GuidedParams }) {
               )}
             </div>
           </div>
+          {snap?.lastKnee && (
+            <KneeReport report={snap.lastKnee} exercise={exercise} />
+          )}
           <InstallPrompt />
           <SummaryShare
             reels={reels}

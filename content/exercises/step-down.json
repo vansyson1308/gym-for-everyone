@@ -1,0 +1,188 @@
+{
+  "id": "step-down",
+  "name": {
+    "vi": "Bước xuống bục",
+    "en": "Step-down"
+  },
+  "catalog": "beta",
+  "category": "lower",
+  "level": "intermediate",
+  "equipment": [
+    "step"
+  ],
+  "muscles": {
+    "primary": [
+      "quadriceps",
+      "glutes"
+    ],
+    "secondary": [
+      "hamstrings",
+      "calves",
+      "core"
+    ]
+  },
+  "mode": "rep",
+  "camera": {
+    "view": "side",
+    "distanceM": 2.5,
+    "phoneHeight": "waist",
+    "orientation": "portrait",
+    "altViews": [
+      "front"
+    ]
+  },
+  "postureGate": {
+    "family": "standingUpright",
+    "minVisibility": 0.3,
+    "required": [
+      "ankle",
+      "hip",
+      "knee",
+      "shoulder"
+    ]
+  },
+  "angles": [
+    {
+      "id": "knee",
+      "points": [
+        "hip",
+        "knee",
+        "ankle"
+      ],
+      "side": "min"
+    },
+    {
+      "id": "torsoTilt",
+      "kind": "tilt",
+      "points": [
+        "hip",
+        "shoulder"
+      ],
+      "reference": "vertical"
+    },
+    {
+      "id": "hipHeight",
+      "kind": "height",
+      "points": [
+        "high_ankle",
+        "mid_hip"
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "up",
+      "when": [
+        {
+          "angle": "knee",
+          "min": 150
+        }
+      ]
+    },
+    {
+      "id": "down",
+      "when": [
+        {
+          "angle": "knee",
+          "max": 130
+        }
+      ]
+    }
+  ],
+  "repSequence": [
+    "up",
+    "down",
+    "up"
+  ],
+  "countAt": "cycleEnd",
+  "counter": {
+    "signals": {
+      "front": [
+        {
+          "measure": "hipHeight",
+          "direction": "decrease",
+          "scale": "rest",
+          "minAmplitude": 0.06,
+          "rom": {
+            "start": 1,
+            "target": 0.8,
+            "minPct": 0
+          }
+        }
+      ],
+      "side": [
+        {
+          "measure": "hipHeight",
+          "direction": "decrease",
+          "scale": "rest",
+          "minAmplitude": 0.06,
+          "rom": {
+            "start": 1,
+            "target": 0.8,
+            "minPct": 0
+          }
+        }
+      ]
+    },
+    "maxHipDrift": 0.5,
+    "peakLimits": [
+      {
+        "angle": "torsoTilt",
+        "max": 75
+      }
+    ]
+  },
+  "formRules": [],
+  "tempo": {
+    "minRepMs": 600
+  },
+  "defaults": {
+    "sets": 2,
+    "reps": 6,
+    "restSec": 60
+  },
+  "progressions": {
+    "easier": [],
+    "harder": []
+  },
+  "avoidIf": [],
+  "references": [
+    {
+      "title": "Mansfield et al. 2022, frontal plane projection angle during the lateral step down test (The Knee)",
+      "url": "https://doi.org/10.1016/j.knee.2022.04.010"
+    },
+    {
+      "title": "Rode et al. 2025, monocular human pose estimation models for clinical movement analysis (Sci Rep)",
+      "url": "https://doi.org/10.1038/s41598-025-22626-7"
+    },
+    {
+      "title": "Iizuka et al. 2026, projection bias in browser-based monocular squat assessment (Front Sports Act Living)",
+      "url": "https://doi.org/10.3389/fspor.2026.1831625"
+    },
+    {
+      "title": "Munro et al. 2012, reliability of 2D video assessment of frontal-plane knee valgus (J Sport Rehabil)",
+      "url": "https://doi.org/10.1123/JSR.21.1.7"
+    }
+  ],
+  "demoClip": null,
+  "requiresLandmarks": [
+    "ankle",
+    "hip",
+    "knee",
+    "left_ankle",
+    "left_hip",
+    "left_knee",
+    "right_ankle",
+    "right_hip",
+    "right_knee",
+    "shoulder"
+  ],
+  "kneeReport": {
+    "fppa": true,
+    "stance": "higherAnkle"
+  },
+  "source": {
+    "license": "MIT",
+    "notes": "New in R16 (ADR-0025), not from upstream; catalog beta (shown as \"Thử nghiệm\"). Counted with the rep counter v2 on the hip height above the higher ankle (high_ankle: the stance foot stays on the step while the free foot goes down, so the stance ankle is the higher one, picked by position not by label, R16 third pass) at rest scale in both views; ROM target only scales the counter's evidence, minPct 0 (no validated correct depth). No form rule: no 2D fault cut-off is validated for this task. kneeReport: per-rep knee values of the stance leg (in each frame the chain of the higher ankle and the higher knee, picked by position) in the set summary, descriptive only; FPPA only with a square camera and a moderate depth. Lower the free heel towards the floor from a step and come back up; side view measures the knee flexion of the stance leg, front view its FPPA."
+  }
+}

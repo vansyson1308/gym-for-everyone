@@ -1,0 +1,14 @@
+{
+  "id": "single-leg-squat-dvids-548723",
+  "split": "demo",
+  "evaluate": [
+    {
+      "exercise": "single-leg-squat",
+      "kind": "positive",
+      "reps": 4
+    }
+  ],
+  "method": "PM đếm trên video DVIDS và quỹ đạo hông thô (R16)",
+  "labeledBy": "PM (R16)",
+  "reviewed": false
+}

@@ -4,18 +4,32 @@ import type { CueMap, SessionContent } from '@gfe/session';
 import squat from '../../../../content/exercises/squat.json';
 import pushup from '../../../../content/exercises/pushup.json';
 import plank from '../../../../content/exercises/plank.json';
+import singleLegSquat from '../../../../content/exercises/single-leg-squat.json';
+import stepDown from '../../../../content/exercises/step-down.json';
 import cues from '../../../../content/exercises/_cues.json';
 import lines from '../../../../content/coach/session/lines.json';
 import flow from '../../../../content/coach/session/flow.json';
 import type { FlowLines } from './voiceCore';
 
 export const EXERCISES: Readonly<Record<string, ExerciseDef>> = {
-  squat: squat as unknown as ExerciseDef,
-  pushup: pushup as unknown as ExerciseDef,
-  plank: plank as unknown as ExerciseDef,
+  'squat': squat as unknown as ExerciseDef,
+  'pushup': pushup as unknown as ExerciseDef,
+  'plank': plank as unknown as ExerciseDef,
+  // R16 (ADR-0025): knee exercises with a per-rep knee report.
+  'single-leg-squat': singleLegSquat as unknown as ExerciseDef,
+  'step-down': stepDown as unknown as ExerciseDef,
 };
-export const EXERCISE_IDS = ['squat', 'pushup', 'plank'] as const;
+export const EXERCISE_IDS = [
+  'squat',
+  'pushup',
+  'plank',
+  'single-leg-squat',
+  'step-down',
+] as const;
 export type ExerciseId = (typeof EXERCISE_IDS)[number];
+
+/** Experimental exercise (catalog `beta`, ADR-0025): shown as "Thử nghiệm". */
+export const isBetaExercise = (id: string) => EXERCISES[id]?.catalog === 'beta';
 
 export const CUES = cues as unknown as CueMap;
 export const SESSION_CONTENT = lines as unknown as SessionContent;

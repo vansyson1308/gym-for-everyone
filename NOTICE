@@ -15,6 +15,19 @@ This project is a fork of and includes code from:
   modifies and extends, and the 41 exercise configs formerly in src/config/,
   converted to content/exercises/*.json (round R02).
 
+The knee exercise measurements (packages/core/src/knee.ts, round R16,
+docs/adr/0025-knee-exercises.md: frontal plane projection angle, knee flexion,
+thigh-foreshortening gate, measurement-error note, cited reference values and
+disclaimer) follow the design of:
+
+  athletics-tracking (decision D-053, docs/KNEE_EXERCISE.md,
+  backend/athletics/exercise.py, backend/athletics/knee_exercise_rules.py)
+  https://github.com/vansyson1308/athletics-tracking
+  Licensed under the MIT License.
+
+  The ideas and literature values were reimplemented in TypeScript; no Python
+  code was copied.
+
 Fixture landmark data in fixtures/ is derived from videos licensed CC BY 3.0 /
 CC BY 4.0 on Wikimedia Commons (sources, authors and links in each file's meta.source and in
 docs/ASSET_LICENSES.md). No video or image is included.

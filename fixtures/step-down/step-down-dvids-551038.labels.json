@@ -1,0 +1,14 @@
+{
+  "id": "step-down-dvids-551038",
+  "split": "demo",
+  "evaluate": [
+    {
+      "exercise": "step-down",
+      "kind": "positive",
+      "reps": 3
+    }
+  ],
+  "method": "PM đếm trên video DVIDS và quỹ đạo hông thô (R16)",
+  "labeledBy": "PM (R16)",
+  "reviewed": false
+}

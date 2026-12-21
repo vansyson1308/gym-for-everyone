@@ -21,14 +21,14 @@
         "en": { "type": "string", "minLength": 1 }
       }
     },
-    "catalog": { "enum": ["v1", "hidden"] },
+    "catalog": { "enum": ["v1", "beta", "hidden"] },
     "category": { "enum": ["warmup", "cardio", "lower", "upper", "core", "posture", "stretch", "yoga"] },
     "level": { "enum": ["beginner", "intermediate", "advanced"] },
     "equipment": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
-      "items": { "enum": ["none", "chair", "wall", "bottle", "table", "bar"] }
+      "items": { "enum": ["none", "chair", "wall", "bottle", "table", "bar", "step"] }
     },
     "muscles": {
       "type": "object",
@@ -160,6 +160,16 @@
     },
     "demoClip": { "type": ["string", "null"] },
     "requiresLandmarks": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/joint" } },
+    "kneeReport": {
+      "description": "Per-rep knee measurements in the set summary (ADR-0025): knee flexion from a side view; with fppa, the frontal plane projection angle from a front view (single-leg tasks only). stance: how the stance leg is found, stillest (default: the ankle that moves least) or higherAnkle (in each frame the higher ankle and knee, by position; for tasks whose free foot never rises above the stance foot, like the step-down).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fppa"],
+      "properties": {
+        "fppa": { "type": "boolean" },
+        "stance": { "enum": ["stillest", "higherAnkle"] }
+      }
+    },
     "source": {
       "type": "object",
       "additionalProperties": false,

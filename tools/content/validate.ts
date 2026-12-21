@@ -12,9 +12,9 @@ import { checkSessionContent, type SessionContent } from '@gfe/session';
 const report = validateContent(loadContent(), {
   expectedV1: catalogUpstreamIds(),
 });
-const { total, v1, hidden, rules } = report.counts;
+const { total, v1, beta, hidden, rules } = report.counts;
 console.log(
-  `exercises: ${total} (v1 ${v1}, hidden ${hidden}), form rules: ${rules}`
+  `exercises: ${total} (v1 ${v1}, beta ${beta}, hidden ${hidden}), form rules: ${rules}`
 );
 // R09: what each exercise can measure on each pose source.
 const lines = sourceReport(report.sources);

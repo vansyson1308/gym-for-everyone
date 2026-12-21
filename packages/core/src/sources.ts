@@ -9,7 +9,13 @@
 import { APPLE_VISION_TO_MEDIAPIPE } from './appleVision';
 import { bodyUnitJoints } from './bodyUnits';
 import type { AngleDef, CameraView, ExerciseDef, FormRule } from './exercise';
-import { JOINT_INDEX, SIDED_JOINTS, type JointRef } from './joints';
+import {
+  JOINT_INDEX,
+  SIDED_JOINTS,
+  HIGH_ANKLE,
+  STANCE_ANKLE,
+  type JointRef,
+} from './joints';
 import { LANDMARK_COUNT, type PoseSource } from './pose';
 
 const ALL = new Set(Array.from({ length: LANDMARK_COUNT }, (_, i) => i));
@@ -35,6 +41,9 @@ export const POSE_SOURCES: readonly PoseSource[] = [
 /** MediaPipe indices a joint ref needs (both sides for a sideless joint). */
 export function refIndices(ref: JointRef): number[] {
   if (ref in JOINT_INDEX) return [JOINT_INDEX[ref]!];
+  if (ref === STANCE_ANKLE || ref === HIGH_ANKLE) {
+    return [JOINT_INDEX.left_ankle!, JOINT_INDEX.right_ankle!];
+  }
   const base = ref.startsWith('mid_') ? ref.slice(4) : ref;
   if (SIDED_JOINTS.includes(base)) {
     return [JOINT_INDEX[`left_${base}`]!, JOINT_INDEX[`right_${base}`]!];
