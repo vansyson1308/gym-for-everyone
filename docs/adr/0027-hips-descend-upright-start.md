@@ -1,6 +1,6 @@
 # ADR-0027: Rep ảo khi chấm squat — hông phải hạ thật, và thân phải thẳng ở đầu rep
 
-- Trạng thái: **Đề xuất** (R18). Mọi mục trước "Kết quả" viết **sau chẩn đoán trên engine hiện tại (`main` @ `9238b67`) và
+- Trạng thái: **Không nhận** (R18): cả hai lần thử trượt C1, engine không đổi, F3 **chưa sửa**. Mọi mục trước "Kết quả" viết **sau chẩn đoán trên engine hiện tại (`main` @ `9238b67`) và
   trước khi đo bất kỳ ứng viên nào**, commit riêng. Số do builder chạy trên dữ liệu dev; PM đo lại.
 - Liên quan: ADR-0004 §4 (chuỗi), ADR-0010 (bằng chứng mở hiệp), ADR-0011 và phần B (tư thế bắt đầu; `hipLeg`, `hipShoulder` bị
   loại), ADR-0021 (thân thẳng ở đỉnh, u = 0,55), ADR-0024 (F3 chưa tái hiện), `docs/qc/QC-R15.md` mục 7.
@@ -205,6 +205,26 @@ câu hỏi mới (hông hạ; `rise` ≥ 0,70). Chu kỳ trước bị từ ch�
 
 **Luật dừng:** không có lần 3. Trượt hết thì engine không đổi và F3 ghi là chưa sửa.
 
-## Kết quả lần 2
+## Kết quả lần 2: trượt C1, dừng
 
-*(điền sau khi đo)*
+Mã ứng viên ở commit `f9c2e59` (chạy lại được bằng `r18Study.ts` của commit đó), đã gỡ ở commit kế tiếp.
+
+| Ứng viên (có bổ sung) | C6: lượt mở hiệp ảo / 216 (`main` 184) | C1: lượt squat đúng bị mất |
+|---|---|---|
+| 1b + 2b | **6** (bằng chứng lớn nhất khi chưa mở 1,72) | **7** / 8093 (kiểm chéo bỏ một người, 8220 lượt) ✗ |
+| 1b | 37 | 7 / 7 lượt của lần 1 vẫn mất ✗ |
+| 2b | 141 | 4 / 7 lượt của lần 1 vẫn mất ✗ |
+
+Vẫn đúng 7 lượt của lần 1. Theo luật dừng: **không có lần 3, engine không đổi, F3 ghi là chưa sửa.** Ứng viên đã trượt C1 nên C2–C5 và bộ
+đủ 30 seed không đo.
+
+**Chẩn đoán trong phụ lục là sai.** Vết từng khung cho thấy chu kỳ gây lỗi **không** đến từ luật neo lại (ADR-0004 §2). Rep 3 khép **bình
+thường** khi tín hiệu về được 65% biên độ (`RETURN_FRACTION`), lúc gối mới 119°, rồi người tập xuống tiếp ngay ở khung đó. Chu kỳ sau bắt
+đầu đúng khung chu kỳ trước kết thúc (4067 ms), nên cũng không có đầu rep của riêng nó, nhưng không mang dấu "neo lại". Bổ sung vì thế
+không chạm tới nó. Lỗi là của builder: viết phụ lục từ hình dạng của chu kỳ mà không kiểm nó khép bằng luật nào.
+
+### Để PM quyết (chưa đo, không phải lần 3)
+
+Nếu PM cho mở một vòng mới: định nghĩa "không có đầu rep riêng" = chu kỳ bắt đầu ở đúng khung chu kỳ trước kết thúc, dù khép bằng luật nào.
+Phải viết trước, đo lại từ C1, và biết rằng đó là lần nhìn thứ ba vào cùng một người dev (`s001`). Phía được: 184 → 6 lượt mở hiệp ảo
+trên bộ gần ngưỡng. Phía mất đã biết: 7/8093 lượt squat đúng, đều của một clip khi có nhiễu, mất 3 rep đầu.

@@ -52,4 +52,17 @@ mình đã có một rep.
 
 ## Kết quả
 
-*(điền sau khi đo)*
+`bun apps/web-demo/scripts/scan-count-ux.ts` (48 lượt dương, 48 lượt âm; engine không đổi so với `main`):
+
+| Số | `main` @ `9238b67` | R18 |
+|---|---|---|
+| A3 · A4 · A5 | 0 · 48/48 · 0 | 0 · 48/48 · 0 |
+| Câu sửa trên clip dương | — | **0** |
+| Lượt âm nghe một số ảo | 10/48 (12 số) | 10/48 (12 số) |
+| Số đã đọc bị rút mà HLV im | **9** | **0** (9 câu sửa, nhiều nhất 2 trong một lượt) |
+| Số còn trên màn khi clip hết | 3 | 3 (chưa tới hạn rút) |
+| Tổng kết khác 0 | 0/48 | 0/48 |
+
+Luật này **không làm "Một" ảo ít đi**: việc đó thuộc ADR-0027 và chưa sửa được. Nó chỉ bảo đảm số ảo nào bị rút cũng được nói lại.
+
+Giọng và E5: *(điền khi CI chạy xong)*

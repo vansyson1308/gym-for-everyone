@@ -1,6 +1,6 @@
 # ADR-0029: Mức nghỉ của tín hiệu độ cao hông bắt đầu lại khi người tập lùi ra xa
 
-- Trạng thái: **Đề xuất** (R18, việc 3, mục A8). Viết **trước** mã và trước khi đo; "Kết quả" điền sau.
+- Trạng thái: **Không nhận** (R18, việc 3, mục A8): trượt mục tiêu ở 6/30 lượt chính diện, engine không đổi. Viết **trước** mã và trước khi đo; "Kết quả" điền sau.
 - Liên quan: ADR-0011 phụ lục R15-A8 (`BodyUnits` bắt đầu lại cửa sổ), ADR-0004 §2, ADR-0021, `docs/MVP_CHECKLIST.md` A8.
 
 ## Bối cảnh
@@ -34,6 +34,21 @@ nên không đổi gì. Trong hiệp đã mở không đổi gì.
 
 **Luật dừng:** trượt một điều kiện thì không vào engine, ghi số; không thêm luật thứ hai cho A8.
 
-## Kết quả
+## Kết quả: trượt mục tiêu, không vào engine
 
-*(điền sau khi đo)*
+`bun tools/fixtures/r18Study.ts a8`; mã ứng viên ở commit `301665d`, đã gỡ ở commit kế tiếp. Mọi ô đủ 6/6, 0 lần huỷ.
+
+| Góc | Khung/s | `main`: số đầu so với hết rep 1 | Ứng viên | Lượt ≤ 0,5 s |
+|---|---|---|---|---|
+| ngang | 30 | −0,30 … −0,27 s | −0,30 … −0,27 s | 15/15 |
+| ngang | 10 | −0,30 … −0,20 s | −0,30 … −0,20 s | 15/15 |
+| chính diện | 30 | 0,97 … 1,00 s | 0,00 … 0,97 s | **12/15** (`main` 0/15) |
+| chính diện | 10 | 1,00 … 1,00 s | −0,40 … 1,00 s | **12/15** (`main` 0/15) |
+
+Luật đòi **mọi** lượt ≤ 0,5 s. 24/30 lượt chính diện đạt, 6 lượt vẫn trễ khoảng 1 s, nên theo luật dừng nó không vào engine. "Không lùi"
+không đo vì mục tiêu đã trượt.
+
+Vì sao 6 lượt trượt: tín hiệu độ cao hông đã qua bộ làm mượt, nên còn trôi vài khung sau cú lùi. Khi đơn vị thân bắt đầu lại sớm hơn một
+khung, khung đầu được đọc lại vẫn cao (mức nghỉ 0,38 thay vì 0,27) và trở thành mức nghỉ sai. Bản mã đầu tiên không có tác dụng ở lượt
+nào vì đúng lý do đó; bản đo ở trên đã bỏ một phần mười đầu của giây đọc lại (phần mà phân vị 90 của đơn vị thân vốn bỏ qua), một chi
+tiết **không** có trong luật viết trước.

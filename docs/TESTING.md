@@ -40,6 +40,11 @@ Mất hiệp và mất rep đầu (ADR-0026, R17): `yarn tsx tools/fixtures/r17S
 (bộ P của ADR-0024, cửa sổ của mức nhiễu, khoảng nghỉ 2–5 s chèn trước rep 2, nhịp chậm, hai demo gối, mọi lượt dương dev dưới
 các điều kiện cổng, rep ảo). `--shard i/n` chia việc cho nhiều tiến trình. Hai lưới chọn chạy ở commit `638155a`.
 
+Rep ảo khi chấm squat (ADR-0027, R18): `yarn tsx tools/fixtures/r18Study.ts parts|hard|sum|a8`. `hard` chấm bài squat trên bộ clip âm khó
+(`hardNegatives.ts`: đổi nhịp, cỡ, khung, soi gương, ghép đoạn cúi/ngồi) sạch và có nhiễu; `sum` cộng các mảnh `--shard`. Job
+`hard-negatives` của `device.yml` chạy cùng bộ trên `dark` / `blur` / `lowres`, chỉ báo cáo. Ứng viên đã loại ở commit `f9c2e59` (F3) và
+`301665d` (A8, ADR-0029).
+
 Emulator cần Android SDK và KVM. Có máy Linux có KVM:
 
 ```bash

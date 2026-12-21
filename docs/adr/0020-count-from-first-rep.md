@@ -53,7 +53,7 @@ chưa xác nhận); nghĩa của công thức giữ nguyên: `shown = confirmed 
    - một chu kỳ vừa được giữ hoặc xác nhận (`REP_PENDING`, `REP_DONE`);
    - người tập đã xuống tới pha giữa của chu kỳ kế (`PHASE` sang pha thứ hai của `repSequence`, vd. `down`).
 
-   Khi rút: không giọng, không chê. Màn hình hiện một dòng trung tính trong `WITHDRAW_NOTE_MS` = 3000 ms ("Chưa rõ
+   Khi rút: không giọng, không chê (sửa ở ADR-0028, R18: nếu số đó đã được đọc thì HLV nói "Chưa rõ nhịp, mình đếm lại nhé."). Màn hình hiện một dòng trung tính trong `WITHDRAW_NOTE_MS` = 3000 ms ("Chưa rõ
    nhịp, mình đếm lại nhé."); session chỉ đưa dữ liệu `reps.withdrawn = { t, from, to }`, chữ nằm ở i18n của giao diện.
    Số đã đọc lùi về `D` mới, nên khi đếm lại từ 1 thì "Một." được đọc lại (số cũ đã bị rút, không phải đọc hai lần).
 6. **Sau khi rút,** `D` lại tăng theo luật 1 ở sự kiện kế tiếp của engine. Nếu engine vẫn còn giữ chuỗi cũ (người tập rất
