@@ -321,7 +321,6 @@ export type HoldDef = {
 
 export type Reference = { title: string; url: string; org?: string };
 
-/** See ExerciseDef.kneeReport. */
 /**
  * How the stance leg of a knee report is found (ADR-0025): `stillest` (the
  * default, R16 second pass) is the leg whose ankle moves least; `higherAnkle`
