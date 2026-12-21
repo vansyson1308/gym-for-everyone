@@ -5,7 +5,11 @@
  * grading are separate: every counted cycle is a rep; its ROM, tempo and
  * faults decide whether it is `valid`, `partial` or `rejected`.
  */
-import type { BodyUnits } from './bodyUnits';
+import {
+  BODY_UNIT_MIN_SPAN_MS,
+  BODY_UNIT_QUANTILE,
+  type BodyUnits,
+} from './bodyUnits';
 import type { CounterSignal, RepCountAt, Severity } from './exercise';
 import { repOutcome, romPercent, scoreRep, type RepRecord } from './metrics';
 import { NoiseFloor } from './noise';
@@ -154,6 +158,14 @@ export type CounterState = 'rest' | 'peak';
 type Sample = { t: number; v: number };
 /** Trunk rise of one frame: torso lengths (v) and image units (h). */
 type RiseSample = { t: number; v: number; h: number };
+/** One fed frame, kept to read it again (ADR-0029). */
+type FedFrame = {
+  t: number;
+  v: number;
+  sides?: { left: number; right: number };
+  pos: BodyPosition | null;
+  riseH: number;
+};
 
 /** Body position the engine reports every frame (aspect-correct units). */
 export type BodyPosition = {
@@ -330,6 +342,9 @@ export class RepCounter {
    */
   private topRiseH = Number.NaN;
   private topGen = 0;
+  /** ADR-0029: the last second as fed, and the body units' window then. */
+  private fed: FedFrame[] = [];
+  private fedGen = 0;
   /** Held-chain changes not yet read by the engine (R11). */
   private pendingChanges: PendingChange[] = [];
   private lastEnd: number | null = null;
@@ -486,6 +501,7 @@ export class RepCounter {
     this.signal = signal;
     this.key = key;
     this.restartCycle();
+    this.fed = [];
     this.r = null;
     this.amplitudes = [];
     // A held cycle's rest value is in the old signal's units.
@@ -629,6 +645,54 @@ export class RepCounter {
     if (!sig || Number.isNaN(v)) return [];
     this.lastValue = v;
     this.sampleNoise(t, v);
+    const again = this.followStepBack(t);
+    this.fed.push({ t, v, sides, pos: this.pos, riseH: this.riseH });
+    return [...again, ...this.step(t, v, sides)];
+  }
+
+  /**
+   * ADR-0029: the person moved away (the body units' window started again).
+   * A signal that is a distance on the image shrank with them, so the rest
+   * level read before is not theirs any more: outside an open set the cycle
+   * in progress is dropped and the last second is read again. Its first
+   * tenth is left out: the units restart as soon as their p90 is at the new
+   * distance, when up to that share of the second may still be at the old.
+   */
+  private followStepBack(t: number): RepRecord[] {
+    while (this.fed.length && t - this.fed[0]!.t > BODY_UNIT_MIN_SPAN_MS) {
+      this.fed.shift();
+    }
+    const gen = this.body?.generation ?? 0;
+    if (gen === this.fedGen) return [];
+    this.fedGen = gen;
+    this.refreshActive(t);
+    if (this.signal!.scale !== 'rest' || this.activeSet) return [];
+    const { pos, rise, riseH } = this;
+    const torso = this.body!.length('torso');
+    // A cycle that ended meanwhile is already held: do not read it twice.
+    const from = this.chain.at(-1)?.endT ?? -Infinity;
+    this.restartCycle();
+    this.r = null;
+    const out: RepRecord[] = [];
+    const old = Math.ceil((1 - BODY_UNIT_QUANTILE) * this.fed.length);
+    for (const f of this.fed.slice(old)) {
+      if (f.t < from) continue;
+      this.pos = f.pos;
+      this.riseH = f.riseH;
+      this.rise = torso > 0 ? f.riseH / torso : Number.NaN;
+      out.push(...this.step(f.t, f.v, f.sides));
+    }
+    this.pos = pos;
+    this.rise = rise;
+    this.riseH = riseH;
+    return out;
+  }
+
+  private step(
+    t: number,
+    v: number,
+    sides?: { left: number; right: number }
+  ): RepRecord[] {
     if (this.r === null) {
       this.r = v;
       this.leaveT = t;
@@ -1185,6 +1249,7 @@ export class RepCounter {
     // The person takes the start posture again: it may be measured again.
     this.moved = false;
     this.floors.forEach((f) => f.break());
+    this.fed = [];
     this.r = null;
     this.lastValue = null;
     this.activeSet = false;
