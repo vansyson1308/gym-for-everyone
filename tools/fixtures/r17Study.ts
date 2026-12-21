@@ -71,7 +71,7 @@ const VIEWS = readManifestViews(
   path.join(ROOT, 'tools/fixtures/manifest.yaml')
 );
 
-export type Run = { clip: Clip; exercise: string; reps: number; alt: number[] };
+type Run = { clip: Clip; exercise: string; reps: number; alt: number[] };
 
 /** Squat and push-up runs of the core group (48, as in ADR-0024). */
 export function coreRuns(clips: readonly Clip[]): Run[] {
@@ -104,7 +104,7 @@ export function positiveRuns(clips: readonly Clip[]): Run[] {
   );
 }
 
-export const ok = (r: Run, n: number) => n === r.reps || r.alt.includes(n);
+const ok = (r: Run, n: number) => n === r.reps || r.alt.includes(n);
 
 function predict(
   clip: Clip,
@@ -411,7 +411,7 @@ function f4Demo(opts: EvalEngineOptions): void {
 // ------------------------------------------------ positives and phantom
 
 /** Gate conditions of ADR-0024 F3, applied to positive runs. */
-export function conditions() {
+function conditions() {
   const g6 = new Map<string, Map<string, Clip>>();
   for (const lvl of ['15', '10', '7.5']) {
     g6.set(lvl, new Map(loadDev(`mp-full-g6-${lvl}`).map((c) => [c.id, c])));
@@ -461,7 +461,6 @@ function positives(opts: EvalEngineOptions, argv: string[]): void {
   let better = 0;
   let worse = 0;
   const diffs: string[] = [];
-  const same = Object.keys(opts).length === 0;
   const conds = conditions();
   for (const run of shard(positiveRuns(loadDev()), argv)) {
     const def = DEFS.get(run.exercise)!;
@@ -470,7 +469,7 @@ function positives(opts: EvalEngineOptions, argv: string[]): void {
         const fr = cond.frames(run.clip, sd);
         if (!fr) continue;
         const a = predict(run.clip, fr, def, {}).reps;
-        const b = same ? a : predict(run.clip, fr, def, opts).reps;
+        const b = predict(run.clip, fr, def, opts).reps;
         total++;
         if (ok(run, a)) exactBase++;
         if (ok(run, b)) exactOpts++;

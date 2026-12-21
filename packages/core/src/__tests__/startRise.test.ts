@@ -222,7 +222,6 @@ function runEngine(frames: PoseFrame[], bound?: number | null) {
   const traces: CycleTrace[] = [];
   const engine = new ExerciseEngine(squat, {
     startMinRise: bound,
-    uprightRise: bound === null ? null : undefined,
     onCycle: (c) => traces.push(c),
   });
   const events: EngineEvent[] = [];

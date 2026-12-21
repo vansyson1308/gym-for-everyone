@@ -146,12 +146,6 @@
         }
       ]
     },
-    "hipDescent": {
-      "minShare": 0.55,
-      "minOfShoulders": 0.3,
-      "reason": "A squat lowers the hips: they come down about as far as the legs get shorter, and carry the shoulders down with them. A knee lift, a step or reaching to the floor bends the knees while the hips stay up.",
-      "chosen": "R18 (ADR-0027): 0.7 x p1 of dev squat cycles (sigma 0/0.004/0.006), rounded down to 0.05."
-    },
     "maxHipDrift": 0.5,
     "peakLimits": [
       {

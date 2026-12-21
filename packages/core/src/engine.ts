@@ -7,7 +7,6 @@ import type {
   CameraView,
   CounterSignal,
   ExerciseDef,
-  HipDescent,
   RepCountAt,
   RomDef,
   Severity,
@@ -50,7 +49,6 @@ import {
 import {
   PostureGate,
   startMinRise,
-  uprightRise,
   TravelMonitor,
   trunkRise,
   type GateState,
@@ -155,13 +153,6 @@ export type EngineOptions = {
    * off. Default: the posture family's (`startMinRise`).
    */
   startMinRise?: number | null;
-  /** The same for the upright top of ADR-0027 (`uprightRise`). */
-  uprightRise?: number | null;
-  /**
-   * Hip descent of the counter (ADR-0027), for evaluation: other bounds, or
-   * null to switch the check off. Default: the exercise's own.
-   */
-  hipDescent?: Pick<HipDescent, 'minShare' | 'minOfShoulders'> | null;
 };
 
 export type EngineSnapshot = {
@@ -693,15 +684,6 @@ export class ExerciseEngine {
               (options.startMinRise === undefined
                 ? startMinRise(def.postureGate.family)
                 : options.startMinRise) ?? undefined,
-            uprightRise:
-              (options.uprightRise === undefined
-                ? uprightRise(def.postureGate.family)
-                : options.uprightRise) ?? undefined,
-            // Other bounds only where the exercise declares the check.
-            hipDescent:
-              def.counter.hipDescent && options.hipDescent !== undefined
-                ? (options.hipDescent ?? undefined)
-                : def.counter.hipDescent,
           })
         : null;
     this.body = new BodyUnits(minVis);
