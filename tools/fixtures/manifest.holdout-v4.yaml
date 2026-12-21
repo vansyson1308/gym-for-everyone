@@ -528,7 +528,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: squat
-    view: unknown
+    view: front
     trim: [179.9, 202.63]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -541,7 +541,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: squat
-    view: unknown
+    view: front
     trim: [227.67, 250.67]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -554,7 +554,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: squat
-    view: unknown
+    view: front
     trim: [304.93, 326.27]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -567,7 +567,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: pushup
-    view: unknown
+    view: oblique
     trim: [347.43, 364.9]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -580,7 +580,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: pushup
-    view: unknown
+    view: oblique
     trim: [410.83, 427.83]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -593,7 +593,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: pushup
-    view: unknown
+    view: oblique
     trim: [507.87, 524.07]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -606,7 +606,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: lunge
-    view: unknown
+    view: front
     trim: [792.5, 823.1]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -619,7 +619,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: lunge
-    view: unknown
+    view: front
     trim: [863.77, 896.1]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -632,7 +632,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: lunge
-    view: unknown
+    view: front
     trim: [990.07, 1017.67]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -645,7 +645,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: situp
-    view: unknown
+    view: side
     trim: [1281.97, 1311.83]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -658,7 +658,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: situp
-    view: unknown
+    view: side
     trim: [1394.83, 1422.23]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -671,7 +671,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: situp
-    view: unknown
+    view: side
     trim: [1567.33, 1596.83]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -684,7 +684,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [204.13, 227.17]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -697,7 +697,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [252.17, 304.43]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -710,7 +710,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [327.77, 346.93]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -723,7 +723,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [366.4, 410.33]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -736,7 +736,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [429.33, 507.37]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -749,7 +749,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [525.57, 580.8]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -762,7 +762,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [762.1, 792.0]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -775,7 +775,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [824.6, 863.27]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -788,7 +788,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [897.6, 989.57]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -801,7 +801,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [1019.17, 1049.2]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -814,7 +814,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [1248.03, 1281.47]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -827,7 +827,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [1313.33, 1394.33]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -840,7 +840,7 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [1423.73, 1566.83]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
     split: holdout
@@ -853,7 +853,61 @@
     author: David Strömbäck, Sangxia Huang, Valentin Radu (MM-Fit dataset)
     person: mmfit-w13
     exercise: _negative
-    view: unknown
+    view: front
     trim: [1598.33, 1629.63]
     sha256: 5c84f54c3c9e4d13300894e71e8b3da90993004e687ef6ec7bdf0e386acd1200
+    split: holdout
+
+# DVIDS (U.S. Department of Defense), each page marked PUBLIC DOMAIN. Chosen by the rule in PREREG.md (v4 addendum).
+
+  - id: plank-dvids-789259-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2104/DOD_108259295/DOD_108259295-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/789259/cnp-plank-challenge
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Petty Officer 1st Class Mark Faram, Chief of Naval Personnel (DVIDS video 789259)
+    person: dvids-789259
+    exercise: plank
+    view: side
+    trim: [31.2, 36.8]
+    sha256: 96978716b02e110228baa0c96d1f79ea568d39d0fc63a26b8e3dd501424143ab
+    split: holdout
+
+  - id: plank-dvids-789259-b
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2104/DOD_108259295/DOD_108259295-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/789259/cnp-plank-challenge
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Petty Officer 1st Class Mark Faram, Chief of Naval Personnel (DVIDS video 789259)
+    person: dvids-789259
+    exercise: plank
+    view: side
+    trim: [48.2, 52.6]
+    sha256: 96978716b02e110228baa0c96d1f79ea568d39d0fc63a26b8e3dd501424143ab
+    split: holdout
+
+  - id: plank-dvids-757662-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2006/DOD_107871776/DOD_107871776-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/757662/one-minute-plank-challenge
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Petty Officer 2nd Class Robert Price, AFN Sasebo (DVIDS video 757662)
+    person: dvids-757662
+    exercise: plank
+    view: side
+    trim: [5.2, 27.8]
+    sha256: 48bbe1cf6a9df83a4b744bddaea170eb374a3a7fbbdbb152f20d0fcc226d0b9b
+    split: holdout
+
+  - id: plank-dvids-757662-b
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2006/DOD_107871776/DOD_107871776-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/757662/one-minute-plank-challenge
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: Petty Officer 2nd Class Robert Price, AFN Sasebo (DVIDS video 757662)
+    person: dvids-757662
+    exercise: plank
+    view: side
+    trim: [38.2, 51.0]
+    sha256: 48bbe1cf6a9df83a4b744bddaea170eb374a3a7fbbdbb152f20d0fcc226d0b9b
     split: holdout

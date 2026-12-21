@@ -1,0 +1,17 @@
+{
+  "id": "plank-dvids-789259-a",
+  "split": "holdout",
+  "inView": true,
+  "evaluate": [
+    {
+      "exercise": "plank",
+      "kind": "positive",
+      "holdMs": 5600,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "method": "By eye on original video frames every 1 s and frame-difference shot cuts (rendered on a CI runner with heads pixelated, encrypted to the PM's key, decrypted in the PM sandbox and deleted; nothing committed): One sailor holds a forearm plank on the floor of an office, side view, whole body in frame, fixed camera, in one shot from the start of the video to a cut at ~52.9 s; on-screen coaching arrows and captions lie over or next to the body at ~12-16, ~20-23, ~27-30, ~38-41 and ~45-47 s. Clip = 31.2-36.8 s, between the back-straight arrow (gone by 31.0 s) and the hands caption (shown at 38.0 s); a large '2 minutes' title is shown across the upper middle of the frame at ~33-35 s, above the body. The video says its playback speed was increased (caption at ~6-9 s), so clip time may be faster than real time. Clip boundaries were chosen with the PREREG rule (at least 0.2 s inside the hold, shot or graphic; at 1 s sampling the PM kept at least 0.2 s from the nearest frame that showed the change). holdMs = whole clip; the clip starts mid-hold, so the engine must recognise an ongoing plank. Plank form faults not reviewed (out of M1-7 scope). The engine was not run on this clip.",
+  "labeledBy": "PM (sealed holdout v4)",
+  "reviewed": false
+}

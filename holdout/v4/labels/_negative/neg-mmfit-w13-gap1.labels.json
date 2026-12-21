@@ -1,0 +1,40 @@
+{
+  "id": "neg-mmfit-w13-gap1",
+  "split": "holdout",
+  "inView": true,
+  "squatLike": true,
+  "evaluate": [
+    {
+      "exercise": "squat",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "pushup",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "lunge",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    },
+    {
+      "exercise": "situp",
+      "kind": "negative",
+      "reps": 0,
+      "faults": [],
+      "faultsComplete": false
+    }
+  ],
+  "notes": "Standing between two squat sets; at 0-1.5 s bent forward with hands on the knees (recovering), then standing still; walks at ~22-23 s.",
+  "method": "Gap between two labelled sets of MM-Fit session w13 (squats -> squats), window fixed by rule before viewing (holdout/v4/PREREG.md): from 3.0 s after the end of the previous set to 3.5 s before the start of the next one (w13_labels.csv, 30 fps). The PM looked at source frames every 1 s (rendered on a CI runner with heads pixelated, encrypted, decrypted in the PM sandbox and deleted) and wrote down what the person does; no labelled set and no repetition of squat, push-up, lunge or sit-up is in the window. The engine was not run on this clip.",
+  "labeledBy": "MM-Fit dataset (Strömbäck et al., CC BY 4.0) for the set boundaries; PM (sealed holdout v4) for the content",
+  "reviewed": false
+}
