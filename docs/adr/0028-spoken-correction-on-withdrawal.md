@@ -1,6 +1,6 @@
 # ADR-0028: HLV nói lại khi một số đã đọc bị rút
 
-- Trạng thái: **Đề xuất** (R18). Viết **trước** mã và trước khi đo; mục "Kết quả" điền sau.
+- Trạng thái: **Đề xuất, đạt mọi điều kiện đo** (R18); chờ anh Sơn duyệt câu khi nghe. Viết **trước** mã và trước khi đo; mục "Kết quả" điền sau.
 - Liên quan: ADR-0020 (số hiện = xác nhận + đang giữ; luật 5 rút số), ADR-0015 (gói giọng), ADR-0027 (bớt số ảo ở engine),
   `docs/MVP_CHECKLIST.md` A3–A6, E5.
 
@@ -66,4 +66,5 @@ mình đã có một rep.
 Luật này **không làm "Một" ảo ít đi**: việc đó thuộc ADR-0027 và chưa sửa được. Nó chỉ bảo đảm số ảo nào bị rút cũng được nói lại.
 
 Clip `line.session.recount.01`: `voice-packs` run 50899260751, khớp sau 2 lần đọc (`docs/voice-asr.md`). Run đó cũng tự đọc lại ba clip cũ;
-chúng được trả về bản trước, nên gói giọng chỉ thêm đúng một clip. E5: *(điền khi CI chạy xong)*
+chúng được trả về bản trước, nên gói giọng chỉ thêm đúng một clip. E5 (`viral.spec`, CI 50902306110):
+trung vị 5 lượt 2736 ms, hạn 3033 ms, như `main` (2737 ms).

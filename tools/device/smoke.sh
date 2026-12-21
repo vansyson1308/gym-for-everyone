@@ -158,5 +158,17 @@ grep -n -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" > "$OUT/fatal.txt"
 grep -q "Process: $PKG," "$OUT/fatal.txt" && fail "FATAL EXCEPTION in $PKG"
 grep -nE "ANR in $PKG( |\$)" "$OUT/logcat.txt" > "$OUT/anr.txt" && fail "ANR in logcat"
 
+# R18, as in pipeline.sh: the logcat sits only in the artifact, so when the
+# job fails print the lines that say why the app died into the job log.
+if [ "$status" -ne 0 ]; then
+  {
+    adb logcat -d -b crash 2>/dev/null | tail -n 80
+    grep -n -E "FATAL EXCEPTION|ANR in $PKG|lowmemorykiller|Process $PKG .*(has died|died)|Killing .*$PKG|signal 1[1-5]|Abort message|backtrace:" \
+      "$OUT/logcat.txt" | tail -n 80
+  } > "$OUT/death.txt" 2>&1 || true
+  echo "--- why the app stopped (logcat) ---"
+  cat "$OUT/death.txt"
+fi
+
 # device-report.md is written by tools/device/report.ts in the next CI step.
 exit $status
