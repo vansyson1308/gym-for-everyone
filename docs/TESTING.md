@@ -36,6 +36,10 @@ Khái quát hoá qua người (ADR-0024, R16): `yarn tsx tools/fixtures/r16Study
 push-up, rep ảo trên clip âm × 4 bài dưới nhiễu và bỏ khung, nhóm lõi dưới nhiễu loạn hình học và nhịp) và `phantom-check`
 (rep ảo của engine hiện tại trên mọi điều kiện đó). Chỉ dùng fixture dev. Hai lưới chọn của ADR-0024 chạy ở commit `2b68665`.
 
+Mất hiệp và mất rep đầu (ADR-0026, R17): `yarn tsx tools/fixtures/r17Study.ts f2-floor|f2-windows|f4-pause|f4-slow|f4-demo|positives|phantom`
+(bộ P của ADR-0024, cửa sổ của mức nhiễu, khoảng nghỉ 2–5 s chèn trước rep 2, nhịp chậm, hai demo gối, mọi lượt dương dev dưới
+các điều kiện cổng, rep ảo). `--shard i/n` chia việc cho nhiều tiến trình. Hai lưới chọn chạy ở commit `638155a`.
+
 Emulator cần Android SDK và KVM. Có máy Linux có KVM:
 
 ```bash

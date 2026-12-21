@@ -421,7 +421,12 @@ export class RepCounter {
     if (!this.signal || this.key === null) return null;
     let f = this.floors.get(this.key);
     if (!f) {
-      f = new NoiseFloor(this.signal.scale === 'rest');
+      // A window of movement at least the content minimum is not jitter
+      // (ADR-0026).
+      f = new NoiseFloor(
+        this.signal.scale === 'rest',
+        this.signal.minAmplitude
+      );
       this.floors.set(this.key, f);
     }
     return f;
@@ -649,7 +654,9 @@ export class RepCounter {
    * (a rep counted, or half the ROM span from the start posture's level).
    * Once the floor is measured, leaving rest past the threshold it set ends
    * it, so slow movement never dilutes the jitter. Without a ROM the first
-   * departure from rest ends it.
+   * departure from rest ends it. A window that is movement (a smooth curve
+   * at least the content minimum, ADR-0026) ends it too and is not jitter:
+   * the gate may settle during a rep.
    */
   private sampleNoise(t: number, v: number): void {
     const floor = this.floor();
@@ -666,8 +673,11 @@ export class RepCounter {
       // Once measured, leaving rest past the threshold it set is movement.
       if (far || (floor.ready && this.st !== 'rest')) this.markMoved();
     }
-    if (this.settled && !this.moved) floor.add(t, v);
-    else floor.break();
+    if (this.settled && !this.moved) {
+      floor.add(t, v);
+      // ADR-0026: a window of movement means the set began.
+      if (floor.sawMovement) this.markMoved();
+    } else floor.break();
   }
 
   private markMoved(): void {

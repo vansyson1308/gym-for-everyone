@@ -97,9 +97,12 @@ export {
 } from './bodyUnits';
 export {
   NoiseFloor,
+  MOVEMENT_QUAD_SHARE,
   NOISE_MIN_SAMPLES,
   NOISE_MIN_SPAN_MS,
   NOISE_SETTLE_MS,
+  detrendedRange,
+  quadraticRange,
 } from './noise';
 export {
   ExerciseBlockedError,
