@@ -115,24 +115,36 @@ describe('the count not confirmed yet looks different (A6)', () => {
 
   it('the style: lighter, muted colour, dashed underline', () => {
     const css = readFileSync(path.join(__dirname, '../styles.css'), 'utf8');
-    const rule = /\.wsNum\.provisional, \.bigNum\.provisional \{([^}]*)\}/.exec(
-      css
+    const ruleOf = (sel: string) => {
+      const i = css.indexOf(`${sel} {`);
+      expect(i).toBeGreaterThanOrEqual(0);
+      return css.slice(i, css.indexOf('}', i));
+    };
+    // The light number is drawn over the bold one, out of the flow.
+    const drawn = ruleOf(
+      '.wsNum.provisional::after, .bigNum.provisional::after'
     );
-    expect(rule).not.toBeNull();
-    const body = rule![1]!;
-    expect(body).toMatch(/color: var\(--c-text-muted\)/);
-    expect(body).toMatch(/text-decoration-line: underline/);
-    expect(body).toMatch(/text-decoration-style: dashed/);
-    const weight = Number(/font-weight: (\d+)/.exec(body)?.[1]);
+    expect(drawn).toMatch(/content: attr\(data-n\)/);
+    expect(drawn).toMatch(/position: absolute/);
+    expect(drawn).toMatch(/color: var\(--c-text-muted\)/);
+    expect(drawn).toMatch(/text-decoration-line: underline/);
+    expect(drawn).toMatch(/text-decoration-style: dashed/);
+    const weight = Number(/font-weight: (\d+)/.exec(drawn)?.[1]);
     // The confirmed number is drawn at 800 (.wsCount, .bigValue).
     expect(weight).toBeLessThanOrEqual(500);
     expect(css).toMatch(/\.wsCount \{[^}]*font-weight: 800/);
     expect(css).toMatch(/\.bigValue \{[^}]*font-weight: 800/);
-    // The box keeps the bold number's width: the stage must not move when
-    // a rep is confirmed.
-    expect(css).toMatch(
-      /\.wsNum\.provisional::after, \.bigNum\.provisional::after \{[^}]*content: attr\(data-n\); font-weight: 800/
+    // The bold number stays in the flow, unseen, with no weight or size of
+    // its own: the box (a keep-out area on the stage) does not change.
+    const box = ruleOf('.wsNum.provisional, .bigNum.provisional');
+    expect(box).toMatch(/color: transparent/);
+    expect(box).not.toMatch(/font-(weight|size)|letter-spacing|padding|margin/);
+    // The pulse of a held number does not flash the bold copy in colour.
+    expect(ruleOf('.wsNum.provisional.pulse')).toMatch(
+      /animation-name: gfePulseShape/
     );
+    const shape = /@keyframes gfePulseShape \{([\s\S]*?)\n\}/.exec(css);
+    expect(shape?.[1]).not.toMatch(/color/);
   });
 
   it('keeps at least 3:1 (large text) wherever the count is drawn', () => {

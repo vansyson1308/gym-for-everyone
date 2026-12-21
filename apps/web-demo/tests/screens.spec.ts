@@ -143,14 +143,24 @@ for (const size of SIZES) {
           );
           const num = page.locator('.wsNum');
           await expect(num).toHaveClass(/provisional/);
-          await expect(num).toHaveCSS('text-decoration-line', 'underline');
-          await expect(num).toHaveCSS('text-decoration-style', 'dashed');
-          // --c-text-muted (#A5B4CC), once the pulse is over.
-          await expect(num).toHaveCSS('color', 'rgb(165, 180, 204)');
-          const weight = await num.evaluate((el) =>
-            Number(getComputedStyle(el).fontWeight)
-          );
-          expect(weight).toBeLessThanOrEqual(500);
+          // The light number is drawn over the unseen bold one (same box).
+          const drawn = await num.evaluate((el) => {
+            const a = getComputedStyle(el, '::after');
+            return {
+              content: a.content,
+              color: a.color,
+              weight: Number(a.fontWeight),
+              line: a.textDecorationLine,
+              style: a.textDecorationStyle,
+              under: getComputedStyle(el).color,
+            };
+          });
+          expect(drawn.content).not.toBe('none');
+          expect(drawn.color).toBe('rgb(165, 180, 204)'); // --c-text-muted
+          expect(drawn.weight).toBeLessThanOrEqual(500);
+          expect(drawn.line).toBe('underline');
+          expect(drawn.style).toBe('dashed');
+          expect(drawn.under).toBe('rgba(0, 0, 0, 0)');
         }
         if (s.id === 'recount') {
           // Back to the confirmed count, in neutral words, no warning card.
