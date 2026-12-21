@@ -49,7 +49,10 @@ export function BigNumber({ state }: { state: SessionState }) {
           data-held={r.held}
           data-provisional={provisional ? 'true' : 'false'}
         >
-          <span className={provisional ? 'bigNum provisional' : 'bigNum'}>
+          <span
+            className={provisional ? 'bigNum provisional' : 'bigNum'}
+            data-n={r.shown}
+          >
             {r.shown}
           </span>
           {r.target !== null && <span className="bigTarget">/{r.target}</span>}

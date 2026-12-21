@@ -222,6 +222,7 @@ export function BigCount({
           <span
             key={r.shown}
             className={`wsNum${r.shown > 0 && r.shown === pulse.current.n ? ' pulse' : ''}${provisional ? ' provisional' : ''}`}
+            data-n={r.shown}
           >
             {r.shown}
           </span>
