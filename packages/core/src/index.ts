@@ -38,6 +38,7 @@ export {
   POSTURE_V2,
   PostureGate,
   startMinRise,
+  uprightRise,
   trunkRise,
   type GateState,
 } from './posture';

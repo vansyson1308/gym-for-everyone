@@ -172,6 +172,22 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
         }
       });
     }
+    if (def.counter.hipDescent) {
+      const { minShare, minOfShoulders } = def.counter.hipDescent;
+      if (!(minShare > 0) || !(minOfShoulders > 0)) {
+        err('counter.hipDescent: bounds must be > 0');
+      }
+      // The leg shortening is read off the knee angle, or off a height.
+      for (const [view, list] of lists) {
+        list?.forEach((sig) => {
+          if (sig.scale !== 'rest' && sig.measure !== 'knee') {
+            err(
+              `counter.hipDescent: signals.${view} "${sig.measure}" does not tell how far the leg shortens`
+            );
+          }
+        });
+      }
+    }
     def.counter.peakLimits?.forEach((c, i) => {
       const where = `counter.peakLimits[${i}]`;
       angle(c.angle, where);

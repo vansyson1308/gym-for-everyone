@@ -71,6 +71,14 @@ export const POSTURE_V2 = {
    * subject-out lost no exact run (tools/fixtures/startStudy.ts).
    */
   standingStartMinRise: 0.55,
+  /**
+   * standing, upright at the top (ADR-0027): asked of the cycles that left
+   * a rest, not of the half a bounce at the bottom cuts off. 0.7 ≈ cos 45°:
+   * below it the trunk is nearer to lying than to standing. People sitting
+   * down on or leaning over a chair top at 0.57–0.64; the held cycles of
+   * dev squat sets have p1 0.90.
+   */
+  standingUprightRise: 0.7,
 } as const;
 
 /**
@@ -172,6 +180,11 @@ export function trunkRise(
  */
 export function startMinRise(family: PostureFamily): number | null {
   return family === 'standingUpright' ? POSTURE_V2.standingStartMinRise : null;
+}
+
+/** Trunk rise of a cycle that left a rest upright (ADR-0027), or null. */
+export function uprightRise(family: PostureFamily): number | null {
+  return family === 'standingUpright' ? POSTURE_V2.standingUprightRise : null;
 }
 
 /**

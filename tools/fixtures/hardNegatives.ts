@@ -112,6 +112,7 @@ export function excursions(clip: Clip): Part[] {
   const parts: Part[] = [];
   predictWithEngine(clip, open, {
     startMinRise: null,
+    hipDescent: null,
     onCycle: (c) =>
       parts.push({ from: c.startT, to: c.endT, source: 'signal' }),
   });

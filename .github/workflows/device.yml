@@ -720,6 +720,53 @@ jobs:
           set -o pipefail
           yarn eval:fixtures ${{ matrix.args }} | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # R18 (ADR-0027, report only): the harder squat negatives built from this
+  # run's dark, blur and lowres replays, on the engine as it is and with the
+  # start checks of before ADR-0027 (hips and upright top not asked).
+  hard-negatives:
+    needs: device-replay
+    if: ${{ !cancelled() && needs.device-replay.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: now
+            opts: '{}'
+          - engine: before-adr-0027
+            opts: '{"uprightRise":null,"hipDescent":null}'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download replay fixtures
+        uses: actions/download-artifact@v4
+        with:
+          name: replay-fixtures-${{ github.sha }}
+          path: .cache/replay-fixtures
+
+      - name: Hard negatives (${{ matrix.engine }})
+        env:
+          OPTS: ${{ matrix.opts }}
+        run: |
+          set -o pipefail
+          mkdir -p .cache/hard
+          for i in 0 1 2 3; do
+            yarn tsx tools/fixtures/r18Study.ts hard --deg .cache/replay-fixtures \
+              --seeds 10 --shard "$i/4" --opts "$OPTS" > ".cache/hard/$i.jsonl" &
+          done
+          wait
+          {
+            echo "### Bộ thử khó trên dark / blur / lowres: ${{ matrix.engine }}"
+            echo
+            yarn tsx tools/fixtures/r18Study.ts sum .cache/hard/*.jsonl
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
   # R12 part D (MS-7, report only): the web demo's detector (same model, CPU
   # delegate, headless Chromium) on the R11 `dark` set (core group on setup
   # and negatives), clean and dark. Landmarks (joints only) and brightness

@@ -158,6 +158,8 @@ export type CounterDef = {
    * not counted (walking bends the knees like a shallow squat).
    */
   maxHipDrift?: number;
+  /** Exercises that lower the hips (R18, ADR-0027). */
+  hipDescent?: HipDescent;
   /**
    * Bounds a rep never leaves (R06, ADR-0004 §8). A cycle that stays outside
    * one of them for the posture gate's `okAfterMs` is a different movement
@@ -165,6 +167,23 @@ export type CounterDef = {
    * something up, not a squat.
    */
   peakLimits?: AngleCondition[];
+};
+
+/**
+ * The hips themselves come down (ADR-0027): a cycle may be held as evidence
+ * that a set starts only if both hold. Only for signals of the leg (`knee`
+ * angle, hip to ankle height). Unknown passes; reps of an open set are not
+ * asked.
+ */
+export type HipDescent = {
+  /** Hip drop ÷ the leg shortening the signal reports, low part of the rep. */
+  minShare: number;
+  /** Hip drop ÷ shoulder drop at the lowest points. */
+  minOfShoulders: number;
+  /** The physics the bounds express. */
+  reason: string;
+  /** How the bounds were chosen (rule, data, commit). */
+  chosen?: string;
 };
 
 /** Inclusive bounds on a measured angle (degrees). */

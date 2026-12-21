@@ -90,6 +90,18 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "hipDescent": {
+          "description": "Exercises that lower the hips (R18, ADR-0027): a cycle is evidence that a set starts only if the hips come down by minShare of the leg shortening the signal reports, and by minOfShoulders of the shoulders' own drop.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minShare", "minOfShoulders", "reason"],
+          "properties": {
+            "minShare": { "type": "number", "exclusiveMinimum": 0 },
+            "minOfShoulders": { "type": "number", "exclusiveMinimum": 0 },
+            "reason": { "type": "string", "minLength": 20 },
+            "chosen": { "type": "string" }
+          }
+        },
         "peakLimits": {
           "description": "Bounds a rep never leaves (R06): a cycle outside one of them for postureGate.okAfterMs is another movement and is dropped.",
           "type": "array",

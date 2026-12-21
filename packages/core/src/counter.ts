@@ -6,7 +6,12 @@
  * faults decide whether it is `valid`, `partial` or `rejected`.
  */
 import type { BodyUnits } from './bodyUnits';
-import type { CounterSignal, RepCountAt, Severity } from './exercise';
+import type {
+  CounterSignal,
+  HipDescent,
+  RepCountAt,
+  Severity,
+} from './exercise';
 import { repOutcome, romPercent, scoreRep, type RepRecord } from './metrics';
 import { NoiseFloor } from './noise';
 
@@ -154,6 +159,12 @@ export type CounterState = 'rest' | 'peak';
 type Sample = { t: number; v: number };
 /** Trunk rise of one frame: torso lengths (v) and image units (h). */
 type RiseSample = { t: number; v: number; h: number };
+/** Signal and mid-hip of one frame since the cycle left rest (ADR-0027). */
+type PathSample = { t: number; v: number; hipY: number };
+/** Hip level of the rest: mean over the last frames before leaving it. */
+const REST_HIP_MS = 250;
+/** Frames that count as the low part of a cycle: share of its amplitude. */
+const LOW_PART = 0.5;
 
 /** Body position the engine reports every frame (aspect-correct units). */
 export type BodyPosition = {
@@ -204,7 +215,18 @@ type Cycle = {
    * the person's torso lengths (NaN when it could not be measured).
    */
   topRise: number;
+  /**
+   * How far the hips came down in the low part of the cycle, as a share of
+   * the leg shortening the signal reports there (ADR-0027); NaN when it
+   * could not be measured.
+   */
+  hipShare: number;
+  /** Answer to the questions of ADR-0027 (`leftUpright`, `hipsDescended`). */
+  movedWell: boolean;
 };
+
+/** What a cycle that left a rest shows of its movement (ADR-0027). */
+type Top = Pick<Cycle, 'hipDrop' | 'shoulderDrop' | 'topRise' | 'hipShare'>;
 
 /**
  * One completed cycle as the set gate saw it (diagnosis, R10): what the
@@ -244,6 +266,8 @@ export type CycleTrace = {
   legUnit: number;
   /** See Cycle.topRise (ADR-0021). */
   topRise: number;
+  /** See Cycle.hipShare (ADR-0027). */
+  hipShare: number;
 };
 
 export type CounterOptions = {
@@ -267,6 +291,13 @@ export type CounterOptions = {
    * family declares no start pose.
    */
   startMinRise?: number;
+  /**
+   * ADR-0027: a cycle that left a rest is held only if its trunk was this
+   * upright there (torso lengths, posture.ts). Undefined: not asked.
+   */
+  uprightRise?: number;
+  /** See CounterDef.hipDescent (ADR-0027). */
+  hipDescent?: Pick<HipDescent, 'minShare' | 'minOfShoulders'>;
 };
 
 export class RepCounter {
@@ -330,6 +361,13 @@ export class RepCounter {
    */
   private topRiseH = Number.NaN;
   private topGen = 0;
+  /** Hip level of the current rest and the way since leaving it. */
+  private restHips: Array<{ t: number; y: number }> = [];
+  private path: PathSample[] = [];
+  /** ADR-0027: this cycle began at a turning point of the one before. */
+  private turned = false;
+  /** ADR-0027: the answer of the latest cycle, for a turned one after it. */
+  private movedWell = true;
   /** Held-chain changes not yet read by the engine (R11). */
   private pendingChanges: PendingChange[] = [];
   private lastEnd: number | null = null;
@@ -582,6 +620,51 @@ export class RepCounter {
     this.topGen = this.body?.generation ?? 0;
   }
 
+  /** Keeps the hip level of the rest frame being fed. */
+  private noteRestHip(t: number): void {
+    this.path = [];
+    const y = this.pos?.hipY;
+    if (y !== undefined) this.restHips.push({ t, y });
+    while (this.restHips.length && t - this.restHips[0]!.t > REST_HIP_MS) {
+      this.restHips.shift();
+    }
+  }
+
+  private notePath(t: number, v: number): void {
+    this.path.push({ t, v, hipY: this.pos?.hipY ?? Number.NaN });
+  }
+
+  /** See Cycle.hipShare. `rest`: the rest value of the cycle ending at `t`. */
+  private hipShareOf(rest: number, end: number): number {
+    const unit = this.legShortening(rest, this.q);
+    if (!(unit > 0) || !this.restHips.length) return Number.NaN;
+    const level =
+      this.restHips.reduce((s, x) => s + x.y, 0) / this.restHips.length;
+    const low = LOW_PART * this.excursion(this.q, rest);
+    let down = 0;
+    let shorter = 0;
+    for (const s of this.path) {
+      if (s.t > end || Number.isNaN(s.hipY)) continue;
+      if (!(this.excursion(s.v, rest) >= low)) continue;
+      down += s.hipY - level;
+      shorter += this.legShortening(rest, s.v);
+    }
+    return shorter > 0 ? down / shorter : Number.NaN;
+  }
+
+  /**
+   * How much shorter hip to ankle got between two signal values, in the
+   * hips' own units: read directly from a distance signal, or from the knee
+   * angle with thigh and shin about equally long (half the leg each).
+   */
+  private legShortening(from: number, to: number): number {
+    const sig = this.signal!;
+    if (sig.scale === 'rest') return from - to;
+    const leg = this.body?.length('leg') ?? Number.NaN;
+    const half = (deg: number) => Math.sin((deg * Math.PI) / 360);
+    return leg * (half(from) - half(to));
+  }
+
   /**
    * The top's rise as the cycle is judged: in the torso length of now when
    * the body units started again since it was read (NaN, so not checked,
@@ -703,9 +786,11 @@ export class RepCounter {
       this.leaveT = t;
       this.markLeave();
       this.samples = [{ t, v }];
+      this.noteRestHip(t);
       this.expireChain();
     } else {
       this.samples.push({ t, v });
+      this.notePath(t, v);
     }
     this.trackStill(t, v, e);
     if (e < min) return [];
@@ -764,6 +849,7 @@ export class RepCounter {
     const out: RepRecord[] = [];
     if (!entering) {
       this.samples.push({ t, v });
+      this.notePath(t, v);
       if (!this.restward(v, this.q)) {
         this.q = v;
         this.back = null;
@@ -837,6 +923,19 @@ export class RepCounter {
     const amplitude = this.excursion(this.q, anchor ?? this.rStart);
     const counted = this.counted;
     const out: RepRecord[] = [];
+    const restV = anchor ?? this.rStart;
+    const leave = this.posAtLeave;
+    const top: Top = {
+      hipDrop: this.lowHip - (leave?.hipY ?? Number.NaN),
+      shoulderDrop: this.lowShoulder - (leave?.shoulderY ?? Number.NaN),
+      topRise: this.topRiseNow(),
+      hipShare: this.hipShareOf(restV, t),
+    };
+    // ADR-0027: a turned cycle has no top of its own; it goes on with the
+    // movement of the cycle before it and shares that one's answer.
+    if (!this.turned) {
+      this.movedWell = this.leftUpright(top) && this.hipsDescended(top);
+    }
     if (counted) {
       // Already counted at the peak: complete that record, no second rep.
       Object.assign(
@@ -850,11 +949,9 @@ export class RepCounter {
       this.held = null;
     } else if (dur >= this.opts.minRepMs) {
       const countT = this.opts.countAt === 'peak' ? (this.crossT ?? t) : t;
-      const restV = anchor ?? this.rStart;
       const startDef = this.signal!.start;
       const startUnit =
         startDef && this.body ? this.body.length(startDef.unit) : Number.NaN;
-      const leave = this.posAtLeave;
       const cycle: Cycle = {
         record: this.buildRecord(0, start, t, countT),
         amplitude,
@@ -865,16 +962,17 @@ export class RepCounter {
         key: this.key,
         startRatio: startUnit > 0 ? restV / startUnit : Number.NaN,
         startUnit,
-        hipDrop: this.lowHip - (leave?.hipY ?? Number.NaN),
-        shoulderDrop: this.lowShoulder - (leave?.shoulderY ?? Number.NaN),
         legUnit: this.body?.length('leg') ?? Number.NaN,
-        topRise: this.topRiseNow(),
+        ...top,
+        movedWell: this.movedWell,
       };
       out.push(...this.gate(cycle));
       this.noteCycle(t, dur, amplitude);
     }
     const kept = this.samples;
     this.restartCycle();
+    if (anchor === undefined) this.noteRestHip(t);
+    else this.turned = true;
     this.r = v;
     this.leaveT = t;
     this.markLeave();
@@ -901,7 +999,27 @@ export class RepCounter {
     // measured (NaN) passes, as above.
     const rise = this.opts.startMinRise;
     if (rise !== undefined && c.topRise < rise) return false;
-    return true;
+    return c.movedWell;
+  }
+
+  /** ADR-0027: the trunk was upright at the rest. Not measured passes. */
+  private leftUpright(c: Top): boolean {
+    const upright = this.opts.uprightRise;
+    return upright === undefined || !(c.topRise < upright);
+  }
+
+  /**
+   * ADR-0027: the hips came down about as far as the signal says the legs
+   * got shorter (not a knee lift or a step), and took part in the drop of
+   * the shoulders (not a bend to the floor). Not measured passes.
+   */
+  private hipsDescended(c: Top): boolean {
+    const d = this.opts.hipDescent;
+    if (!d) return true;
+    if (c.hipShare < d.minShare) return false;
+    return !(
+      c.shoulderDrop > 0 && c.hipDrop < d.minOfShoulders * c.shoulderDrop
+    );
   }
 
   /**
@@ -1064,6 +1182,7 @@ export class RepCounter {
       shoulderDrop: c.shoulderDrop,
       legUnit: c.legUnit,
       topRise: c.topRise,
+      hipShare: c.hipShare,
     });
   }
 
@@ -1177,6 +1296,9 @@ export class RepCounter {
     this.counted = null;
     this.back = null;
     this.rises = [];
+    this.restHips = [];
+    this.path = [];
+    this.turned = false;
   }
 
   /** Posture lost for long: drop the cycle, the held chain and the set. */

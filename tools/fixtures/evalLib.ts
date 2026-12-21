@@ -331,6 +331,10 @@ export type EvalEngineOptions = {
   onCycle?: (c: CycleTrace) => void;
   /** Start pose (ADR-0021, startStudy.ts): a bound, or null for off. */
   startMinRise?: number | null;
+  /** Upright top (ADR-0027): a bound, or null for off. */
+  uprightRise?: number | null;
+  /** Hip descent (ADR-0027, r18Study.ts): other bounds, or null for off. */
+  hipDescent?: { minShare: number; minOfShoulders: number } | null;
 };
 
 export function predictWithEngine(
