@@ -1,0 +1,57 @@
+# Holdout v4, PM only: whole DVIDS videos, rendered as scan sheets on the runner to find plank holds
+# (PREREG.md v4 addendum). Not measurement entries: never appended to manifest.holdout-v4.yaml.
+
+  - id: scan-dvids-859787
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2210/DOD_109254903/DOD_109254903.mp4
+    license_page: https://www.dvidshub.net/video/859787/acft-plank
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    person: dvids-859787
+    exercise: plank
+    trim: null
+    sha256: a3dc1c6f585815603248ac43a79115ca5622e6769225557679bca3284e3f1f49
+    split: scan
+
+  - id: scan-dvids-745041
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2003/DOD_107748290/DOD_107748290-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/745041/pft-planks
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    person: dvids-745041
+    exercise: plank
+    trim: null
+    sha256: 5b98168a4348d387f97ba27f710442290e7cf234fd7beb343f77460b8d6f2f99
+    split: scan
+
+  - id: scan-dvids-789259
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2104/DOD_108259295/DOD_108259295-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/789259/cnp-plank-challenge
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    person: dvids-789259
+    exercise: plank
+    trim: null
+    sha256: 96978716b02e110228baa0c96d1f79ea568d39d0fc63a26b8e3dd501424143ab
+    split: scan
+
+  - id: scan-dvids-757662
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2006/DOD_107871776/DOD_107871776-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/757662/one-minute-plank-challenge
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    person: dvids-757662
+    exercise: plank
+    trim: null
+    sha256: 48bbe1cf6a9df83a4b744bddaea170eb374a3a7fbbdbb152f20d0fcc226d0b9b
+    split: scan
+
+  - id: scan-dvids-1025375
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2610/DOD_112029402/DOD_112029402.mp4
+    license_page: https://www.dvidshub.net/video/1025375/george-washington-fitboss-teaches-planks
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    person: dvids-1025375
+    exercise: plank
+    trim: null
+    sha256: bf21020bfae7e9bcd28043d9d4fcf98f2086c035818944b25268864c62fa0538
+    split: scan
