@@ -47,21 +47,21 @@ function countOf(html: string) {
   expect(m).not.toBeNull();
   const attrs = m![1]!;
   const inner = m![2]!;
-  const num = /<span class="([^"]*)">(\d+)<\/span>/.exec(inner);
+  const num = /<span class="([^"]*)" data-n="(\d+)">(\d+)<\/span>/.exec(inner);
   expect(num).not.toBeNull();
+  // The hidden bold copy (CSS ::after) reads the same number.
+  expect(num![2]).toBe(num![3]);
   return {
     provisional: /data-provisional="([^"]*)"/.exec(attrs)?.[1],
     cls: num![1]!.split(/\s+/),
-    n: Number(num![2]),
+    n: Number(num![3]),
   };
 }
 
 describe('the count not confirmed yet looks different (A6)', () => {
   it('is provisional only while part of the shown count is held', () => {
     expect(isProvisional(HELD)).toBe(true);
-    expect(isProvisional(reps({ confirmed: 3, shown: 5, held: 2 }))).toBe(
-      true
-    );
+    expect(isProvisional(reps({ confirmed: 3, shown: 5, held: 2 }))).toBe(true);
     expect(isProvisional(CONFIRMED)).toBe(false);
     expect(isProvisional(reps({}))).toBe(false);
     // A number taken back is the confirmed count: the normal style.
@@ -128,6 +128,11 @@ describe('the count not confirmed yet looks different (A6)', () => {
     expect(weight).toBeLessThanOrEqual(500);
     expect(css).toMatch(/\.wsCount \{[^}]*font-weight: 800/);
     expect(css).toMatch(/\.bigValue \{[^}]*font-weight: 800/);
+    // The box keeps the bold number's width: the stage must not move when
+    // a rep is confirmed.
+    expect(css).toMatch(
+      /\.wsNum\.provisional::after, \.bigNum\.provisional::after \{[^}]*content: attr\(data-n\); font-weight: 800/
+    );
   });
 
   it('keeps at least 3:1 (large text) wherever the count is drawn', () => {

@@ -15,11 +15,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { FramingInfo } from '../src/components/AvatarCanvas';
 
 declare global {
   interface Window {
     __gfeSeek?: (ms: number) => Promise<number>;
-    __gfeFraming?: { share: number; placement: { s: number } };
+    __gfeFraming?: FramingInfo;
   }
 }
 
