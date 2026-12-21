@@ -61,7 +61,7 @@ jobs:
             cat "$GITHUB_WORKSPACE/holdout/v4/scan-manifest.yaml" >> manifest.yaml
           fi
           sed -i 's/entry.get("split") != "dev"/entry.get("split") not in ("dev", "holdout")/' contact_sheet.py
-          mkdir -p "$OUT/sheets" "$OUT/slit" "$OUT/scan"
+          mkdir -p "$OUT/sheets" "$OUT/slit" "$OUT/scan" "$OUT/strip"
           : > "$OUT/status.txt"
           req() { if [ -f "$1" ]; then grep -v '^#' "$1" | grep -v '^\s*$' | tr '\n' ' '; fi; }
           ids=$(req "$GITHUB_WORKSPACE/holdout/v4/sheets-request.txt")
@@ -69,7 +69,8 @@ jobs:
             if python3 download.py "$id" && python3 extract.py "$id"; then
               python3 contact_sheet.py "$OUT/sheets" "$id" || echo "$id sheet-failed" >> "$OUT/status.txt"
               case "$id" in squat-*|pushup-*)
-                python3 contact_sheet.py "$OUT/slit" --slit "$id" || echo "$id slit-failed" >> "$OUT/status.txt";;
+                python3 contact_sheet.py "$OUT/slit" --slit "$id" || echo "$id slit-failed" >> "$OUT/status.txt"
+                python3 "$GITHUB_WORKSPACE/holdout/v4/tools/strip.py" "$OUT/strip" "$id" >> "$OUT/status.txt" 2>&1 || echo "$id strip-failed" >> "$OUT/status.txt";;
               esac
               python3 - "$id" >> "$OUT/status.txt" <<'PY'
           import json, sys, yaml, pathlib
@@ -80,6 +81,15 @@ jobs:
           f = d['frames']
           print(vid, 'ok', 'frames', len(f), 'durMs', round(f[-1]['t']) if f else 0, 'size', f[0].get('width'), f[0].get('height'))
           PY
+            else
+              echo "$id download-or-extract-failed" >> "$OUT/status.txt"
+            fi
+          done
+          strips=$(req "$GITHUB_WORKSPACE/holdout/v4/strip-request.txt")
+          for id in $strips; do
+            if python3 download.py "$id" && python3 extract.py "$id"; then
+              python3 "$GITHUB_WORKSPACE/holdout/v4/tools/strip.py" "$OUT/strip" "$id" >> "$OUT/status.txt" 2>&1 \
+                || echo "$id strip-failed" >> "$OUT/status.txt"
             else
               echo "$id download-or-extract-failed" >> "$OUT/status.txt"
             fi
