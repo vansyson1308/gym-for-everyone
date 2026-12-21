@@ -22,6 +22,7 @@ import { AvatarCanvas, type Box } from './AvatarCanvas';
 import { postureFor, useReducedMotion } from '../lib/stage';
 import { SignalTrace } from './SignalTrace';
 import { StatusIcon } from './StatusIcon';
+import { isProvisional } from '../lib/countStyle';
 
 export type ProcessorInfo = {
   delegate: string | null;
@@ -205,6 +206,9 @@ export function BigCount({
     // ADR-0020: the big number is the shown count (confirmed + held), from
     // the first rep. A small label says when part of it is not confirmed
     // yet, or that the count was taken back (neutral words, no voice).
+    // MVP checklist A6: a number not confirmed yet is drawn in another style
+    // (lighter, muted, dashed underline) until the engine confirms it.
+    const provisional = isProvisional(r);
     body = (
       <div className="wsBigRow" data-testid="big-number">
         <div
@@ -212,11 +216,12 @@ export function BigCount({
           data-testid="count"
           data-confirmed={r.confirmed}
           data-held={r.held}
+          data-provisional={provisional ? 'true' : 'false'}
         >
           {/* A new key per number replays the pulse (R14-web, MS-15). */}
           <span
             key={r.shown}
-            className={`wsNum ${r.shown > 0 && r.shown === pulse.current.n ? 'pulse' : ''}`}
+            className={`wsNum${r.shown > 0 && r.shown === pulse.current.n ? ' pulse' : ''}${provisional ? ' provisional' : ''}`}
           >
             {r.shown}
           </span>

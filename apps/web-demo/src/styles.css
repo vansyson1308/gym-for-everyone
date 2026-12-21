@@ -274,6 +274,15 @@ body.wsOpen { overflow: hidden; }
   color: var(--c-text-muted); font-size: 13px; font-weight: 600; line-height: 1.25; letter-spacing: 0;
 }
 .wsProv.recount { border-style: solid; color: var(--c-text); }
+/* MVP checklist A6: a shown number not confirmed yet (ADR-0020) has its own
+   style (lighter, muted, dashed underline) and turns normal once confirmed.
+   textMuted keeps >= 4.5:1 on the background, the surface and the scrim over
+   a white pixel (packages/tokens test); large text needs 3:1. */
+.wsNum.provisional, .bigNum.provisional {
+  color: var(--c-text-muted); font-weight: 400;
+  text-decoration-line: underline; text-decoration-style: dashed; text-decoration-color: var(--c-text-muted);
+  text-decoration-thickness: 0.05em; text-underline-offset: 0.06em; text-decoration-skip-ink: none;
+}
 .wsCoach {
   width: 100%; min-height: 48px; display: flex; align-items: center; padding: 8px 12px;
   background: var(--scrim); border-left: 6px solid var(--c-info); border-radius: var(--r-md);
