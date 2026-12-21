@@ -142,7 +142,7 @@ for (const size of SIZES) {
             'true'
           );
           const num = page.locator('.wsNum');
-          await expect(num).toHaveClass(/provisional/);
+          await expect(num).toHaveClass(/unconfirmed/);
           // The light number is drawn over the unseen bold one (same box).
           const drawn = await num.evaluate((el) => {
             const a = getComputedStyle(el, '::after');
@@ -177,7 +177,7 @@ for (const size of SIZES) {
             'data-provisional',
             'false'
           );
-          await expect(page.locator('.wsNum')).not.toHaveClass(/provisional/);
+          await expect(page.locator('.wsNum')).not.toHaveClass(/unconfirmed/);
           await expect(page.locator('.wsNum')).toHaveCSS(
             'text-decoration-line',
             'none'

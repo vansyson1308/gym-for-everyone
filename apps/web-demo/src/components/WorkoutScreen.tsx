@@ -221,7 +221,7 @@ export function BigCount({
           {/* A new key per number replays the pulse (R14-web, MS-15). */}
           <span
             key={r.shown}
-            className={`wsNum${r.shown > 0 && r.shown === pulse.current.n ? ' pulse' : ''}${provisional ? ' provisional' : ''}`}
+            className={`wsNum${r.shown > 0 && r.shown === pulse.current.n ? ' pulse' : ''}${provisional ? ' unconfirmed' : ''}`}
             data-n={r.shown}
           >
             {r.shown}

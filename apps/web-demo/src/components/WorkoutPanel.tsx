@@ -50,7 +50,7 @@ export function BigNumber({ state }: { state: SessionState }) {
           data-provisional={provisional ? 'true' : 'false'}
         >
           <span
-            className={provisional ? 'bigNum provisional' : 'bigNum'}
+            className={provisional ? 'bigNum unconfirmed' : 'bigNum'}
             data-n={r.shown}
           >
             {r.shown}

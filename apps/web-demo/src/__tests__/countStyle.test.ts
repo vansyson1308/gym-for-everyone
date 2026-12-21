@@ -76,7 +76,7 @@ describe('the count not confirmed yet looks different (A6)', () => {
       )
     );
     expect(held).toMatchObject({ provisional: 'true', n: 1 });
-    expect(held.cls).toContain('provisional');
+    expect(held.cls).toContain('unconfirmed');
     expect(held.cls).toContain('wsNum');
 
     const done = countOf(
@@ -85,7 +85,7 @@ describe('the count not confirmed yet looks different (A6)', () => {
       )
     );
     expect(done).toMatchObject({ provisional: 'false', n: 1 });
-    expect(done.cls).not.toContain('provisional');
+    expect(done.cls).not.toContain('unconfirmed');
 
     // Taken back: the confirmed count, normal style, no pulse.
     const back = countOf(
@@ -94,7 +94,7 @@ describe('the count not confirmed yet looks different (A6)', () => {
       )
     );
     expect(back).toMatchObject({ provisional: 'false', n: 0 });
-    expect(back.cls).not.toContain('provisional');
+    expect(back.cls).not.toContain('unconfirmed');
     expect(back.cls).not.toContain('pulse');
   });
 
@@ -103,7 +103,7 @@ describe('the count not confirmed yet looks different (A6)', () => {
       renderToStaticMarkup(createElement(BigNumber, { state: stateOf(HELD) }))
     );
     expect(held).toMatchObject({ provisional: 'true', n: 1 });
-    expect(held.cls).toEqual(['bigNum', 'provisional']);
+    expect(held.cls).toEqual(['bigNum', 'unconfirmed']);
     for (const r of [CONFIRMED, WITHDRAWN]) {
       const c = countOf(
         renderToStaticMarkup(createElement(BigNumber, { state: stateOf(r) }))
@@ -122,7 +122,7 @@ describe('the count not confirmed yet looks different (A6)', () => {
     };
     // The light number is drawn over the bold one, out of the flow.
     const drawn = ruleOf(
-      '.wsNum.provisional::after, .bigNum.provisional::after'
+      '.wsNum.unconfirmed::after, .bigNum.unconfirmed::after'
     );
     expect(drawn).toMatch(/content: attr\(data-n\)/);
     expect(drawn).toMatch(/position: absolute/);
@@ -136,11 +136,14 @@ describe('the count not confirmed yet looks different (A6)', () => {
     expect(css).toMatch(/\.bigValue \{[^}]*font-weight: 800/);
     // The bold number stays in the flow, unseen, with no weight or size of
     // its own: the box (a keep-out area on the stage) does not change.
-    const box = ruleOf('.wsNum.provisional, .bigNum.provisional');
+    // A class of its own: a bare `.provisional` rule (the old label's dashed
+    // frame and padding) would change the box, and the stage view jumps.
+    expect(css).not.toMatch(/(^|[\s,}])\.unconfirmed\b/);
+    const box = ruleOf('.wsNum.unconfirmed, .bigNum.unconfirmed');
     expect(box).toMatch(/color: transparent/);
     expect(box).not.toMatch(/font-(weight|size)|letter-spacing|padding|margin/);
     // The pulse of a held number does not flash the bold copy in colour.
-    expect(ruleOf('.wsNum.provisional.pulse')).toMatch(
+    expect(ruleOf('.wsNum.unconfirmed.pulse')).toMatch(
       /animation-name: gfePulseShape/
     );
     const shape = /@keyframes gfePulseShape \{([\s\S]*?)\n\}/.exec(css);

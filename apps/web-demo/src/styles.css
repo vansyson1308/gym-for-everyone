@@ -283,8 +283,8 @@ body.wsOpen { overflow: hidden; }
    (tests/stage.spec.ts). So the bold number stays in the flow, unseen, and
    the light one is drawn over it (`::after`, out of the flow, no alt text:
    the in-flow number is the one read out). */
-.wsNum.provisional, .bigNum.provisional { display: inline-block; position: relative; color: transparent; }
-.wsNum.provisional::after, .bigNum.provisional::after {
+.wsNum.unconfirmed, .bigNum.unconfirmed { display: inline-block; position: relative; color: transparent; }
+.wsNum.unconfirmed::after, .bigNum.unconfirmed::after {
   content: attr(data-n); content: attr(data-n) / '';
   position: absolute; inset: 0; text-align: center; white-space: nowrap;
   color: var(--c-text-muted); font-weight: 400;
@@ -292,7 +292,7 @@ body.wsOpen { overflow: hidden; }
   text-decoration-thickness: 0.05em; text-underline-offset: 0.06em; text-decoration-skip-ink: none;
 }
 /* The pulse of a held number: the bounce only (its colour stays muted). */
-.wsNum.provisional.pulse { animation-name: gfePulseShape; }
+.wsNum.unconfirmed.pulse { animation-name: gfePulseShape; }
 @keyframes gfePulseShape {
   0% { transform: scale(1); }
   35% { transform: scale(1.12); }
