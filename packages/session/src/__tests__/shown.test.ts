@@ -71,6 +71,31 @@ function make(opts: { targetReps?: number | null; showHeld?: boolean } = {}) {
   return { s, at };
 }
 
+/** Squat with a rule of severity danger, and that fault. */
+const DANGER_SQUAT = {
+  ...SQUAT,
+  formRules: [
+    ...SQUAT.formRules,
+    {
+      id: 'squat.test',
+      type: 'lineDeviation' as const,
+      points: ['shoulder', 'hip', 'ankle'] as ['shoulder', 'hip', 'ankle'],
+      maxDeg: 30,
+      severity: 'danger' as const,
+      cueConcept: 'chest-up',
+    },
+  ],
+};
+const dangerFault = (t: number) => ({
+  type: 'FORM_FAULT' as const,
+  t,
+  ruleId: 'squat.test',
+  severity: 'danger' as const,
+  cueConcept: 'chest-up',
+  value: 40,
+  announce: true,
+});
+
 describe('shown count (ADR-0020)', () => {
   it('counts and speaks from the first held cycle; nothing twice', () => {
     const { at } = make();
@@ -149,7 +174,7 @@ describe('shown count (ADR-0020)', () => {
     expect(st.transcript.map((l) => l.text)).toEqual(['Một.', 'Hai.']);
   });
 
-  it('takes an unconfirmed number back after the patience, no voice', () => {
+  it('takes an unconfirmed number back after the patience and says so', () => {
     const { at } = make({ targetReps: 10 });
     at(1000, pending(1000, 1));
     let st = at(1000 + HELD_PATIENCE_MS - 1);
@@ -162,10 +187,16 @@ describe('shown count (ADR-0020)', () => {
       held: 0,
       withdrawn: { t, from: 1, to: 0 },
     });
-    // No line for the withdrawal. The strip no longer shows "Một." (that
-    // count was taken back); the transcript keeps what was said.
-    expect(st.transcript.map((l) => l.rep)).toEqual([1]);
-    expect(st.coach).toBeNull();
+    // ADR-0028: the withdrawal is spoken on the same frame, in the words of
+    // the screen's note; the transcript keeps what was said.
+    expect(st.transcript.map((l) => l.rep)).toEqual([1, null]);
+    expect(st.coach).toMatchObject({
+      id: 'session.recount.01',
+      text: 'Chưa rõ nhịp, mình đếm lại nhé.',
+      priority: 'normal',
+      t,
+      rep: null,
+    });
     // The note goes away by itself.
     st = at(t + WITHDRAW_NOTE_MS - 1);
     expect(st.reps.withdrawn).not.toBeNull();
@@ -174,7 +205,11 @@ describe('shown count (ADR-0020)', () => {
     // Counting again from one: "Một." is said again (the first was withdrawn).
     st = at(t + 5000, pending(t + 5000, 1));
     expect(st.reps).toMatchObject({ shown: 1, held: 1 });
-    expect(st.transcript.map((l) => l.text)).toEqual(['Một.', 'Một.']);
+    expect(st.transcript.map((l) => l.text)).toEqual([
+      'Một.',
+      'Chưa rõ nhịp, mình đếm lại nhé.',
+      'Một.',
+    ]);
   });
 
   it('drops the note as soon as the count goes up again', () => {
@@ -217,7 +252,11 @@ describe('shown count (ADR-0020)', () => {
     // A very slow second cycle: the engine still held the first.
     const st = at(6000, pending(6000, 2));
     expect(st.reps).toMatchObject({ shown: 2, held: 2 });
-    expect(st.transcript.map((l) => l.text)).toEqual(['Một.', 'Hai.']);
+    expect(st.transcript.map((l) => l.text)).toEqual([
+      'Một.',
+      'Chưa rõ nhịp, mình đếm lại nhé.',
+      'Hai.',
+    ]);
   });
 
   it('withdraws a held number on top of confirmed reps only down to them', () => {
@@ -250,41 +289,39 @@ describe('shown count (ADR-0020)', () => {
   });
 
   it('lets a safety line take the count of the same frame', () => {
-    const danger = {
-      ...SQUAT,
-      formRules: [
-        ...SQUAT.formRules,
-        {
-          id: 'squat.test',
-          type: 'lineDeviation' as const,
-          points: ['shoulder', 'hip', 'ankle'] as ['shoulder', 'hip', 'ankle'],
-          maxDeg: 30,
-          severity: 'danger' as const,
-          cueConcept: 'chest-up',
-        },
-      ],
-    };
-    const s = new SetSession({ def: danger, content: CONTENT, cues: CUES });
+    const s = new SetSession({
+      def: DANGER_SQUAT,
+      content: CONTENT,
+      cues: CUES,
+    });
     s.update({ t: 0, events: [], snapshot: snap(0) });
     const st = s.update({
       t: 1000,
-      events: [
-        pending(1000, 1),
-        {
-          type: 'FORM_FAULT',
-          t: 1000,
-          ruleId: 'squat.test',
-          severity: 'danger',
-          cueConcept: 'chest-up',
-          value: 40,
-          announce: true,
-        },
-      ],
+      events: [pending(1000, 1), dangerFault(1000)],
       snapshot: snap(1000),
     });
     expect(st.reps.shown).toBe(1);
     expect(st.transcript).toHaveLength(1);
     expect(st.transcript[0]!.priority).toBe('safety');
+    // The number was never heard, so there is nothing to correct (ADR-0028).
+    const t = 1000 + HELD_PATIENCE_MS;
+    const back = s.update({ t, events: [], snapshot: snap(t) });
+    expect(back.reps.withdrawn).toMatchObject({ from: 1, to: 0 });
+    expect(back.transcript).toHaveLength(1);
+  });
+
+  it('lets a safety line of the same frame replace the correction', () => {
+    const s = new SetSession({
+      def: DANGER_SQUAT,
+      content: CONTENT,
+      cues: CUES,
+    });
+    s.update({ t: 0, events: [], snapshot: snap(0) });
+    s.update({ t: 1000, events: [pending(1000, 1)], snapshot: snap(1000) });
+    const t = 1000 + HELD_PATIENCE_MS;
+    const st = s.update({ t, events: [dangerFault(t)], snapshot: snap(t) });
+    expect(st.reps.withdrawn).toMatchObject({ from: 1, to: 0 });
+    expect(st.transcript.map((l) => l.priority)).toEqual(['normal', 'safety']);
   });
 
   it('marks held reps on the signal trace', () => {

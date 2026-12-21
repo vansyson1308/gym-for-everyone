@@ -12,7 +12,9 @@
  *   the 1st and of the 2nd increase, A5 decreases of the shown number;
  * - negatives: every dev negative clip as filmed, run as squat and as
  *   push-up: A6 the highest number ever shown, how long until it was taken
- *   back, and the summary count (must be 0).
+ *   back, and the summary count (must be 0);
+ * - both (R18, ADR-0028): correction lines, and withdrawals of a spoken
+ *   number without one on the same frame.
  *
  * Holdout clips are never opened (`previewLib.isDevClip`). Prints markdown.
  */
@@ -54,6 +56,10 @@ export type CountTrace = {
    * have to allow).
    */
   maxHeldWaitMs: number;
+  /** Correction lines spoken (ADR-0028). */
+  corrections: number;
+  /** A spoken number taken back with no correction on that frame. */
+  uncorrected: number;
 };
 
 export type Flash = {
@@ -81,17 +87,24 @@ export function traceCount(states: readonly SessionState[]): CountTrace {
   let maxHeldWaitMs = 0;
   let lastRiseT = 0;
   let open: Flash | null = null;
+  let corrections = 0;
+  let uncorrected = 0;
+  let spoken = 0;
   for (const s of states) {
+    const fresh = s.transcript.slice(prevLines);
+    const recounts = fresh.filter((l) => l.id.startsWith('session.recount.'));
+    corrections += recounts.length;
     const d = s.reps.shown;
     const t = s.t - t0;
     if (d > prev) {
-      const said = s.transcript
-        .slice(prevLines)
-        .some((l) => l.rep === d && l.t === s.t);
+      const said = fresh.some((l) => l.rep === d && l.t === s.t);
+      if (said) spoken = d;
       increases.push({ t, to: d, step: d - prev, said });
       lastRiseT = t;
     } else if (d < prev) {
       decreases.push({ t, from: prev, to: d });
+      if (spoken > d && recounts.length === 0) uncorrected++;
+      spoken = Math.min(spoken, d);
     }
     // A flash: an unconfirmed number on the screen (held > 0).
     if (s.reps.held > 0) {
@@ -113,7 +126,15 @@ export function traceCount(states: readonly SessionState[]): CountTrace {
     prev = d;
     prevLines = s.transcript.length;
   }
-  return { increases, decreases, maxShown, flashes, maxHeldWaitMs };
+  return {
+    increases,
+    decreases,
+    maxShown,
+    flashes,
+    maxHeldWaitMs,
+    corrections,
+    uncorrected,
+  };
 }
 
 export type PositiveRow = {
@@ -137,6 +158,8 @@ export type PositiveRow = {
   firstShownMs: number | null;
   /** Longest wait of an unconfirmed number for the next increase, ms. */
   maxHeldWaitMs: number;
+  /** ADR-0028: correction lines (must be 0 on a positive). */
+  corrections: number;
 };
 
 export type NegativeRow = {
@@ -147,6 +170,9 @@ export type NegativeRow = {
   flashes: Flash[];
   /** Count lines spoken (numbers the coach said). */
   countLines: number;
+  /** ADR-0028: correction lines, and spoken numbers taken back without. */
+  corrections: number;
+  uncorrected: number;
   /** The set summary's count: must be 0. */
   summaryCount: number;
 };
@@ -192,6 +218,7 @@ export function scanPositives(): PositiveRow[] {
       decreases: tr.decreases.length,
       firstShownMs: tr.increases[0]?.t ?? null,
       maxHeldWaitMs: tr.maxHeldWaitMs,
+      corrections: tr.corrections,
     });
   }
   return rows;
@@ -215,6 +242,8 @@ export function scanNegatives(): NegativeRow[] {
         maxShown: tr.maxShown,
         flashes: tr.flashes,
         countLines: final.transcript.filter((l) => l.rep !== null).length,
+        corrections: tr.corrections,
+        uncorrected: tr.uncorrected,
         summaryCount: final.summary?.confirmedReps ?? final.reps.confirmed,
       });
     }
@@ -253,6 +282,15 @@ export type CountUxTotals = {
   a6MaxOpenStaleMs: number | null;
   /** Negative runs whose summary is not 0. */
   a6SummaryNonZero: number;
+  /** Negative runs with a spoken number, and the numbers spoken in them. */
+  spokenRuns: number;
+  spokenNumbers: number;
+  /** ADR-0028: corrections on positives (0) and negatives, most in one run. */
+  positiveCorrections: number;
+  negativeCorrections: number;
+  maxCorrectionsPerRun: number;
+  /** Spoken numbers taken back with no correction on that frame (0). */
+  uncorrected: number;
 };
 
 export function totals(
@@ -280,6 +318,12 @@ export function totals(
     a6OpenAtEnd: open.length,
     a6MaxOpenStaleMs: max(open.map((f) => f.endT - f.lastRiseT)),
     a6SummaryNonZero: neg.filter((r) => r.summaryCount !== 0).length,
+    spokenRuns: neg.filter((r) => r.countLines > 0).length,
+    spokenNumbers: neg.reduce((s, r) => s + r.countLines, 0),
+    positiveCorrections: pos.reduce((s, r) => s + r.corrections, 0),
+    negativeCorrections: neg.reduce((s, r) => s + r.corrections, 0),
+    maxCorrectionsPerRun: max(neg.map((r) => r.corrections)) ?? 0,
+    uncorrected: neg.reduce((s, r) => s + r.uncorrected, 0),
   };
 }
 
@@ -333,6 +377,9 @@ export function toMarkdown(
         ? ` (lâu nhất ${sec(t.a6MaxOpenStaleMs)} s kể từ lần tăng cuối, chưa tới hạn rút).`
         : '.'),
     `- Tổng kết khác 0: ${t.a6SummaryNonZero}/${t.negativeRuns} lượt.`,
+    `- **Câu sửa khi rút số (ADR-0028):** ${t.spokenNumbers} số đã đọc trên ${t.spokenRuns}/${t.negativeRuns} lượt âm;` +
+      ` ${t.negativeCorrections} câu sửa (nhiều nhất ${t.maxCorrectionsPerRun} trong một lượt);` +
+      ` số đã đọc bị rút mà không có câu sửa: ${t.uncorrected}. Clip dương: ${t.positiveCorrections} câu sửa.`,
   ];
   return out.join('\n');
 }

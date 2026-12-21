@@ -25,6 +25,7 @@
     { "id": "session.hold.half.02", "concept": "HOLD_HALF", "when": "holdHalf", "priority": "normal", "text": { "vi": "Nửa chặng rồi, thở đều.", "en": "Halfway, keep breathing." } },
     { "id": "session.hold.done.01", "concept": "HOLD_DONE", "when": "holdDone", "priority": "high", "text": { "vi": "Xong! Hạ xuống nghỉ.", "en": "Done! Come down and rest." } },
     { "id": "session.hold.done.02", "concept": "HOLD_DONE", "when": "holdDone", "priority": "high", "text": { "vi": "Đủ giờ rồi, nghỉ thôi.", "en": "Time's up, rest now." } },
+    { "id": "session.recount.01", "concept": "COUNT_WITHDRAWN", "when": "recount", "priority": "normal", "text": { "vi": "Chưa rõ nhịp, mình đếm lại nhé.", "en": "Rhythm not clear yet. Counting again." } },
     { "id": "session.safety.01", "concept": "SAFETY_DANGER_FORM", "when": "safety", "priority": "safety", "text": { "vi": "Dừng lại chút. {cue}.", "en": "Pause a moment. {cue}." } }
   ],
   "corrections": {

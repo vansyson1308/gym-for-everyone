@@ -596,9 +596,14 @@ export class SetSession {
     if (increased) this.withdrawn = null;
     // Rule 5: an unconfirmed number with no sign of effort is taken back.
     if (!increased && this.shown > n && t - this.effortT >= HELD_PATIENCE_MS) {
+      // ADR-0028: a number the person heard is corrected aloud, once per
+      // withdrawal, in the words of the screen's note. A safety line of the
+      // same frame takes its place.
+      const heard = this.spokenUpTo > n;
       this.withdrawn = { t, from: this.shown, to: n };
       this.shown = n;
       this.spokenUpTo = Math.min(this.spokenUpTo, n);
+      if (heard && !safetySaid) this.say('recount', t, {}, null);
       return;
     }
     // Rules 2–3: one count line when the shown number goes up, the newest

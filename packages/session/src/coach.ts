@@ -17,6 +17,7 @@ export type LineContext =
   | 'done'
   | 'holdHalf'
   | 'holdDone'
+  | 'recount'
   | 'safety';
 
 export const LINE_CONTEXTS: readonly LineContext[] = [
@@ -29,6 +30,7 @@ export const LINE_CONTEXTS: readonly LineContext[] = [
   'done',
   'holdHalf',
   'holdDone',
+  'recount',
   'safety',
 ];
 
@@ -61,7 +63,7 @@ export type CoachLine = {
   t: number;
   /**
    * The number this line counts: the shown number at that moment, confirmed
-   * or still held (ADR-0020); null for safety/hold lines.
+   * or still held (ADR-0020); null for safety, hold and recount lines.
    */
   rep: number | null;
 };
@@ -143,6 +145,7 @@ export const CONTEXT_SLOTS: Readonly<Record<LineContext, readonly string[]>> = {
   done: ['n'],
   holdHalf: [],
   holdDone: [],
+  recount: [],
   safety: ['cue'],
 };
 

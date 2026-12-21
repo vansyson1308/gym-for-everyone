@@ -62,6 +62,11 @@ describe('count from the first rep on the dev clips (A3–A6)', () => {
     for (const r of pos) expect(r.increases).toBe(r.finalCount);
   });
 
+  it('ADR-0028: a spoken number taken back is corrected aloud, never on a set', () => {
+    expect(pos.filter((r) => r.corrections > 0).map((r) => r.id)).toEqual([]);
+    expect(neg.filter((r) => r.uncorrected > 0).map((r) => r.id)).toEqual([]);
+  });
+
   it('A6: a negative clip never ends with a count in the summary', () => {
     expect(totals(pos, neg).a6SummaryNonZero).toBe(0);
     expect(neg.filter((r) => r.summaryCount !== 0).map((r) => r.id)).toEqual(
