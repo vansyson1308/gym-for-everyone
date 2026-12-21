@@ -97,30 +97,41 @@ timestamp cảm biến giữa hai khung liên tiếp, f_op, khung bị từ ch�
 đầu mỗi đoạn. Đỏ khi thiếu đoạn hoặc một đoạn không có kết quả nào tới JS. Đây là số emulator: cho biết đường ống cư xử
 thế nào, không suy ra tốc độ máy thật. Artifact `camera-pipeline-<sha>`.
 
-## Máy đo holdout (R14)
+## Máy đo holdout (R14, mọi phiên bản từ R17)
 
 `.github/workflows/holdout.yml` đo bộ holdout theo giao kèo QC-R13. Chỉ PM/QC bấm chạy (workflow_dispatch); builder
 không chạy với nhánh `data/holdout-*`, không tải, xem hay trích nội dung nhánh đó. Khi push, workflow chỉ đăng ký, mọi
 job bỏ qua.
 
-- Đầu vào: `holdout_ref` (nhánh dữ liệu), `engine_ref` (commit/nhánh mã máy chấm), `confirm` phải là `PM-QC-R14`.
-- Từ nhánh holdout chỉ lấy đúng hai đường dẫn: `tools/fixtures/manifest.holdout-v3.yaml` và `holdout/v3/labels`
-  (`tools/device/holdout-fetch.sh`, `git archive`). `holdout.ts merge` từ chối id đã có trong manifest dev, tệp đã có,
-  mục không phải `split: holdout`.
+- Đầu vào (đều bắt buộc):
+  - `holdout_ref`: nhánh dữ liệu đã niêm phong;
+  - `holdout_version`: phiên bản bộ holdout, dạng `v<số>` (`v3`, `v4`, `v5`…), kiểm bằng `^v[0-9]+$` trước khi tải gì;
+  - `engine_ref`: commit/nhánh mã máy chấm;
+  - `qc_round`: vòng QC của PM chạy lần đo, dạng `R<số>` (vd. `R17`), kiểm bằng `^R[0-9]+$`;
+  - `confirm`: phải đúng từng ký tự `PM-QC-<qc_round>` (vd. `PM-QC-R17`). Sai một trong hai là job `check` dừng, không
+    job nào khác chạy.
+- Từ nhánh holdout chỉ lấy đúng hai đường dẫn của phiên bản đã chọn: `tools/fixtures/manifest.holdout-<phiên bản>.yaml`
+  và `holdout/<phiên bản>/labels` (`tools/device/holdout-fetch.sh <ref> <thư mục> <phiên bản>`, `git archive`; hàm
+  `holdoutPaths` trong `tools/device/holdout.ts` dựng cùng hai đường dẫn). Phiên bản không có trên nhánh thì `git
+  archive` báo lỗi và lần đo dừng. Bộ mới (v4, v5…) chạy được mà không phải sửa mã; v3 chạy với `holdout_version=v3`.
+  `holdout.ts merge <thư mục> <phiên bản>` từ chối id đã có trong manifest dev, tệp đã có, mục không phải
+  `split: holdout`.
 - Tải mỗi nguồn một lần, cách nhau ≥ 30 s, kiểm sha256. Thế hệ A cắt trong image đã ghim (như `device-replay`); thế hệ
   B mã hoá lại clip sạch của thế hệ A thêm một lần bằng ffmpeg của runner, cùng thông số (`GEN_B_DIR` trong
   `prepare-clips.sh`), như một lần tải lên lại. Lần tập dượt R14 cho thấy runner ubuntu26 có đúng bản ffmpeg của image đã
   ghim, nên cắt lại từ nguồn cho ra cùng byte với thế hệ A ở 20/24 clip; bản mã hoá thế hệ hai không lặp lại byte của
   A (số clip trùng byte với A được in trong `cut-tools-B.txt` và log của job `clips`). Mỗi thế hệ phát lại 3 lần trên 16
   shard. Clip và APK chuyển giữa các job qua cache gắn số lần chạy, job `cleanup` xoá cache khi xong.
-- Báo cáo (`holdoutReport.ts`): tốc độ gốc, f_min (lấy mẫu thưa có seed), hồ sơ nhiễu G5, ba hồ sơ suy giảm (chỉ báo
+- Báo cáo (`holdoutReport.ts`, nhận phiên bản làm đối số thứ sáu): tiêu đề `# Máy đo holdout <phiên bản>`, dòng nguồn
+  ghi bộ holdout, commit dữ liệu và engine; phần mô phỏng ghi phiên bản. Ngưỡng M1-6, M1-7 giữ nguyên như R14. Nội dung:
+  tốc độ gốc, f_min (lấy mẫu thưa có seed), hồ sơ nhiễu G5, ba hồ sơ suy giảm (chỉ báo
   cáo); bảng riêng trong khung / ngoài khung (`inView`) / ngoài lõi / âm (`squatLike`). Số đếm mỗi thế hệ lấy trung vị
   3 lần; mỗi ngưỡng lấy thế hệ kém hơn; rep ma và thời gian giữ lấy lần chạy tệ nhất của mọi lần. Nhãn `repsAlt` được
   chấp nhận, kết quả chấm chặt in riêng. Thế hệ không có lần chạy nào thì clip tính sai.
 - Artifact chỉ có báo cáo và landmark (`holdout-report-<run_id>`, `holdout-replay-<gen>-<shard>-<run_id>`,
   `holdout-digests-<run_id>`), không video, không ảnh.
-- Diễn tập: nhánh `data/rehearsal` (6 clip dev đổi id: 2 squat, 2 push-up, 1 plank, 1 âm), kết quả phải bằng số dev
-  của cùng mã máy chấm.
+- Diễn tập: nhánh `data/rehearsal` (6 clip dev đổi id: 2 squat, 2 push-up, 1 plank, 1 âm; theo đường dẫn v3, nên chạy
+  với `holdout_version=v3`), kết quả phải bằng số dev của cùng mã máy chấm.
 
 ## Nhật ký chẩn đoán trong app
 
