@@ -5,6 +5,7 @@
  * are never dropped. Content lives in content/coach/session/lines.json.
  */
 import { capitalize, fillSlots, numberWords, type Locale } from './format';
+import { checkCoverageContent, type CoverageContent } from './coverage';
 import { PRECHECK_IDS, type PrecheckContent } from './precheck';
 
 export type LineContext =
@@ -51,6 +52,8 @@ export type SessionContent = {
   corrections: { fault: Localized; rom: Localized; tooFast: Localized };
   notices: { slowing: Localized; lowFps: Localized; noisy: Localized };
   precheck: PrecheckContent;
+  /** What the camera could and could not see (R21). */
+  coverage: CoverageContent;
 };
 
 export type CueMap = Readonly<Record<string, Localized>>;
@@ -221,7 +224,11 @@ export function checkSessionContent(content: SessionContent): string[] {
     if (!content.precheck?.labels[id])
       errors.push(`precheck: no label for ${id}`);
   }
+  errors.push(...checkCoverageContent(content.coverage));
   const texts = [
+    ...Object.values(content.coverage)
+      .flatMap((g) => Object.values(g))
+      .flatMap((x) => [x.vi, x.en]),
     ...content.lines.flatMap((l) => [l.text.vi, l.text.en]),
     ...Object.values(content.corrections).flatMap((x) => [x.vi, x.en]),
     ...Object.values(content.notices).flatMap((x) => [x.vi, x.en]),

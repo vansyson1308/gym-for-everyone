@@ -1,0 +1,146 @@
+import { describe, expect, it } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import {
+  adviceText,
+  nextWorkout,
+  type AdviceContent,
+  type PastWorkout,
+} from '../advice';
+import { checkGuidance, type GuidanceContent } from '../guidance';
+import {
+  manualResult,
+  PLAN_LIMITS,
+  summarizeWorkout,
+  type Effort,
+  type SetResult,
+  type WorkoutEnd,
+  type WorkoutPlan,
+} from '../workout';
+import { ROOT } from './helpers';
+
+const PLAN: WorkoutPlan = { sets: 2, reps: 10, holdSec: null, restSec: 60 };
+const set = (counted: number, assessed = counted): SetResult => ({
+  ...manualResult('rep', counted, 30_000),
+  source: 'camera',
+  assessed,
+  goodForm: assessed,
+});
+const done = (
+  efforts: Array<Effort | null>,
+  counted = [10, 10],
+  extra: { end?: WorkoutEnd; assessed?: number } = {}
+) =>
+  summarizeWorkout(
+    counted.map((n) => set(n, extra.assessed ?? n)),
+    'rep',
+    { efforts, end: extra.end }
+  );
+const past = (over: Partial<PastWorkout> = {}): PastWorkout => ({
+  plan: PLAN,
+  end: 'done',
+  reached: true,
+  efforts: ['ok', 'ok'],
+  ...over,
+});
+const GUIDE = JSON.parse(
+  readFileSync(path.join(ROOT, 'content/coach/session/guidance.json'), 'utf8')
+) as GuidanceContent;
+
+describe('next workout (SQ-5)', () => {
+  it('scenario 09: something hurt: no plan, no target', () => {
+    const a = nextWorkout(
+      PLAN,
+      done(['easy', 'easy'], [10, 10], { end: 'discomfort' }),
+      [past()]
+    );
+    expect(a).toEqual({ kind: 'rest', plan: null, reasons: ['discomfort'] });
+  });
+
+  it('easy adds one small step; it never jumps', () => {
+    expect(nextWorkout(PLAN, done(['easy', 'easy']))).toEqual({
+      kind: 'more',
+      plan: { ...PLAN, reps: 12 },
+      reasons: ['easy'],
+    });
+    const top = { ...PLAN, reps: PLAN_LIMITS.reps.max };
+    expect(nextWorkout(top, done(['easy', 'easy'], [20, 20])).kind).toBe(
+      'same'
+    );
+  });
+
+  it('"about right" waits for a second workout like it', () => {
+    const today = done(['ok', 'ok']);
+    expect(nextWorkout(PLAN, today)).toMatchObject({
+      kind: 'same',
+      reasons: ['firstTime'],
+    });
+    expect(nextWorkout(PLAN, today, [past()])).toMatchObject({
+      kind: 'more',
+      reasons: ['okTwice'],
+    });
+    // Another plan, a hard set or a missed target before: not twice yet.
+    for (const p of [
+      past({ plan: { ...PLAN, reps: 8 } }),
+      past({ efforts: ['ok', 'hard'] }),
+      past({ reached: false }),
+    ])
+      expect(nextWorkout(PLAN, today, [p]).kind).toBe('same');
+  });
+
+  it('hard: more rest when it was done, a little less when it was not', () => {
+    expect(nextWorkout(PLAN, done(['ok', 'hard']))).toMatchObject({
+      kind: 'moreRest',
+      plan: { ...PLAN, restSec: 90 },
+    });
+    expect(nextWorkout(PLAN, done(['ok', 'hard'], [10, 6]))).toMatchObject({
+      kind: 'less',
+      plan: { ...PLAN, reps: 8 },
+    });
+    const least = { ...PLAN, reps: PLAN_LIMITS.reps.min };
+    expect(nextWorkout(least, done(['hard'], [2])).plan!.reps).toBe(3);
+  });
+
+  it('not knowing is not a reason to add', () => {
+    for (const e of [null, 'unsure'] as const)
+      expect(nextWorkout(PLAN, done(['easy', e]), [past()])).toMatchObject({
+        kind: 'same',
+        reasons: ['unsure'],
+      });
+    expect(
+      nextWorkout(PLAN, done(['easy', 'easy'], [10, 10], { assessed: 2 }))
+    ).toMatchObject({ kind: 'same', reasons: ['notSeen'] });
+    expect(
+      nextWorkout(PLAN, done(['easy'], [10], { end: 'early' }))
+    ).toMatchObject({ kind: 'same', reasons: ['early'] });
+  });
+
+  it('scenario 02: only what was done counts, nothing about the body', () => {
+    // Two people, the lighter one does more: the advice follows the set.
+    const strong = { ...PLAN, reps: 16 };
+    const a = nextWorkout(strong, done(['easy', 'easy'], [16, 16]));
+    const b = nextWorkout(PLAN, done(['ok', 'hard'], [10, 7]));
+    expect([a.plan!.reps, b.plan!.reps]).toEqual([18, 8]);
+    expect(nextWorkout.length).toBeLessThanOrEqual(3);
+  });
+
+  it('a hand-logged workout gets the same advice, on the person’s word', () => {
+    const s = summarizeWorkout(
+      [manualResult('rep', 10, 1), manualResult('rep', 10, 1)],
+      'rep',
+      { efforts: ['easy', 'easy'] }
+    );
+    expect(nextWorkout(PLAN, s).kind).toBe('more');
+  });
+
+  it('every advice explains itself in both languages', () => {
+    expect(checkGuidance(GUIDE)).toEqual([]);
+    const c: AdviceContent = GUIDE.advice;
+    const x = adviceText(nextWorkout(PLAN, done(['easy', 'easy'])), c, 'vi');
+    expect(x.plan).toBe('2 hiệp × 12 lần, nghỉ 60 giây');
+    expect(x.reasons).toHaveLength(1);
+    const no = structuredClone(GUIDE);
+    no.discomfort.steps[1]!.vi = 'Nghỉ một chút rồi tập tiếp.';
+    expect(checkGuidance(no).join()).toMatch(/115/);
+  });
+});

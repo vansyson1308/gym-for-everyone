@@ -7,6 +7,7 @@
  * up their results.
  */
 import type { ExerciseDef, Severity } from '@gfe/core';
+import { isGraded, mergeMissed, type Missed } from './coverage';
 import type { SessionState, SetSummaryView } from './session';
 
 export type WorkoutStep =
@@ -25,8 +26,21 @@ export const PLAN_LIMITS = {
   sets: { min: 1, max: 5, default: 2 },
   reps: { min: 3, max: 20 },
   holdSec: { min: 10, max: 120 },
-  restSec: { min: 15, max: 120 },
+  /**
+   * R21 (ADR-0034): the plan may ask for up to 5 minutes, and the rest can
+   * be extended without limit while it runs. The bounds keep the stepper
+   * sensible; they are not advice on how long to rest.
+   */
+  restSec: { min: 15, max: 300 },
 } as const;
+
+/** One tap of "nghỉ thêm", ms. */
+export const REST_STEP_MS = 30_000;
+/**
+ * No tick for this long means that the page slept (a call, another app, a
+ * locked screen): the workout waits for the person instead of running on.
+ */
+export const GAP_MS = 3000;
 
 /** Length of each countdown number, ms ("3", "2", "1"). */
 export const COUNTDOWN_STEP_MS = 1000;
@@ -66,10 +80,20 @@ export function normalizePlan(
   };
 }
 
+/** How the set felt, in the person's own words. */
+export type Effort = 'easy' | 'ok' | 'hard' | 'unsure';
+export const EFFORTS: readonly Effort[] = ['easy', 'ok', 'hard', 'unsure'];
+
 /** What one finished set left behind. */
 export type SetResult = {
   counted: number;
+  /** Reps seen well enough to comment on; 0 for a hand-logged set. */
+  assessed: number;
+  missed: Missed[];
+  /** Assessed reps whose every check passed. */
   goodForm: number;
+  /** `manual`: the person typed the number, nothing was measured. */
+  source: 'camera' | 'manual';
   durationMs: number;
   heldMs: number | null;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
@@ -90,6 +114,10 @@ export function setResult(state: SessionState, skipped = false): SetResult {
   const key = s?.mainCorrectionKey ?? null;
   return {
     counted: s?.confirmedReps ?? state.reps.confirmed,
+    assessed:
+      s?.assessedReps ?? state.repHistory.filter((r) => r.assessed).length,
+    missed: s?.missed ?? [],
+    source: 'camera',
     goodForm:
       s?.goodFormReps ?? state.repHistory.filter((r) => r.goodForm).length,
     durationMs: s?.durationMs ?? 0,
@@ -104,9 +132,53 @@ export function setResult(state: SessionState, skipped = false): SetResult {
   };
 }
 
-export type WorkoutSummary = {
-  sets: Array<{ counted: number; goodForm: number; heldMs: number | null }>;
+/** A set typed in by the person (no camera). */
+export function manualResult(
+  mode: 'rep' | 'hold',
+  value: number,
+  durationMs: number
+): SetResult {
+  return {
+    counted: mode === 'rep' ? value : 0,
+    assessed: 0,
+    missed: [],
+    goodForm: 0,
+    source: 'manual',
+    durationMs,
+    heldMs: mode === 'hold' ? value * 1000 : null,
+    avgTempo: null,
+    tempos: [],
+    correction: null,
+    skipped: false,
+  };
+}
+
+export type SummarySet = {
   counted: number;
+  assessed: number;
+  goodForm: number;
+  heldMs: number | null;
+  source: SetResult['source'];
+  effort: Effort | null;
+  /** Rest after this set: asked for and taken, ms (null: none followed). */
+  restPlannedMs: number | null;
+  restMs: number | null;
+  /** Time paused during this set, ms. */
+  pausedMs: number;
+};
+
+/** How the workout ended. */
+export type WorkoutEnd = 'done' | 'early' | 'discomfort';
+
+export type WorkoutSummary = {
+  end: WorkoutEnd;
+  sets: SummarySet[];
+  counted: number;
+  assessed: number;
+  missed: Missed[];
+  /** False: this exercise is counted and measured, never judged. */
+  graded: boolean;
+  source: SetResult['source'];
   goodForm: number;
   heldMs: number | null;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
@@ -130,10 +202,28 @@ export type WorkoutState = {
   plan: WorkoutPlan;
   /** Countdown number on screen (3, 2, 1), or null. */
   countdown: number | null;
-  rest: { remainingMs: number; totalMs: number } | null;
+  rest: {
+    remainingMs: number;
+    /** The planned rest with what was added to it. */
+    totalMs: number;
+    /** Rest taken so far. */
+    elapsedMs: number;
+    /** The time is up and the next set waits for the person's tap. */
+    waiting: boolean;
+  } | null;
+  /** Paused: since when, why, and 3-2-1 once the person resumes. */
+  pause: {
+    reason: PauseReason;
+    pausedMs: number;
+    resuming: number | null;
+  } | null;
+  efforts: Array<Effort | null>;
   results: SetResult[];
   summary: WorkoutSummary | null;
 };
+
+/** `tap`: the person paused. `gap`: the page slept, so it paused itself. */
+export type PauseReason = 'tap' | 'gap';
 
 const RANK: Readonly<Record<Severity | 'rom', number>> = {
   danger: 3,
@@ -148,7 +238,14 @@ const mean = (xs: number[]) =>
 /** Adds up the set results (pure; exported for tests and the app). */
 export function summarizeWorkout(
   results: readonly SetResult[],
-  mode: 'rep' | 'hold'
+  mode: 'rep' | 'hold',
+  extra: {
+    end?: WorkoutEnd;
+    graded?: boolean;
+    efforts?: ReadonlyArray<Effort | null>;
+    rests?: ReadonlyArray<{ plannedMs: number; ms: number }>;
+    pausedMs?: readonly number[];
+  } = {}
 ): WorkoutSummary {
   const tempos = results.flatMap((r) => r.tempos);
   const byId = new Map<
@@ -175,12 +272,23 @@ export function summarizeWorkout(
   const avg = (k: 'downMs' | 'holdMs' | 'upMs') =>
     mean(tempos.map((x) => x[k]))!;
   return {
-    sets: results.map((r) => ({
+    end: extra.end ?? 'done',
+    sets: results.map((r, i) => ({
       counted: r.counted,
+      assessed: r.assessed,
       goodForm: r.goodForm,
       heldMs: r.heldMs,
+      source: r.source,
+      effort: extra.efforts?.[i] ?? null,
+      restPlannedMs: extra.rests?.[i]?.plannedMs ?? null,
+      restMs: extra.rests?.[i]?.ms ?? null,
+      pausedMs: extra.pausedMs?.[i] ?? 0,
     })),
     counted: results.reduce((a, r) => a + r.counted, 0),
+    assessed: results.reduce((a, r) => a + r.assessed, 0),
+    missed: mergeMissed(results.map((r) => r.missed)),
+    graded: extra.graded ?? true,
+    source: results.some((r) => r.source === 'manual') ? 'manual' : 'camera',
     goodForm: results.reduce((a, r) => a + r.goodForm, 0),
     heldMs:
       mode === 'hold' ? results.reduce((a, r) => a + (r.heldMs ?? 0), 0) : null,
@@ -192,25 +300,57 @@ export function summarizeWorkout(
   };
 }
 
+export type TickOptions = {
+  /**
+   * Somebody is there to start the next set (seen by the camera). False: the
+   * rest ends in waiting for a tap, no set starts in front of an empty room.
+   * Default true.
+   */
+  attended?: boolean;
+};
+
 export class Workout {
   readonly plan: WorkoutPlan;
   private readonly mode: 'rep' | 'hold';
+  private readonly graded: boolean;
   private step: WorkoutStep = 'setup';
   private setIndex = 0;
   private stepT = 0;
   private t = 0;
+  /** Time of the last tick, to notice that the page slept. */
+  private lastTick: number | null = null;
   private lastCountdown: number | null = null;
   private results: SetResult[] = [];
+  private efforts: Array<Effort | null> = [];
+  private rests: Array<{ plannedMs: number; ms: number }> = [];
+  private paused: number[] = [];
+  /** Rest added by the person, ms. */
+  private extraRest = 0;
+  private waiting = false;
+  private pauseAt: { t: number; reason: PauseReason } | null = null;
+  private resumeAt: number | null = null;
+  private end: WorkoutEnd = 'done';
 
   constructor(def: ExerciseDef, plan?: Partial<WorkoutPlan>) {
     this.mode = def.mode === 'hold' ? 'hold' : 'rep';
+    this.graded = isGraded(def);
     this.plan = plan ? normalizePlan(def, plan) : defaultPlan(def);
   }
 
   private enter(step: WorkoutStep, t: number, cues: FlowCue[]): void {
+    if (this.step === 'rest')
+      this.rests.push({
+        plannedMs: this.plan.restSec * 1000,
+        ms: Math.max(0, t - this.stepT),
+      });
     this.step = step;
     this.stepT = t;
     this.t = t;
+    this.lastTick = t;
+    this.waiting = false;
+    this.extraRest = 0;
+    this.pauseAt = null;
+    this.resumeAt = null;
     if (step === 'countdown') {
       this.lastCountdown = 3;
       cues.push({ kind: 'countdown', n: 3 });
@@ -228,6 +368,7 @@ export class Workout {
    */
   next(t: number): FlowCue[] {
     const cues: FlowCue[] = [];
+    if (this.pauseAt) return cues;
     switch (this.step) {
       case 'setup':
         this.enter('precheck', t, cues);
@@ -258,32 +399,150 @@ export class Workout {
   finishSet(t: number, result: SetResult): FlowCue[] {
     const cues: FlowCue[] = [];
     if (this.step !== 'set') return cues;
+    if (this.pauseAt) this.addPaused(t - this.pauseAt.t);
     this.results.push(result);
+    this.efforts.push(null);
     this.setIndex++;
     if (this.setIndex >= this.plan.sets) this.enter('summary', t, cues);
     else this.enter('rest', t, cues);
     return cues;
   }
 
+  // ---- Rest: as long as the person needs ----
+
+  /** "Nghỉ thêm": more rest, also when the time is already up. */
+  extendRest(t: number, ms: number = REST_STEP_MS): void {
+    if (this.step === 'countdown') {
+      // Not ready after all: back to the rest that just ended.
+      const last = this.rests.pop();
+      if (!last || this.setIndex === 0) {
+        if (last) this.rests.push(last);
+        return;
+      }
+      this.step = 'rest';
+      this.stepT = this.stepT - last.ms;
+      this.lastCountdown = null;
+      this.pauseAt = null;
+      this.resumeAt = null;
+      this.extraRest = 0;
+    }
+    if (this.step !== 'rest') return;
+    this.t = Math.max(this.t, t);
+    const rested = this.t - this.stepT;
+    const total = this.restTotal();
+    // Added to what is left, or counted from now when nothing is left.
+    this.extraRest += rested > total ? rested - total + ms : ms;
+    this.waiting = false;
+    this.lastTick = this.t;
+  }
+
+  private restTotal(): number {
+    return this.plan.restSec * 1000 + this.extraRest;
+  }
+
+  /** How a finished set felt (asked after it, never required). */
+  rate(setIndex: number, effort: Effort | null): void {
+    if (setIndex >= 0 && setIndex < this.results.length)
+      this.efforts[setIndex] = effort;
+  }
+
+  // ---- Pause ----
+
+  pause(t: number, reason: PauseReason = 'tap'): void {
+    if (this.pauseAt) {
+      // Pausing again while 3-2-1 runs: stay paused.
+      this.resumeAt = null;
+      return;
+    }
+    if (this.step !== 'set' && this.step !== 'countdown') return;
+    this.t = Math.max(this.t, t);
+    this.pauseAt = { t: this.t, reason };
+    this.resumeAt = null;
+  }
+
+  /**
+   * Goes on after a pause: a set counts 3-2-1 first, so that the person can
+   * get back in place; a countdown simply starts again.
+   */
+  resume(t: number): FlowCue[] {
+    const cues: FlowCue[] = [];
+    if (!this.pauseAt || this.resumeAt !== null) return cues;
+    this.t = Math.max(this.t, t);
+    this.lastTick = this.t;
+    if (this.step === 'countdown') {
+      this.pauseAt = null;
+      this.enter('countdown', this.t, cues);
+      return cues;
+    }
+    this.resumeAt = this.t;
+    this.lastCountdown = 3;
+    cues.push({ kind: 'countdown', n: 3 });
+    return cues;
+  }
+
+  private addPaused(ms: number): void {
+    this.paused[this.setIndex] = (this.paused[this.setIndex] ?? 0) + ms;
+  }
+
+  // ---- Ending ----
+
+  /**
+   * Ends the workout now and keeps what was done: `early` by choice,
+   * `discomfort` when something hurts. Without a finished set there is
+   * nothing to sum up.
+   */
+  endNow(t: number, end: WorkoutEnd): FlowCue[] {
+    if (this.step === 'summary' || this.step === 'stopped') {
+      // Said on the summary: the workout still ends on that.
+      if (end === 'discomfort') this.end = end;
+      return [];
+    }
+    this.end = end;
+    // No "well done" cue: nobody finished anything here.
+    this.enter('summary', Math.max(this.t, t), []);
+    return [];
+  }
+
   /** Stop: back to choosing an exercise; nothing more happens. */
   stop(t: number): void {
     this.step = 'stopped';
     this.t = t;
+    this.pauseAt = null;
+    this.resumeAt = null;
   }
 
   /** Advances the timers: countdown numbers and the rest clock. */
-  tick(t: number): FlowCue[] {
+  tick(t: number, { attended = true }: TickOptions = {}): FlowCue[] {
     const cues: FlowCue[] = [];
-    // A long gap (a background tab) may cross rest and countdown at once.
-    for (let i = 0; i < 3; i++) {
-      const before = this.step;
-      this.tickOnce(t, cues);
-      if (this.step === before) break;
+    const slept = this.lastTick !== null && t - this.lastTick > GAP_MS;
+    this.lastTick = Math.max(this.lastTick ?? t, t);
+    if (this.pauseAt) {
+      this.t = Math.max(this.t, t);
+      if (this.resumeAt === null) return cues;
+      if (slept) {
+        this.resumeAt = null;
+        return cues;
+      }
+      const n = 3 - Math.floor((this.t - this.resumeAt) / COUNTDOWN_STEP_MS);
+      if (n <= 0) {
+        const ms = this.resumeAt + 3 * COUNTDOWN_STEP_MS - this.pauseAt.t;
+        this.addPaused(ms);
+        this.stepT += ms;
+        this.pauseAt = null;
+        this.resumeAt = null;
+        this.lastCountdown = null;
+      } else if (n !== this.lastCountdown) {
+        this.lastCountdown = n;
+        cues.push({ kind: 'countdown', n });
+      }
+      return cues;
     }
-    return cues;
-  }
-
-  private tickOnce(t: number, cues: FlowCue[]): void {
+    if (slept && (this.step === 'set' || this.step === 'countdown')) {
+      // The page slept: pause at the last moment it was awake.
+      this.pause(this.t, 'gap');
+      this.t = Math.max(this.t, t);
+      return cues;
+    }
     this.t = Math.max(this.t, t);
     const dt = this.t - this.stepT;
     if (this.step === 'countdown') {
@@ -292,15 +551,25 @@ export class Workout {
         cues.push({ kind: 'go' });
         this.enter('set', this.stepT + 3 * COUNTDOWN_STEP_MS, cues);
         this.t = Math.max(this.t, t);
+        this.lastTick = this.t;
       } else if (n !== this.lastCountdown) {
         this.lastCountdown = n;
         cues.push({ kind: 'countdown', n });
       }
-    } else if (this.step === 'rest' && dt >= this.plan.restSec * 1000) {
+    } else if (this.step === 'rest' && !this.waiting) {
+      const total = this.restTotal();
+      if (dt < total) return cues;
+      if (slept || !attended) {
+        this.waiting = true;
+        cues.push({ kind: 'restOver' });
+        return cues;
+      }
       cues.push({ kind: 'restOver' });
-      this.enter('countdown', this.stepT + this.plan.restSec * 1000, cues);
+      this.enter('countdown', this.stepT + total, cues);
       this.t = Math.max(this.t, t);
+      this.lastTick = this.t;
     }
+    return cues;
   }
 
   /** Time the current step began (the set's clock starts here). */
@@ -308,25 +577,60 @@ export class Workout {
     return this.stepT;
   }
 
+  /** Time paused so far in the current set, ms: its clock runs without it. */
+  get pausedMs(): number {
+    return this.step === 'set' ? (this.paused[this.setIndex] ?? 0) : 0;
+  }
+
+  get isPaused(): boolean {
+    return this.pauseAt !== null;
+  }
+
   state(): WorkoutState {
     const dt = this.t - this.stepT;
-    const restMs = this.plan.restSec * 1000;
+    const restMs = this.restTotal();
+    const p = this.pauseAt;
     return {
       step: this.step,
       setIndex: Math.min(this.setIndex, this.plan.sets - 1),
       plan: this.plan,
       countdown:
-        this.step === 'countdown'
+        this.step === 'countdown' && !p
           ? Math.max(1, 3 - Math.floor(dt / COUNTDOWN_STEP_MS))
           : null,
       rest:
         this.step === 'rest'
-          ? { remainingMs: Math.max(0, restMs - dt), totalMs: restMs }
+          ? {
+              remainingMs: Math.max(0, restMs - dt),
+              totalMs: restMs,
+              elapsedMs: dt,
+              waiting: this.waiting,
+            }
           : null,
+      pause: p
+        ? {
+            reason: p.reason,
+            pausedMs: this.t - p.t,
+            resuming:
+              this.resumeAt === null
+                ? null
+                : Math.max(
+                    1,
+                    3 - Math.floor((this.t - this.resumeAt) / COUNTDOWN_STEP_MS)
+                  ),
+          }
+        : null,
+      efforts: [...this.efforts],
       results: [...this.results],
       summary:
         this.step === 'summary'
-          ? summarizeWorkout(this.results, this.mode)
+          ? summarizeWorkout(this.results, this.mode, {
+              end: this.end,
+              graded: this.graded,
+              efforts: this.efforts,
+              rests: this.rests,
+              pausedMs: this.paused,
+            })
           : null,
     };
   }

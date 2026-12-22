@@ -4,12 +4,15 @@ import { SetSession } from '../session';
 import {
   COUNTDOWN_STEP_MS,
   defaultPlan,
+  manualResult,
   normalizePlan,
   setResult,
   summarizeWorkout,
   Workout,
   type FlowCue,
   type SetResult,
+  type TickOptions,
+  type WorkoutPlan,
 } from '../workout';
 import { CONTENT, CUES, def, snap } from './helpers';
 
@@ -146,6 +149,9 @@ describe('plan', () => {
 
 const result = (over: Partial<SetResult> = {}): SetResult => ({
   counted: 8,
+  assessed: 8,
+  missed: [],
+  source: 'camera',
   goodForm: 6,
   durationMs: 20_000,
   heldMs: null,
@@ -155,6 +161,22 @@ const result = (over: Partial<SetResult> = {}): SetResult => ({
   skipped: false,
   ...over,
 });
+
+/** Ticks every 100 ms, as a page does. */
+function run(w: Workout, from: number, to: number, opts?: TickOptions) {
+  const cues: FlowCue[] = [];
+  for (let t = from; t <= to; t += 100) cues.push(...w.tick(t, opts));
+  return cues;
+}
+/** A workout whose first set began at 3000. */
+function ready(plan: Partial<WorkoutPlan>) {
+  const w = new Workout(SQUAT, plan);
+  w.next(0);
+  w.next(0);
+  run(w, 0, 3000);
+  expect(w.state().step).toBe('set');
+  return w;
+}
 
 describe('Workout flow (MS-11)', () => {
   it('runs setup → precheck → 3-2-1 → set → rest → 3-2-1 → set → summary', () => {
@@ -174,9 +196,9 @@ describe('Workout flow (MS-11)', () => {
       setIndex: 1,
       rest: { remainingMs: 20_000, totalMs: 20_000 },
     });
-    cues.push(...w.tick(40_000));
+    for (let t = 30_000; t <= 40_000; t += 500) cues.push(...w.tick(t));
     expect(w.state().rest!.remainingMs).toBe(10_000);
-    cues.push(...w.tick(50_000));
+    for (let t = 40_500; t <= 50_000; t += 500) cues.push(...w.tick(t));
     expect(w.state()).toMatchObject({ step: 'countdown', countdown: 3 });
     for (let t = 50_100; t <= 53_000; t += 100) cues.push(...w.tick(t));
     expect(w.state().step).toBe('set');
@@ -222,15 +244,30 @@ describe('Workout flow (MS-11)', () => {
     expect(w.finishSet(10_000, result())).toEqual([]);
   });
 
-  it('a long gap crosses rest and countdown in one tick', () => {
-    const w = new Workout(SQUAT, { sets: 3, restSec: 15 });
-    w.next(0);
-    w.next(0);
-    w.tick(3000);
+  it('scenario 14: after a long gap the workout waits, no set starts alone', () => {
+    const w = ready({ sets: 3, restSec: 15 });
     w.finishSet(5000, result());
+    // The phone slept through the rest: over, and waiting for a tap.
     const cues = w.tick(60_000);
+    expect(cues.map((c) => c.kind)).toEqual(['restOver']);
+    expect(w.state()).toMatchObject({
+      step: 'rest',
+      rest: { remainingMs: 0, elapsedMs: 55_000, waiting: true },
+    });
+    for (let t = 60_100; t < 70_000; t += 100) expect(w.tick(t)).toEqual([]);
+    expect(w.skip(70_000).map((c) => c.kind)).toEqual([
+      'restOver',
+      'countdown',
+    ]);
+    run(w, 70_000, 73_000);
     expect(w.state().step).toBe('set');
-    expect(cues.map((c) => c.kind)).toEqual(['restOver', 'countdown', 'go']);
+    w.finishSet(80_000, result());
+    w.endNow(81_000, 'early');
+    // The rest really taken, next to the one planned.
+    expect(w.state().summary!.sets[0]).toMatchObject({
+      restPlannedMs: 15_000,
+      restMs: 65_000,
+    });
   });
 
   it('a set result comes from the set session', () => {
@@ -294,5 +331,140 @@ describe('workout summary', () => {
       'hold'
     );
     expect(s.heldMs).toBe(55_000);
+  });
+});
+
+describe('pause, rest and ending (SQ-4, ADR-0034)', () => {
+  it('a pause stops the set clock and goes on after 3-2-1', () => {
+    const w = ready({ sets: 2 });
+    run(w, 3000, 10_000);
+    w.pause(10_000);
+    expect(run(w, 10_000, 60_000)).toEqual([]);
+    expect(w.state()).toMatchObject({
+      step: 'set',
+      pause: { reason: 'tap', pausedMs: 50_000, resuming: null },
+    });
+    expect(w.skip(60_000)).toEqual([]);
+    const cues = w.resume(60_000).concat(run(w, 60_000, 62_900));
+    expect(cues).toEqual([
+      { kind: 'countdown', n: 3 },
+      { kind: 'countdown', n: 2 },
+      { kind: 'countdown', n: 1 },
+    ]);
+    expect(w.state().pause!.resuming).toBe(1);
+    // No second "go": the same set goes on, nothing starts over.
+    expect(run(w, 63_000, 63_000)).toEqual([]);
+    expect(w.state()).toMatchObject({ step: 'set', setIndex: 0, pause: null });
+    expect(w.pausedMs).toBe(53_000);
+    w.finishSet(70_000, result());
+    w.endNow(71_000, 'early');
+    expect(w.state().summary!.sets[0]!.pausedMs).toBe(53_000);
+  });
+
+  it('scenario 14: a call during a set pauses it where it was', () => {
+    const w = ready({ sets: 2 });
+    run(w, 3000, 9000);
+    expect(w.tick(45_000)).toEqual([]);
+    expect(w.state().pause).toMatchObject({ reason: 'gap', pausedMs: 36_000 });
+    w.resume(50_000);
+    run(w, 50_000, 53_000);
+    expect(w.state().pause).toBeNull();
+    // Awake again: 9 s were set, the rest was not.
+    expect(53_000 - w.pausedMs - 3000).toBe(6000);
+  });
+
+  it('a gap during a countdown does not start the set; it counts again', () => {
+    const w = new Workout(SQUAT, { sets: 1 });
+    w.next(0);
+    w.next(0);
+    run(w, 0, 1500);
+    expect(w.tick(20_000)).toEqual([]);
+    expect(w.state()).toMatchObject({ step: 'countdown', countdown: null });
+    expect(w.resume(21_000)).toEqual([{ kind: 'countdown', n: 3 }]);
+    expect(run(w, 21_000, 24_000).at(-1)).toEqual({ kind: 'go' });
+  });
+
+  it('scenario 11: rest is as long as the person needs', () => {
+    const w = ready({ sets: 2, restSec: 20 });
+    w.finishSet(5000, result());
+    run(w, 5000, 15_000);
+    w.extendRest(15_000);
+    expect(w.state().rest).toMatchObject({
+      remainingMs: 40_000,
+      totalMs: 50_000,
+    });
+    run(w, 15_000, 55_000);
+    expect(w.state().step).toBe('countdown');
+    // "Chưa sẵn sàng" while 3-2-1 runs: back to resting, 30 s more.
+    w.extendRest(56_000);
+    expect(w.state()).toMatchObject({
+      step: 'rest',
+      rest: { remainingMs: 30_000, elapsedMs: 51_000 },
+    });
+    run(w, 56_000, 86_000);
+    expect(w.state().step).toBe('countdown');
+    run(w, 86_000, 89_000);
+    w.finishSet(95_000, result());
+    expect(w.state().summary!.sets[0]).toMatchObject({
+      restPlannedMs: 20_000,
+      restMs: 81_000,
+    });
+  });
+
+  it('more rest after the time is up counts from now', () => {
+    const w = ready({ sets: 2, restSec: 15 });
+    w.finishSet(5000, result());
+    run(w, 5000, 30_000, { attended: false });
+    // Nobody in the picture: no set starts in front of an empty room.
+    expect(w.state()).toMatchObject({ step: 'rest', rest: { waiting: true } });
+    w.extendRest(30_000);
+    expect(w.state().rest).toMatchObject({
+      remainingMs: 30_000,
+      waiting: false,
+    });
+  });
+
+  it('effort is kept with its set and never required', () => {
+    const w = ready({ sets: 2, restSec: 15 });
+    w.rate(0, 'easy'); // no set done yet: nothing to rate
+    w.finishSet(5000, result());
+    w.rate(0, 'hard');
+    w.skip(6000);
+    w.skip(6000);
+    w.finishSet(9000, result());
+    expect(w.state().summary!.sets.map((x) => x.effort)).toEqual([
+      'hard',
+      null,
+    ]);
+    w.rate(1, 'unsure');
+    expect(w.state().summary!.sets[1]!.effort).toBe('unsure');
+  });
+
+  it('scenario 09: discomfort ends the workout, without a cheer', () => {
+    const w = ready({ sets: 3 });
+    w.finishSet(5000, result());
+    expect(w.endNow(6000, 'discomfort')).toEqual([]);
+    expect(w.state()).toMatchObject({
+      step: 'summary',
+      summary: { end: 'discomfort', counted: 8 },
+    });
+    expect(run(w, 6000, 120_000)).toEqual([]);
+    // Reported only on the summary of a finished workout: same end.
+    const done = ready({ sets: 1 });
+    done.finishSet(5000, result());
+    expect(done.state().summary!.end).toBe('done');
+    done.endNow(6000, 'discomfort');
+    expect(done.state().summary!.end).toBe('discomfort');
+  });
+
+  it('scenario 16: a set typed in is never shown as measured', () => {
+    const s = summarizeWorkout([manualResult('rep', 10, 30_000)], 'rep');
+    expect(s).toMatchObject({
+      source: 'manual',
+      counted: 10,
+      assessed: 0,
+      goodForm: 0,
+      avgTempo: null,
+    });
   });
 });

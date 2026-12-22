@@ -1,0 +1,119 @@
+{
+  "$comment": "Words around a set (R21, ADR-0034): how it felt, what to do next time, and the way out when something hurts. Written by the project, NOT reviewed by a clinician or coach yet (expertReview). No medical advice, no pushing on, nothing about looks, weight or age. On screen only: none of this is spoken.",
+  "expertReview": "pending",
+  "effort": {
+    "question": {
+      "vi": "Hiệp vừa rồi thế nào?",
+      "en": "How did that set feel?"
+    },
+    "easy": { "vi": "Nhẹ, còn làm được nhiều", "en": "Easy, plenty left" },
+    "ok": { "vi": "Vừa sức, còn vài lần", "en": "About right, a few left" },
+    "hard": { "vi": "Nặng, gần hết sức", "en": "Hard, almost nothing left" },
+    "unsure": { "vi": "Không chắc", "en": "Not sure" }
+  },
+  "discomfort": {
+    "button": {
+      "vi": "Tôi thấy đau hoặc chóng mặt",
+      "en": "Something hurts, or I feel dizzy"
+    },
+    "title": { "vi": "Dừng tập ở đây", "en": "Stop here" },
+    "steps": [
+      {
+        "vi": "Ngồi hoặc nằm nghỉ ở chỗ an toàn. Không cần làm nốt.",
+        "en": "Sit or lie down somewhere safe. There is nothing left to finish."
+      },
+      {
+        "vi": "Nếu đau ngực, khó thở, choáng ngất hoặc đau dữ dội: gọi 115 hoặc nhờ người bên cạnh giúp ngay.",
+        "en": "With chest pain, trouble breathing, fainting or severe pain: call your emergency number (115 in Vietnam) or get someone near you to help now."
+      },
+      {
+        "vi": "Nếu cơn đau còn hoặc quay lại, hãy hỏi nhân viên y tế trước khi tập tiếp.",
+        "en": "If the pain stays or comes back, ask a health professional before you train again."
+      }
+    ],
+    "limit": {
+      "vi": "App không chẩn đoán được. Đây chỉ là lời nhắc an toàn chung.",
+      "en": "This app cannot diagnose anything. This is general safety information."
+    }
+  },
+  "advice": {
+    "title": {
+      "rest": {
+        "vi": "Chưa đặt mục tiêu cho buổi sau",
+        "en": "No target for next time yet"
+      },
+      "same": {
+        "vi": "Buổi sau: giữ như hôm nay",
+        "en": "Next time: the same as today"
+      },
+      "more": {
+        "vi": "Buổi sau: thêm một chút",
+        "en": "Next time: a little more"
+      },
+      "less": {
+        "vi": "Buổi sau: bớt một chút",
+        "en": "Next time: a little less"
+      },
+      "moreRest": {
+        "vi": "Buổi sau: nghỉ lâu hơn giữa hiệp",
+        "en": "Next time: rest longer between sets"
+      }
+    },
+    "reason": {
+      "discomfort": {
+        "vi": "Bạn báo đau hoặc chóng mặt. Hãy để cơ thể hồi phục trước.",
+        "en": "You reported pain or dizziness. Let your body recover first."
+      },
+      "early": {
+        "vi": "Hôm nay bạn dừng sớm. Lần sau thử lại đúng mức này.",
+        "en": "You ended early today. Try the same amount again next time."
+      },
+      "hard": {
+        "vi": "Bạn thấy hiệp tập nặng.",
+        "en": "You said the set felt hard."
+      },
+      "missedTarget": {
+        "vi": "Có hiệp chưa đủ số đã đặt.",
+        "en": "At least one set was short of its target."
+      },
+      "unsure": {
+        "vi": "Chưa biết hiệp cuối nặng hay nhẹ với bạn, nên chưa tăng.",
+        "en": "It is not clear how the last set felt, so nothing is added."
+      },
+      "notSeen": {
+        "vi": "Camera chưa quan sát đủ để biết động tác ra sao, nên chưa tăng.",
+        "en": "The camera did not see enough of the movement, so nothing is added."
+      },
+      "firstTime": {
+        "vi": "Vừa sức là tốt. Làm được như vậy thêm một buổi nữa rồi hãy tăng.",
+        "en": "About right is good. Do it once more before adding anything."
+      },
+      "okTwice": {
+        "vi": "Hai buổi liền bạn làm đủ mức này mà vẫn vừa sức.",
+        "en": "Two workouts in a row you did this amount and it felt about right."
+      },
+      "ok": {
+        "vi": "Vừa sức là tốt. Thêm một buổi ở mức này nữa.",
+        "en": "About right is good. One more workout at this level."
+      },
+      "easy": {
+        "vi": "Bạn làm đủ và thấy nhẹ.",
+        "en": "You did all of it and it felt easy."
+      },
+      "atTop": {
+        "vi": "Đây đã là mức cao nhất app đặt được. Bạn có thể xuống chậm hơn hoặc đổi bài.",
+        "en": "This is the most the app plans. You can lower more slowly or change the exercise."
+      }
+    },
+    "plan": {
+      "rep": {
+        "vi": "{sets} hiệp × {n} lần, nghỉ {rest} giây",
+        "en": "{sets} sets × {n} reps, {rest} s rest"
+      },
+      "hold": {
+        "vi": "{sets} hiệp × {n} giây, nghỉ {rest} giây",
+        "en": "{sets} sets × {n} s, {rest} s rest"
+      }
+    }
+  }
+}

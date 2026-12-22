@@ -259,6 +259,80 @@ describe('guided workout with the replay camera', () => {
   });
 });
 
+describe('pause, no unattended set, ending early (SQ-4)', () => {
+  const start = (sets = 2) => {
+    const run = new GuidedRun({
+      def: EXERCISES.squat!,
+      plan: { sets, reps: 6, restSec: 15 },
+      locale: 'vi',
+      source: new ReplaySource(frames('squat-clean')),
+    });
+    run.begin(0);
+    let t = drive(run, 0, 1500);
+    t = drive(run, t, t + 3100);
+    expect(run.snapshot().workout.step).toBe('set');
+    return { run, t };
+  };
+  const toEnd = (run: GuidedRun, from: number) => {
+    let t = from;
+    let guard = 0;
+    while (run.snapshot().workout.step === 'set' && guard++ < 3000)
+      t = drive(run, t + 33, t + 33);
+    return t;
+  };
+
+  it('a pause changes neither the count nor the number of the reps', () => {
+    const plain = start();
+    toEnd(plain.run, plain.t);
+    const want = plain.run.snapshot().lastSet!.repHistory;
+
+    const { run, t: t0 } = start();
+    let t = drive(run, t0, t0 + 6000);
+    const before = run.snapshot().session!.reps.shown;
+    expect(before).toBeGreaterThan(0);
+    run.pause(t);
+    t = drive(run, t, t + 40_000);
+    expect(run.snapshot().session!.reps.shown).toBe(before);
+    expect(run.snapshot().workout.pause).toMatchObject({ reason: 'tap' });
+    run.resume(t);
+    t = drive(run, t, t + 3100);
+    expect(run.snapshot().workout.pause).toBeNull();
+    toEnd(run, t);
+    const got = run.snapshot().lastSet!;
+    expect(got.summary!.confirmedReps).toBe(6);
+    got.repHistory.forEach((r, i) =>
+      expect(Math.abs(r.durationMs - want[i]!.durationMs)).toBeLessThan(100)
+    );
+    expect(run.snapshot().workout.results).toHaveLength(1);
+  });
+
+  it('ending early keeps the reps of the set in progress', () => {
+    const { run, t: t0 } = start();
+    const t = drive(run, t0, t0 + 14_000);
+    run.endNow(t, 'early');
+    const s = run.snapshot().workout;
+    expect(s.step).toBe('summary');
+    expect(s.summary!.end).toBe('early');
+    expect(s.summary!.counted).toBeGreaterThanOrEqual(3);
+    expect(s.summary!.sets).toHaveLength(1);
+    expect(run.events.filter((e) => e.kind === 'flow').at(-1)).toMatchObject({
+      cue: { kind: 'go' },
+    });
+  });
+
+  it('nothing done, nothing kept; discomfort still gets its screen', () => {
+    const a = start();
+    a.run.endNow(a.t, 'early');
+    expect(a.run.snapshot().workout.step).toBe('stopped');
+    const b = start();
+    b.run.endNow(b.t, 'discomfort');
+    expect(b.run.snapshot().workout).toMatchObject({
+      step: 'summary',
+      summary: { end: 'discomfort', counted: 0, sets: [] },
+    });
+  });
+});
+
 describe('the page never says the piked-hips cue (PREREG-R19 D1)', () => {
   it('pushup.hipPike is silent in the bundled content', () => {
     const rule = (id: string) =>

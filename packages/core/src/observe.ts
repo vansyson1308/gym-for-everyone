@@ -60,8 +60,8 @@ export const SETTLE_MS = 700;
  * at 3 m/s moves about a fifth of a trunk in 1/30 s.
  */
 export const JUMP_TORSOS = 0.6;
-/** Frames kept for a rep that is confirmed late, ms. */
-const KEEP_MS = 60_000;
+/** Frames kept, ms: longer than any hold (120 s) or rep confirmed late. */
+const KEEP_MS = 180_000;
 
 const rulePoints = (rule: FormRule, def: ExerciseDef): readonly JointRef[] => {
   switch (rule.type) {
@@ -264,7 +264,9 @@ export class ObservationTracker {
    * the person still stands.
    */
   observe(from: number, to: number, anyPhase = false): RepObservation {
-    const rows = this.rows.filter((r) => r.t > from && r.t <= to);
+    let i0 = this.rows.length;
+    while (i0 > 0 && this.rows[i0 - 1]!.t > from) i0--;
+    const rows = this.rows.slice(i0).filter((r) => r.t <= to);
     const aspects = this.aspects.map((a, i): AspectObservation => {
       let need = 0;
       let got = 0;

@@ -10,10 +10,12 @@ import {
   setResult,
   Workout,
   type CoachLine,
+  type Effort,
   type FlowCue,
   type Locale,
   type PrecheckItem,
   type SessionState,
+  type WorkoutEnd,
   type WorkoutPlan,
   type WorkoutState,
 } from '@gfe/session';
@@ -21,12 +23,14 @@ import { SESSION_CONTENT } from './content';
 import { LUMA_MIN } from './light';
 import { Runner, type MuscleState } from './runner';
 import { ReelRecorder, type Reel } from './share/reel';
-import type { FrameSource } from './sources';
+import type { FrameSource, Sample } from './sources';
 
 /** Start pose held this long ends the precheck (DESIGN §6.8 step 3). */
 export const HOLD_START_MS = 1000;
 /** After the target is reached, the set ends this much later. */
 export const FINISH_DELAY_MS = 1200;
+/** Nobody seen for this long at the end of a rest: the next set waits. */
+export const ABSENT_MS = 3000;
 
 export type GuidedEvent =
   | { t: number; kind: 'flow'; cue: FlowCue }
@@ -72,6 +76,8 @@ export class GuidedRun {
   private heldMs = 0;
   private finishAt: number | null = null;
   private spoken = 0;
+  /** Last time somebody was in the picture. */
+  private seenAt = -Infinity;
   /** Joint numbers of the current set, for the result card and clip. */
   private recorder: ReelRecorder | null = null;
   private readonly reelList: Reel[] = [];
@@ -105,7 +111,8 @@ export class GuidedRun {
   /** Applies flow cues: entering a countdown readies a set, "go" arms it. */
   private apply(cues: FlowCue[], t: number): void {
     for (const c of cues) {
-      if (c.kind === 'countdown' && c.n === 3) {
+      // The 3-2-1 after a pause goes on with the same set: nothing to ready.
+      if (c.kind === 'countdown' && c.n === 3 && !this.workout.isPaused) {
         if (!this.runner) this.newRunner();
         this.o.source.idle(t);
       }
@@ -129,6 +136,7 @@ export class GuidedRun {
 
   /** "Bỏ qua" on the current step. */
   skip(now: number): void {
+    if (this.workout.isPaused) return;
     const step = this.workout.state().step;
     if (step === 'set') {
       this.endSet(now, true);
@@ -151,11 +159,50 @@ export class GuidedRun {
     this.runner = null;
   }
 
-  private endSet(now: number, skipped: boolean): void {
-    const r = this.runner;
-    if (!r) return;
-    const final = r.session.finish(now);
-    this.speak(final, now);
+  // ---- Pause, rest and ending (R21, ADR-0034) ----
+
+  pause(now: number): void {
+    this.workout.pause(now);
+  }
+  resume(now: number): void {
+    this.apply(this.workout.resume(now), now);
+  }
+  /** "Nghỉ thêm", or "Chưa sẵn sàng" while 3-2-1 already runs. */
+  extendRest(now: number): void {
+    this.workout.extendRest(now);
+  }
+  rate(setIndex: number, effort: Effort | null): void {
+    this.workout.rate(setIndex, effort);
+  }
+
+  /**
+   * Ends the workout and keeps what was done, the set in progress included.
+   * With nothing done there is nothing to keep: the run just stops, unless
+   * the person reported discomfort.
+   */
+  endNow(now: number, end: WorkoutEnd): void {
+    const w = this.workout;
+    if (w.state().step === 'set' && this.runner) {
+      const final = this.closeSet(now);
+      if (final.reps.confirmed > 0 || (final.hold?.heldMs ?? 0) > 0)
+        w.finishSet(now, setResult(final, true));
+    }
+    if (w.state().results.length === 0 && end !== 'discomfort') {
+      this.stop(now);
+      return;
+    }
+    this.runner = null;
+    w.endNow(now, end);
+  }
+
+  /** The set's own clock: `now` without the time it was paused. */
+  private local(now: number): number {
+    return now - this.workout.pausedMs;
+  }
+
+  private closeSet(now: number): SessionState {
+    const r = this.runner!;
+    const final = r.session.finish(this.local(now));
     this.lastSet = final;
     this.lastKnee = r.knee();
     this.lastMuscles = r.muscles();
@@ -165,7 +212,25 @@ export class GuidedRun {
     this.runner = null;
     this.finishAt = null;
     this.o.source.idle(now);
+    return final;
+  }
+
+  private endSet(now: number, skipped: boolean): void {
+    if (!this.runner) return;
+    const final = this.closeSet(now);
+    this.speak(final, now);
     this.apply(this.workout.finishSet(now, setResult(final, skipped)), now);
+  }
+
+  /** Samples on the set's own clock (the camera stamps them with real time). */
+  private poll(now: number): Sample[] {
+    const out = this.o.source.poll(this.local(now));
+    const off = this.workout.pausedMs;
+    if (off === 0 || this.o.source.kind !== 'camera') return out;
+    return out.map((s) => ({
+      t: s.t - off,
+      frame: s.frame && { ...s.frame, t: s.t - off },
+    }));
   }
 
   private speak(s: SessionState, t: number): void {
@@ -181,9 +246,19 @@ export class GuidedRun {
   tick(now: number): void {
     const w = this.workout;
     if (w.state().step === 'stopped') return;
-    this.apply(w.tick(now), now);
-    for (const s of this.o.source.poll(now)) {
-      if (s.frame) this.frame = s.frame;
+    this.apply(w.tick(now, { attended: now - this.seenAt < ABSENT_MS }), now);
+    if (w.isPaused) {
+      // Nothing is counted; the camera picture stays live to get back in place.
+      if (this.o.source.kind === 'camera')
+        for (const s of this.o.source.poll(now))
+          if (s.frame) this.frame = s.frame;
+      return;
+    }
+    for (const s of this.poll(now)) {
+      if (s.frame) {
+        this.frame = s.frame;
+        this.seenAt = now;
+      }
       const step = w.state().step;
       const r = this.runner;
       if (!r || (step !== 'precheck' && step !== 'countdown' && step !== 'set'))
@@ -235,9 +310,10 @@ export class GuidedRun {
       }
     }
     if (w.state().step === 'set') {
-      if (this.finishAt === null && this.o.source.ended(now))
-        this.finishAt = now;
-      if (this.finishAt !== null && now >= this.finishAt)
+      const local = this.local(now);
+      if (this.finishAt === null && this.o.source.ended(local))
+        this.finishAt = local;
+      if (this.finishAt !== null && local >= this.finishAt)
         this.endSet(now, false);
     }
   }

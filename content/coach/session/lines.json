@@ -53,5 +53,45 @@
     "slowing": { "vi": "Đang chậm lại: lên {current}, đầu hiệp {baseline}", "en": "Slowing down: lifting {current}, early in the set {baseline}" },
     "lowFps": { "vi": "Máy đang xử lý {fps} khung/s, dưới {min} khung/s cần để đếm chuẩn. Chuyển sang hẹn giờ.", "en": "This device processes {fps} frames/s, below the {min} frames/s needed to count reliably. Switching to timer mode." },
     "noisy": { "vi": "Tín hiệu từ camera rung quá mạnh để đếm chuẩn. Chuyển sang hẹn giờ.", "en": "The camera signal is too shaky to count reliably. Switching to timer mode." }
+  },
+  "coverage": {
+    "parts": {
+      "feet": { "vi": "bàn chân", "en": "feet" },
+      "ankles": { "vi": "cổ chân", "en": "ankles" },
+      "knees": { "vi": "đầu gối", "en": "knees" },
+      "hips": { "vi": "hông", "en": "hips" },
+      "shoulders": { "vi": "vai", "en": "shoulders" },
+      "arms": { "vi": "tay", "en": "arms" },
+      "head": { "vi": "đầu", "en": "head" }
+    },
+    "aspects": {
+      "rom": { "vi": "độ sâu", "en": "depth" },
+      "squat.torsoLean": { "vi": "độ ngả của thân", "en": "trunk lean" },
+      "squat.kneesCaving": { "vi": "khoảng cách hai gối", "en": "knee spacing" },
+      "squat.heelsLifting": { "vi": "gót chân nhấc", "en": "heel lift" },
+      "pushup.hipSag": { "vi": "hông võng xuống", "en": "sagging hips" },
+      "pushup.hipPike": { "vi": "hông nhô cao", "en": "piked hips" },
+      "plank.hipSag": { "vi": "hông võng xuống", "en": "sagging hips" },
+      "plank.hipSagSevere": { "vi": "hông võng nhiều", "en": "hips sagging a lot" },
+      "plank.hipPike": { "vi": "hông nhô cao", "en": "piked hips" }
+    },
+    "hint": {
+      "part": { "vi": "Chưa thấy rõ {part}: lùi xa thêm, chỉnh máy cho thấy {part}", "en": "Can't see your {part} well: step back, tilt the phone to show your {part}" },
+      "person": { "vi": "Chưa thấy bạn: đứng lại vào khung, cách máy 2–3 m", "en": "Can't see you: step back into the frame, 2–3 m away" },
+      "side": { "vi": "Góc máy chưa đo được: xoay người nghiêng một bên với máy", "en": "This angle can't be measured: turn side-on to the phone" },
+      "front": { "vi": "Góc máy chưa đo được: đứng đối diện với máy", "en": "This angle can't be measured: face the phone" },
+      "settling": { "vi": "Đang nhận lại bạn: giữ yên một chút", "en": "Finding you again: hold still a moment" }
+    },
+    "summary": {
+      "counted": { "vi": "Đếm được {n} lần.", "en": "Counted {n}." },
+      "enough": { "vi": "Quan sát đủ để nhận xét {n} lần.", "en": "Seen well enough to comment on {n}." },
+      "part": { "vi": "{n} lần chưa rõ {part}.", "en": "{n} without a clear view of the {part}." },
+      "lost": { "vi": "{n} lần bị mất dấu giữa chừng.", "en": "{n} lost from view part-way." },
+      "view": { "vi": "{n} lần quay ở góc không nhận xét được.", "en": "{n} filmed from an angle that can't be judged." },
+      "clear": { "vi": "Trong {n} lần quan sát đủ, chưa thấy điều gì cần nhắc.", "en": "In the {n} seen well enough, nothing stood out to correct." },
+      "none": { "vi": "Camera chưa quan sát đủ để nhận xét. Số đếm vẫn giữ nguyên.", "en": "The camera did not see enough to comment. The count still stands." },
+      "ungraded": { "vi": "Bài này camera chỉ đếm và đo, không nhận xét đúng sai.", "en": "For this exercise the camera counts and measures; it does not judge." },
+      "hold": { "vi": "Quan sát đủ {n}% thời gian giữ.", "en": "Seen well enough for {n}% of the hold." }
+    }
   }
 }

@@ -7,15 +7,18 @@
  * draw. The session never changes what the engine counts: it reads events.
  */
 import type {
+  BodyArea,
   EngineEvent,
   EngineSnapshot,
   ExerciseDef,
   FormRule,
   Landmark,
+  ObservationState,
+  RepObservation,
   RepRecord,
   Severity,
 } from '@gfe/core';
-import { SEVERITY_PENALTY } from '@gfe/core';
+import { ObservationTracker, SEVERITY_PENALTY } from '@gfe/core';
 import {
   bareCountLine,
   pickLine,
@@ -27,6 +30,16 @@ import {
   type LineContext,
   type SessionContent,
 } from './coach';
+import {
+  groupMissed,
+  HINT_AFTER_MS,
+  HINT_MIN_MS,
+  hintKind,
+  hintText,
+  isGraded,
+  type CoverageHint,
+  type Missed,
+} from './coverage';
 import { fillSlots, formatNumber, formatSeconds, type Locale } from './format';
 import { liftMs, slowdown, type Slowdown } from './slowdown';
 import { RealUnits, trackedPoint } from './units';
@@ -113,7 +126,15 @@ export type RepView = {
   tempo: { downMs: number; holdMs: number; upMs: number } | null;
   liftMs: number;
   checks: CheckItem[];
-  /** Every check passed: counted with good form (DESIGN §6.4). */
+  /**
+   * The camera saw enough of the rep to comment on it (R21, ADR-0033). A rep
+   * that was counted but not seen well enough is neither good nor bad.
+   */
+  assessed: boolean;
+  /** Why not: the body part not seen, or the state of the picture. */
+  missing: BodyArea | null;
+  reason: ObservationState;
+  /** Assessed, and every check passed (DESIGN §6.4). */
   goodForm: boolean;
   deductions: Deduction[];
   /** Real units (≈), null without height. */
@@ -145,8 +166,16 @@ export type SetSummaryView = {
   confirmedReps: number;
   /** Engine outcome `valid` (not shown: see goodFormReps). */
   validReps: number;
-  /** Counted reps whose every check passed (DESIGN §6.4). */
+  /** False: this exercise is counted and measured, never judged. */
+  graded: boolean;
+  /** Reps seen well enough to comment on (R21). */
+  assessedReps: number;
+  /** The other reps, by what was not seen; the largest group first. */
+  missed: Missed[];
+  /** Assessed reps whose every check passed (DESIGN §6.4). */
   goodFormReps: number;
+  /** Holds: share of the hold seen well enough, 0..1 (null: not known). */
+  heldSeen: number | null;
   durationMs: number;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
   avgLiftMs: number | null;
@@ -207,6 +236,8 @@ export type SessionState = {
   };
   slowdown: (Slowdown & { message: string | null }) | null;
   correction: Correction | null;
+  /** What the camera cannot see now, and what to do; the last priority. */
+  hint: CoverageHint | null;
   /** The line to show now (null: none, or its count was taken back). */
   coach: CoachLine | null;
   transcript: CoachLine[];
@@ -276,6 +307,12 @@ export class SetSession {
   private readonly shownRules: FormRule[];
   private readonly units: RealUnits;
   private readonly signalMeasure: string | null;
+  /** What the camera saw; null until a caller hands over landmarks. */
+  private seen: ObservationTracker | null = null;
+  private live: RepObservation | null = null;
+  private readonly graded: boolean;
+  private hint: CoverageHint | null = null;
+  private hintSince: { kind: CoverageHint['kind']; t: number } | null = null;
 
   private t = 0;
   private startT: number | null = null;
@@ -343,6 +380,7 @@ export class SetSession {
     this.signalMeasure = opts.def.rom?.angle ?? null;
     this.showHeld = opts.showHeld ?? true;
     this.restPhase = opts.def.repSequence?.[0] ?? null;
+    this.graded = isGraded(opts.def);
   }
 
   private cue(concept: string): string {
@@ -396,6 +434,12 @@ export class SetSession {
     this.trackFps(u.t);
     this.units.add(u.t, u.landmarks ?? null, u.aspect ?? 9 / 16);
     this.trackSignal(u.t, u.snapshot);
+    // Before the events: a rep of this frame asks what was seen of it.
+    if (u.landmarks !== undefined) {
+      this.seen ??= new ObservationTracker(this.def);
+      this.seen.update(u.t, u.landmarks, u.snapshot, u.aspect ?? 9 / 16);
+      this.live = this.seen.live();
+    }
 
     let newReps = 0;
     let safetySaid = false;
@@ -444,7 +488,34 @@ export class SetSession {
     this.afterEvents(u.t, newReps, raised, effort, safetySaid);
     if (this.def.mode === 'hold') this.checkHoldHalf(u.t, u.snapshot);
     this.updateCorrection(u.t);
+    this.updateHint(u.t, u.snapshot);
     return this.state();
+  }
+
+  /** Only a reason that lasts is worth a hint, and a hint must be readable. */
+  private updateHint(t: number, snap: EngineSnapshot): void {
+    const kind = this.seen === null ? null : hintKind(snap, this.live);
+    if (kind === null) this.hintSince = null;
+    else if (this.hintSince?.kind !== kind) this.hintSince = { kind, t };
+    const due =
+      this.hintSince !== null &&
+      t - this.hintSince.t >= HINT_AFTER_MS &&
+      this.startT !== null;
+    const cur = this.hint;
+    if (due && cur?.kind === this.hintSince!.kind) return;
+    if (cur && t - cur.t < HINT_MIN_MS) return;
+    this.hint = due
+      ? {
+          kind: this.hintSince!.kind,
+          text: hintText(
+            this.hintSince!.kind,
+            this.def.camera.view,
+            this.content.coverage,
+            this.locale
+          ),
+          t,
+        }
+      : null;
   }
 
   private trackFps(t: number): void {
@@ -545,6 +616,9 @@ export class SetSession {
         shown: true,
       });
     }
+    // Callers without landmarks (event-only) are taken at their word.
+    const seen = this.seen?.observe(rep.startT, rep.endT) ?? null;
+    const assessed = this.graded && (seen?.assessable ?? true);
     this.views.push({
       n,
       outcome: rep.outcome,
@@ -560,7 +634,10 @@ export class SetSession {
         : null,
       liftMs: lift,
       checks,
-      goodForm: checks.every((c) => c.ok),
+      assessed,
+      missing: seen?.missing ?? null,
+      reason: seen?.reason ?? 'observable',
+      goodForm: assessed && checks.every((c) => c.ok),
       deductions,
       travelCm: travel,
       liftSpeedCmS: travel === null ? null : travel / (lift / 1000),
@@ -815,6 +892,16 @@ export class SetSession {
     return null;
   }
 
+  /** The least seen thing decides: a hold is judged on all of them. */
+  private heldSeen(): number | null {
+    if (this.def.mode !== 'hold' || !this.seen || this.startT === null)
+      return null;
+    const here = this.seen
+      .observe(this.startT, this.endT ?? this.t)
+      .aspects.filter((a) => a.state !== 'unsupportedView');
+    return here.length ? Math.min(...here.map((a) => a.share)) : 0;
+  }
+
   private summary(): SetSummaryView {
     const reps = this.confirmed;
     const tempos = this.views.map((v) => v.tempo).filter((x) => x !== null);
@@ -829,7 +916,11 @@ export class SetSession {
     return {
       confirmedReps: reps.length,
       validReps: reps.filter((r) => r.outcome === 'valid').length,
+      graded: this.graded,
+      assessedReps: this.views.filter((v) => v.assessed).length,
+      missed: this.graded ? groupMissed(this.views) : [],
       goodFormReps: this.views.filter((v) => v.goodForm).length,
+      heldSeen: this.heldSeen(),
       durationMs,
       avgTempo:
         tempos.length === 0
@@ -961,6 +1052,7 @@ export class SetSession {
       },
       slowdown: slow,
       correction: ended ? null : this.correction,
+      hint: ended ? null : this.hint,
       coach: this.currentLine(shown),
       transcript: [...this.transcript],
       support: { fps, timerMode: timer, reason: this.timerReason, message },

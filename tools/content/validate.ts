@@ -14,7 +14,12 @@ import {
 } from './validateContent';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
-import { checkSessionContent, type SessionContent } from '@gfe/session';
+import {
+  checkGuidance,
+  checkSessionContent,
+  type GuidanceContent,
+  type SessionContent,
+} from '@gfe/session';
 import type { ExerciseDef } from '@gfe/core';
 
 const content = loadContent();
@@ -76,6 +81,16 @@ const sessionLines = JSON.parse(
 const lineErrors = checkSessionContent(sessionLines);
 console.log(`session lines: ${sessionLines.lines.length}`);
 report.errors.push(...lineErrors.map((e) => `content/coach/session: ${e}`));
+// R21: effort, discomfort and next-time texts.
+const guidance = JSON.parse(
+  readFileSync(
+    path.resolve(__dirname, '../../content/coach/session/guidance.json'),
+    'utf8'
+  )
+) as GuidanceContent;
+report.errors.push(
+  ...checkGuidance(guidance).map((e) => `content/coach/session: ${e}`)
+);
 if (report.errors.length > 0) {
   for (const e of report.errors) console.error(`✗ ${e}`);
   console.error(`${report.errors.length} problem(s)`);
