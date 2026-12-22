@@ -3,15 +3,18 @@ import type { ExerciseDef } from '@gfe/core';
 import { convert, kebab } from '../convert-upstream';
 import {
   catalogUpstreamIds,
-  checkRom,
+  checkLessons,
   checkMuscles,
+  checkRom,
   checkStartSafety,
   loadContent,
+  loadEvidence,
   loadMuscles,
+  loadReferences,
   loadStartSafety,
   sourceReport,
-  validateContent,
   type LoadedContent,
+  validateContent,
 } from '../validateContent';
 
 const content = loadContent();
@@ -273,5 +276,37 @@ describe('muscle table (MV-1)', () => {
     expect(checkMuscles(table, defs)).toEqual([
       expect.stringContaining('squat/quadriceps: level 4'),
     ]);
+  });
+});
+
+describe('lessons (R21)', () => {
+  const exercises = loadContent().exercises.map(
+    (e) => e.data as { id: string }
+  );
+  const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+
+  it('the movements and the evidence register are valid', () => {
+    expect(checkLessons(loadReferences(), loadEvidence(), exercises)).toEqual(
+      []
+    );
+  });
+
+  it('a source nobody read cannot support a study claim', () => {
+    const r = copy(loadEvidence());
+    const c = r[0]!.claims.find((x) => x.id === 'squat.feet')!;
+    c.basis = 'study';
+    c.population = 'adults';
+    expect(checkLessons([], r, exercises).join()).toMatch(
+      /only cite sources that were read/
+    );
+  });
+
+  it('a claim that is not measured infers nothing, and ids resolve', () => {
+    const r = copy(loadEvidence());
+    r[0]!.claims.find((x) => x.id === 'squat.effort')!.inference = 'from pace';
+    r[0]!.claims.find((x) => x.id === 'squat.trunk')!.id = 'squat.other';
+    const out = checkLessons(loadReferences(), r, exercises).join('\n');
+    expect(out).toMatch(/nothing is inferred/);
+    expect(out).toMatch(/unknown evidence "squat.trunk"/);
   });
 });

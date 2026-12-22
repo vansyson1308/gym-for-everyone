@@ -9,18 +9,25 @@
  * - every beta exercise has a pre-start safety line (R17,
  *   content/coach/session/start-safety.json), and only known ids have one;
  * - the muscle table (content/muscles, R20) is complete, cites a source for
- *   every number, and its levels follow from those numbers.
+ *   every number, and its levels follow from those numbers;
+ * - every reference movement (content/motion, R21) obeys the rules of a
+ *   demonstration and is honest about its review, and the evidence register
+ *   (content/evidence) cites as support only sources that were read.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import Ajv from 'ajv';
 import {
+  checkEvidence,
   checkExerciseDef,
   checkMuscleContent,
+  checkReference,
   POSE_SOURCES,
   sourceSupport,
+  type EvidenceRegister,
   type ExerciseDef,
   type MuscleContent,
+  type ReferenceMovement,
   type SourceSupport,
 } from '@gfe/core';
 
@@ -119,6 +126,41 @@ export function checkMuscles(
     exercises: Object.fromEntries(exercises.map((e) => [e.id, e.muscles])),
     core: MUSCLE_CORE,
   }).map((e) => `content/muscles: ${e}`);
+}
+
+/** Reads every JSON file of a content folder. */
+function readAll<T>(dir: string): T[] {
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()
+    .map((f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8')) as T);
+}
+export const loadReferences = (dir = path.join(CONTENT_DIR, 'motion')) =>
+  readAll<ReferenceMovement>(dir);
+export const loadEvidence = (dir = path.join(CONTENT_DIR, 'evidence')) =>
+  readAll<EvidenceRegister>(dir);
+
+/** R21: the lessons' movements and what they are based on. */
+export function checkLessons(
+  movements: readonly ReferenceMovement[],
+  registers: readonly EvidenceRegister[],
+  exercises: ReadonlyArray<Pick<ExerciseDef, 'id'>>
+): string[] {
+  const ids = exercises.map((e) => e.id);
+  return [
+    ...registers.flatMap((r) =>
+      checkEvidence(r, { exercises: ids }).map((e) => `content/evidence: ${e}`)
+    ),
+    ...movements.flatMap((m) =>
+      checkReference(m, {
+        exercises: ids,
+        evidence:
+          registers
+            .find((r) => r.exerciseId === m.exerciseId)
+            ?.claims.map((c) => c.id) ?? [],
+      }).map((e) => `content/motion: ${e}`)
+    ),
+  ];
 }
 
 export type LoadedContent = {

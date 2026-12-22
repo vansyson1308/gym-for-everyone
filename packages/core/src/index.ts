@@ -203,3 +203,49 @@ export {
   type PostureLoad,
   type SidePose,
 } from './muscles/load';
+export {
+  centreOfMass,
+  defaultStance,
+  FRAME_SCALE,
+  kneeFlexion,
+  phaseAt,
+  poseAt,
+  project,
+  solveAt,
+  solvePose,
+  trunkLean,
+  type ReferenceMovement,
+  type ReferencePhase,
+  type ReviewStatus,
+  type Skeleton3D,
+  type Stance,
+  type StanceWidth,
+} from './reference/movement';
+export {
+  checkReference,
+  measureReference,
+  type ReferenceReport,
+} from './reference/check';
+export {
+  areaOf,
+  aspectsOf,
+  capabilities,
+  JUMP_TORSOS,
+  LIVE_WINDOW_MS,
+  missingAreas,
+  ObservationTracker,
+  SEEN_ENOUGH,
+  SEEN_SOME,
+  type Aspect,
+  type AspectCapability,
+  type AspectObservation,
+  type BodyArea,
+  type ObservationState,
+  type RepObservation,
+} from './observe';
+export {
+  checkEvidence,
+  type EvidenceClaim,
+  type EvidenceReference,
+  type EvidenceRegister,
+} from './reference/evidence';

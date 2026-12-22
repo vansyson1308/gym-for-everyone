@@ -81,6 +81,21 @@ const inside = (p: { x: number; y: number }, path: Shape['path']) => {
 const idx = (shapes: Shape[], key: string) =>
   shapes.findIndex((s) => s.key === key);
 
+describe('order of the neck (R21)', () => {
+  // Seen from behind, the head is farther than the trunk: the neck, whose
+  // end lies inside the head, must not be drawn over it.
+  it('goes under the head from the front and from behind', () => {
+    for (const nose of [-0.3, 0.3]) {
+      const lm = front().map((p, i) => ({ ...p, z: i <= 10 ? nose : 0 }));
+      const order = buildAvatar(lm, OPTS).shapes.map((s) => s.part);
+      const neck = order.lastIndexOf('neck');
+      const head = order.lastIndexOf('head');
+      expect(neck).toBeGreaterThanOrEqual(0);
+      expect(neck).toBeLessThan(head);
+    }
+  });
+});
+
 describe('buildAvatar: finite output', () => {
   const cases: [string, LandmarkLike[]][] = [
     ['squat top', squatSide(0)],

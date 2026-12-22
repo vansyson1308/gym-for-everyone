@@ -510,8 +510,11 @@ export function buildAvatar(
     z: midS.z,
   };
   const headPt: Pt = { p: headC, v: midS.v, z: headZ };
-  // The neck sits between trunk and head in depth.
-  limb('neck', 'center', neckBase, headPt, (torsoDepth + headZ) / 2);
+  // The neck sits between trunk and head in depth. It ends inside the head,
+  // so it always goes under it: seen from behind the head is the farther one.
+  const neckDepth =
+    headZ > torsoDepth ? headZ + 1e-6 : (torsoDepth + headZ) / 2;
+  limb('neck', 'center', { ...neckBase, z: null }, headPt, neckDepth);
   const headTone = toneOf('center:head');
   const rx = HEAD.rx * T;
   const ry = HEAD.ry * T;

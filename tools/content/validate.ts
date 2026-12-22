@@ -1,10 +1,13 @@
 /** `yarn validate:content` — see validateContent.ts. */
 import {
   catalogUpstreamIds,
+  checkLessons,
   checkMuscles,
   checkStartSafety,
   loadContent,
+  loadEvidence,
   loadMuscles,
+  loadReferences,
   loadStartSafety,
   sourceReport,
   validateContent,
@@ -33,6 +36,16 @@ report.errors.push(
     content.exercises.map((e) => e.data as ExerciseDef)
   )
 );
+// R21: reference movements and the evidence register.
+const movements = loadReferences();
+const registers = loadEvidence();
+report.errors.push(
+  ...checkLessons(
+    movements,
+    registers,
+    content.exercises.map((e) => e.data as ExerciseDef)
+  )
+);
 const entries = Object.values(muscles.exercises).flatMap((e) => e.muscles);
 const graded = (g: string) => entries.filter((m) => m.grade === g).length;
 const { total, v1, beta, hidden, rules } = report.counts;
@@ -41,6 +54,10 @@ console.log(
 );
 console.log(
   `muscles: ${entries.length} entries (A ${graded('A')}, B ${graded('B')}, C ${graded('C')}), sources: ${Object.keys(muscles.sources).length}`
+);
+const refs = registers.flatMap((r) => Object.values(r.references));
+console.log(
+  `lessons: ${movements.length} movement(s), ${movements.filter((m) => m.review.status === 'expert-reviewed').length} reviewed by an expert; ${registers.flatMap((r) => r.claims).length} claims, sources read ${refs.filter((r) => r.opened).length}/${refs.length}`
 );
 // R09: what each exercise can measure on each pose source.
 const lines = sourceReport(report.sources);

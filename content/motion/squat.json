@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "id": "squat.reference",
+  "exerciseId": "squat",
+  "version": "1.0.0",
+  "variation": {
+    "vi": "Squat không tạ, tay đưa ra trước",
+    "en": "Bodyweight squat, arms reaching forward"
+  },
+  "kind": "procedural",
+  "provenance": {
+    "author": "Gym for Everyone",
+    "method": {
+      "vi": "Dựng bằng hình học: độ dài xương cố định, bàn chân đặt yên, thân nghiêng vừa đủ để trọng tâm nằm trên bàn chân. Không quay từ người nào.",
+      "en": "Built by geometry: fixed bone lengths, planted feet, and just enough trunk lean to keep the weight over the feet. Not recorded from any person."
+    },
+    "license": "MIT",
+    "evidence": [
+      "squat.feet",
+      "squat.knees-over-toes",
+      "squat.depth",
+      "squat.trunk"
+    ]
+  },
+  "review": {
+    "status": "expert-review-pending",
+    "reviewer": null,
+    "date": null
+  },
+  "durationMs": 5200,
+  "skeleton": {
+    "shank": 0.245,
+    "thigh": 0.245,
+    "trunk": 0.288,
+    "neck": 0.105,
+    "upperArm": 0.17,
+    "forearm": 0.146,
+    "hand": 0.05,
+    "foot": 0.15,
+    "ankleHeight": 0.039,
+    "heelBack": 0.25,
+    "halfShoulder": 0.1,
+    "halfHip": 0.052
+  },
+  "bottom": { "kneeFlexionDeg": 105, "shinLeanDeg": 29 },
+  "balance": 0.45,
+  "stance": {
+    "width": { "narrow": 0.75, "middle": 1.0, "wide": 1.4 },
+    "toeOutDeg": { "min": 0, "default": 12, "max": 30 }
+  },
+  "keys": [
+    { "t": 0, "depth": 0, "arms": 0 },
+    { "t": 500, "depth": 0, "arms": 0 },
+    { "t": 2500, "depth": 1, "arms": 0.9 },
+    { "t": 3100, "depth": 1, "arms": 0.9 },
+    { "t": 4700, "depth": 0, "arms": 0 },
+    { "t": 5200, "depth": 0, "arms": 0 }
+  ],
+  "phases": [
+    {
+      "id": "stand",
+      "from": 0,
+      "to": 500,
+      "label": { "vi": "Đứng", "en": "Stand" },
+      "cue": {
+        "vi": "Cả bàn chân chạm sàn, mắt nhìn trước.",
+        "en": "Whole foot on the floor, eyes forward."
+      }
+    },
+    {
+      "id": "lower",
+      "from": 500,
+      "to": 2500,
+      "label": { "vi": "Hạ xuống", "en": "Lower" },
+      "cue": {
+        "vi": "Hông ra sau và xuống, gối hướng theo mũi chân.",
+        "en": "Hips back and down, knees in line with the toes."
+      }
+    },
+    {
+      "id": "bottom",
+      "from": 2500,
+      "to": 3100,
+      "label": { "vi": "Điểm thấp nhất", "en": "Bottom" },
+      "cue": {
+        "vi": "Xuống tới mức bạn còn giữ được gót chân và thăng bằng.",
+        "en": "As low as you can keep your heels down and stay balanced."
+      }
+    },
+    {
+      "id": "rise",
+      "from": 3100,
+      "to": 4700,
+      "label": { "vi": "Đứng lên", "en": "Rise" },
+      "cue": {
+        "vi": "Đạp đều cả bàn chân, hông và ngực cùng lên.",
+        "en": "Push through the whole foot, hips and chest rise together."
+      }
+    },
+    {
+      "id": "finish",
+      "from": 4700,
+      "to": 5200,
+      "label": { "vi": "Đứng lại", "en": "Standing again" },
+      "cue": {
+        "vi": "Đứng thẳng, thở, rồi làm tiếp.",
+        "en": "Stand tall, breathe, then go again."
+      }
+    }
+  ]
+}
