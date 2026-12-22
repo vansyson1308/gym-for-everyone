@@ -199,6 +199,11 @@ type Cycle = {
   /** Leg length (thigh + shin) estimate when the cycle ended, NaN before. */
   legUnit: number;
   /**
+   * ADR-0030: `hipDrop` ÷ the body unit the signal declares for it, NaN
+   * without a declaration or when either could not be measured.
+   */
+  hipDropRatio: number;
+  /**
    * ADR-0021: the most upright the trunk was while the signal rested at the
    * top of this cycle: the largest rise of the shoulders over the hips, in
    * the person's torso lengths (NaN when it could not be measured).
@@ -244,6 +249,10 @@ export type CycleTrace = {
   legUnit: number;
   /** See Cycle.topRise (ADR-0021). */
   topRise: number;
+  /** See Cycle.hipDropRatio (ADR-0030). */
+  hipDropRatio: number;
+  /** The hips did not go down (ADR-0030): the cycle was not a rep. */
+  hipDropRefused: boolean;
 };
 
 export type CounterOptions = {
@@ -813,12 +822,36 @@ export class RepCounter {
     if (startT - this.lastEnd > idle) this.closeSet();
   }
 
+  /**
+   * Hip drop of the cycle in progress ÷ the declared body unit (ADR-0030);
+   * NaN without a declaration, or when the hips or the unit are unknown.
+   */
+  private hipDropRatio(): number {
+    const decl = this.signal?.hipDrop;
+    if (!decl || !this.body) return Number.NaN;
+    const unit = this.body.length(decl.unit);
+    const drop = this.lowHip - (this.posAtLeave?.hipY ?? Number.NaN);
+    return unit > 0 ? drop / unit : Number.NaN;
+  }
+
+  /**
+   * ADR-0030: the hips went down far enough for a rep. Not declared or not
+   * measured (NaN) passes, as the start posture does.
+   */
+  private hipsDropped(ratio: number): boolean {
+    const decl = this.signal?.hipDrop;
+    return !decl || !(ratio < decl.min);
+  }
+
   /** `countAt: peak` inside an active set: count when the peak is reached. */
   private countAtPeak(t: number): RepRecord | null {
     if (this.opts.countAt !== 'peak') return null;
     if (!this.armedFor(this.leaveT)) return null;
     this.refreshActive(this.leaveT);
     if (!this.activeSet) return null;
+    // ADR-0030: no early count while the hips have not gone down; the cycle
+    // is judged again when it ends.
+    if (!this.hipsDropped(this.hipDropRatio())) return null;
     // Only part of the cycle has happened: a quarter of minRepMs only
     // filters flicker (as in the R03 counter).
     if (t - this.leaveT < this.opts.minRepMs / 4) return null;
@@ -868,10 +901,16 @@ export class RepCounter {
         hipDrop: this.lowHip - (leave?.hipY ?? Number.NaN),
         shoulderDrop: this.lowShoulder - (leave?.shoulderY ?? Number.NaN),
         legUnit: this.body?.length('leg') ?? Number.NaN,
+        hipDropRatio: this.hipDropRatio(),
         topRise: this.topRiseNow(),
       };
-      out.push(...this.gate(cycle));
-      this.noteCycle(t, dur, amplitude);
+      const reps = this.gate(cycle);
+      out.push(...reps);
+      // ADR-0030: a cycle refused inside an open set was not a rep: it
+      // neither feeds the reference amplitude nor keeps the set alive.
+      if (!this.activeSet || this.hipsDropped(cycle.hipDropRatio)) {
+        this.noteCycle(t, dur, amplitude);
+      }
     }
     const kept = this.samples;
     this.restartCycle();
@@ -951,9 +990,13 @@ export class RepCounter {
       return [];
     }
     this.refreshActive(c.startT);
+    // ADR-0030: the hips went down, or the cycle is not a rep (a lifted
+    // foot shortens a hip-above-ankle height like a squat does).
+    const hipsOk = this.hipsDropped(c.hipDropRatio);
     if (this.activeSet) {
-      this.trace(c, false);
-      return [this.emit(c)];
+      this.trace(c, false, false, !hipsOk);
+      // Not counted; the set stays open and ends by its own idle rule.
+      return hipsOk ? [this.emit(c)] : [];
     }
     // A set starts from the rest posture: a cycle at the far end of the ROM
     // can neither start nor join a chain (R08). Inside a set, re-anchored
@@ -961,11 +1004,12 @@ export class RepCounter {
     // R11 (ADR-0011): nor can a cycle whose rest is not the exercise's
     // start posture in the person's own body units (lying on the back
     // reads as push-up "rest" with the shoulders a fifth of an arm up).
+    // R19 (ADR-0030): nor can a cycle in which the hips did not go down.
     const okStart = this.startOk(c);
-    if (!this.startsAtRest(c.restV) || !okStart) {
+    if (!this.startsAtRest(c.restV) || !okStart || !hipsOk) {
       this.dropChain();
       this.held = null;
-      this.trace(c, false, !okStart);
+      this.trace(c, false, !okStart, !hipsOk);
       return [];
     }
     const p = this.chain.at(-1);
@@ -1039,7 +1083,12 @@ export class RepCounter {
     return sum;
   }
 
-  private trace(c: Cycle, opened: boolean, startRefused = false): void {
+  private trace(
+    c: Cycle,
+    opened: boolean,
+    startRefused = false,
+    hipDropRefused = false
+  ): void {
     const cb = this.opts.onCycle;
     if (!cb) return;
     const rom = this.signal?.rom;
@@ -1064,6 +1113,8 @@ export class RepCounter {
       shoulderDrop: c.shoulderDrop,
       legUnit: c.legUnit,
       topRise: c.topRise,
+      hipDropRatio: c.hipDropRatio,
+      hipDropRefused,
     });
   }
 
@@ -1087,6 +1138,7 @@ export class RepCounter {
     const near = p.startT - h.endT <= Math.max(PAIR_GAP_MS, h.endT - h.startT);
     const sameSignal = h.key === p.key && h.key === this.key;
     const ok = sameSignal && fromRest && h.amplitude >= min && near;
+    // A held cycle passed the hip drop check (ADR-0030) when it was held.
     return ok && this.startOk(h) ? h : null;
   }
 

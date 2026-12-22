@@ -170,6 +170,10 @@ export function checkExerciseDef(def: ExerciseDef): string[] {
             err(`${where}: start.min must be below start.max`);
           }
         }
+        if (sig.hipDrop && !(sig.hipDrop.min > 0)) {
+          // ADR-0030: a bound of zero refuses nothing.
+          err(`${where}: hipDrop.min must be > 0`);
+        }
       });
     }
     def.counter.peakLimits?.forEach((c, i) => {
