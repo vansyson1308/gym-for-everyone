@@ -52,6 +52,7 @@ nhưng không nằm trong repo (tải lúc build, xem hai dòng model ở trên;
 | Định nghĩa bài tập | `content/exercises/*.json` | MIT | Chuyển từ 41 cấu hình `src/config/*.ts` của upstream (MIT, xem NOTICE) bằng `tools/content/convert-upstream.ts` (R02), rồi tinh chỉnh |
 | Bảng nhóm cơ, mức hoạt động, câu "vì sao" | `content/muscles/*.json` | MIT | R20: số lấy từ các bài báo ở mục "Bài báo khoa học"; tên và câu chữ tự viết |
 | Ảnh trưng bày "Nhìn cơ" `r20-muscle-*.png` (12 ảnh) | `docs/showcase/` | MIT; tư thế từ landmark CC BY / Public domain của clip dev trong bảng video nguồn | R20: chỉ avatar và mảng cơ tự vẽ, không có hình người thật; tư thế cầu mông dựng bằng số vì không có clip dev |
+| Ảnh trưng bày hành trình squat `r21-*.png` (5 ảnh) | `docs/showcase/` | MIT; chuyển động trong hiệp phát lại từ landmark CC BY / Public domain của bộ xem thử trong bảng video nguồn; động tác mẫu dựng bằng hình học | R21: chỉ giao diện và avatar của dự án, không có hình người thật; tạo lại bằng `yarn workspace @gfe/web-demo journey-showcase` |
 | Nhãn fixture | `fixtures/**/*.labels.json` | MIT | Do builder gắn nhãn bằng mắt từ khung hình video nguồn |
 
 Dữ liệu landmark trích từ video CC BY là tác phẩm phái sinh: ghi công tác giả và license nằm trong `meta.source` của
