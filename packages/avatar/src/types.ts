@@ -48,6 +48,19 @@ export type CapsuleShape = ShapeBase & {
   rb: number;
 };
 
+/**
+ * The foot: heel, toe and ankle in one outline, so it always joins the shin
+ * (R21). The ankle sits above the sole; a bar from heel to toe misses it.
+ */
+export type FootShape = ShapeBase & {
+  kind: 'foot';
+  /** Heel, or the ankle when the heel is not seen. */
+  a: P;
+  /** Toe. */
+  b: P;
+  ankle: P;
+};
+
 /** The trunk: a rounded quadrilateral shoulders → hips. */
 export type TorsoShape = ShapeBase & { kind: 'torso'; corners: P[] };
 
@@ -72,7 +85,8 @@ export type MuscleShape = ShapeBase & {
   dashed: boolean;
 };
 
-export type Shape = CapsuleShape | TorsoShape | HeadShape | MuscleShape;
+export type Shape =
+  CapsuleShape | FootShape | TorsoShape | HeadShape | MuscleShape;
 
 export type MusclePaint = {
   /** 0 (as the body) to 4 (level 4). */

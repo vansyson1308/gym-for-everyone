@@ -11,6 +11,7 @@ import type {
   AvatarOptions,
   CapsuleShape,
   DrawList,
+  FootShape,
   HeadShape,
   LandmarkLike,
   MuscleShape,
@@ -108,8 +109,21 @@ const FALLBACK_DEPTH = {
   side: { far: 0.3, torso: 0, head: -0.05, near: -0.3 },
   front: { torso: 0.2, legs: 0.05, arms: 0, head: -0.1 },
 };
-/** Mean visibility difference that marks a side-on view without z. */
+/** Mean visibility difference that marks a side-on view. */
 const SIDE_VIS_GAP = 0.1;
+/**
+ * Shoulders and hips narrower than this share of the torso length are seen
+ * from the side. Without it a body turned halfway swapped its near and far
+ * legs 25 times in one 21 s preview set (R21).
+ */
+const SIDE_WIDTH = 0.35;
+/**
+ * Seen from the side, the drawn far leg is at most a little shorter than the
+ * near one: feet 0.4 m apart in depth at 2.5 m give 2.5 / 2.9 = 0.86. Much
+ * shorter means the covered leg was not found; it fades to "uncertain"
+ * between these two ratios. The points stay as tracked (R21, SQ-1).
+ */
+const FAR_LEG = { sure: 0.86, unsure: 0.78 };
 /** Draw order among equal depths (a stable tie-break). */
 const ORDER: readonly PartName[] = [
   'torso',
@@ -235,6 +249,36 @@ export function ellipsePath(
   return out;
 }
 
+/** Convex outline around circles (a foot: ankle, heel, toe). */
+export function hullPath(
+  circles: readonly { c: P; r: number }[],
+  steps = 14
+): P[] {
+  const pts = circles
+    .flatMap(({ c, r }) =>
+      Array.from({ length: steps }, (_, i) => {
+        const t = (i / steps) * Math.PI * 2;
+        return { x: c.x + r * Math.cos(t), y: c.y + r * Math.sin(t) };
+      })
+    )
+    .sort((p, q) => p.x - q.x || p.y - q.y);
+  const half = (list: readonly P[]) => {
+    const out: P[] = [];
+    for (const p of list) {
+      while (out.length > 1) {
+        const a = out[out.length - 2]!;
+        const b = out[out.length - 1]!;
+        if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(pts), ...half([...pts].reverse())];
+}
+
 const SIDES: readonly ('left' | 'right')[] = ['left', 'right'];
 
 /**
@@ -306,7 +350,11 @@ export function buildAvatar(
   };
   const vL = sideVis('left');
   const vR = sideVis('right');
-  const sideOn = Math.abs(vL - vR) > SIDE_VIS_GAP;
+  const across =
+    (Math.abs(dot(sub(sh.left.p, sh.right.p), n)) +
+      Math.abs(dot(sub(hp.left.p, hp.right.p), n))) /
+    (2 * T);
+  const sideOn = Math.abs(vL - vR) > SIDE_VIS_GAP && across < SIDE_WIDTH;
   const nearSide: 'left' | 'right' = useZ
     ? meanZ(landmarks, 'left') <= meanZ(landmarks, 'right')
       ? 'left'
@@ -314,6 +362,21 @@ export function buildAvatar(
     : vL >= vR
       ? 'left'
       : 'right';
+
+  const legLength = (s: 'left' | 'right'): number | null => {
+    const [h, k, a] = [IDX.hip[s], IDX.knee[s], IDX.ankle[s]].map(pt);
+    if (!seen(h!) || !seen(k!) || !seen(a!)) return null;
+    return len(sub(h!.p, k!.p)) + len(sub(k!.p, a!.p));
+  };
+  /** How far the drawing of a leg can be believed, 0..1. */
+  const legTrust = (s: 'left' | 'right'): number => {
+    if (!sideOn || s === nearSide) return 1;
+    const far = legLength(s);
+    const near = legLength(nearSide);
+    if (far === null || near === null || near < 1e-6) return 1;
+    const k = (far / near - FAR_LEG.unsure) / (FAR_LEG.sure - FAR_LEG.unsure);
+    return Math.max(0, Math.min(1, k));
+  };
 
   const toneOf = (key: PartKey): Tone => opts.highlight?.[key] ?? 'body';
   const alphaOf = (v: number) => (v >= minVis ? 1 : FAINT_ALPHA);
@@ -331,7 +394,8 @@ export function buildAvatar(
     side: 'left' | 'right' | 'center',
     a: Pt,
     b: Pt,
-    fallbackDepth: number
+    fallbackDepth: number,
+    trust = 1
   ) => {
     if (!seen(a) || !seen(b)) return;
     const [ka, kb] = RADII[part];
@@ -340,20 +404,41 @@ export function buildAvatar(
     const depth =
       useZ && a.z !== null && b.z !== null ? (a.z + b.z) / 2 : fallbackDepth;
     const isNear = side === 'center' || side === nearSide || !sideOn;
-    const shape: CapsuleShape = {
-      kind: 'capsule',
+    const base = {
       part,
       side,
       key,
       a: a.p,
       b: b.p,
-      ra: ka * T,
-      rb: kb * T,
       depth,
       tone,
-      alpha: alphaOf(Math.min(a.v, b.v)),
+      alpha: Math.min(
+        alphaOf(Math.min(a.v, b.v)),
+        FAINT_ALPHA + (1 - FAINT_ALPHA) * trust
+      ),
       fill: fillOf(tone, isNear ? pal.near : pal.far),
       stroke: pal.stroke,
+    };
+    const ankle = part === 'foot' && side !== 'center' && pt(IDX.ankle[side]);
+    if (ankle && seen(ankle)) {
+      const foot: FootShape = {
+        ...base,
+        kind: 'foot',
+        ankle: ankle.p,
+        path: hullPath([
+          { c: ankle.p, r: RADII.shin[1] * T },
+          { c: a.p, r: ka * T },
+          { c: b.p, r: kb * T },
+        ]),
+      };
+      shapes.push(foot);
+      return;
+    }
+    const shape: CapsuleShape = {
+      ...base,
+      kind: 'capsule',
+      ra: ka * T,
+      rb: kb * T,
       path: capsulePath(a.p, b.p, ka * T, kb * T),
     };
     shapes.push(shape);
@@ -470,9 +555,10 @@ export function buildAvatar(
       const tip = l > maxLen ? add(W.p, mul(dir, maxLen / l)) : hand.p;
       limb('hand', s, W, { ...hand, p: tip }, limbDepth(s, true));
     }
-    limb('thigh', s, H, N, limbDepth(s, false));
-    limb('shin', s, N, A, limbDepth(s, false));
-    limb('foot', s, seen(He) ? He : A, F, limbDepth(s, false));
+    const trust = legTrust(s);
+    limb('thigh', s, H, N, limbDepth(s, false), trust);
+    limb('shin', s, N, A, limbDepth(s, false), trust);
+    limb('foot', s, seen(He) ? He : A, F, limbDepth(s, false), trust);
   }
 
   /**

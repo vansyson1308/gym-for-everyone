@@ -5,6 +5,7 @@ export {
   capsulePath,
   roundedPath,
   ellipsePath,
+  hullPath,
   IDX,
   RADII,
   HEAD,

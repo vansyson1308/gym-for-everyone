@@ -64,6 +64,20 @@ function allNumbers(shapes: Shape[]): number[] {
   return out;
 }
 
+/** Even-odd test: is the point inside the closed outline? */
+const inside = (p: { x: number; y: number }, path: Shape['path']) => {
+  let hit = false;
+  path.forEach((a, i) => {
+    const b = path[(i + 1) % path.length]!;
+    if (
+      a.y > p.y !== b.y > p.y &&
+      p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x
+    )
+      hit = !hit;
+  });
+  return hit;
+};
+
 const idx = (shapes: Shape[], key: string) =>
   shapes.findIndex((s) => s.key === key);
 
@@ -317,4 +331,92 @@ describe('AvatarSmoother', () => {
     const out = s.smooth(lm, 66);
     expect(Number.isFinite(out[25]!.x)).toBe(true);
   });
+});
+
+describe('the foot stays on the leg (R21, SQ-1)', () => {
+  // A real ankle sits above the sole; the synthetic figure has all three
+  // foot points on one line, which hid the gap.
+  const raised = (depth: number, drop: number) =>
+    squatSide(depth).map((l, i) =>
+      i >= 29 && i <= 32 ? { ...l, y: l.y + drop } : l
+    );
+  const ankleIn = (lm: LandmarkLike[], side: 'left' | 'right') => {
+    const { shapes } = buildAvatar(lm, OPTS);
+    const shin = shapes.find((s) => s.key === `${side}:shin`)!;
+    const foot = shapes.find((s) => s.key === `${side}:foot`)!;
+    if (shin.kind !== 'capsule') throw new Error('shin');
+    return inside(shin.b, foot.path);
+  };
+
+  it.each([0, 0.25, 0.5, 1])('holds the ankle at depth %s', (depth) => {
+    for (const drop of [0, 0.02, 0.04, 0.08])
+      for (const side of ['left', 'right'] as const)
+        expect(ankleIn(raised(depth, drop), side)).toBe(true);
+  });
+
+  it('holds it seen from the front too', () => {
+    const lm = front().map((l, i) =>
+      i >= 29 ? { ...l, y: l.y + 0.03, v: 1 } : l
+    );
+    expect(ankleIn(lm, 'left')).toBe(true);
+    expect(ankleIn(lm, 'right')).toBe(true);
+  });
+
+  it('still reaches the ankle when the heel is not seen', () => {
+    const lm = raised(0.5, 0.04).map((l, i) => (i === 29 ? { ...l, v: 0 } : l));
+    expect(ankleIn(lm, 'left')).toBe(true);
+  });
+
+  it('draws on the tracked points and moves none of them', () => {
+    const lm = raised(1, 0.04);
+    const copy = lm.map((l) => ({ ...l }));
+    const { shapes } = buildAvatar(lm, OPTS);
+    expect(lm).toEqual(copy);
+    const foot = shapes.find((s) => s.key === 'left:foot')!;
+    for (const i of [27, 29, 31])
+      expect(inside({ x: lm[i]!.x * 360, y: lm[i]!.y * 640 }, foot.path)).toBe(
+        true
+      );
+  });
+});
+
+describe('a leg that cannot be right is drawn as uncertain (R21, SQ-1)', () => {
+  /** The far leg pulled up towards its hip, as a covered leg is tracked. */
+  const shortFar = (k: number) => {
+    const lm = squatSide(0.1, 0.6);
+    const hip = lm[24]!;
+    return lm.map((l, i) =>
+      [26, 28, 30, 32].includes(i)
+        ? { ...l, x: hip.x + (l.x - hip.x) * k, y: hip.y + (l.y - hip.y) * k }
+        : l
+    );
+  };
+  const alpha = (lm: LandmarkLike[], key: string) =>
+    buildAvatar(lm, { ...OPTS, minVis: 0.3 }).shapes.find((s) => s.key === key)!
+      .alpha;
+
+  it('fades the far leg when it is far too short', () => {
+    for (const part of ['thigh', 'shin', 'foot']) {
+      expect(alpha(shortFar(0.7), `right:${part}`)).toBe(FAINT_ALPHA);
+      expect(alpha(shortFar(0.7), `left:${part}`)).toBe(1);
+      expect(alpha(shortFar(0.95), `right:${part}`)).toBe(1);
+    }
+  });
+
+  it('fades step by step, so it does not flicker', () => {
+    const a = [0.95, 0.85, 0.82, 0.79, 0.7].map((k) =>
+      alpha(shortFar(k), 'right:shin')
+    );
+    expect([...a].sort((x, y) => y - x)).toEqual(a);
+    expect(new Set(a).size).toBeGreaterThan(3);
+  });
+});
+
+it('a body turned halfway is not split into a near and a far side', () => {
+  const lm = front().map((l, i) =>
+    i >= 11 && i % 2 === 0 ? { ...l, v: 0.8 } : { ...l, v: 0.95 }
+  );
+  const { shapes } = buildAvatar(lm, OPTS);
+  const fill = (k: string) => shapes.find((s) => s.key === k)!.fill;
+  expect(fill('left:thigh')).toBe(fill('right:thigh'));
 });
