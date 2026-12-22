@@ -6,12 +6,14 @@
  * (mid-shoulder to mid-hip), not from the shoulder width, so a person turned
  * side-on keeps believable proportions. No face: the head is a plain ellipse.
  */
+import { PATCHES, patchPath, visibleSpan, type Host } from './muscles';
 import type {
   AvatarOptions,
   CapsuleShape,
   DrawList,
   HeadShape,
   LandmarkLike,
+  MuscleShape,
   P,
   Palette,
   PartKey,
@@ -60,7 +62,41 @@ export const DEFAULT_PALETTE: Palette = {
   stroke: '#0B1220',
   attention: '#F59E0B',
   danger: '#F87171',
+  muscle: ['#B88BF6', '#9255E7', '#6322BF', '#37106E'],
 };
+/** Under this shade a muscle is not drawn. */
+const MIN_SHADE = 0.05;
+/** Grade C: how far the fill goes towards level 1. */
+const DASHED_FILL = 0.35;
+
+const hexCache = new Map<string, readonly number[]>();
+function rgbOf(hex: string): readonly number[] {
+  let c = hexCache.get(hex);
+  if (!c) {
+    c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    hexCache.set(hex, c);
+  }
+  return c;
+}
+function mixHex(a: string, b: string, k: number): string {
+  const y = rgbOf(b);
+  const mixed = rgbOf(a).map((x, i) => Math.round(x + (y[i]! - x) * k));
+  return `#${mixed
+    .map((x) => x.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase()}`;
+}
+
+/** Colour of a muscle at `shade` 0..4 on a part coloured `base`. */
+export function muscleFill(
+  shade: number,
+  base: string,
+  ramp: Palette['muscle'] = DEFAULT_PALETTE.muscle
+): string {
+  const x = Math.max(0, Math.min(4, shade));
+  const i = Math.min(3, Math.floor(x));
+  return mixHex(i === 0 ? base : ramp[i - 1]!, ramp[i]!, x - i);
+}
 
 /** Opacity of a part seen below the exercise's visibility threshold. */
 export const FAINT_ALPHA = 0.35;
@@ -439,9 +475,139 @@ export function buildAvatar(
     limb('foot', s, seen(He) ? He : A, F, limbDepth(s, false));
   }
 
+  /**
+   * The body's turn about its long axis, 0 facing the camera, π facing away,
+   * positive turned towards the person's left. Across the image from the
+   * shoulder and hip lines; in depth from z when there is one, else from
+   * where the nose and the toes point.
+   */
+  const bodyYaw = (): number => {
+    const m = opts.mirrored ? -1 : 1;
+    const across =
+      (m *
+        (dot(sub(sh.left.p, sh.right.p), n) +
+          dot(sub(hp.left.p, hp.right.p), n))) /
+      T;
+    const zs = [sh.left, sh.right, hp.left, hp.right].map((q) => q.z);
+    if (useZ && zs.every((z) => z !== null)) {
+      // z has the scale of x: 1 is the width of the frame.
+      const w = Math.abs(toPx(1, 0).x - toPx(0, 0).x);
+      const deep = ((zs[0]! - zs[1]! + zs[2]! - zs[3]!) * w) / T;
+      if (Math.hypot(across, deep) > 0.05) return Math.atan2(deep, across);
+    }
+    const tip = pt(IDX.nose);
+    let ahead = seen(tip) ? dot(sub(tip.p, midS.p), n) / T : 0;
+    for (const s of SIDES) {
+      const heel = pt(IDX.heel[s]);
+      const toe = pt(IDX.foot[s]);
+      if (!seen(heel) || !seen(toe)) continue;
+      ahead += dot(sub(toe.p, heel.p), n) / T;
+    }
+    const deep = Math.sqrt(Math.max(0, 1 - Math.min(1, Math.abs(across)) ** 2));
+    return Math.atan2(m * ahead >= 0 ? deep : -deep, across);
+  };
+
   const rank = (p: PartName) => ORDER.indexOf(p);
   shapes.sort((x, y) => y.depth - x.depth || rank(x.part) - rank(y.part));
-  return { shapes, unit: T };
+  if (!opts.muscles) return { shapes, unit: T };
+  const withMuscles = addMuscles(shapes, opts.muscles, pal, {
+    yaw: bodyYaw(),
+    mirrored: opts.mirrored ?? false,
+    torso: { a: top, b: midH.p, ra: halfS, rb: halfH },
+  });
+  return { shapes: withMuscles, unit: T };
+}
+
+/** Inserts each visible patch right after the part it lies on. */
+function addMuscles(
+  shapes: readonly Shape[],
+  muscles: NonNullable<AvatarOptions['muscles']>,
+  pal: Palette,
+  at: { yaw: number; mirrored: boolean; torso: Host }
+): Shape[] {
+  const byKey = new Map(shapes.map((s) => [s.key, s]));
+  const after = new Map<PartKey, MuscleShape[]>();
+  for (const patch of PATCHES) {
+    const paint = muscles[patch.group];
+    if (!paint || paint.shade < MIN_SHADE) continue;
+    for (const side of SIDES) {
+      const host = byKey.get(
+        patch.part === 'torso' || patch.part === 'neck'
+          ? `center:${patch.part}`
+          : `${side}:${patch.part}`
+      );
+      const top = patch.over ? byKey.get(`${side}:${patch.over}`) : undefined;
+      // Fault colours win on every part the patch would touch.
+      if (!host || host.tone !== 'body' || (top && top.tone !== 'body'))
+        continue;
+      const seenAt = visibleSpan(patch.phi, at.yaw, side === 'left' ? 1 : -1);
+      if (!seenAt) continue;
+      const wide = 1 + (patch.spread ?? 0) * Math.abs(Math.cos(at.yaw));
+      const span: [number, number] = [seenAt[0] * wide, seenAt[1] * wide];
+      const body = host.kind === 'capsule' ? host : at.torso;
+      const dashed = paint.dashed ?? false;
+      // The far side of the trunk goes under the trunk's near limbs.
+      const under = top && top.depth <= host.depth ? top : host;
+      const shape: MuscleShape = {
+        kind: 'muscle',
+        part: patch.part,
+        side: host.side,
+        key: host.key,
+        depth: under.depth,
+        tone: 'body',
+        alpha: host.alpha,
+        group: patch.group,
+        shade: paint.shade,
+        dashed,
+        fill: dashed
+          ? mixHex(
+              host.fill,
+              pal.muscle[0],
+              DASHED_FILL * Math.min(1, paint.shade)
+            )
+          : muscleFill(paint.shade, host.fill, pal.muscle),
+        stroke: dashed ? pal.muscle[2] : pal.stroke,
+        path: patchPath(body, patch.t, span, at.mirrored),
+      };
+      const list = after.get(under.key) ?? [];
+      list.push(shape);
+      after.set(under.key, list);
+    }
+  }
+  const out = shapes.flatMap((s) => [s, ...(after.get(s.key) ?? [])]);
+  return shapes.some((s) => s.tone !== 'body') ? clearFaults(out) : out;
+}
+
+function contains(poly: readonly P[], p: P): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (
+      a.y > p.y !== b.y > p.y &&
+      p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x
+    )
+      hit = !hit;
+  }
+  return hit;
+}
+
+/**
+ * Drops a patch whose edge would lie on a neighbouring part in a fault
+ * colour (the buttocks reach from the trunk onto the thigh, say).
+ */
+function clearFaults(shapes: readonly Shape[]): Shape[] {
+  return shapes.filter((s, i) => {
+    if (s.kind !== 'muscle') return true;
+    return !s.path.some((p) => {
+      for (let j = i - 1; j >= 0; j--) {
+        const q = shapes[j]!;
+        if (q.kind !== 'muscle' && contains(q.path, p))
+          return q.tone !== 'body';
+      }
+      return false;
+    });
+  });
 }
 
 function meanZ(lm: readonly LandmarkLike[], s: 'left' | 'right'): number {

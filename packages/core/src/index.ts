@@ -153,4 +153,39 @@ export {
   StanceTracker,
   verticalRange,
 } from './stance';
-export * from './muscles';
+export {
+  MVIC_BANDS,
+  MIN_TINT_MVIC,
+  mvicLevel,
+  groupMvic,
+  evidenceGrade,
+  checkMuscleContent,
+  type Bilingual,
+  type MuscleRole,
+  type EvidenceGrade,
+  type MuscleLevel,
+  type MuscleGroup,
+  type MuscleSource,
+  type MuscleMeasurement,
+  type MuscleEntry,
+  type ExerciseMuscles,
+  type MuscleContent,
+  type MuscleCheckOptions,
+} from './muscles/evidence';
+export {
+  YIELD_FACTOR,
+  MAX_SLEW_PER_S,
+  UNCONFIRMED_FACTOR,
+  UNMEASURED_WEIGHT,
+  muscleWeights,
+  progressRanges,
+  romProgress,
+  muscleDrive,
+  MuscleTracker,
+  type MuscleWeight,
+  type RomRange,
+  type MuscleMoment,
+  type MuscleValues,
+  type MuscleFrame,
+} from './muscles/activation';
+export { TOP_GROUPS, setMuscleShares, type MuscleShare } from './muscles/work';

@@ -10,6 +10,7 @@ export {
   HEAD,
   TORSO_MIN_HALF,
   DEFAULT_PALETTE,
+  muscleFill,
   FAINT_ALPHA,
   DEFAULT_HIDE_VIS,
 } from './body';
@@ -40,3 +41,12 @@ export {
   type Stage,
   type FramerOptions,
 } from './frame';
+export {
+  mapFigure,
+  MAP_ASPECT,
+  MAP_BOX,
+  MUSCLE_GROUPS,
+  PATCHES,
+  patchPath,
+  visibleSpan,
+} from './muscles';

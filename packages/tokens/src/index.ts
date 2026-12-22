@@ -26,6 +26,19 @@ export const colors = {
   jointKey: '#00FFFF',
 } as const;
 
+/**
+ * R20 (DESIGN §2): muscle levels 1–4, darker = more active. One violet hue,
+ * so that level is told by lightness alone (it survives colour blindness)
+ * and never looks like `attention` or `danger`. The avatar's body is light in
+ * every theme, so the same four colours serve light and dark screens.
+ */
+export const muscleLevels = [
+  '#B88BF6',
+  '#9255E7',
+  '#6322BF',
+  '#37106E',
+] as const;
+
 export type ColorToken = keyof typeof colors;
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
@@ -107,5 +120,6 @@ export function cssVariables(): string {
     lines.push(`  --s-${k}: ${v}px;`);
   for (const [k, v] of Object.entries(radius))
     lines.push(`  --r-${k}: ${v}px;`);
+  muscleLevels.forEach((v, i) => lines.push(`  --c-muscle-${i + 1}: ${v};`));
   return `:root {\n${lines.join('\n')}\n}`;
 }

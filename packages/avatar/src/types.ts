@@ -61,7 +61,25 @@ export type HeadShape = ShapeBase & {
   angle: number;
 };
 
-export type Shape = CapsuleShape | TorsoShape | HeadShape;
+/** A muscle patch on its body part (MV-4, ADR-0031). */
+export type MuscleShape = ShapeBase & {
+  kind: 'muscle';
+  /** Id of content/muscles/groups.json. */
+  group: string;
+  /** Shown strength on the scale of the levels, 0..4. */
+  shade: number;
+  /** No measurement (grade C): dashed outline, no level colour. */
+  dashed: boolean;
+};
+
+export type Shape = CapsuleShape | TorsoShape | HeadShape | MuscleShape;
+
+export type MusclePaint = {
+  /** 0 (as the body) to 4 (level 4). */
+  shade: number;
+  /** Grade C: no level is claimed. */
+  dashed?: boolean;
+};
 
 export type Palette = {
   near: string;
@@ -71,6 +89,8 @@ export type Palette = {
   stroke: string;
   attention: string;
   danger: string;
+  /** Muscle levels 1–4, light to dark (docs/DESIGN.md §2). */
+  muscle: readonly [string, string, string, string];
 };
 
 export type AvatarOptions = {
@@ -94,6 +114,11 @@ export type AvatarOptions = {
   hideVis?: number;
   /** Parts to colour by meaning (form fault, safety). */
   highlight?: Partial<Record<PartKey, Exclude<Tone, 'body'>>>;
+  /**
+   * Muscle groups to colour, by id. A part with a fault colour gets none:
+   * danger > attention > muscle.
+   */
+  muscles?: Readonly<Record<string, MusclePaint>> | null;
   palette?: Partial<Palette>;
 };
 
