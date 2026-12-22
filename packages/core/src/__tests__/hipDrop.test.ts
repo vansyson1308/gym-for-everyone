@@ -17,7 +17,7 @@ import type { CounterSignal, ExerciseDef } from '../exercise';
 import type { PoseFrame } from '../pose';
 import { SOURCE_JOINTS, sourceSupport } from '../sources';
 import { JOINT_INDEX } from '../joints';
-import { footLiftFrames, squatFrames } from './helpers';
+import { footLiftFrames, frontPulseFrames, squatFrames } from './helpers';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const squat: ExerciseDef = JSON.parse(
@@ -210,6 +210,43 @@ describe('real squats are counted as before', () => {
     }
   );
 
+  it.each([0.4, 0.5, 0.6, 0.7])(
+    'pulses at the bottom that come %d of the way back up are all counted',
+    (back) => {
+      // Three squats, then one that pulses five times before standing up:
+      // nine descents. Below 0.65 of the way back the counter re-anchors.
+      for (const noise of [0, 0.004]) {
+        const frames = frontPulseFrames({ pulses: 5, back, noise });
+        const was = run(before, frames);
+        const now = run(squat, frames);
+        expect(was.reps).toBe(9);
+        expect(now.reps).toBe(9);
+        expect(now.seq).toEqual(was.seq);
+        expect(now.traces.some((c) => c.hipDropRefused)).toBe(false);
+        // Each pulse lowers the hips by its share of the full depth.
+        const full = now.traces[0]!.hipDropRatio;
+        for (const c of now.traces.slice(4)) {
+          expect(c.hipDropRatio).toBeGreaterThan(0.6 * back * full);
+        }
+      }
+    }
+  );
+
+  it.each([0.6, 0.35])(
+    'pulsing squats at %d of the depth count as without the check',
+    (depth) => {
+      for (const back of [0.4, 0.5, 0.6, 0.7]) {
+        for (const noise of [0, 0.004]) {
+          const frames = frontPulseFrames({ pulses: 5, back, depth, noise });
+          const was = run(before, frames);
+          const now = run(squat, frames);
+          expect(now.seq).toEqual(was.seq);
+          expect(now.traces.some((c) => c.hipDropRefused)).toBe(false);
+        }
+      }
+    }
+  );
+
   it('shallow squats, then foot lifts', () => {
     const frames = footLiftFrames({ squats: 5, depth: 0.25, lifts: 3 });
     expect(run(before, frames).reps).toBe(8);
@@ -232,8 +269,13 @@ describe('RepCounter: hip drop of a cycle', () => {
     rom: { start: 1, target: 0.5, minPct: 80 },
     hipDrop: { unit: 'leg', min: 0.05, reason: 'test: the hips go down' },
   };
+  // Every unit has its own length, so reading the wrong one shows.
   const body = (leg: number) =>
-    ({ length: () => leg, generation: 0 }) as unknown as BodyUnits;
+    ({
+      length: (unit: string) =>
+        unit === 'leg' ? leg : unit === 'torso' ? leg / 4 : leg / 2,
+      generation: 0,
+    }) as unknown as BodyUnits;
   const DT = 1000 / 30;
 
   /** One cycle: the signal falls by `amp`, the hips by `drop` leg lengths. */
@@ -285,6 +327,8 @@ describe('RepCounter: hip drop of a cycle', () => {
 
   const SQUAT: Step = { amp: 0.4, drop: 0.4 };
   const LIFT: Step = { amp: 0.15, drop: 0, ms: 700 };
+  /** As deep on the signal as a squat, the hips not moving at all. */
+  const HIGH_LIFT: Step = { amp: 0.4, drop: 0 };
 
   it('traces the ratio in the declared unit', () => {
     const { traces } = drive([SQUAT, SQUAT]);
@@ -326,13 +370,45 @@ describe('RepCounter: hip drop of a cycle', () => {
   });
 
   it('inside a set: not counted, and the reference amplitude is not fed', () => {
-    const { reps, counter } = drive([SQUAT, SQUAT, SQUAT, LIFT]);
+    // Two lifts: were they fed, the last three amplitudes would be one
+    // squat and two lifts, and their median a lift's.
+    const steps = [SQUAT, SQUAT, SQUAT, LIFT, LIFT];
+    const { reps, counter, traces } = drive(steps);
     expect(reps.map((r) => r.index)).toEqual([1, 2, 3]);
     expect(counter.active).toBe(true);
-    // Median of the last three counted cycles: the squats, not the lift.
+    expect(traces.slice(3).map((c) => c.hipDropRefused)).toEqual([true, true]);
+    expect(traces.slice(3).every((c) => c.setOpen)).toBe(true);
     expect(counter.referenceAmplitude).toBeCloseTo(0.4, 2);
-    const after = drive([SQUAT, SQUAT, SQUAT, LIFT, SQUAT]);
+    // Without the declaration the same lifts are reps and pull it down.
+    const plain: CounterSignal = { ...SIGNAL };
+    delete plain.hipDrop;
+    const fed = drive(steps, { signal: plain });
+    expect(fed.reps).toHaveLength(5);
+    expect(fed.counter.referenceAmplitude).toBeLessThan(0.2);
+    const after = drive([SQUAT, SQUAT, SQUAT, LIFT, LIFT, SQUAT]);
     expect(after.reps.map((r) => r.index)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('measures in the declared unit, not in another', () => {
+    // 0.03 leg lengths is 0.12 torso lengths of this body.
+    const shallow = { amp: 0.3, drop: 0.03 };
+    const steps = [shallow, shallow, shallow];
+    const inLegs = drive(steps);
+    expect(inLegs.reps).toEqual([]);
+    for (const c of inLegs.traces) {
+      expect(c.hipDropRatio).toBeCloseTo(c.hipDrop / LEG, 9);
+      expect(c.hipDropRatio).toBeLessThan(0.05);
+    }
+    const inTorsos = drive(steps, {
+      signal: {
+        ...SIGNAL,
+        hipDrop: { ...SIGNAL.hipDrop!, unit: 'torso' },
+      },
+    });
+    expect(inTorsos.reps.map((r) => r.index)).toEqual([1, 2, 3]);
+    for (const c of inTorsos.traces) {
+      expect(c.hipDropRatio).toBeCloseTo(c.hipDrop / (LEG / 4), 9);
+    }
   });
 
   it('inside a set: a refused cycle does not move the end of the last rep', () => {
@@ -356,15 +432,89 @@ describe('RepCounter: hip drop of a cycle', () => {
   });
 
   it('countAt peak: no early count for a cycle whose hips have not dropped', () => {
-    const { reps, traces } = drive([SQUAT, SQUAT, SQUAT, LIFT, SQUAT], {
-      countAt: 'peak',
-    });
+    // The lift goes as deep on the signal as the squats, so it reaches the
+    // share of the reference amplitude at which a rep is counted early.
+    const steps = [SQUAT, SQUAT, SQUAT, HIGH_LIFT, SQUAT];
+    const { reps, traces } = drive(steps, { countAt: 'peak' });
     expect(reps.map((r) => r.index)).toEqual([1, 2, 3, 4]);
     expect(traces.filter((c) => c.hipDropRefused)).toHaveLength(1);
-    // Rep 3 and the squat after the lift are counted at their peaks, well
-    // before their cycles end.
-    const early = drive([SQUAT, SQUAT, SQUAT], { countAt: 'peak' });
-    expect(early.reps[2]!.t).toBe(reps[2]!.t);
+    const lift = traces.find((c) => c.hipDropRefused)!;
+    // Nothing is counted while the lift lasts.
+    expect(reps.filter((r) => r.t >= lift.startT && r.t <= lift.endT)).toEqual(
+      []
+    );
+    // Without the declaration the lift is counted, at its peak.
+    const plain: CounterSignal = { ...SIGNAL };
+    delete plain.hipDrop;
+    const off = drive(steps, { signal: plain, countAt: 'peak' });
+    expect(off.reps.map((r) => r.index)).toEqual([1, 2, 3, 4, 5]);
+    expect(off.reps[3]!.t).toBeGreaterThan(lift.startT);
+    expect(off.reps[3]!.t).toBeLessThan(lift.endT);
+    // Real squats in the set are still counted at their peaks: earlier
+    // than when counting at the end of the cycle.
+    const atEnd = drive(steps);
+    expect(atEnd.reps.map((r) => r.index)).toEqual([1, 2, 3, 4]);
+    expect(reps[3]!.t).toBeLessThan(atEnd.reps[3]!.t);
+    expect(reps[2]!.t).toBe(off.reps[2]!.t);
+  });
+
+  it('a re-anchored cycle measures its hips from the turning point', () => {
+    // After three squats: down, half-way up, down again, all the way up.
+    // The second descent starts at the turning point; the frame that finds
+    // it is already half a rep further down.
+    const values: Array<[number, number]> = [];
+    const ease = (x: number) => (1 - Math.cos(Math.PI * x)) / 2;
+    const leg = (from: number, to: number, ms = 800) => {
+      for (let x = DT; x <= ms; x += DT) {
+        values.push([from + (to - from) * ease(x / ms), 0]);
+      }
+    };
+    for (let x = 0; x < 600; x += DT) values.push([0, 0]);
+    for (let i = 0; i < 3; i++) {
+      leg(0, 1);
+      leg(1, 0);
+      for (let x = 0; x < 600; x += DT) values.push([0, 0]);
+    }
+    leg(0, 1);
+    leg(1, 0.5);
+    leg(0.5, 1);
+    leg(1, 0);
+    for (let x = 0; x < 600; x += DT) values.push([0, 0]);
+    const run = (signal: CounterSignal) => {
+      const traces: CycleTrace[] = [];
+      const counter = new RepCounter({
+        minRepMs: 400,
+        onCycle: (c) => traces.push(c),
+      });
+      counter.setSignal(signal, 'front:0');
+      counter.setBody(body(LEG));
+      let n = 0;
+      values.forEach(([k], i) => {
+        // The hips do all of it: 0.4 leg lengths at the bottom.
+        counter.setPosition({
+          x: 0.3,
+          torso: 0.25,
+          hipY: 0.45 + k * 0.4 * LEG,
+          shoulderY: 0.2 + k * 0.4 * LEG,
+        });
+        n += counter.update(i * DT, 0.41 * (1 - k * 0.4)).length;
+      });
+      return { n, traces };
+    };
+    const plain: CounterSignal = { ...SIGNAL };
+    delete plain.hipDrop;
+    const off = run(plain);
+    const on = run(SIGNAL);
+    expect(off.n).toBe(5);
+    expect(on.n).toBe(5);
+    expect(on.traces.some((c) => c.hipDropRefused)).toBe(false);
+    // The second descent: half the depth, 0.2 leg lengths (it read 0.02
+    // from the frame that found the turning point).
+    const second = on.traces.at(-1)!;
+    expect(second.hipDropRatio).toBeGreaterThan(0.17);
+    expect(second.hipDropRatio).toBeLessThanOrEqual(0.2 + 1e-9);
+    // The shoulders follow the same reference.
+    expect(second.shoulderDrop).toBeCloseTo(second.hipDrop, 9);
   });
 });
 

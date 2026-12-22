@@ -152,6 +152,13 @@ export type CounterNoise = {
 export type CounterState = 'rest' | 'peak';
 
 type Sample = { t: number; v: number };
+/** Hip and shoulder height at a moment, and the lowest since (image y). */
+type Hips = {
+  hipY: number;
+  shoulderY: number;
+  lowHip: number;
+  lowShoulder: number;
+};
 /** Trunk rise of one frame: torso lengths (v) and image units (h). */
 type RiseSample = { t: number; v: number; h: number };
 
@@ -317,9 +324,17 @@ export class RepCounter {
   /** Hip x and torso length now and when the cycle left rest. */
   private pos: BodyPosition | null = null;
   private posAtLeave: BodyPosition | null = null;
-  /** Lowest mid-hip / mid-shoulder (largest y) since leaving rest. */
+  /**
+   * Mid-hip / mid-shoulder y where the cycle in progress started, and the
+   * lowest (largest y) since. A re-anchored cycle starts at its turning
+   * point, not at the frame that found it (ADR-0030).
+   */
+  private leaveHip = Number.NaN;
+  private leaveShoulder = Number.NaN;
   private lowHip = Number.NaN;
   private lowShoulder = Number.NaN;
+  /** The same four values counted from the `back` sample, while it is set. */
+  private backHips: Hips | null = null;
   /** Body units of the person (engine), for the start posture. */
   private body: BodyUnits | null = null;
   /**
@@ -606,8 +621,10 @@ export class RepCounter {
   /** The cycle starts again from here: lowest points restart. */
   private markLeave(): void {
     this.posAtLeave = this.pos;
-    this.lowHip = this.pos?.hipY ?? Number.NaN;
-    this.lowShoulder = this.pos?.shoulderY ?? Number.NaN;
+    this.leaveHip = this.pos?.hipY ?? Number.NaN;
+    this.leaveShoulder = this.pos?.shoulderY ?? Number.NaN;
+    this.lowHip = this.leaveHip;
+    this.lowShoulder = this.leaveShoulder;
   }
 
   private trackLow(): void {
@@ -617,6 +634,19 @@ export class RepCounter {
     if (p.shoulderY !== undefined && !(p.shoulderY <= this.lowShoulder)) {
       this.lowShoulder = p.shoulderY;
     }
+    const b = this.backHips;
+    if (!b) return;
+    if (p.hipY !== undefined && !(p.hipY <= b.lowHip)) b.lowHip = p.hipY;
+    if (p.shoulderY !== undefined && !(p.shoulderY <= b.lowShoulder)) {
+      b.lowShoulder = p.shoulderY;
+    }
+  }
+
+  /** Hips and shoulders of the frame being fed, as a new starting point. */
+  private hipsNow(): Hips {
+    const hipY = this.pos?.hipY ?? Number.NaN;
+    const shoulderY = this.pos?.shoulderY ?? Number.NaN;
+    return { hipY, shoulderY, lowHip: hipY, lowShoulder: shoulderY };
   }
 
   addFaults(faults: Iterable<[string, Severity]>): void {
@@ -776,8 +806,10 @@ export class RepCounter {
       if (!this.restward(v, this.q)) {
         this.q = v;
         this.back = null;
+        this.backHips = null;
       } else if (this.back === null || this.restward(v, this.back.v)) {
         this.back = { t, v };
+        this.backHips = this.hipsNow();
       }
       this.trackSides(sides);
     }
@@ -804,7 +836,17 @@ export class RepCounter {
       this.excursion(this.q, b.v) >= min &&
       this.excursion(v, b.v) >= min
     ) {
+      const hips = this.backHips;
       out.push(...this.complete(b.t, b.v, b.v));
+      // The next cycle began at the turning point: its hips are measured
+      // from there, not from this frame, which is already well into the
+      // descent (ADR-0030; the drift check keeps its own reference).
+      if (hips) {
+        this.leaveHip = hips.hipY;
+        this.leaveShoulder = hips.shoulderY;
+        this.lowHip = hips.lowHip;
+        this.lowShoulder = hips.lowShoulder;
+      }
       this.samples = this.samples.filter((x) => x.t >= b.t);
       out.push(...this.updateRest(t, v, sides));
     }
@@ -830,8 +872,7 @@ export class RepCounter {
     const decl = this.signal?.hipDrop;
     if (!decl || !this.body) return Number.NaN;
     const unit = this.body.length(decl.unit);
-    const drop = this.lowHip - (this.posAtLeave?.hipY ?? Number.NaN);
-    return unit > 0 ? drop / unit : Number.NaN;
+    return unit > 0 ? (this.lowHip - this.leaveHip) / unit : Number.NaN;
   }
 
   /**
@@ -887,7 +928,6 @@ export class RepCounter {
       const startDef = this.signal!.start;
       const startUnit =
         startDef && this.body ? this.body.length(startDef.unit) : Number.NaN;
-      const leave = this.posAtLeave;
       const cycle: Cycle = {
         record: this.buildRecord(0, start, t, countT),
         amplitude,
@@ -898,8 +938,8 @@ export class RepCounter {
         key: this.key,
         startRatio: startUnit > 0 ? restV / startUnit : Number.NaN,
         startUnit,
-        hipDrop: this.lowHip - (leave?.hipY ?? Number.NaN),
-        shoulderDrop: this.lowShoulder - (leave?.shoulderY ?? Number.NaN),
+        hipDrop: this.lowHip - this.leaveHip,
+        shoulderDrop: this.lowShoulder - this.leaveShoulder,
         legUnit: this.body?.length('leg') ?? Number.NaN,
         hipDropRatio: this.hipDropRatio(),
         topRise: this.topRiseNow(),
@@ -1228,6 +1268,7 @@ export class RepCounter {
     this.crossT = null;
     this.counted = null;
     this.back = null;
+    this.backHips = null;
     this.rises = [];
   }
 

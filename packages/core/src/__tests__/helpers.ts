@@ -234,3 +234,55 @@ export function footLiftFrames(o: FootLiftOptions): PoseFrame[] {
     { fps: o.fps ?? 30, noise: o.noise ?? 0, seed: o.seed ?? 7 }
   );
 }
+
+export type PulseOptions = {
+  /** Full front-view squats first (default 3). */
+  reps?: number;
+  /** Pulses at the bottom of one more squat. */
+  pulses: number;
+  /**
+   * How far each pulse comes back up, as a share of the depth (1 = stands
+   * up fully; 0.65 and more ends a cycle the usual way, less re-anchors).
+   */
+  back: number;
+  /** Depth of every squat, 0–1 (default 1). */
+  depth?: number;
+  noise?: number;
+  fps?: number;
+  seed?: number;
+};
+
+/**
+ * Front-view squats, then one more that pulses at the bottom: down, part
+ * of the way up, down again, `pulses` times, then all the way up. Every
+ * descent is a rep, so the sequence holds `reps + pulses + 1` of them.
+ */
+export function frontPulseFrames(o: PulseOptions): PoseFrame[] {
+  const lead = 1500;
+  const repMs = 2000;
+  const restMs = 600;
+  const half = 800;
+  const reps = o.reps ?? 3;
+  const from = lead + reps * (repMs + restMs);
+  const total = from + (o.pulses + 1) * 2 * half + 1500;
+  const ease = (x: number) => (1 - Math.cos(Math.PI * x)) / 2;
+  return renderSequence(
+    (t) => {
+      let k = repProfile(t, reps, repMs, restMs, lead);
+      const local = t - from;
+      if (local >= 0) {
+        const i = Math.floor(local / half);
+        const x = (local - i * half) / half;
+        const top = 1 - o.back;
+        if (i > 2 * o.pulses + 1) k = 0;
+        // Even halves go down to the bottom, odd halves come back up.
+        else if (i % 2 === 0) k = lerp(i === 0 ? 0 : top, 1, ease(x));
+        else k = lerp(1, i === 2 * o.pulses + 1 ? 0 : top, ease(x));
+      }
+      return frontSquatBody(k * (o.depth ?? 1));
+    },
+    total,
+    {},
+    { fps: o.fps ?? 30, noise: o.noise ?? 0, seed: o.seed ?? 7 }
+  );
+}
