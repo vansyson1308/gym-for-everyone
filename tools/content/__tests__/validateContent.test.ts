@@ -324,9 +324,10 @@ describe('lessons (R21)', () => {
 
   it('a source nobody read cannot support a study claim', () => {
     const r = copy(loadEvidence());
-    const c = r[0]!.claims.find((x) => x.id === 'squat.feet')!;
-    c.basis = 'study';
-    c.population = 'adults';
+    const c = r[0]!.claims.find((x) => x.id === 'squat.effort')!;
+    expect(c.basis).toBe('study');
+    expect(checkLessons([], r, exercises)).toEqual([]);
+    r[0]!.references[c.references[0]!]!.opened = null;
     expect(checkLessons([], r, exercises).join()).toMatch(
       /only cite sources that were read/
     );
