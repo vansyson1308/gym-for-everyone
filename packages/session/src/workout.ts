@@ -150,7 +150,8 @@ export function setResult(state: SessionState, skipped = false): SetResult {
     goodForm:
       s?.goodFormReps ?? state.repHistory.filter((r) => r.goodForm).length,
     durationMs: s?.durationMs ?? 0,
-    heldMs: s?.heldMs ?? null,
+    // A hold cut off has no summary yet: the clock on the screen counts.
+    heldMs: s?.heldMs ?? state.hold?.heldMs ?? null,
     avgTempo: s?.avgTempo ?? null,
     tempos: state.repHistory
       .map((r) => r.tempo)

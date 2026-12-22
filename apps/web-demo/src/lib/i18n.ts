@@ -381,6 +381,7 @@ const vi = {
     'Trình duyệt này không cho lưu (có thể đang ở chế độ ẩn danh).',
   'history.newer':
     'Lịch sử trên máy này do bản app mới hơn ghi. Bản này chỉ đọc, không ghi thêm. Hãy tải lại trang để lấy bản mới.',
+  'history.gone': 'Buổi này đã bị xoá khỏi máy.',
   'draft.title': 'Có một buổi tập chưa lưu',
   'draft.titleMany': 'Có {n} buổi tập chưa lưu',
   'draft.save': 'Lưu vào lịch sử',
@@ -825,6 +826,7 @@ const en: Record<MessageKey, string> = {
     'This browser does not allow saving (a private window, perhaps).',
   'history.newer':
     'The history on this device was written by a newer version of the app. This version only reads it. Reload the page to get the new one.',
+  'history.gone': 'This workout was deleted from this device.',
   'draft.title': 'There is a workout you have not kept',
   'draft.titleMany': 'There are {n} workouts you have not kept',
   'draft.save': 'Keep it',

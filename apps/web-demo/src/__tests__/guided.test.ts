@@ -330,6 +330,23 @@ describe('pause, no unattended set, ending early (SQ-4)', () => {
     expect(run.progress()!.sets.map((x) => x.counted)).toEqual([3]);
   });
 
+  it('a hold in progress is worth as much as the repetitions of a set', () => {
+    const run = new GuidedRun({
+      def: EXERCISES.plank!,
+      plan: { sets: 2, holdSec: 30, restSec: 15 },
+      locale: 'vi',
+      source: new ReplaySource(frames('plank')),
+    });
+    run.begin(0);
+    let t = drive(run, 0, 1500);
+    t = drive(run, t, t + 3100);
+    expect(run.progress()).toBeNull();
+    drive(run, t, t + 9000);
+    const now = run.snapshot().session!.hold!.heldMs;
+    expect(now).toBeGreaterThan(3000);
+    expect(run.progress()!.sets.map((x) => x.heldMs)).toEqual([now]);
+  });
+
   it('ending right after the last target is reached is no early end', () => {
     const { run, t: t0 } = start(1, 3);
     let t = t0;

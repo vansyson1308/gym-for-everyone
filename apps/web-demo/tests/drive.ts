@@ -17,10 +17,13 @@ export const step = (page: Page) =>
 export class Drive {
   t = 0;
   constructor(readonly page: Page) {}
-  async open(query = 'reps=4&sets=2&rest=15') {
+  async open(
+    query = 'reps=4&sets=2&rest=15',
+    set = 'src=replay:squat-clean&exercise=squat'
+  ) {
     this.t = 0;
     await this.page.goto(
-      `./#/train?src=replay:squat-clean&exercise=squat&${query}&drive=1&go=1&case=${Date.now()}`
+      `./#/train?${set}&${query}&drive=1&go=1&case=${Date.now()}`
     );
     await this.page.getByTestId('setup-start').click();
     await this.page.waitForFunction(

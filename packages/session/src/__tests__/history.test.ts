@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import {
   adviceAfter,
+  afterPain,
   DAMAGED_KEY,
   DRAFT_KEY,
   DraftStore,
@@ -374,6 +375,33 @@ describe('the suggestion on coming back (SQ-5)', () => {
     // A squat done since then speaks for itself.
     const since = workout(3, { plan: big });
     expect(startPlanFor(SQUAT, [since, hurt, before], now)).toEqual(big);
+  });
+
+  it('pain stands until the exercise is done to the end once', () => {
+    const now = Date.parse(workout(5).date) + 1;
+    const SQUAT = def('squat');
+    const own = defaultPlan(SQUAT);
+    const big = { sets: 5, reps: 20, holdSec: null, restSec: 15 };
+    const start = { ...own, restSec: Math.max(own.restSec, 15) };
+    const hurt = workout(1, { plan: big, end: 'discomfort' });
+    // One repetition and gone is no proof that it is well again.
+    const early = workout(2, { plan: big, end: 'early' });
+    expect(startPlanFor(SQUAT, [early, hurt], now)).toEqual(start);
+    expect(suggestionFor([early, hurt], SQUAT, now)!.advice).toEqual({
+      kind: 'less',
+      plan: start,
+      reasons: ['painRestart'],
+    });
+    expect(afterPain(SQUAT, big, [early, hurt], now)).toEqual(start);
+    // Another pain, in another exercise, brings no target back.
+    const plank = workout(3, { id: 'p', exercise: 'plank', end: 'discomfort' });
+    expect(suggestionFor([plank, hurt], SQUAT, now)!.advice.kind).toBe('rest');
+    // Done to the end: its plan counts again, and nothing is added yet.
+    const well = { ...easy(4), plan: big };
+    expect(startPlanFor(SQUAT, [well, early, hurt], now)).toEqual(big);
+    expect(afterPain(SQUAT, big, [well, early, hurt], now)).toEqual(big);
+    const small = suggestionFor([easy(4), early, hurt], SQUAT, now)!.advice;
+    expect(small).toMatchObject({ kind: 'same', reasons: ['painBefore'] });
   });
 
   it('a plan out of range or a date still to come misleads nobody', () => {

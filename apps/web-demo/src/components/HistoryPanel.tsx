@@ -3,15 +3,10 @@
  * numbers. Counted, seen well enough and typed in by hand are told apart.
  */
 import { useEffect, useState } from 'react';
-import {
-  fillSlots,
-  MAX_WORKOUTS,
-  type SavedWorkout,
-  type SaveResult,
-} from '@gfe/session';
+import { fillSlots, MAX_WORKOUTS, type SavedWorkout } from '@gfe/session';
 import { exerciseName, GUIDANCE } from '../lib/content';
 import { clock, useI18n, type MessageKey } from '../lib/i18n';
-import { localData, useDrafts, useHistory } from '../lib/localData';
+import { localData, useDrafts, useHistory, type Kept } from '../lib/localData';
 import { settle } from '../lib/touch';
 import { SAVE_TEXT } from './FlowSheets';
 import { download } from '../lib/share/share';
@@ -324,16 +319,15 @@ export function HistoryPage() {
 export function DraftCard() {
   const { t } = useI18n();
   const drafts = useDrafts();
-  const [failed, setFailed] = useState<SaveResult | null>(null);
+  const [failed, setFailed] = useState<Kept | null>(null);
   if (drafts.length === 0) return null;
   const save = () => {
     settle();
     const chosen = localData.choose(true);
     if (chosen !== 'saved') return setFailed(chosen);
     for (const w of drafts) {
-      const r = localData.save(w);
+      const r = localData.record(w);
       if (r !== 'saved' && r !== 'updated') return setFailed(r);
-      localData.drafts.drop(w.id);
     }
   };
   return (
@@ -361,7 +355,7 @@ export function DraftCard() {
           type="button"
           onClick={() => {
             settle();
-            localData.drafts.clear();
+            localData.dropDrafts();
           }}
           data-testid="draft-drop"
         >

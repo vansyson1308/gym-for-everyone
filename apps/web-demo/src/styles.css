@@ -675,7 +675,7 @@ input[type='range'] { width: 100%; min-height: 48px; margin: 0; accent-color: va
 }
 .wsSheet:focus, .wsDrawer:focus, main:focus, main [tabindex="-1"]:focus { outline: none; }
 /* Just after a change of screen: a second tap was meant for the one before. */
-.settling main, .settling main * { pointer-events: none !important; }
+.settling * { pointer-events: none !important; }
 
 .workoutRows, .history ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .workoutRow { background: var(--c-surface); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); display: grid; gap: 4px; }

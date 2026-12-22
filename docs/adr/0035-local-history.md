@@ -31,7 +31,14 @@
    **Lịch sử của phiên bản mới hơn** (`version` > 2): chỉ đọc, tải về và xoá hết; không ghi đè để khỏi mất trường lạ. Giá trị lạ (vd. cách
    kết thúc không biết) thì để riêng, không đoán.
 8. **Xoá thật.** Xoá từng buổi, xoá lịch sử (hai bước), và ở trang Riêng tư "Xoá mọi thứ trang này đã lưu": xoá mọi khoá `gfe.` ở cả hai bộ
-   nhớ rồi kiểm lại, còn sót thì báo chưa xoá được. Xoá ở một thẻ thì thẻ khác cũng quên ngay (sự kiện `storage`).
+   nhớ rồi kiểm lại, còn sót thì báo chưa xoá được. Xoá ở một thẻ thì thẻ khác cũng quên ngay (sự kiện `storage`; khoá `gfe.deleted` được
+   ghi rồi xoá liền để báo cả khi không có gì khác để xoá).
+9. **Một buổi, một bản ghi, ở một chỗ.** `apps/web-demo/src/lib/localData.ts` là nơi duy nhất ghi buổi tập: vào lịch sử nếu đang chọn lưu,
+   không thì vào bản nháp của thẻ. Thẻ khác bỏ chọn lưu thì phần đã ghi của buổi đang tập rời lịch sử về bản nháp. Bản ghi đã bị xoá thì
+   thẻ còn mở buổi đó không ghi lại, trừ khi người tập tích ô lưu lần nữa. Bộ nhớ đầy giữa buổi thì bản mới nhất chờ ở thẻ "chưa lưu".
+10. **Hai thẻ ghi cùng lúc:** `localStorage` không có khoá, nên thẻ này có thể ghi đè việc xoá của thẻ kia. Bản ghi vừa lấy ra mà hiện lại
+    trong 500 ms thì được lấy ra lần nữa. Hai thẻ cùng **lưu** hai buổi khác nhau đúng một lúc thì vẫn có thể mất một buổi: coi là rất hiếm
+    vì một người tập một buổi mỗi lúc.
 
 ## Phương án đã loại
 

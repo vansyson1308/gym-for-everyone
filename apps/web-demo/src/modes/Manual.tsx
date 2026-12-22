@@ -135,7 +135,7 @@ export function Manual({
     const own = current && worked([current]) ? current : undefined;
     if (own || worked(w.results)) act((r, at) => r.endNow(at, 'early', own))();
     else {
-      localData.drafts.drop(id.current);
+      localData.close(id.current);
       onExit();
     }
   };
@@ -298,7 +298,7 @@ export function Manual({
                 type="button"
                 className="primary"
                 onClick={() => {
-                  localData.drafts.drop(id.current);
+                  localData.close(id.current);
                   onAgain();
                 }}
                 data-testid="again"
@@ -309,7 +309,7 @@ export function Manual({
             <button
               type="button"
               onClick={() => {
-                localData.drafts.drop(id.current);
+                localData.close(id.current);
                 onExit();
               }}
               data-testid="change"

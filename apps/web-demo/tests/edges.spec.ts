@@ -600,6 +600,140 @@ test('by hand: how it felt survives a reload, too', async ({ page }) => {
     .toContain('"effort":"hard"');
 });
 
+test('after pain the screen no longer opens with the heavy plan', async ({
+  page,
+}) => {
+  const plan = () =>
+    Promise.all(
+      ['plan-sets', 'plan-reps'].map((id) =>
+        page.getByTestId(id).locator('output').innerText()
+      )
+    );
+  const d = new Drive(page);
+  await d.open('reps=20&sets=5&rest=15');
+  await d.to('set');
+  await page.getByTestId('pause-button').click();
+  await page.getByTestId('discomfort').click();
+  await page.getByTestId('change').click();
+  await expect(page.getByTestId('advice')).toHaveAttribute('data-kind', 'rest');
+  expect(await plan()).toEqual(['2', '10']);
+  // Nor through a link that asks for more, in the same visit.
+  await page.goto('./#/train?exercise=squat&mode=manual&sets=5&reps=20&go=1');
+  await expect(page.getByTestId('manual')).toContainText('1/2', {
+    timeout: 10_000,
+  });
+});
+
+test('a plank cut off keeps the seconds held so far', async ({ page }) => {
+  await page.goto('./');
+  const d = new Drive(page);
+  await d.open('hold=20&sets=2&rest=15', 'src=replay:plank&exercise=plank');
+  await d.to('set');
+  await d.run(8000);
+  await page.goBack();
+  const draft = page.getByTestId('draft');
+  await expect(draft).toBeVisible();
+  const held = /(\d+) giây/.exec(await draft.innerText())!;
+  expect(Number(held[1])).toBeGreaterThanOrEqual(3);
+});
+
+test('two tabs: a choice there is no deletion here, a deletion is one', async ({
+  page,
+  context,
+}) => {
+  await page.goto('./#/history');
+  await put(page, [kept(3)]);
+  // This tab: one set done, then cut off by leaving.
+  const d = new Drive(page);
+  await d.open('reps=3&sets=2&rest=15');
+  await d.to('rest');
+  const other = await context.newPage();
+  await other.goto('./#/history');
+  await expect(other.getByTestId('history-row')).toHaveCount(2);
+  // Deleted there while this workout is still on.
+  await other.getByTestId('history-remove').first().click();
+  await other.getByTestId('history-remove-yes').click();
+  await expect(other.getByTestId('history-row')).toHaveCount(1);
+  await page.getByTestId('effort-ok').click();
+  await page.getByTestId('stop').click();
+  await expect(page.getByTestId('keep-result')).toHaveAttribute(
+    'data-result',
+    'gone'
+  );
+  await expect(page.getByTestId('history-keep')).not.toBeChecked();
+  await expect(other.getByTestId('history-row')).toHaveCount(1);
+  // Asked for again, it is kept again.
+  await page.getByTestId('history-keep').check();
+  await expect(other.getByTestId('history-row')).toHaveCount(2);
+  // "No" from the other tab: this one still has its workout, once.
+  await other.goto(
+    './#/train?exercise=squat&mode=manual&sets=1&reps=5&rest=15&go=1'
+  );
+  await expect(other.getByTestId('manual')).toHaveAttribute(
+    'data-step',
+    'set',
+    { timeout: 10_000 }
+  );
+  await other.getByTestId('finish-set').click();
+  await other.getByTestId('manual-save').click();
+  await other.getByTestId('history-keep').uncheck();
+  await expect(page.getByTestId('history-keep')).not.toBeChecked();
+  await page.goto('./#/history');
+  await expect(page.getByTestId('history-row')).toHaveCount(1);
+  await page.goto('./#/train?exercise=squat');
+  await expect(page.getByTestId('draft')).toBeVisible();
+  // Everything deleted there: nothing is left here.
+  await other.goto('./#/privacy');
+  await other.getByTestId('delete-all').click();
+  await other.getByTestId('delete-all-yes').click();
+  await expect(page.getByTestId('draft')).toHaveCount(0);
+  await expect(page.getByTestId('advice')).toHaveCount(0);
+  expect(await stored(page)).toEqual([]);
+});
+
+test('by hand: a set of nothing leaves no line in the history', async ({
+  page,
+}) => {
+  await page.goto('./#/history');
+  await put(page, [kept(1)]);
+  await page.goto('./#/train?exercise=squat&mode=manual&sets=3&reps=1&go=1');
+  await expect(page.getByTestId('manual')).toHaveAttribute('data-step', 'set', {
+    timeout: 10_000,
+  });
+  await page.getByTestId('finish-set').click();
+  const less = page
+    .getByTestId('manual-value')
+    .getByRole('button', { name: 'Bớt' });
+  while (await less.isEnabled()) await less.click();
+  await page.getByTestId('manual-save').click();
+  await page.getByTestId('stop').click();
+  await expect(page.getByTestId('train-choose')).toBeVisible();
+  await page.goto('./#/history');
+  await expect(page.getByTestId('history-row')).toHaveCount(1);
+});
+
+test('a row deleted: nothing that moves under the finger takes a tap', async ({
+  page,
+}) => {
+  await page.goto('./#/history');
+  await put(page, [kept(1), kept(2)]);
+  await page.getByTestId('history-remove').last().click();
+  await expect(page.locator('body')).not.toHaveClass(/settling/);
+  // The links under the list move up as the row goes: they wait, too.
+  const taken = await page.evaluate(() => {
+    const yes = '[data-testid=history-remove-yes]';
+    document.querySelector<HTMLElement>(yes)!.click();
+    return [...document.querySelectorAll('a[href], button')].filter(
+      (e) => getComputedStyle(e).pointerEvents !== 'none'
+    ).length;
+  });
+  expect(taken).toBe(0);
+  await expect(page.getByTestId('history-row')).toHaveCount(1);
+  await expect(page.locator('body')).not.toHaveClass(/settling/);
+  await page.getByRole('link', { name: 'Riêng tư' }).click();
+  await expect(page).toHaveURL(/#\/privacy$/);
+});
+
 test('leaving while the camera is starting turns it off', async ({ page }) => {
   test.skip(test.info().project.name !== 'chromium', 'needs a fake camera');
   await page.addInitScript(() => {

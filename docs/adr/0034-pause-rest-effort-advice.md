@@ -29,7 +29,7 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 | 4 | dừng sớm hoặc chưa đủ số | giữ nguyên |
 | 5 | không trả lời sau hiệp cuối, có "Không chắc", hoặc camera quan sát đủ dưới một nửa | giữ nguyên |
 | 6 | dưới một nửa số rep quan sát đủ là đạt form | giữ nguyên |
-| 7 | buổi trước dừng vì đau (bài nào cũng tính) | giữ nguyên |
+| 7 | đây là buổi đầu của bài này được tập xong sau một lần báo đau (đau ở bài nào cũng tính) | giữ nguyên |
 | 8 | nhẹ | thêm 2 rep (hoặc 5 giây) |
 | 9 | vừa sức hai buổi liền cùng mức, cả hai buổi đều có trả lời | thêm 2 rep (hoặc 5 giây); một buổi thì giữ |
 
@@ -38,7 +38,8 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 8. **Tập không cần camera** dùng chung máy trạng thái. Người tập tự nhập số; mọi nơi ghi "Tự ghi, camera không đo"; không có thẻ chia sẻ.
 
 9. **Báo đau trước rep đầu tiên cũng được nhớ**, kể cả khi không lưu lịch sử. Báo đau ở một bài thì **mọi bài** lần sau bắt đầu không
-   quá mức mặc định của bài đó, cho tới khi tập xong một buổi của chính bài đó mà không đau.
+   quá mức mặc định của bài đó, cho tới khi tập **xong** một buổi của chính bài đó mà không đau. Dừng sớm sau một rep không tính là xong.
+   Mức này áp cả cho kế hoạch còn trên màn và kế hoạch trong đường dẫn. Bài vừa báo đau thì không có mục tiêu nào.
 10. **Chạm đúp không bấm nhầm.** Mỗi khi màn đổi (sang bước khác, tấm mới, câu hỏi "Xoá hết?"), trang bỏ qua mọi chạm trong 500 ms. Phần
     nằm dưới một tấm phủ hoặc dưới ngăn chi tiết không chạm, không Tab tới được.
 11. **Không khen khi chưa làm gì.** Buổi kết thúc với 0 lần, 0 giây thì không có câu "Làm tốt lắm".

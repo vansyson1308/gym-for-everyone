@@ -20,6 +20,7 @@ import {
   goodFormOfAll,
   normalizePlan,
   PLAN_LIMITS,
+  afterPain,
   startPlanFor,
   suggestionFor,
   workoutId,
@@ -178,6 +179,14 @@ function SummaryShare({
 
 const startPlan = (id: ExerciseId): WorkoutPlan =>
   startPlanFor(EXERCISES[id]!, localData.recent(), Date.now());
+/** A plan asked for by a link, or still there from the workout before. */
+const lessAfterPain = (id: ExerciseId, p: WorkoutPlan): WorkoutPlan =>
+  afterPain(
+    EXERCISES[id]!,
+    normalizePlan(EXERCISES[id]!, p),
+    localData.recent(),
+    Date.now()
+  );
 
 const samePlan = (a: WorkoutPlan, b: WorkoutPlan) =>
   a.sets === b.sets &&
@@ -196,7 +205,7 @@ export function Guided({ params }: { params: GuidedParams }) {
   const [exercise, setExercise] = useState<ExerciseId>(initial);
   const def = EXERCISES[exercise]!;
   const [plan, setPlan] = useState<WorkoutPlan>(() =>
-    normalizePlan(EXERCISES[initial]!, {
+    lessAfterPain(initial, {
       ...startPlan(initial),
       ...(params.sets !== undefined ? { sets: params.sets } : {}),
       ...(params.reps !== undefined ? { reps: params.reps } : {}),
@@ -274,13 +283,18 @@ export function Guided({ params }: { params: GuidedParams }) {
     delete window.__gfeSeek;
   }, []);
 
+  /** Back to the choice of exercise, with a plan that knows of any pain. */
+  const toChoose = useCallback(() => {
+    setPlan((p) => lessAfterPain(exercise, p));
+    setScreen('choose');
+  }, [exercise]);
   const exit = useCallback(() => {
     runRef.current?.stop(clockRef.current());
     teardown();
     voice.stopAll();
     setSnap(null);
-    setScreen('choose');
-  }, [teardown]);
+    toChoose();
+  }, [teardown, toChoose]);
 
   /** Ends the workout but keeps what was done; with nothing done, leaves. */
   const endNow = useCallback(
@@ -512,7 +526,7 @@ export function Guided({ params }: { params: GuidedParams }) {
         plan={plan}
         onExit={() => {
           voice.stopAll();
-          setScreen('choose');
+          toChoose();
         }}
         onAgain={() => setManualRun((n) => n + 1)}
       />
@@ -1093,7 +1107,7 @@ export function Guided({ params }: { params: GuidedParams }) {
               type="button"
               className="primary"
               onClick={() => {
-                localData.drafts.drop(idRef.current);
+                localData.close(idRef.current);
                 teardown();
                 setSnap(null);
                 setScreen('setup');
@@ -1106,7 +1120,7 @@ export function Guided({ params }: { params: GuidedParams }) {
           <button
             type="button"
             onClick={() => {
-              localData.drafts.drop(idRef.current);
+              localData.close(idRef.current);
               exit();
             }}
             data-testid="change"
@@ -1151,7 +1165,7 @@ export function Guided({ params }: { params: GuidedParams }) {
           if (st === 'set' || st === 'rest' || st === 'countdown')
             endNow('early');
           else {
-            if (st === 'summary') localData.drafts.drop(idRef.current);
+            if (st === 'summary') localData.close(idRef.current);
             exit();
           }
         }}

@@ -24,7 +24,13 @@ import {
 } from '@gfe/session';
 import { GUIDANCE, SESSION_CONTENT } from '../lib/content';
 import { clock, useI18n, type MessageKey } from '../lib/i18n';
-import { localData, useKeepChoice, useRecent } from '../lib/localData';
+import {
+  localData,
+  useGone,
+  useKeepChoice,
+  useRecent,
+  type Kept,
+} from '../lib/localData';
 import { Sheet } from './Sheet';
 import { StatusIcon, type Tone } from './StatusIcon';
 
@@ -331,13 +337,14 @@ export function AdviceCard({
   );
 }
 
-export const SAVE_TEXT: Record<SaveResult, MessageKey> = {
+export const SAVE_TEXT: Record<Kept, MessageKey> = {
   saved: 'history.saved',
   updated: 'history.saved',
   full: 'history.full',
   unavailable: 'history.unavailable',
   newer: 'history.newer',
   off: 'history.unavailable',
+  gone: 'history.gone',
 };
 
 /**
@@ -345,30 +352,29 @@ export const SAVE_TEXT: Record<SaveResult, MessageKey> = {
  * remembered, so the next workout is kept without asking again.
  */
 export function useKeep(record: SavedWorkout | null) {
-  // Read from the store: the choice can be taken back in another tab.
-  const on = useKeepChoice() === true;
-  const [result, setResult] = useState<SaveResult | null>(null);
-  // Saved again whenever the record changes (an answer given later).
+  // Both read from the store: another tab can take the choice back, or
+  // delete this very workout.
+  const wanted = useKeepChoice() === true;
+  const gone = useGone(record?.id);
+  const on = wanted && !gone;
+  const [result, setResult] = useState<Kept | null>(null);
+  // Written again whenever the record changes (an answer given later).
   const key = record ? JSON.stringify(record) : null;
   const latest = useRef(record);
   latest.current = record;
   useEffect(() => {
-    if (!key || !latest.current) return;
-    const r = on ? localData.save(latest.current) : null;
-    setResult(r);
-    // Not kept (or not possible): this tab still has it until it closes.
-    if (r === 'saved' || r === 'updated')
-      localData.drafts.drop(latest.current.id);
-    else localData.drafts.write(latest.current);
+    if (key && latest.current) setResult(localData.record(latest.current));
   }, [on, key]);
   /** Why "yes" could not be written down: said, not just unticked. */
   const [refused, setRefused] = useState<SaveResult | null>(null);
   const toggle = (next: boolean) => {
+    if (!record) return;
+    if (next) localData.again(record.id);
     const r = localData.choose(next);
     setRefused(next && r !== 'saved' ? r : null);
-    if (!next && record) localData.unkeep(record.id);
+    if (!next) localData.unkeep(record.id);
   };
-  return { on, result: on ? result : refused, toggle };
+  return { on, result: gone ? 'gone' : on ? result : refused, toggle };
 }
 
 export function KeepToggle({ record }: { record: SavedWorkout | null }) {
@@ -449,8 +455,8 @@ export function AfterWorkout({
     [s, id, exercise, worked, hurt, w.plan]
   );
   useEffect(() => {
-    if (hurt && record) localData.noteHurt(record);
-  }, [hurt, record]);
+    if (record) localData.noteEnd(record);
+  }, [record]);
   const advice = useAdvice(w.plan, s, exercise, id);
   return (
     <>

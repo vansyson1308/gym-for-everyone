@@ -12,6 +12,7 @@ import type { ExerciseDef } from '@gfe/core';
 import {
   clampPlan,
   defaultPlan,
+  didSomething,
   normalizePlan,
   type Effort,
   type WorkoutPlan,
@@ -191,6 +192,10 @@ export function tidy(list: readonly SavedWorkout[]): SavedWorkout[] {
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, MAX_WORKOUTS);
 }
+
+/** Something was done, or something hurt: worth a line in the history. */
+export const worthKeeping = (w: SavedWorkout): boolean =>
+  w.end === 'discomfort' || w.sets.some(didSomething);
 
 const whyNot = (e: unknown): 'full' | 'unavailable' =>
   /quota/i.test((e as { name?: string } | null)?.name ?? '')
@@ -391,9 +396,13 @@ export class HistoryStore {
     try {
       const s = this.store();
       if (!s) return 'unavailable';
-      // No room for "no" is no reason to go on keeping workouts.
-      if (!on) s.removeItem(KEEP_KEY);
-      s.setItem(KEEP_KEY, on ? 'yes' : 'no');
+      try {
+        s.setItem(KEEP_KEY, on ? 'yes' : 'no');
+      } catch (e) {
+        // No room for "no" is no reason to go on keeping workouts.
+        if (!on) s.removeItem(KEEP_KEY);
+        throw e;
+      }
       return this.keep === on ? 'saved' : 'unavailable';
     } catch (e) {
       return whyNot(e);
@@ -421,8 +430,25 @@ export function pastOf(
 }
 
 /**
- * The suggestion right after a workout. Nothing is added when the workout
- * before it, of any exercise, ended because something hurt.
+ * Something hurt, in any exercise, and this one has not been done to the end
+ * since: a workout stopped early proves nothing. `workouts`: newest first.
+ */
+function painStands(
+  workouts: readonly SavedWorkout[],
+  exercise: string
+): boolean {
+  const pain = workouts.findIndex((w) => w.end === 'discomfort');
+  return (
+    pain >= 0 &&
+    !workouts
+      .slice(0, pain)
+      .some((w) => w.exercise === exercise && w.end === 'done')
+  );
+}
+
+/**
+ * The suggestion right after a workout. Nothing is added on the first one
+ * of an exercise that was done to the end after something hurt.
  */
 export function adviceAfter(
   plan: WorkoutPlan,
@@ -433,7 +459,7 @@ export function adviceAfter(
 ): Advice {
   const rest = others.filter((w) => w.id !== id);
   const a = nextWorkout(plan, s, pastOf(rest, exercise, id));
-  return a.kind === 'more' && rest[0]?.end === 'discomfort'
+  return a.kind === 'more' && painStands(rest, exercise)
     ? { kind: 'same', plan, reasons: ['painBefore'] }
     : a;
 }
@@ -441,6 +467,13 @@ export function adviceAfter(
 const DAY_MS = 24 * 3600 * 1000;
 /** After this long away the app suggests the same again, never more. */
 export const LONG_AGO_MS = 14 * DAY_MS;
+
+/**
+ * A date still to come is a clock that was wrong: it would hide every
+ * workout after it, a painful one included.
+ */
+const upTo = (workouts: readonly SavedWorkout[], now: number) =>
+  workouts.filter((w) => Date.parse(w.date) <= now + DAY_MS);
 
 /**
  * The suggestion for the next workout of an exercise, from what is kept on
@@ -452,9 +485,7 @@ export function suggestionFor(
   now: number
 ): { from: SavedWorkout; advice: Advice } | null {
   const exercise = def.id;
-  // A date still to come is a clock that was wrong: it would hide every
-  // workout after it, a painful one included.
-  const seen = workouts.filter((w) => Date.parse(w.date) <= now + DAY_MS);
+  const seen = upTo(workouts, now);
   const i = seen.findIndex((w) => w.exercise === exercise && w.plan);
   const from = seen[i];
   if (!from) return null;
@@ -476,10 +507,12 @@ export function suggestionFor(
     exercise,
     from.id
   );
-  // Something hurt since, in any exercise: nothing is added, and a plan
-  // above the exercise's own start goes back to it.
-  if (seen.slice(0, i).some((w) => w.end === 'discomfort')) {
-    const asked = advice.kind === 'more' ? plan : (advice.plan ?? plan);
+  // It hurt in this very exercise: no target, whatever came after.
+  if (!advice.plan) return { from, advice };
+  // It hurt, and this exercise was not done to the end since: nothing is
+  // added, and a plan above the exercise's own start goes back to it.
+  if (painStands(seen, exercise)) {
+    const asked = advice.kind === 'more' ? plan : advice.plan;
     const start = noMoreThan(asked, defaultPlan(def));
     if (!equalPlans(start, asked))
       return {
@@ -514,27 +547,29 @@ function noMoreThan(p: WorkoutPlan, own: WorkoutPlan): WorkoutPlan {
 }
 
 /**
- * The plan a new workout starts from: the last one done, else the exercise's
- * own. After something hurt, in this exercise or since then in any other,
- * never more than either.
+ * `plan`, or less of it: after something hurt, in any exercise, never more
+ * than the exercise's own start until it was done to the end once.
  */
+export function afterPain(
+  def: ExerciseDef,
+  plan: WorkoutPlan,
+  workouts: readonly SavedWorkout[],
+  now: number
+): WorkoutPlan {
+  return painStands(upTo(workouts, now), def.id)
+    ? noMoreThan(plan, defaultPlan(def))
+    : plan;
+}
+
+/** The plan a new workout starts from: the last one done, else the own. */
 export function startPlanFor(
   def: ExerciseDef,
   workouts: readonly SavedWorkout[],
   now: number
 ): WorkoutPlan {
-  const own = defaultPlan(def);
   const from = suggestionFor(workouts, def, now)?.from;
-  if (!from) return own;
-  const last = normalizePlan(def, from.plan!);
-  const at = Date.parse(from.date);
-  const hurt = workouts.some(
-    (w) =>
-      w.end === 'discomfort' &&
-      Date.parse(w.date) >= at &&
-      Date.parse(w.date) <= now + DAY_MS
-  );
-  return hurt ? noMoreThan(last, own) : last;
+  const last = from ? normalizePlan(def, from.plan!) : defaultPlan(def);
+  return afterPain(def, last, workouts, now);
 }
 
 /** Interrupted workouts that wait for a decision; the oldest goes first. */
@@ -558,7 +593,7 @@ export class DraftStore {
           .map(readWorkout)
           .filter((w): w is SavedWorkout => w !== null)
           // Nothing done is nothing to decide on, unless it hurt.
-          .filter((w) => w.sets.length > 0 || w.end === 'discomfort')
+          .filter(worthKeeping)
       );
     } catch {
       return [];
