@@ -94,6 +94,27 @@ test('a correction takes the place of the legend', async ({ page }) => {
   expect(seen).toBeGreaterThan(0);
 });
 
+test('the posture load shows once the set counts (MV-3)', async ({ page }) => {
+  const seen = async (set: string, id: string) => {
+    await openSet(page, set);
+    const out: string[] = [];
+    for (let t = 1000; t <= 15_000; t += 250) {
+      await seek(page, t);
+      const row = page.getByTestId(id);
+      if (await row.count()) out.push(await row.innerText());
+    }
+    return out;
+  };
+  const hands = await seen('pushup-clean', 'load-hands');
+  expect(hands.length).toBeGreaterThan(5);
+  for (const line of hands) {
+    const n = Number(/khoảng (\d+)% trọng lượng cơ thể/.exec(line)?.[1]);
+    expect(n).toBeGreaterThanOrEqual(50);
+    expect(n).toBeLessThanOrEqual(90);
+  }
+  expect((await seen('squat-clean', 'load-joints')).length).toBeGreaterThan(5);
+});
+
 test('drawing cost (MV-4g)', async ({ page }) => {
   await openSet(page);
   await seek(page, 500);

@@ -4,9 +4,15 @@
  * muscles a set worked. Every number shown comes from content/muscles; a
  * muscle with no measurement is dashed and says so.
  */
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { mapFigure, MAP_ASPECT, MAP_BOX, type LandmarkLike } from '@gfe/avatar';
-import { setMuscleShares, TOP_GROUPS, type MuscleWeight } from '@gfe/core';
+import {
+  loadBalance,
+  setMuscleShares,
+  TOP_GROUPS,
+  type MuscleWeight,
+  type PostureLoad,
+} from '@gfe/core';
 import { fillSlots } from '@gfe/session';
 import { useI18n, type MessageKey } from '../lib/i18n';
 import {
@@ -127,8 +133,58 @@ export function MuscleSwitch() {
   );
 }
 
+/** A new number at most this often, so that it can be read. */
+const LOAD_EVERY_MS = 500;
+
+/** The load from the person's posture (MV-3); gone as soon as it is unsure. */
+export function LoadReadout({ load }: { load: PostureLoad }) {
+  const { t } = useI18n();
+  const kept = useRef<{ at: number; load: PostureLoad } | null>(null);
+  const now = performance.now();
+  if (
+    !kept.current ||
+    kept.current.load.kind !== load.kind ||
+    now - kept.current.at >= LOAD_EVERY_MS
+  )
+    kept.current = { at: now, load };
+  if (load.kind === 'legs') {
+    const at = Math.round(100 * loadBalance(load));
+    return (
+      <div className="loadRow" data-testid="load-joints">
+        <span>{t('load.joints')}</span>
+        <span className="loadBalance">
+          {t('load.knee')}
+          <span
+            className="loadBar"
+            role="img"
+            aria-label={`${t('load.knee')} ${100 - at}%, ${t('load.hip')} ${at}%`}
+          >
+            <span style={{ left: `${at}%` }} />
+          </span>
+          {t('load.hip')}
+        </span>
+      </div>
+    );
+  }
+  const steady = kept.current.load;
+  const share = steady.kind === 'hands' ? steady.share : load.share;
+  return (
+    <div className="loadRow" data-testid="load-hands">
+      {fillSlots(t('load.hands'), {
+        n: `${Math.round(100 * share)}`,
+      })}
+    </div>
+  );
+}
+
 /** Over the picture during a set: the switch and what the colours mean. */
-export function MuscleLegend({ exercise }: { exercise: string }) {
+export function MuscleLegend({
+  exercise,
+  load = null,
+}: {
+  exercise: string;
+  load?: PostureLoad | null;
+}) {
   const { t } = useI18n();
   const [on] = useMuscleView();
   const muscles = drawnMuscles(exercise);
@@ -153,6 +209,7 @@ export function MuscleLegend({ exercise }: { exercise: string }) {
           {t('muscle.unmeasured')}
         </span>
       )}
+      {on && load && <LoadReadout load={load} />}
     </div>
   );
 }

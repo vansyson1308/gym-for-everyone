@@ -7,6 +7,7 @@
 import {
   ExerciseEngine,
   KneeRecorder,
+  LoadMeter,
   MuscleTracker,
   sourceSupport,
   type EngineEvent,
@@ -14,6 +15,7 @@ import {
   type ExerciseDef,
   type KneeSetReport,
   type MuscleWeight,
+  type PostureLoad,
   type PoseFrame,
   type PoseSource,
 } from '@gfe/core';
@@ -38,6 +40,8 @@ export type MuscleState = {
   /** Drive × time of the set, seconds. */
   workSec: number;
   weights: readonly MuscleWeight[];
+  /** Load from the posture (MV-3); null whenever it is not sure. */
+  load: PostureLoad | null;
 };
 
 export type Step = {
@@ -53,6 +57,7 @@ export class Runner {
   /** Frames and counted reps of exercises with a knee report (ADR-0025). */
   private readonly kneeRec: KneeRecorder | null;
   private readonly muscleTracker: MuscleTracker | null;
+  private readonly loadMeter: LoadMeter;
 
   constructor(o: RunnerOptions) {
     const source = o.source ?? 'mediapipe';
@@ -70,6 +75,7 @@ export class Runner {
     this.muscleTracker = muscles
       ? new MuscleTracker(support.def ?? o.def, muscles)
       : null;
+    this.loadMeter = new LoadMeter(o.def.id);
     this.kneeRec = o.def.kneeReport ? new KneeRecorder(o.def.kneeReport) : null;
     this.session = new SetSession({
       def: o.def,
@@ -99,6 +105,7 @@ export class Runner {
       landmarks: frame?.lm ?? null,
       aspect,
     });
+    this.loadMeter.update(snapshot, frame?.lm ?? null, aspect ?? 1);
     const state = this.session.update({
       t: frame?.t ?? t,
       events,
@@ -120,7 +127,14 @@ export class Runner {
   /** Muscle model of the set so far; null for an exercise not in the table. */
   muscles(): MuscleState | null {
     const m = this.muscleTracker;
-    return m && { drive: m.drive, workSec: m.workSec, weights: m.weights };
+    return (
+      m && {
+        drive: m.drive,
+        workSec: m.workSec,
+        weights: m.weights,
+        load: this.loadMeter.shown,
+      }
+    );
   }
 
   arm(t: number): void {

@@ -4,6 +4,15 @@ import { useI18n } from '../lib/i18n';
 import { MUSCLE_SOURCES } from '../lib/muscles';
 import { loadIndex, type PreviewSetInfo } from '../lib/preview';
 
+/** Segment masses of packages/core/src/muscles/load.ts. */
+const LOAD_SOURCE = {
+  authors: 'de Leva P',
+  year: 1996,
+  title: "Adjustments to Zatsiorsky-Seluyanov's segment inertia parameters",
+  journal: 'J Biomech 29:1223–1230',
+  doi: '10.1016/0021-9290(95)00178-6',
+};
+
 const SOFTWARE: ReadonlyArray<{ name: string; license: string; url: string }> =
   [
     {
@@ -94,6 +103,17 @@ export function Sources() {
           </li>
         ))}
       </ul>
+      <p data-testid="load-source">
+        {t('sources.load')} {LOAD_SOURCE.authors} ({LOAD_SOURCE.year}).{' '}
+        <a
+          href={`https://doi.org/${LOAD_SOURCE.doi}`}
+          rel="noreferrer noopener"
+          target="_blank"
+        >
+          {LOAD_SOURCE.title}
+        </a>
+        . {LOAD_SOURCE.journal}
+      </p>
       <h3>{t('sources.software')}</h3>
       <ul>
         {SOFTWARE.map((s) => (

@@ -9,6 +9,7 @@ import type { ExerciseDef, PoseFrame } from '@gfe/core';
 import type { Locale } from '@gfe/session';
 import { findHardcodedStrings } from '../../../../tools/i18n/findHardcodedStrings';
 import {
+  LoadReadout,
   MuscleInfo,
   MuscleLegend,
   SetMuscles,
@@ -176,5 +177,38 @@ describe('after the set (MV-5)', () => {
     expect(show('pushup', other.muscles, 0)).toBe('');
     expect(show('squat', { ...other.muscles, workSec: 0 }, 3)).toBe('');
     expect(show('squat', null, 3)).toBe('');
+  });
+});
+
+describe('posture load (MV-3)', () => {
+  const hands = { kind: 'hands', share: 0.683 } as const;
+  const legs = { kind: 'legs', knee: 0.2, hip: 0.1 } as const;
+
+  it('is worded as an estimated load, never as muscle activity', () => {
+    const vi = render(createElement(LoadReadout, { load: hands }));
+    expect(vi).toContain(
+      'Tải ước tính: tay đang đỡ khoảng 68% trọng lượng cơ thể'
+    );
+    expect(render(createElement(LoadReadout, { load: legs }))).toContain(
+      'Tải lên khớp (ước tính)'
+    );
+    for (const locale of ['vi', 'en'] as const)
+      for (const [key, text] of Object.entries(STRINGS[locale]))
+        if (key.startsWith('load.') || key === 'sources.load')
+          expect(text).not.toMatch(/kích hoạt|muscle|cơ (?!thể)/i);
+  });
+
+  it('shows the balance between knees and hips', () => {
+    const html = render(createElement(LoadReadout, { load: legs }));
+    expect(html).toContain('Gối 67%, Hông 33%');
+  });
+
+  it('is absent from the legend when there is nothing sure to show', () => {
+    const none = render(createElement(MuscleLegend, { exercise: 'squat' }));
+    expect(none).not.toContain('loadRow');
+    const some = render(
+      createElement(MuscleLegend, { exercise: 'squat', load: legs })
+    );
+    expect(some).toContain('loadRow');
   });
 });

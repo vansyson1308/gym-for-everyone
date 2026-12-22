@@ -114,6 +114,7 @@ jobs:
         run: |
           set -o pipefail
           yarn muscles:fixtures --check | tee -a "$GITHUB_STEP_SUMMARY"
+          yarn loads:fixtures --check | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload gate tables
         uses: actions/upload-artifact@v4

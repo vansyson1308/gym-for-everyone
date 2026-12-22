@@ -189,3 +189,17 @@ export {
   type MuscleFrame,
 } from './muscles/activation';
 export { TOP_GROUPS, setMuscleShares, type MuscleShare } from './muscles/work';
+export {
+  bodyCentre,
+  HEAD_MASS,
+  handLoad,
+  LOAD_MIN_VISIBILITY,
+  loadBalance,
+  LoadMeter,
+  SEGMENT_TABLE,
+  sidePose,
+  squatLoad,
+  type JointLoad,
+  type PostureLoad,
+  type SidePose,
+} from './muscles/load';

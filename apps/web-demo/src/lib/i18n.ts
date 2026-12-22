@@ -137,6 +137,12 @@ const vi = {
   'muscle.honest':
     'Ước tính theo các nghiên cứu đo điện cơ trên người khác và theo tư thế của bạn. Không phải số đo cơ của bạn.',
   'muscle.sources': 'Xem nguồn',
+  'load.hands': 'Tải ước tính: tay đang đỡ khoảng {n}% trọng lượng cơ thể',
+  'load.joints': 'Tải lên khớp (ước tính)',
+  'load.knee': 'Gối',
+  'load.hip': 'Hông',
+  'sources.load':
+    'Tải ước tính theo tư thế (chống đẩy, squat quay ngang) tính từ vị trí khớp và khối lượng trung bình của từng đoạn thân thể trong bài báo:',
   'sources.muscles': 'Nghiên cứu về cơ',
   'sources.musclesIntro':
     'Mức làm việc của từng cơ lấy từ số đo điện cơ (EMG) đã công bố trong các bài báo sau.',
@@ -443,6 +449,12 @@ const en: Record<MessageKey, string> = {
   'muscle.honest':
     'Estimated from studies that measured muscle activity (EMG) in other people, and from your posture. Not a measurement of your muscles.',
   'muscle.sources': 'See sources',
+  'load.hands': 'Estimated load: hands carry about {n}% of body weight',
+  'load.joints': 'Joint load (estimate)',
+  'load.knee': 'Knee',
+  'load.hip': 'Hip',
+  'sources.load':
+    'The load estimated from your posture (push-up and squat, side view) uses joint positions and the average mass of each body segment from this paper:',
   'sources.muscles': 'Muscle studies',
   'sources.musclesIntro':
     'How hard each muscle works comes from the published electromyography (EMG) values in these papers.',

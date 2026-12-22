@@ -725,7 +725,7 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
         {/* The legend has the card's place: a card replaces it. */}
         {st && !p.quiet && !ended && <Tier2Card state={st} />}
         {st && !p.quiet && !ended && p.muscles && (
-          <MuscleLegend exercise={p.def.id} />
+          <MuscleLegend exercise={p.def.id} load={p.muscles.load} />
         )}
         {st && !p.quiet && !ended && (
           <div className="wsBottom">

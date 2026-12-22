@@ -279,6 +279,13 @@ body.wsOpen { overflow: hidden; }
 .mSwatch.level3 { background: var(--c-muscle-3); }
 .mSwatch.level4 { background: var(--c-muscle-4); }
 .mSwatch.dashed { background: #E2E8F0; border: 2px dashed var(--c-muscle-3); }
+.loadRow {
+  flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 12px;
+  padding-bottom: 8px; font-size: 15px; text-align: right;
+}
+.loadBalance { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.loadBar { position: relative; width: 96px; height: 8px; border-radius: 4px; background: var(--c-text-muted); }
+.loadBar > span { position: absolute; top: -4px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--c-text); }
 .muscleInfo { margin: var(--s-md) 0; }
 .muscleInfo h3 { margin: 0 0 4px; font-size: 18px; }
 .muscleInfo p { margin: 0 0 var(--s-sm); }
