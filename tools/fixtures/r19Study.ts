@@ -374,7 +374,7 @@ function lifts(argv: readonly string[]): void {
  * with the shin hanging, every 1.2 s, each lift `ms` long.
  */
 function sideMarch(
-  lifts: number,
+  count: number,
   deg: number,
   ms: number,
   noise: number,
@@ -411,7 +411,7 @@ function sideMarch(
       const local = t - lead;
       const i = Math.floor(local / every);
       const x = local - i * every;
-      const on = local >= 0 && i < lifts && x <= ms;
+      const on = local >= 0 && i < count && x <= ms;
       const k = on ? (1 - Math.cos((2 * Math.PI * x) / ms)) / 2 : 0;
       const near = leg(i % 2 === 0 ? k : 0);
       const far = leg(i % 2 ? k : 0);
@@ -428,7 +428,7 @@ function sideMarch(
         RIGHT_FOOT_INDEX: far.toe,
       };
     },
-    lead + lifts * every + 1500,
+    lead + count * every + 1500,
     { mirrorFarSide: 0.5 },
     { fps: 30, noise, seed }
   );

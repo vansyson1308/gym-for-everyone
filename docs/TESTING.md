@@ -45,6 +45,11 @@ Rep ảo khi chấm squat (ADR-0027, R18): `yarn tsx tools/fixtures/r18Study.ts 
 `hard-negatives` của `device.yml` chạy cùng bộ trên `dark` / `blur` / `lowres`, chỉ báo cáo. Ứng viên đã loại ở commit `f9c2e59` (F3) và
 `301665d` (A8, ADR-0029).
 
+Squat phải có hông hạ (ADR-0030, R19): `yarn tsx tools/fixtures/r19Study.ts dist|loso|loso-sum|lifts|march`. `dist` đo tỉ lệ hông hạ ÷
+chân của mọi rep đã đếm trên các lượt squat dev (sạch và nhiễu σ 0,002 / 0,004 / 0,006 × 30 seed) và in ngưỡng theo luật của ADR;
+`loso` chạy từng lượt khi tắt cơ chế, với ngưỡng của lần bỏ người đó ra và với ngưỡng trên mọi người (`loso-sum` cộng các mảnh);
+`lifts` là người mô phỏng đứng nhấc chân ở góc chính diện; `march` là dậm chân ở góc ngang (chỉ báo cáo).
+
 Emulator cần Android SDK và KVM. Có máy Linux có KVM:
 
 ```bash
