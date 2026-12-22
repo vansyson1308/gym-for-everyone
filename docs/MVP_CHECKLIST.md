@@ -1,5 +1,7 @@
 # Checklist MVP — tiêu chí đo được (PM, QC-R14, 18/12/2026; số đo QC-R15, 19/12/2026)
 
+**Cập nhật QC-R19 (22/12/2026):** các dòng A2, A6, B4, D1, D3 mang số của `main` @ `3e3bbde` và của lần đo holdout v4 (run 50984246107). Các dòng khác giữ số QC-R15 trừ khi ghi khác. Kết luận M1: `docs/qc/QC-R19.md` phần 2.
+
 MVP ở đây là **bản web cài được** (PWA) tại https://vansyson1308.github.io/gym-for-everyone/ cộng engine M1. App Android/iOS đầy đủ (M2 trở đi) chưa thuộc MVP này.
 
 Mỗi dòng có cách đo và ngưỡng. "Hiện tại" là số PM đo ở QC-R15 trên `main` @ `73eeb5e` (CI 50437245628, Device 50437245625: cùng cây; nguồn từng số trong `docs/qc/QC-R15.md`). Một mục chỉ được chuyển ✓ khi có số đo trong CI hoặc trong báo cáo có lệnh tái lập.
@@ -9,11 +11,11 @@ Mỗi dòng có cách đo và ngưỡng. "Hiện tại" là số PM đo ở QC-R
 | ID | Tiêu chí | Cách đo | Ngưỡng | Hiện tại |
 |---|---|---|---|---|
 | A1 | Đếm đúng trên dev, tốc độ gốc | cổng G1 `mp-full`, nhóm lõi | ≥ 44/48 (cổng), mục tiêu ≥ 47 | 46/48 ✓ (CI 50437245628) |
-| A2 | Đếm đúng trên holdout v3 | máy đo `holdout.yml`, clip lõi đúng góc | ≥ 90% clip (≥ 35/38), sai số thời gian giữ ≤ 1,5 s | 28/35 = 80,0% ✗ (squat 17/20, push-up 11/15 ở thế hệ kém hơn; giữ lệch 0,35 s; holdout run 50453757832) |
+| A2 | Đếm đúng trên holdout v3 | máy đo `holdout.yml`, clip lõi đúng góc | ≥ 90% clip (≥ 35/38), sai số thời gian giữ ≤ 1,5 s | **v4: 32/33 = 97,0%** ở cả hai thế hệ (squat 17/18, push-up 15/15), theo PREREG-R19 mục 3 và theo cả luật cũ; sai số squat 1/236, push-up 0/183; plank lệch 0,33 s ✓ (holdout run 50984246107, engine `3e3bbde`). v3 (QC-R15, engine cũ): 80,0% ✗ |
 | A3 | **Đếm ngay từ rep đầu:** con số người dùng thấy tăng đúng 1 mỗi rep, kể từ rep 1 | `scan-count-ux` trên mọi clip dev lõi đúng góc có nhãn dương: số clip có bước nhảy > 1 | 0 clip | 0/48 clip ✓ (`scan-count-ux`, PM chạy) |
 | A4 | HLV đọc số cho rep 1 và rep 2 | cùng công cụ: có câu đếm ở đúng khung con số tăng | 100% clip | 48/48 ✓ (`scan-count-ux`) |
 | A5 | Không rút lại số trên clip dương | cùng công cụ: số lần con số giảm | 0 trên clip dương dev | 0 ✓ (`scan-count-ux`) |
-| A6 | Con số "chớp" trên clip âm | cùng công cụ: số clip âm sạch từng hiện số > 0, và thời gian tới lúc rút | báo cáo; mỗi lần rút ≤ 3 s; tổng kết luôn 0 | 10/48 lượt âm từng hiện số (12 lần); rút sau 2,80–6,10 s; 3 lần còn hiện khi hết clip; tổng kết 0/48 ✗ (đề xuất ngưỡng mới, QC-R15 mục 3) |
+| A6 | Con số "chớp" trên clip âm | cùng công cụ: số clip âm sạch từng hiện số > 0, và thời gian tới lúc rút | báo cáo; mỗi lần rút ≤ 3 s; tổng kết luôn 0 | 9/48 lượt âm từng hiện số (10 lần); rút chậm nhất 6,10 s (ngưỡng anh Sơn chốt: ≤ 6,5 s); tổng kết 0/48; số chưa xác nhận hiện kiểu chữ khác (R17); số đã đọc bị rút luôn có câu sửa (R18) ✓ |
 | A7 | Trễ từ cảm biến tới sự kiện (app Android) | `device-smoke`, p95 | ≤ 300 ms | 186 ms ✓ (Device 50437245625) |
 | A8 | Lùi ra xa rồi tập ngay | thân mô phỏng: ×1,3 trong 4 s rồi ×0,65, squat ngay (ADR-0011, phụ lục R15-A8) | đếm đủ, số đầu trễ ≤ 0,5 s; G1–G7 không lùi | nghiêng 6/6, sớm 0,27–0,33 s ✓; chính diện 6/6 nhưng trễ 0,97–1,0 s ✗ |
 
@@ -24,7 +26,7 @@ Mỗi dòng có cách đo và ngưỡng. "Hiện tại" là số PM đo ở QC-R
 | B1 | Clip âm sạch | G1 | 0 rep ảo | 0 ✓ |
 | B2 | Clip âm khi tối, mờ, phân giải thấp | G7 (`device-replay`) | 0 rep ảo ở cả ba hồ sơ | 0 / 0 / 0 ✓ (G7, Device 50437245625; clip cắt no-asm, ADR-0023) |
 | B3 | Clip âm khi có nhiễu | G5, các ô cổng σ 0,002 và 0,004 | 0 rep ảo | 0, G5 đạt ✓ (CI 50437245628) |
-| B4 | Clip âm holdout v3 | máy đo | 0 rep ảo trên 12 clip | 5 rep ảo trên 1/13 clip khi chấm squat ✗ (push-up, lunge, sit-up: 0) |
+| B4 | Clip âm holdout v3 | máy đo | 0 rep ảo trên 12 clip | **v4: 0 rep ảo trên 14 clip âm** ở cả bốn bài chấm, cả ba hồ sơ suy giảm cũng 0 ✓ (run 50984246107). v3 trước R19: 5 rep ảo ✗; v3 sau R19 (PM chấm): 0 |
 
 ## C. Chịu điều kiện xấu
 
@@ -39,9 +41,9 @@ Mỗi dòng có cách đo và ngưỡng. "Hiện tại" là số PM đo ở QC-R
 
 | ID | Tiêu chí | Cách đo | Ngưỡng | Hiện tại |
 |---|---|---|---|---|
-| D1 | Lỗi push-up nói ra là lỗi thật | G3 | precision ≥ 80% | 94% ✓ (10 khung/s 95%) |
+| D1 | Lỗi push-up nói ra là lỗi thật | G3 | precision ≥ 80% | 5/5 = 100% trên dev (ngưỡng hông võng 22,5°, R16); `pushup.hipPike` im lặng từ R19 ✓ |
 | D2 | Không chấm form trên dữ liệu lệch góc hoặc không nhãn | `previewSets.json` có `noForm`, test | 0 lời sửa trên bộ `noForm` | ✓ (test CI) |
-| D3 | Lỗi push-up trên holdout v3 | máy đo | precision ≥ 80%; recall chỉ báo cáo | 41,2% (A) / 43,8% (B) ✗; recall 1/1 |
+| D3 | Lỗi push-up trên holdout v3 | máy đo | precision ≥ 80%; recall chỉ báo cáo | **v4: 0 lần báo, 0 lần báo sai** → đạt theo PREREG-R19 mục 4 (nhánh "báo sai ≤ 1"); precision và recall không tính được vì không có lần báo nào. Phần sửa form push-up coi như **chưa được kiểm chứng**, không phải đã chính xác |
 
 ## E. Bản web
 

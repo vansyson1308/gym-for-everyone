@@ -74,3 +74,41 @@ của ADR-0027: 518 → 337 lượt mở hiệp ảo; 1343 test đạt.
 
 Như PREREG-R19 mục 6, thêm từ R19: dậm chân ở **góc ngang** vẫn có thể ra rep ảo (tín hiệu góc gối, luật chọn không cho ngưỡng);
 nhấc chân kèm hông nhún ≥ 0,02 chiều cao ảnh cùng nhịp có thể lọt ngưỡng 0,05; một chu kỳ bị từ chối vẫn giữ số tạm trên màn hình.
+
+## Phần 2 — holdout v4, đo một lần (22/12/2026)
+
+- Run [50984246107](https://github.com/vansyson1308/gym-for-everyone/actions/runs/50984246107): `holdout_ref` = `data/holdout-v4`
+  (`81a0dc0`), engine = `main` @ `3e3bbde`, 3 lần chạy mỗi clip mỗi thế hệ, không thiếu lần nào. PM đọc `holdout-report.md` trong
+  artifact. Đây là lần đầu engine chạy trên v4.
+
+| Tiêu chí (PREREG-R19) | Thế hệ A | Thế hệ B | Ngưỡng | Kết quả |
+|---|---|---|---|---|
+| Clip lõi đúng, mục 3 | 32/33 = 97,0% | 32/33 = 97,0% | ≥ 90% | đạt |
+| Clip lõi đúng, **luật cũ** (không nới ±1) | 32/33 = 97,0% | 32/33 = 97,0% | ≥ 90% | đạt |
+| Squat: clip đúng · sai số rep | 17/18 · 1/236 | 17/18 · 1/236 | sai số ≤ 5% | đạt |
+| Push-up: clip đúng · sai số rep | 15/15 · 0/183 | 15/15 · 0/183 | sai số ≤ 5% | đạt |
+| Plank: giữ lệch lớn nhất | 0,33 s | | ≤ 1,5 s | đạt |
+| Rep ảo, 14 clip âm × squat, push-up, lunge, sit-up | 0 | | 0 | đạt |
+| Lỗi form push-up được nói: lần báo sai | 0 (0 lần báo) | 0 (0 lần báo) | precision ≥ 80% hoặc báo sai ≤ 1 | đạt (nhánh báo sai ≤ 1) |
+
+Chỉ báo cáo: ba hồ sơ suy giảm 30–31/33 clip lõi đúng, 0 rep ảo; lệch góc: sit-up 3/3, push-up chéo 45° 0/3, lunge 0/3. Chỉ tính
+đúng `reps` (không nhận `repsAlt`): 24/33.
+
+### Kết luận
+
+1. **M1-6 đạt trên holdout v4**, theo giao kèo và theo cả luật cũ. Luật ±1 của PREREG mục 3 không đổi kết quả nào trên v4.
+2. **M1-7 đạt theo chữ của giao kèo, nhưng không chứng minh được phần sửa form push-up là đúng:** trên v4 HLV không báo lỗi form
+   nào (`hipPike` im lặng theo D1, `hipSag` không có lần báo). M1-7 theo luật cũ (precision và recall) không tính được. PM ghi:
+   form push-up **an toàn (không nói sai), chưa được kiểm chứng (chưa biết nói đúng)**. Cần clip có nhãn `hipSag` rõ để chấm.
+3. **M1 đạt** theo PREREG-R19 D3. MVP là bản web PWA tại https://vansyson1308.github.io/gym-for-everyone/ với engine `3e3bbde`.
+4. v4 đã dùng. Báo cáo của máy đo in mã clip ở phần mô phỏng, nên v4 không còn là bộ kín. Không còn dữ liệu công khai dự trữ; lần
+   kiểm tra độc lập tiếp theo cần clip tự quay theo `docs/fixtures/RECORDING_SCRIPT.md`.
+5. Sau lần đo này PM không chỉnh engine theo số của v4.
+
+### Còn lại
+
+- F1–F3 (chỉ anh Sơn): tập thử bằng điện thoại thật, nghe giọng (câu "Chưa rõ nhịp, mình đếm lại nhé.", "Hai.", "Bảy."), thử chia
+  sẻ thẻ kết quả.
+- Giới hạn đã biết: phần 1 mục 6 và PREREG-R19 mục 6. Đưa vào README khi phát hành.
+- Device trên `main`: lần chạy của commit gộp bị PM huỷ để nhường runner cho máy đo (cùng cây mã với `04e2168`, đã xanh 45/45);
+  chạy lại trên commit chứa file này.
