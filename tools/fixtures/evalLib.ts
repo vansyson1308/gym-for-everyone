@@ -87,12 +87,29 @@ export type ClipLabels = {
   inView?: boolean;
   /** Holdout v3 negative clips: movement like a squat (read-only field). */
   squatLike?: boolean;
+  /**
+   * Holdout sets labelled by hand: each labeller's own reading, by name,
+   * written before any measurement. Scoring reads only the two edge fields
+   * (holdoutReport.ts `isEdgeCut`, docs/qc/PREREG-R19.md section 3); sets
+   * that take a dataset's own labels have no such entry.
+   */
+  labellers?: Record<string, LabellerReading>;
   method: string;
   labeledBy: string;
   reviewed: boolean;
 };
 
 export type EvalWindow = { fromMs: number; toMs: number; reason: string };
+
+/** See ClipLabels.labellers. Unknown extra fields are kept as a record. */
+export type LabellerReading = {
+  reps?: number;
+  bottomsS?: number[];
+  /** The clip starts with the person at the top (rest) position. */
+  startsAtTop?: boolean;
+  /** The clip ends with the person back at the top (rest) position. */
+  endsAtTop?: boolean;
+};
 
 /** Frames inside the window (all frames when there is none). */
 export function applyWindow<T extends { t: number }>(

@@ -16,28 +16,39 @@
  * Rules written before any holdout number (docs/TESTING.md "Máy đo holdout"):
  * - in view = the label's `inView` (else the manifest view is on the
  *   exercise's setup); only in-view clips enter the M1-6 thresholds;
- * - counts: per generation the median of its runs; a clip counts right when
- *   the count is `reps` or in `repsAlt`; the strict result accepts `reps`
- *   only; each threshold takes the worse generation;
+ * - counts: per generation the median of its runs; each threshold takes the
+ *   worse generation;
+ * - a clip counts right (docs/qc/PREREG-R19.md section 3) when the count is
+ *   `reps` or in `repsAlt`, or when the clip is edge-cut (`isEdgeCut`: a
+ *   labeller wrote `startsAtTop: false` or `endsAtTop: false`) and the count
+ *   is within 1 of `reps`. The old rule (`reps`/`repsAlt`, no ±1) and the
+ *   strict rule (`reps` only) are printed next to it;
  * - phantom reps and hold error: the worst run of all runs of both
  *   generations;
- * - a clip with no run in a generation counts wrong there.
+ * - a clip with no run in a generation counts wrong there;
+ * - M1-7 (PREREG-R19 section 4), spoken rules on in-view push-up clips: a
+ *   generation passes on precision >= 80% or on at most 1 false detection
+ *   over the set; recall is reported only; both generations must pass.
  */
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import type { ExerciseDef } from '@gfe/core';
 import {
+  faultEpisodes,
   faultGate,
   isOnSetup,
   loadClips,
   loadDefs,
   M1_6,
   M1_7,
+  MEASURABLE_FAULTS,
   readManifestViews,
   scoreClip,
   setStrictReps,
+  silentRules,
   type ClipLabels,
   type ClipResult,
+  type FaultGate,
 } from '../fixtures/evalLib';
 import { gateReport } from '../fixtures/gatesReport';
 import { readRuns } from './replay';
@@ -56,6 +67,30 @@ export const CORE_HOLD = ['plank'];
 const CORE = [...CORE_REP, ...CORE_HOLD];
 export const GENERATIONS = ['A', 'B'] as const;
 export type Gen = (typeof GENERATIONS)[number];
+
+/** The pre-registered scoring rules this report follows, as it names them. */
+export const PREREG = 'PREREG-R19';
+export const PREREG_FILE = 'docs/qc/PREREG-R19.md';
+/** PREREG-R19 section 3: an edge-cut clip may be this far from `reps`. */
+export const EDGE_CUT_TOLERANCE = 1;
+/** PREREG-R19 section 4: false detections of spoken rules over the set. */
+export const M1_7_MAX_FALSE = 1;
+
+/**
+ * Edge-cut clip (PREREG-R19 section 3): at least one labeller wrote
+ * `startsAtTop: false` or `endsAtTop: false`. Only what the labellers wrote
+ * before the measurement decides, never engine output. No `labellers`, or
+ * entries without the two fields, is not edge-cut.
+ */
+export function isEdgeCut(labels: Pick<ClipLabels, 'labellers'>): boolean {
+  const ls: unknown = labels.labellers;
+  if (ls === null || typeof ls !== 'object') return false;
+  return Object.values(ls).some((l: unknown) => {
+    if (l === null || typeof l !== 'object') return false;
+    const { startsAtTop, endsAtTop } = l as Record<string, unknown>;
+    return startsAtTop === false || endsAtTop === false;
+  });
+}
 
 /** The view a clip is scored in: `inView` decides when the label has it. */
 export function scoredView(
@@ -77,8 +112,20 @@ export type HoldoutRow = {
   core: boolean;
   ambiguous: boolean;
   squatLike: boolean;
-  /** Per generation: every run's result (run order) and the median run's. */
-  gens: Record<Gen, { runs: ClipResult[]; median: ClipResult | null }>;
+  /** The label is edge-cut (`isEdgeCut`). */
+  edgeCut: boolean;
+  /** The label's `reps` (rep mode; never an alternative count). */
+  reps: number;
+  /**
+   * Per generation: every run's result (run order), the median run's, and
+   * the median run's spoken-rule detections outside a label that could not
+   * be judged because the clip's faults are not all labelled
+   * (`faultsComplete` unset; report only).
+   */
+  gens: Record<
+    Gen,
+    { runs: ClipResult[]; median: ClipResult | null; unjudgedFaults: number }
+  >;
 };
 
 /** One row per planned (clip, exercise) of the clean runs. */
@@ -96,6 +143,7 @@ export function holdoutRows(
     if (!l || !def || !ev) continue;
     const view = scoredView(l, def, p.view);
     const stub = { id: l.id, synthetic: false, labels: l };
+    const silent = silentRules(def);
     const gens = {} as HoldoutRow['gens'];
     for (const g of GENERATIONS) {
       const rs = reports[g].get(p.id) ?? [];
@@ -103,7 +151,23 @@ export function holdoutRows(
         scoreClip(stub, ev, def, view, predictionOf(r, p.offsetMs))
       );
       const m = median(rs, medianKey);
-      gens[g] = { runs, median: m === null ? null : runs[m]! };
+      // Same scope as scoreClip: measurable rules the coach speaks.
+      const episodes =
+        m === null
+          ? 0
+          : faultEpisodes(
+              predictionOf(rs[m]!, p.offsetMs).faults.filter(
+                (e) => MEASURABLE_FAULTS.has(e.ruleId) && !silent.has(e.ruleId)
+              )
+            ).length;
+      gens[g] = {
+        runs,
+        median: m === null ? null : runs[m]!,
+        unjudgedFaults:
+          m === null || ev.faultsComplete
+            ? 0
+            : episodes - runs[m]!.faultTruePos,
+      };
     }
     rows.push({
       clipId: p.clipId,
@@ -114,6 +178,8 @@ export function holdoutRows(
       core: CORE.includes(p.exercise),
       ambiguous: (ev.repsAlt?.length ?? 0) > 0,
       squatLike: l.squatLike === true,
+      edgeCut: isEdgeCut(l),
+      reps: ev.reps ?? 0,
       gens,
     });
   }
@@ -122,6 +188,25 @@ export function holdoutRows(
 
 const exact = (r: ClipResult | null) =>
   r !== null && r.labelReps !== null && r.predReps === r.labelReps;
+
+/**
+ * PREREG-R19 section 3: the median run of the generation counts `reps` or a
+ * `repsAlt` (the old rule), or the clip is edge-cut and the count is within
+ * EDGE_CUT_TOLERANCE of `reps`. Give it rows scored without strict reps.
+ */
+export function rightByPrereg(row: HoldoutRow, g: Gen): boolean {
+  const m = row.gens[g].median;
+  if (m === null || m.labelReps === null) return false;
+  if (exact(m)) return true;
+  return row.edgeCut && Math.abs(m.predReps - row.reps) <= EDGE_CUT_TOLERANCE;
+}
+
+/** Rep clips (not negative) right by PREREG-R19 section 3 in a generation. */
+export const genRight = (rows: readonly HoldoutRow[], g: Gen): number =>
+  rows.filter(
+    (r) => r.mode === 'rep' && r.kind !== 'negative' && rightByPrereg(r, g)
+  ).length;
+
 const absErr = (r: ClipResult | null, label: number) =>
   r === null ? label : Math.abs(r.predReps - (r.labelReps ?? 0));
 const allRuns = (row: HoldoutRow) =>
@@ -178,7 +263,11 @@ export function worstHoldErrorMs(row: HoldoutRow): number | null {
 export type ExerciseVerdict = {
   exercise: string;
   perGen: Record<Gen, GenCounts>;
-  /** Worse generation's exact share and error share. */
+  /** Clips right by PREREG-R19 section 3 (`genRight`), per generation. */
+  rightPerGen: Record<Gen, number>;
+  /** Edge-cut clips among the scored rep clips. */
+  edgeCut: number;
+  /** Worse generation's exact share (old rule) and error share. */
   exactShare: number | null;
   errorShare: number | null;
   phantom: number;
@@ -196,7 +285,11 @@ export function exerciseVerdict(
   const scored = mine.filter((r) => r.inView && r.kind !== 'negative');
   const negs = mine.filter((r) => r.kind === 'negative' && r.mode === 'rep');
   const perGen = {} as Record<Gen, GenCounts>;
-  for (const g of GENERATIONS) perGen[g] = genCounts(scored, g);
+  const rightPerGen = {} as Record<Gen, number>;
+  for (const g of GENERATIONS) {
+    perGen[g] = genCounts(scored, g);
+    rightPerGen[g] = genRight(scored, g);
+  }
   const shares = GENERATIONS.map((g) => perGen[g]);
   const exactShare = shares.every((c) => c.clips > 0)
     ? Math.min(...shares.map((c) => c.exact / c.clips))
@@ -219,6 +312,8 @@ export function exerciseVerdict(
   return {
     exercise,
     perGen,
+    rightPerGen,
+    edgeCut: scored.filter((r) => r.mode === 'rep' && r.edgeCut).length,
     exactShare,
     errorShare,
     phantom,
@@ -228,11 +323,72 @@ export function exerciseVerdict(
   };
 }
 
+/** Which part of the PREREG-R19 section 4 rule a generation meets. */
+export type FaultVerdict = {
+  /** In-view push-up clips, and those with no run in the generation. */
+  clips: number;
+  missing: number;
+  /** Precision, recall and counts of the median runs (spoken rules only). */
+  gate: FaultGate;
+  /** Detections outside a label on clips whose faults are not all labelled. */
+  unjudged: number;
+  byPrecision: boolean;
+  byFalseCount: boolean;
+  pass: boolean;
+  /** The rule before PREREG-R19: precision and recall thresholds. */
+  oldPass: boolean;
+};
+
+/**
+ * M1-7 of one generation (PREREG-R19 section 4) on the in-view push-up
+ * clips: passes when precision >= M1_7.precision, or when the false
+ * detections of spoken rules over the whole set are <= M1_7_MAX_FALSE.
+ * Silent rules never reach the counts (scoreClip). The second branch needs
+ * the whole set measured: a clip with no run in the generation closes it.
+ */
+export function faultVerdict(
+  rows: readonly HoldoutRow[],
+  g: Gen
+): FaultVerdict {
+  const mine = rows.filter(
+    (r) => r.exercise === 'pushup' && r.inView && r.kind !== 'negative'
+  );
+  const res = mine
+    .map((r) => r.gens[g].median)
+    .filter((x): x is ClipResult => x !== null);
+  const gate = faultGate(res);
+  const missing = mine.length - res.length;
+  const byPrecision =
+    gate.precision !== null && gate.precision >= M1_7.precision;
+  const byFalseCount =
+    mine.length > 0 && missing === 0 && gate.falsePos <= M1_7_MAX_FALSE;
+  return {
+    clips: mine.length,
+    missing,
+    gate,
+    unjudged: mine.reduce((s, r) => s + r.gens[g].unjudgedFaults, 0),
+    byPrecision,
+    byFalseCount,
+    pass: byPrecision || byFalseCount,
+    oldPass: byPrecision && gate.recall !== null && gate.recall >= M1_7.recall,
+  };
+}
+
 const pct = (x: number | null) =>
   x === null ? '–' : `${(100 * x).toFixed(1).replace('.', ',')}%`;
 const sec = (ms: number | null) =>
   ms === null ? '–' : `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
 const ok = (b: boolean) => (b ? 'ĐẠT' : 'CHƯA ĐẠT');
+const frac = (n: number, d: number) =>
+  `${n}/${d} = ${pct(d > 0 ? n / d : null)}`;
+const branch = (v: FaultVerdict) =>
+  v.byPrecision && v.byFalseCount
+    ? `cả hai (precision ≥ ${pct(M1_7.precision)}; lần báo sai ≤ ${M1_7_MAX_FALSE})`
+    : v.byPrecision
+      ? `precision ≥ ${pct(M1_7.precision)}`
+      : v.byFalseCount
+        ? `lần báo sai ≤ ${M1_7_MAX_FALSE}`
+        : 'không nhánh nào';
 
 /** Count tables and M1-6/M1-7 verdicts from the app's replays. */
 export function holdoutMarkdown(
@@ -248,12 +404,15 @@ export function holdoutMarkdown(
   out.push(
     `Clip × bài: ${rows.length} · đúng góc, nhóm lõi: ${inCore.length} · clip mơ hồ (có \`repsAlt\`) trong nhóm đó: ${ambiguous}\n`
   );
+  out.push(
+    `Luật chấm: **${PREREG} mục 3** (\`${PREREG_FILE}\`). Clip rep được tính đúng khi số đếm bằng \`reps\` hoặc thuộc \`repsAlt\`; clip cắt giữa động tác (ít nhất một người gắn nhãn ghi \`startsAtTop: false\` hoặc \`endsAtTop: false\`) còn được tính đúng khi lệch không quá ${EDGE_CUT_TOLERANCE} rep so với \`reps\`. Luật cũ (\`reps\`/\`repsAlt\`, không nới ±${EDGE_CUT_TOLERANCE}) và luật chặt (chỉ \`reps\`) in bên cạnh để so sánh. Sai số rep, rep ảo và thời gian giữ không đổi cách tính.\n`
+  );
   // M1-6 per core exercise.
   out.push('### Bảng 1. Đúng góc, nhóm lõi (ngưỡng M1-6)\n');
   out.push(
-    '| Bài | Clip đúng A | Clip đúng B | Clip đúng (chỉ `reps`) A / B | Sai số A | Sai số B | Rep ảo (xấu nhất, clip âm) | Giữ lệch (xấu nhất) | M1-6 từng bài |'
+    `| Bài | Clip đúng A (${PREREG} mục 3) | Clip đúng B (${PREREG} mục 3) | Clip đúng (chỉ \`reps\`) A / B | Clip đúng (luật cũ) A / B | Clip cắt giữa động tác | Sai số A | Sai số B | Rep ảo (xấu nhất, clip âm) | Giữ lệch (xấu nhất) | M1-6 từng bài |`
   );
-  out.push(`|${'---|'.repeat(9)}`);
+  out.push(`|${'---|'.repeat(11)}`);
   const verdicts = CORE.map((e) => exerciseVerdict(rows, e));
   const strict = CORE.map((e) => exerciseVerdict(strictRows, e));
   for (const [i, v] of verdicts.entries()) {
@@ -262,51 +421,71 @@ export function holdoutMarkdown(
     const b = v.perGen.B;
     const hold = CORE_HOLD.includes(v.exercise);
     out.push(
-      `| ${v.exercise} | ${hold ? '–' : `${a.exact}/${a.clips}`} | ${hold ? '–' : `${b.exact}/${b.clips}`} | ${hold ? '–' : `${s.perGen.A.exact}/${s.perGen.A.clips} / ${s.perGen.B.exact}/${s.perGen.B.clips}`} | ${hold ? '–' : `${a.absError}/${a.labelReps}`} | ${hold ? '–' : `${b.absError}/${b.labelReps}`} | ${hold ? '–' : `${v.phantom} trên ${v.negatives} clip`} | ${sec(v.holdWorstMs)} | **${ok(v.pass)}** |`
+      `| ${v.exercise} | ${hold ? '–' : `${v.rightPerGen.A}/${a.clips}`} | ${hold ? '–' : `${v.rightPerGen.B}/${b.clips}`} | ${hold ? '–' : `${s.perGen.A.exact}/${s.perGen.A.clips} / ${s.perGen.B.exact}/${s.perGen.B.clips}`} | ${hold ? '–' : `${a.exact}/${a.clips} / ${b.exact}/${b.clips}`} | ${hold ? '–' : `${v.edgeCut}/${a.clips}`} | ${hold ? '–' : `${a.absError}/${a.labelReps}`} | ${hold ? '–' : `${b.absError}/${b.labelReps}`} | ${hold ? '–' : `${v.phantom} trên ${v.negatives} clip`} | ${sec(v.holdWorstMs)} | **${ok(v.pass)}** |`
     );
   }
+  // The pooled core rep group (squat + push-up), each generation.
   const repRows = inCore.filter((r) => r.mode === 'rep');
-  const groupShare = (rs: readonly HoldoutRow[]) =>
-    Math.min(
-      ...GENERATIONS.map((g) =>
-        rs.length ? genCounts(rs, g).exact / genCounts(rs, g).clips : 0
-      )
-    );
-  const share = groupShare(repRows);
-  const strictShare = groupShare(
-    strictRows.filter(
-      (r) => r.inView && r.core && r.kind !== 'negative' && r.mode === 'rep'
-    )
+  const strictRepRows = strictRows.filter(
+    (r) => r.inView && r.core && r.kind !== 'negative' && r.mode === 'rep'
   );
-  const groupPass =
-    repRows.length > 0 &&
-    share >= M1_6.exactClipRatio &&
-    verdicts.every((v) => v.pass);
+  const worse = (right: (g: Gen) => number, clips: number) =>
+    clips > 0 ? Math.min(...GENERATIONS.map((g) => right(g) / clips)) : 0;
+  const newRight = (g: Gen) => genRight(repRows, g);
+  const oldRight = (g: Gen) => genCounts(repRows, g).exact;
+  const strictRight = (g: Gen) => genCounts(strictRepRows, g).exact;
+  const share = worse(newRight, repRows.length);
+  const oldShare = worse(oldRight, repRows.length);
+  const strictShare = worse(strictRight, strictRepRows.length);
+  const edgeCut = repRows.filter((r) => r.edgeCut).length;
+  out.push('\n### Bảng 1b. Nhóm lõi gộp (squat + push-up), clip đúng\n');
   out.push(
-    `\nNhóm lõi gộp (squat + push-up, thế hệ kém hơn): clip đúng ${pct(share)} (≥ ${pct(M1_6.exactClipRatio)}) · chỉ \`reps\`: ${pct(strictShare)} · từng bài như bảng trên → **M1-6 nhóm lõi: ${ok(groupPass)}**\n`
+    `| Thế hệ | Clip | Clip cắt giữa động tác | Đúng theo ${PREREG} mục 3 | Đúng theo luật cũ (\`reps\`/\`repsAlt\`) | Đúng theo luật chặt (chỉ \`reps\`) |`
+  );
+  out.push(`|${'---|'.repeat(6)}`);
+  for (const g of GENERATIONS)
+    out.push(
+      `| ${g} | ${repRows.length} | ${edgeCut} | ${frac(newRight(g), repRows.length)} | ${frac(oldRight(g), repRows.length)} | ${frac(strictRight(g), strictRepRows.length)} |`
+    );
+  out.push(
+    `| Thế hệ kém hơn | ${repRows.length} | ${edgeCut} | ${pct(share)} | ${pct(oldShare)} | ${pct(strictShare)} |`
+  );
+  const perExercise = verdicts.every((v) => v.pass);
+  const groupPass =
+    repRows.length > 0 && share >= M1_6.exactClipRatio && perExercise;
+  const oldGroupPass =
+    repRows.length > 0 && oldShare >= M1_6.exactClipRatio && perExercise;
+  out.push(
+    `\nNhóm lõi gộp (squat + push-up, thế hệ kém hơn), luật ${PREREG} mục 3: clip đúng ${pct(share)} (≥ ${pct(M1_6.exactClipRatio)}) · luật cũ: ${pct(oldShare)} (M1-6 theo luật cũ: ${ok(oldGroupPass)}) · chỉ \`reps\`: ${pct(strictShare)} · từng bài như bảng trên → **M1-6 nhóm lõi: ${ok(groupPass)}**\n`
   );
   // M1-7 push-up.
   out.push('### Bảng 2. Lỗi form push-up (M1-7, đúng góc, lần trung vị)\n');
-  out.push('| Thế hệ | Precision | Recall | Nhãn "nhẹ" (báo riêng) | Đạt |');
-  out.push('|---|---|---|---|---|');
-  let m17 = true;
-  for (const g of GENERATIONS) {
-    const res = inCore
-      .filter((r) => r.exercise === 'pushup')
-      .map((r) => r.gens[g].median)
-      .filter((x): x is ClipResult => x !== null);
-    const f = faultGate(res);
-    const pass =
-      f.precision !== null &&
-      f.recall !== null &&
-      f.precision >= M1_7.precision &&
-      f.recall >= M1_7.recall;
-    m17 = m17 && pass;
+  out.push(
+    `Luật chấm: **${PREREG} mục 4**. Chỉ luật có \`speak: true\`. Mỗi thế hệ đạt khi precision ≥ ${pct(M1_7.precision)} **hoặc** tổng số lần báo sai trên cả bộ ≤ ${M1_7_MAX_FALSE} (nhánh này cần mọi clip có lần chạy); recall chỉ báo cáo. Lần báo sai chỉ đếm trên clip đã gắn đủ nhãn lỗi (\`faultsComplete\`), như precision.\n`
+  );
+  out.push(
+    '| Thế hệ | Precision | Lần báo đúng | Lần báo sai | Recall (chỉ báo cáo) | Nhãn "nhẹ" (báo riêng) | Clip thiếu lần chạy | Lần báo ngoài nhãn trên clip chưa gắn đủ nhãn lỗi (không chấm) | Nhánh quyết định | Đạt |'
+  );
+  out.push(`|${'---|'.repeat(10)}`);
+  const faults = GENERATIONS.map((g) => faultVerdict(rows, g));
+  for (const [i, g] of GENERATIONS.entries()) {
+    const v = faults[i]!;
+    const f = v.gate;
     out.push(
-      `| ${g} | ${pct(f.precision)} (${f.truePos}/${f.truePos + f.falsePos}) | ${pct(f.recall)} (${f.hits}/${f.labels}) | ${f.mildHits}/${f.mildLabels} | ${ok(pass)} |`
+      `| ${g} | ${pct(f.precision)} (${f.truePos}/${f.truePos + f.falsePos}) | ${f.truePos} | ${f.falsePos} | ${pct(f.recall)} (${f.hits}/${f.labels}) | ${f.mildHits}/${f.mildLabels} | ${v.missing}/${v.clips} | ${v.unjudged} | ${branch(v)} | ${ok(v.pass)} |`
     );
   }
-  out.push(`\n**M1-7 push-up (cả hai thế hệ): ${ok(m17)}**\n`);
+  const m17 = faults.every((v) => v.pass);
+  const oldM17 = faults.every((v) => v.oldPass);
+  out.push(
+    `\n**M1-7 push-up (cả hai thế hệ, ${PREREG} mục 4): ${ok(m17)}** · nhánh quyết định: ${GENERATIONS.map((g, i) => `${g}: ${branch(faults[i]!)}`).join(' · ')} · theo luật cũ (precision ≥ ${pct(M1_7.precision)} và recall ≥ ${pct(M1_7.recall)}): ${ok(oldM17)}\n`
+  );
+  out.push(
+    `**Kết luận M1 trên holdout theo ${PREREG} (mục 3 và mục 4): M1-6 nhóm lõi ${ok(groupPass)} · M1-7 push-up ${ok(m17)} → ${ok(groupPass && m17)}** (số của máy đo; chỉ PM/QC đóng milestone)\n`
+  );
+  out.push(
+    'Các bảng 3, 4 và ba hồ sơ suy giảm chỉ để báo cáo, cột "clip đúng" ở đó theo luật cũ (`reps`/`repsAlt`).\n'
+  );
   // Other tables: report only.
   const table = (title: string, rs: readonly HoldoutRow[]) => {
     out.push(`### ${title}\n`);
