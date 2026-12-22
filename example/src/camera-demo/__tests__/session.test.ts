@@ -2,7 +2,9 @@ import { describe, expect, it } from '@jest/globals';
 import type { PoseFrame } from '@gfe/core';
 import {
   frontBody,
+  lerp,
   renderSequence,
+  repProfile,
   sideBody,
 } from '../../../../packages/core/src/synth';
 import { squatFrames } from '../../../../packages/core/src/__tests__/helpers';
@@ -77,6 +79,44 @@ describe('DemoSession', () => {
     const states = drive(s, squatFrames({ reps: 2, bottomTorso: 78 }));
     expect(states.some((st) => st.message?.kind === 'cue')).toBe(false);
     expect(s.faultList()[0]).toMatchObject({ ruleId: 'squat.torsoLean' });
+  });
+
+  it('lists pushup.hipPike but never shows it as a cue (PREREG-R19 D1)', () => {
+    // Side-view push-up pivoting on the feet; `sag` bends the body at the
+    // hips (positive: hips low, negative: hips piked).
+    const scale = 0.7;
+    const ankle = { x: 0.06, y: 0.75 };
+    const len = 0.66 * scale;
+    const wristX = ankle.x + Math.sin((65.9 * Math.PI) / 180) * len;
+    const pushups = (sag: number) =>
+      renderSequence(
+        (t) => {
+          const theta = lerp(65.9, 78.8, repProfile(t, 4, 2000, 600, 1000));
+          return sideBody({
+            ankle,
+            facing: 1,
+            shin: theta,
+            thigh: theta + sag,
+            torso: theta - sag,
+            wristTarget: { x: wristX, y: ankle.y },
+            scale,
+          });
+        },
+        1000 + 4 * 2600 + 1500,
+        { mirrorFarSide: 0.5 },
+        { fps: 30, noise: 0.002, seed: 3 }
+      );
+    const piked = new DemoSession(findExercise('pushup')!, CUES, 'vi');
+    const states = drive(piked, pushups(-28));
+    expect(states.some((st) => st.message?.kind === 'cue')).toBe(false);
+    expect(piked.faultList().map((f) => f.ruleId)).toEqual(['pushup.hipPike']);
+    expect(piked.summary().reps.total).toBe(4);
+    // The same push-ups with sagging hips do show their cue.
+    const sagging = new DemoSession(findExercise('pushup')!, CUES, 'vi');
+    const shown = drive(sagging, pushups(22)).find(
+      (st) => st.message?.kind === 'cue'
+    );
+    expect(shown?.message).toMatchObject({ text: CUES['hips-up']!.vi });
   });
 
   it('uses English cues when the app language is English', () => {

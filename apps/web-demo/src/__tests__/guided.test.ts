@@ -3,7 +3,8 @@
  * session, fed by the fake camera that replays a preview set's joint data.
  */
 import { describe, expect, it } from '@jest/globals';
-import type { PoseFrame } from '@gfe/core';
+import type { EngineSnapshot, PoseFrame } from '@gfe/core';
+import { SetSession } from '@gfe/session';
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -255,5 +256,60 @@ describe('guided workout with the replay camera', () => {
     const s = run.snapshot();
     expect(s.workout.step).toBe('summary');
     expect(s.workout.summary!.heldMs!).toBeGreaterThanOrEqual(10_000);
+  });
+});
+
+describe('the page never says the piked-hips cue (PREREG-R19 D1)', () => {
+  it('pushup.hipPike is silent in the bundled content', () => {
+    const rule = (id: string) =>
+      EXERCISES.pushup!.formRules.find((r) => r.id === id)!;
+    expect(rule('pushup.hipPike').speak).toBe(false);
+    expect(rule('pushup.hipSag').speak).not.toBe(false);
+  });
+
+  it('a session on the bundled push-up puts no line for it in the queue', () => {
+    const session = new SetSession({
+      def: EXERCISES.pushup!,
+      content: SESSION_CONTENT,
+      cues: CUES,
+    });
+    const snapshot = (t: number): EngineSnapshot => ({
+      t,
+      pose: 'ok',
+      posture: 'ok',
+      phase: null,
+      view: 'side',
+      viewMismatch: null,
+      angles: {},
+      reps: { total: 0, valid: 0, partial: 0 },
+      lastRep: null,
+      hold: { holding: false, heldMs: 0, breaks: 0 },
+      activeFaults: [],
+      armed: true,
+    });
+    session.update({ t: 0, events: [], snapshot: snapshot(0) });
+    // Whatever the event says, the rule's own `speak: false` decides.
+    for (const [t, announce] of [
+      [500, false],
+      [5000, true],
+    ] as const) {
+      const st = session.update({
+        t,
+        events: [
+          {
+            type: 'FORM_FAULT',
+            t,
+            ruleId: 'pushup.hipPike',
+            severity: 'info',
+            cueConcept: 'hips-down',
+            value: 28,
+            announce,
+          },
+        ],
+        snapshot: snapshot(t),
+      });
+      expect(st.transcript).toEqual([]);
+      expect(st.correction).toBeNull();
+    }
   });
 });
