@@ -106,6 +106,20 @@ Không thay cho M2–M6 và không thay cho lần cài APK ở M6-6.
 | MS-17 | (Thêm ở QC-R13) Vào tập trong một chạm ("Thử ngay 5 squat") và link thử thách `?c=<bài>-<rep>x<hiệp>` không chứa dữ liệu cá nhân; đo thời gian từ chạm tới rep đầu tiên |
 | MS-18 🎧 | (Thêm ở QC-R13) Gói giọng qua cổng nghe máy: mỗi clip có lời chép khớp câu gốc, hoặc nằm trong danh sách "còn nghi" để anh Sơn nghe; góp ý nghe của anh Sơn được sửa |
 
+## MV — Nhìn cơ (thêm ở QC-R20, branch `m4-muscle-view`)
+
+Từ phản hồi người dùng ngày 22/12/2026: lúc tập phải thấy nhóm cơ nào đang làm việc. Kéo phần "tô cơ" (M4-3) và "bản đồ cơ" (M4-4)
+lên làm trước cho bản web và các gói dùng chung; phần còn lại của M4 giữ nguyên. Ngưỡng chi tiết: `docs/qc/QC-R20.md` mục 5.
+
+| # | Tiêu chí |
+|---|---|
+| MV-1 | Bảng bằng chứng cơ trong `content`: mức 1–4 theo %MVIC, hạng bằng chứng A/B/C, nguồn có DOI hoặc PMID; 6 bài lõi (squat, push-up, plank, lunge, sit-up, cầu mông) có số đo cho mọi cơ được tô; `yarn validate:content` kiểm tự động |
+| MV-2 | `packages/core`: mức hoạt động 0..1 của từng nhóm cơ theo pha và tiến độ ROM; đạt các ngưỡng về đỉnh, nghỉ, không nhấp nháy, clip âm, bài giữ tư thế trên fixture dev |
+| MV-3 | Tải ước tính theo tư thế (tĩnh học, góc quay ngang): chống đẩy ra % trọng lượng dồn lên tay, squat ra cân bằng tải gối ↔ hông; chỉ bật khi khớp với số đo đã công bố |
+| MV-4 | Hiển thị: bản đồ cơ trước/sau tự vẽ cho mọi bài; cơ sáng trên avatar lúc tập; màu lỗi form luôn thắng; đạt ngưỡng tương phản, mù màu, giảm chuyển động, hiệu năng; ảnh trưng bày |
+| MV-5 | Sau mỗi hiệp: "Cơ đã làm việc" (tỉ lệ theo nhóm cơ, 3 nhóm đứng đầu) |
+| MV-6 | Engine đếm rep không đổi: G1–G7, `scan-count-ux`, `device-smoke`, `device-replay` bằng `main` |
+
 ## M2 — Trình tập MVP (branch `m2-workout-player`)
 
 Mục tiêu: dùng được app để tập một buổi thật (chưa có giọng).
