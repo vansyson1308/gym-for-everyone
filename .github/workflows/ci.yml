@@ -154,6 +154,10 @@ jobs:
       - name: Build web demo
         run: yarn workspace @gfe/web-demo build
 
+      # R21 (SQ-1): on every bundled clip, no drawn foot may come off its shin.
+      - name: Avatar audit (feet stay on the legs)
+        run: yarn workspace @gfe/web-demo avatar-audit --check
+
       - name: Privacy test and screenshots (Playwright)
         run: yarn workspace @gfe/web-demo e2e
 
