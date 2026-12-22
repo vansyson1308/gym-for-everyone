@@ -1,8 +1,8 @@
 {
-  "$comment": "Evidence register of the squat lesson (R21, ADR-0032). One entry per thing the lesson says or draws. basis: study = numbers read from the cited papers; decision = a choice of this project, not a finding. A reference with opened: null was named as a source to check and has NOT been read: it supports nothing yet. Nothing here has been reviewed by a qualified coach or clinician.",
+  "$comment": "Evidence register of the squat lesson (R21, ADR-0032). One entry per thing the lesson says or draws. basis: study = numbers read from the cited papers; decision = a choice of this project, not a finding. opened = the day the project read it; null = named but NOT read, supports nothing. The limitations say how far each source goes. Nothing here has been reviewed by a qualified coach or clinician.",
   "schemaVersion": 1,
   "exerciseId": "squat",
-  "contentVersion": "1.0.0",
+  "contentVersion": "1.1.0",
   "lastReview": "2026-12-22",
   "expertReview": "pending",
   "references": {
@@ -17,29 +17,29 @@
       "opened": "2026-12-22"
     },
     "acsm-2026": {
-      "title": "ACSM resistance training guidelines update 2026",
-      "url": "https://acsm.org/resistance-training-guidelines-update-2026/",
-      "opened": null
+      "title": "Currier BS et al. (2026). ACSM position stand on resistance training. Med Sci Sports Exerc 58:851–872",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/",
+      "opened": "2026-12-22"
     },
     "pmc-10987311": {
-      "title": "PMC10987311",
+      "title": "Straub RK, Powers CM (2024). Int J Sports Phys Ther 19:490–501",
       "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10987311/",
-      "opened": null
+      "opened": "2026-12-22"
     },
     "pubmed-14636100": {
-      "title": "PubMed 14636100",
+      "title": "Fry AC, Smith JC, Schilling BK (2003). J Strength Cond Res 17:629–633 (abstract)",
       "url": "https://pubmed.ncbi.nlm.nih.gov/14636100/",
-      "opened": null
+      "opened": "2026-12-22"
     },
     "pmc-11349676": {
-      "title": "PMC11349676",
+      "title": "Singer A et al. (2024). Front Sports Act Living 6:1429789",
       "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11349676/",
-      "opened": null
+      "opened": "2026-12-22"
     },
     "nhs-scoliosis": {
-      "title": "NHS: Scoliosis",
+      "title": "NHS: Scoliosis (page last reviewed 12 April 2023)",
       "url": "https://www.nhs.uk/conditions/scoliosis/",
-      "opened": null
+      "opened": "2026-12-22"
     }
   },
   "claims": [
@@ -67,8 +67,8 @@
       "basis": "decision",
       "population": null,
       "variation": "Bodyweight squat, stance 0.75–1.4 shoulder widths, toes 0–30° out in the drawing",
-      "references": ["pubmed-14636100", "pmc-10987311"],
-      "limitations": "The widths and angles are the range of the drawing, not limits for people. The app gives no single right angle.",
+      "references": ["pmc-10987311"],
+      "limitations": "The widths and angles are the range of the drawing, not limits for people. The app gives no single right angle. Straub & Powers describe what stance width and toe-out change in joint loads and name no width or angle that is right for everyone; heels flat is this project's choice for beginners (they describe raised heels as a variation).",
       "viewing": "Heel lift: side view, heel and toe in the picture. Toe angle: not measured.",
       "measurable": true,
       "inference": "Heel height against the toes in the image (rule squat.heelsLifting), on trial and never spoken."
@@ -76,17 +76,32 @@
     {
       "id": "squat.knees-over-toes",
       "claim": {
-        "vi": "Gối đi theo hướng mũi chân. Gối vượt qua mũi chân một chút không tự nó là lỗi.",
-        "en": "The knees travel the way the toes point. Knees passing a little over the toes is not a fault in itself."
+        "vi": "Gối đi theo hướng mũi chân.",
+        "en": "The knees travel the way the toes point."
       },
       "basis": "decision",
       "population": null,
       "variation": "Bodyweight squat",
-      "references": ["pubmed-14636100", "pmc-10987311"],
-      "limitations": "The app has no rule about knees and toes from the side, on purpose. The sources are still to be read.",
+      "references": ["pmc-10987311"],
+      "limitations": "A common coaching cue. Straub & Powers link knee and toe direction to sideways load on the knee, but do not test this cue.",
       "viewing": "Knee spacing against ankle spacing: front view.",
       "measurable": true,
       "inference": "Ratio of knee to ankle spacing in a front view (rule squat.kneesCaving), on trial and never spoken."
+    },
+    {
+      "id": "squat.knees-past-toes",
+      "claim": {
+        "vi": "Gối vượt qua mũi chân một chút không tự nó là lỗi.",
+        "en": "Knees passing a little over the toes is not a fault in itself."
+      },
+      "basis": "study",
+      "population": "pubmed-14636100: 7 weight-trained men, barbell equal to body weight; pmc-10987311: a clinical commentary (evidence level 5), not a trial",
+      "variation": "Barbell squat to parallel, knees free against knees blocked at the toes",
+      "references": ["pubmed-14636100", "pmc-10987311"],
+      "limitations": "Only the abstract of Fry 2003 was read. Blocking the knees lowered the knee torque and raised the hip torque and the lean of the trunk: a shift of load, not proof that either way is safer. Measured with a barbell, used here without load. The app has no rule about knees and toes from the side, on purpose.",
+      "viewing": null,
+      "measurable": false,
+      "inference": "none"
     },
     {
       "id": "squat.depth",
@@ -97,8 +112,8 @@
       "basis": "decision",
       "population": null,
       "variation": "Bodyweight squat; the drawing bends the knees to 105°",
-      "references": ["pmc-10987311", "pubmed-14636100"],
-      "limitations": "The app's depth mark (rom in content/exercises/squat.json) is a counting threshold of this project, not a health limit.",
+      "references": ["pmc-10987311", "acsm-2026"],
+      "limitations": "The app's depth mark (rom in content/exercises/squat.json) is a counting threshold of this project, not a health limit. The ACSM review finds more strength gained through a full range of motion, so deeper can be worth working towards; this sentence is about starting comfortably. Straub & Powers name the hip's own range as the main limit to depth.",
       "viewing": "Side view: knee angle. Front view: height of the hips over the ankles.",
       "measurable": true,
       "inference": "Knee angle or hip height at the lowest point of each repetition."
@@ -113,7 +128,7 @@
       "population": null,
       "variation": "Bodyweight squat",
       "references": ["pmc-10987311"],
-      "limitations": "The lean of the drawing is solved so that its weight stays over its feet, with drawing proportions; it is not a measured person.",
+      "limitations": "The lean of the drawing is solved so that its weight stays over its feet, with drawing proportions; it is not a measured person. Straub & Powers (a commentary, evidence level 5) describe the lean as a shift of work between hips and knees, and a neutral back as bearing load better than a rounded one.",
       "viewing": "Side view, shoulder, hip, knee and ankle in the picture.",
       "measurable": true,
       "inference": "Angle of the trunk against the shin in a side view (rule squat.torsoLean), on trial and never spoken. The shape of the back itself is not seen: the pose model has no points on the spine."
@@ -124,11 +139,26 @@
         "vi": "Kết thúc hiệp khi bạn thấy còn làm được thêm vài lần. Không cần tập tới lúc kiệt sức.",
         "en": "End a set while you feel you could still do a few more. There is no need to go to exhaustion."
       },
+      "basis": "study",
+      "population": "Healthy adults (18 or older), most with little or no training experience; 137 systematic reviews",
+      "variation": "Resistance training of any kind; mostly with external load, little of it bodyweight only",
+      "references": ["acsm-2026"],
+      "limitations": "The position stand finds no added gain from sets to failure and suggests stopping about 2–3 repetitions short, but says the exact number is not settled. The person's own answer, not a measurement.",
+      "viewing": null,
+      "measurable": false,
+      "inference": "none"
+    },
+    {
+      "id": "squat.rest",
+      "claim": {
+        "vi": "Nghỉ khoảng một phút giữa các hiệp. Cần lâu hơn thì cứ nghỉ thêm.",
+        "en": "Rest about a minute between sets. If you need longer, take longer."
+      },
       "basis": "decision",
       "population": null,
-      "variation": "Bodyweight training for beginners",
-      "references": ["acsm-2026", "pmc-11349676"],
-      "limitations": "The person's own answer, not a measurement. The sources are still to be read.",
+      "variation": "Bodyweight squat, 60 s in the app, longer on request",
+      "references": ["pmc-11349676"],
+      "limitations": "Singer 2024 (9 studies, 5–10 weeks, mostly young and untrained, with weights) finds at most a small gain in muscle size from resting longer than 60 s, with intervals that include none, and no further gain beyond 90 s. One minute is this project's choice for short home sets.",
       "viewing": null,
       "measurable": false,
       "inference": "none"
@@ -143,7 +173,7 @@
       "population": null,
       "variation": "Everyone",
       "references": ["nhs-scoliosis"],
-      "limitations": "The pose model gives joint positions with no points on the spine. The source is still to be read.",
+      "limitations": "The pose model gives joint positions with no points on the spine. The NHS page says a doctor should look and that an X-ray shows the size of a curve; it also says most people with scoliosis can exercise.",
       "viewing": null,
       "measurable": false,
       "inference": "none"

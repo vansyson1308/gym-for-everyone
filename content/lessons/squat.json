@@ -40,9 +40,11 @@
   "startClaims": ["squat.feet"],
   "tips": [
     "squat.knees-over-toes",
+    "squat.knees-past-toes",
     "squat.depth",
     "squat.trunk",
-    "squat.effort"
+    "squat.effort",
+    "squat.rest"
   ],
   "levels": [
     {
