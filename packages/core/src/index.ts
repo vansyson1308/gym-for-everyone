@@ -153,3 +153,4 @@ export {
   StanceTracker,
   verticalRange,
 } from './stance';
+export * from './muscles';

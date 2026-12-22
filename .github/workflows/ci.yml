@@ -107,6 +107,14 @@ jobs:
           yarn eval:fixtures ${{ matrix.args }} --gates | tee .cache/gates/${{ matrix.source }}.md
           cat .cache/gates/${{ matrix.source }}.md >> "$GITHUB_STEP_SUMMARY"
 
+      # R20 (QC-R20 section 5, MV-2): the muscle activation model on every
+      # dev clip; fails the job when a threshold is missed.
+      - name: Muscle activation (MV-2)
+        if: matrix.source == 'mp-full'
+        run: |
+          set -o pipefail
+          yarn muscles:fixtures --check | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Upload gate tables
         uses: actions/upload-artifact@v4
         with:

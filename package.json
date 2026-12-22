@@ -52,6 +52,7 @@
     "eval:fixtures": "tsx tools/fixtures/eval.ts",
     "noise:fixtures": "tsx tools/fixtures/noise.ts",
     "noisek:fixtures": "tsx tools/fixtures/noiseK.ts",
+    "muscles:fixtures": "tsx tools/fixtures/muscles.ts",
     "bench:core": "tsx tools/fixtures/bench.ts",
     "showcase": "yarn workspace @gfe/web-demo showcase",
     "voice:clips": "tsx tools/voice/clips.ts"

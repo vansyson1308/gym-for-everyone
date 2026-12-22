@@ -611,6 +611,14 @@ jobs:
           tee -a "$GITHUB_STEP_SUMMARY" < .cache/device-replay/degrade-report.md
           exit $code
 
+      # R20 (QC-R20 section 5, MV-2d): the muscle colours do not flicker on
+      # this run's dark, blur and lowres replays either.
+      - name: Muscle activation on degraded video (MV-2)
+        if: always()
+        run: |
+          set -o pipefail
+          yarn muscles:fixtures --deg .cache/replay-fixtures --check | tee -a "$GITHUB_STEP_SUMMARY"
+
       # R12 part D (diagnosis only): why core reps are lost on dark and blur.
       - name: Lost rep diagnosis
         if: always()
