@@ -1,12 +1,12 @@
 # ADR-0030: Squat góc chính diện chỉ được đếm khi hông hạ thật
 
-- Trạng thái: **Đề xuất** (R19, theo `docs/qc/PREREG-R19.md` mục 2 và 5-D2). Mọi mục trước "Kết quả" viết **trước khi đo
-  bất kỳ số nào của vòng này** (kể cả phân bố trên dev) và commit riêng. "Kết quả" và "Quyết định" điền sau.
+- Trạng thái: **Chấp nhận cho squat góc chính diện** (ngưỡng 0,05 `leg`); góc ngang không khai báo (R19, theo `docs/qc/PREREG-R19.md` mục 2 và 5-D2). Mọi mục trước "Kết quả" viết **trước khi đo
+  bất kỳ số nào của vòng này** (kể cả phân bố trên dev) và commit riêng (`1cd1f01`). "Kết quả", "Quyết định" và "Hệ quả" điền sau.
 - Liên quan: ADR-0004 (bộ đếm v2), ADR-0010 (bằng chứng mở hiệp), ADR-0011 và phần B (đơn vị cơ thể; `hipLeg` bị loại ở
   ngưỡng 0,15), ADR-0021 (thân thẳng ở đỉnh), ADR-0027 (hai cơ chế không nhận; bộ thử khó).
-- Code dự kiến: `packages/core/src/counter.ts` (`gate`, `countAtPeak`), `exercise.ts` (`CounterSignal.hipDrop`),
-  `checkExercise.ts`, `content/schema/exercise.schema.json`, `content/exercises/squat.json`; công cụ
-  `tools/fixtures/r19Study.ts`; test `packages/core/src/__tests__/hipDrop.test.ts`.
+- Code: `packages/core/src/counter.ts` (`gate`, `countAtPeak`, `hipDropRatio`, `hipsDropped`), `exercise.ts`
+  (`CounterSignal.hipDrop`), `checkExercise.ts`, `sources.ts`, `content/schema/exercise.schema.json`,
+  `content/exercises/squat.json`; công cụ `tools/fixtures/r19Study.ts`; test `packages/core/src/__tests__/hipDrop.test.ts`.
 
 ## Bối cảnh
 
@@ -134,8 +134,116 @@ phía rep ảo), và tỉ lệ nhỏ nhất của rep thật trên dev (lề ph�
 
 ## Kết quả
 
-(điền sau khi đo)
+Mọi số do builder chạy trên fixture dev đã commit (`mp-full`) hoặc trên tư thế tổng hợp, sau commit luật `1cd1f01`. "Trước" là
+`main` @ `af89a7c` (bản xuất sạch của commit đó), "sau" là nhánh này. Lệnh ở `docs/rounds/R19.md`.
+
+### Phân bố D và ngưỡng (`r19Study.ts dist`)
+
+30 lượt squat dương đúng góc của 12 người × 91 điều kiện (sạch; σ 0,002 / 0,004 / 0,006 × 30 seed), cơ chế tắt. Không chu kỳ nào
+thiếu số đo.
+
+| Tín hiệu | Nhóm | n | min / p1 / p10 / p50 / p90 / max |
+|---|---|---|---|
+| chính diện `hipHeight` | mọi điều kiện | 12 922 | 0,334 / 0,350 / 0,377 / 0,501 / 0,592 / 0,729 |
+| chính diện | sạch · σ 0,002 · 0,004 · 0,006 (min) | | 0,347 · 0,343 · 0,339 · 0,334 |
+| chính diện | theo người (min): `mendeley-s002` · `mmfit-w05` · `w16` · `w19` · `w20` | | 0,377 · 0,415 · 0,473 · 0,334 · 0,491 |
+| góc ngang `knee` | mọi điều kiện | 21 015 | 0,000 / 0,281 / 0,338 / 0,514 / 0,618 / 0,789 |
+| góc ngang | sạch · σ 0,002 · 0,004 · 0,006 (min) | | 0,276 · 0,268 · 0,019 · 0,000 |
+| góc ngang | theo người (min), nhỏ nhất: `mendeley-s001` 0,000; bảy người còn lại | | 0,252–0,436 |
+
+| | min D | g | 0,5 × min(min D, g) | T |
+|---|---|---|---|---|
+| chính diện | 0,334 | 0,110 | 0,055 | **0,05** |
+| góc ngang | 0,000 | 0,031 | 0,000 | **0: không khai báo** |
+
+- Cả hai dự đoán viết trước đều đúng. Bỏ từng người trong 12 người: ngưỡng không đổi ở lần bỏ nào (chính diện 0,05; góc ngang 0).
+- Góc ngang: khi có nhiễu, một người có rep **được đếm** mà hông hạ 0,000–0,019 chân tính từ khung rời nghỉ (chu kỳ bắt đầu khi
+  người tập chưa đứng lên hết, dạng đã gặp ở ADR-0027). Một ngưỡng bất kỳ ở góc ngang sẽ từ chối các rep đó. Luật loại góc ngang
+  vì `g`, và số đo cho thêm một lý do độc lập.
+
+### Ràng buộc
+
+| | Trước (`main`) | Sau | Kết luận |
+|---|---|---|---|
+| **C1** bỏ một người (`r19Study.ts loso`), 2730 lượt squat | 2723 đúng | 2723 đúng; **0 lượt mất**, 0 lượt thêm, 0 lượt đổi số đếm | đạt |
+| **C2** `eval.ts --detector mp-full --gates` | G1 lõi 46/48, 0 rep ảo, precision push-up 5/5 · G2 f_min 7,5 · G3 100% / 100% · G5 đạt | đầu ra **giống hệt** (`diff` rỗng) | đạt |
+| **C2** `eval.ts --detector mp-full --g6` | 10 khung/s 44/48, 0 rep ảo, đạt | giống hệt (`diff` rỗng) | đạt |
+| **C2** `scan-count-ux.ts` | A3 0 · A4 48/48 · A5 0 · A6 10/48 lượt âm từng hiện số (12 số), rút chậm nhất 6,10 s | A3 0 · A4 48/48 · A5 0 · **A6 9/48 (10 số)**, 6,10 s; 48 clip dương giống hệt từng dòng | đạt (A6 tốt hơn) |
+| **C3** `r17Study.ts phantom` | 0 rep ảo / 26 304 lượt, bốn bài (số của R17, xem ghi chú) | squat: **0 rep ảo / 6576 lượt**; ba bài còn lại đang chạy lúc commit | đạt cho squat |
+| **C4** `r18Study.ts hard` | 518 lượt mở hiệp ảo / 22 386, 2549 rep ảo (số của R18, xem ghi chú) | **337 / 22 386, 1644 rep ảo** | đạt (không tăng ở bản thử nào) |
+| Hai demo gối (`r17Study.ts f4-demo`, `knee.ts`) | squat một chân 4/4 · step-down 2 (nhãn 3) | 4/4 · 2; báo cáo `knee.ts` giống hệt | đạt |
+
+Dòng A6 khác: một clip âm dev (người đứng nghỉ, quay chính diện) trước đây hai lần hiện số tạm 1 khi chấm squat (HLV đọc "Một"
+hai lần) rồi rút sau 2,80 s; nay không hiện số nào. Vết chu kỳ của clip đó: hai chu kỳ, tín hiệu giảm 0,188 và 0,125 mức nghỉ,
+`hipDrop` 0,003 và 0,007 đơn vị ảnh, chân 0,33 → tỉ lệ **0,009 và 0,020**, cả hai bị từ chối. Đó là hiện tượng PM mô tả, ở mức
+nhẹ hơn (chu kỳ lẻ, không mở được hiệp), trên dữ liệu thật của dev, và nó cho một số đo thật của lề phía rep ảo: ngưỡng gấp 2,5 lần.
+
+**C3, clip âm dev** (`r17Study.ts phantom`): 24 clip âm × 274 điều kiện. Squat là bài duy nhất có tín hiệu khai báo cơ chế: 6576 lượt,
+0 rep ảo. Ba bài còn lại (push-up, lunge, sit-up; 19 728 lượt) không khai báo nên bộ đếm của chúng đi đúng đường cũ; lượt chạy của chúng chưa
+xong lúc commit tệp này, kết quả ở PR #19. Cột "trước" là số của `docs/rounds/R17-engine.md` (builder R17), trên engine mà `main` vẫn dùng.
+
+**C4, bộ thử khó** (`r18Study.ts hard`, 246 bản × 91 điều kiện):
+
+| Nhóm | Lượt | Lượt mở hiệp ảo: `main` (R18) → sau | Rep ảo: `main` (R18) → sau | Bằng chứng lớn nhất khi chưa mở: `main` (R18) → sau |
+|---|---|---|---|---|
+| Đổi nhịp, cỡ, khung, soi gương | 19 656 | 0 → 0 | 0 → 0 | 1,83 → 1,83 |
+| Ghép đoạn cúi/ngồi | 2730 | 518 → **337** | 2549 → **1644** | 2,00 → 2,00 |
+
+- Cột `main` là số trong ADR-0027 và `docs/rounds/R18.md`, do builder R18 chạy trên `9238b67`. `git diff 9238b67 af89a7c` rỗng với
+  `packages/core`, `content/exercises`, `fixtures` và các công cụ của phép đo, nên đó là số của `main`. Builder R19 chạy lại `main`
+  sau khi commit tệp này; kết quả nằm ở PR #19 và tin nhắn cuối.
+- Hiệu số đúng bằng hai bản ghép của clip đứng nghỉ quay chính diện (91/91 và 90/91 lượt trên `main`): cả 1092 lượt của clip đó nay
+  không giữ được chu kỳ nào (bằng chứng lớn nhất 0). Chín bản còn mở hiệp ảo có số lượt mở **bằng đúng** bảng của ADR-0027: đó là các
+  đoạn cúi và ngồi ghế, hông hạ thật, ngoài tầm của cơ chế này.
+
+### Chuỗi tổng hợp (`r19Study.ts lifts`, 30 seed mỗi mức nhiễu)
+
+Người mô phỏng quay chính diện, hông và vai đứng yên, nhấc từng chân luân phiên 1,2 s một lần, mắt cá lên 0,12 (hoặc 0,15) chiều
+cao ảnh, mỗi lần 0,5 s (tín hiệu rời nghỉ 0,4 s).
+
+| Chuỗi | σ | Rep trước | Rep sau | Tỉ lệ lớn nhất của chu kỳ nhấc chân |
+|---|---|---|---|---|
+| 10 lần nhấc chân | 0 · 0,002 · 0,004 · 0,006 | 10 · 10 · 9–10 · 10 | **0** ở cả 91 lượt | 0,000 · 0,006 · 0,011 · 0,019 |
+| 10 lần nhấc chân cao 0,15 | như trên | 10 ở mọi lượt | **0** ở cả 91 lượt | 0,000 · 0,006 · 0,013 · 0,019 |
+| 5 squat rồi 3 lần nhấc chân | như trên | 8 · 8 · 8 · 7–8 | **5** ở cả 91 lượt | 0,000 · 0,005 · 0,009 · 0,014 |
+| 5 squat nông (0,25 tầm) rồi 3 lần nhấc chân | như trên | 8 · 8 · 8 · 7–8 | **5** ở cả 91 lượt | 0,000 · 0,005 · 0,009 · 0,014 |
+
+**Lề của ngưỡng 0,05:** phía rep ảo, tỉ lệ lớn nhất tạo được bằng nhấc chân là 0,019 (σ 0,006): ngưỡng gấp 2,6 lần. Phía thật, rep
+nhỏ nhất trên dev là 0,334: gấp 6,7 lần ngưỡng; squat tổng hợp nông nhất còn được đếm (tín hiệu giảm 0,14) đo được 0,110.
+
+### Góc ngang, chỉ báo cáo (`r19Study.ts march`)
+
+Người mô phỏng quay ngang, hông đứng yên, đưa đùi ra trước từng chân luân phiên (10 lần, 5 lần của chân gần máy). Engine này và
+`main` cho cùng kết quả vì tín hiệu gối không khai báo cơ chế:
+
+| Đưa đùi | σ 0 | σ 0,002 | σ 0,004 | σ 0,006 | Hông hạ ÷ chân lớn nhất |
+|---|---|---|---|---|---|
+| 30°, 0,5 s | 5 rep | 27/30 lượt có rep | 8/30 | 2/30 | 0,014 |
+| 45°, 0,5 s | 5 | 30/30 | 23/30 | 17/30 | 0,017 |
+| 60°, 0,5 s | 5 | 30/30 | 30/30 | 30/30 | 0,017 |
+| 60° và 80°, 0,8 s | 5 | 30/30 | 30/30 | 30/30 | 0,020 |
+
+**Dậm chân khi quay ngang vẫn bị đếm là squat (5 rep ảo trên 10 lần nhấc).** Vòng này không sửa: luật không cho góc ngang một
+ngưỡng, và dev có rep thật góc ngang với tỉ lệ 0,000 khi có nhiễu.
 
 ## Quyết định
 
-(điền sau khi đo)
+Theo luật viết trước, không chỉnh gì sau khi đo:
+
+1. **Squat góc chính diện (`hipHeight`) khai báo `hipDrop`: `unit` `leg`, `min` 0,05.** T = 0,05, qua C1–C4 và mọi test tổng hợp.
+2. **Squat góc ngang (`knee`) không khai báo:** luật cho T = 0. Dậm chân khi quay ngang vẫn bị đếm; đây là **giới hạn đã biết**, không sửa ở
+   vòng này (PM xác nhận trong vòng).
+3. Lunge và các bài khác: không khai báo, theo luật áp dụng.
+4. Không thử ngưỡng, đơn vị hay cơ chế nào khác. Việc nhận bản sửa vào `main` do PM quyết theo `docs/qc/PREREG-R19.md` mục 5-D2, trên bộ
+   kiểm định mà builder không đọc.
+
+## Hệ quả
+
+- `CounterSignal.hipDrop` là trường nội dung mới (schema, `checkExerciseDef`, `sourceSupport`: nguồn pose thiếu khớp của đơn vị
+  hoặc thiếu hông thì tín hiệu bị bỏ, như `start`). Vết chu kỳ có thêm `hipDropRatio` và `hipDropRefused`.
+- Người tập nhấc hẳn một chân giữa hai rep đầu (trước khi hiệp mở) mất rep trước đó: chu kỳ nhấc chân bỏ chuỗi đang giữ, như một
+  chu kỳ sai tư thế bắt đầu. Test `a lift between the first squats breaks the held chain` ghi lại hành vi này.
+- Nhấc chân không còn giữ hiệp mở: sau rep cuối, hiệp đóng theo luật nghỉ có sẵn dù người tập dậm chân.
+- Squat chính diện nông tới mức tín hiệu chỉ vừa qua `minAmplitude` (0,11) đo được hông hạ khoảng 0,08 chân, vẫn trên ngưỡng.
+- Còn mở: dậm chân ở góc ngang (bảng trên); người ngồi ghế cúi người (ADR-0011 phần B, ADR-0027); bộ ghép đoạn của ADR-0027.
+- Bài mới có tín hiệu độ cao hông so với mắt cá nên khai báo `hipDrop` theo cùng luật.
