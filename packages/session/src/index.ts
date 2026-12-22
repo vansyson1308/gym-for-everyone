@@ -103,6 +103,7 @@ export {
 export {
   checkCoverageContent,
   commentScope,
+  goodFormOfAll,
   coverageLines,
   groupMissed,
   hintKind,

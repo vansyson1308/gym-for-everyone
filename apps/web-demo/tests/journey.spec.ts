@@ -399,3 +399,131 @@ test('no screen of the journey scrolls sideways at 320 px', async ({
   await expect(page.getByTestId('workout-summary')).toBeVisible();
   expect(await wide()).toEqual([]);
 });
+
+/**
+ * Hard pictures, made from the same joint data: the page asks for a preview
+ * set and gets one with the damage a bad camera place does. Nothing in the
+ * page knows about it.
+ */
+test.describe('what the camera cannot see', () => {
+  test.use({ serviceWorkers: 'block' });
+  /** One frame: `[ms, x, y, visibility, x, y, visibility, …]`. */
+  type Frame = number[];
+  const vis = (f: Frame, joint: number, v: number) => {
+    f[1 + joint * 3 + 2] = v;
+  };
+  async function damage(page: Page, change: (f: Frame, i: number) => void) {
+    await page.route('**/data/preview/squat-clean.json', async (route) => {
+      const res = await route.fetch();
+      const set = (await res.json()) as { frames: Frame[] };
+      set.frames.forEach(change);
+      await route.fulfill({ response: res, json: set });
+    });
+  }
+  /** To the summary; every correction and hint seen on the way. */
+  async function watch(d: Drive) {
+    const seen = { corrections: new Set<string>(), hints: new Set<string>() };
+    for (let i = 0; i < 480; i++) {
+      await d.run(250);
+      const now = await d.page.evaluate(() => ({
+        step: document
+          .querySelector('[data-testid=guided]')
+          ?.getAttribute('data-step'),
+        hint: document.querySelector('[data-testid=hint]')?.textContent,
+        fix: document.querySelector('[data-testid=correction]')?.textContent,
+      }));
+      if (now.hint) seen.hints.add(now.hint);
+      if (now.fix) seen.corrections.add(now.fix);
+      if (now.step === 'summary') return seen;
+    }
+    throw new Error('no summary');
+  }
+
+  test('feet out of the picture: said, and no verdict on heels', async ({
+    page,
+  }) => {
+    await damage(page, (f) => {
+      for (const j of [27, 28, 29, 30, 31, 32]) vis(f, j, 0.05);
+    });
+    const d = new Drive(page);
+    await d.open('reps=4&sets=1');
+    await page.getByTestId('skip').click();
+    // The set ends by hand: what is counted without ankles is the engine's.
+    await d.to('set');
+    await d.run(12_000);
+    await expect(page.getByTestId('hint')).toContainText(
+      /Chưa thấy rõ (cổ chân|bàn chân)/
+    );
+    await page.getByTestId('exit').click();
+    // Nothing could be measured, so there is nothing to sum up or to keep.
+    await expect(page.getByTestId('train-choose')).toBeVisible();
+    await expect(page.getByTestId('draft')).toHaveCount(0);
+  });
+
+  test('heels hidden only: counted, but not called good form', async ({
+    page,
+  }) => {
+    await damage(page, (f) => {
+      for (const j of [29, 30, 31, 32]) vis(f, j, 0.05);
+    });
+    const d = new Drive(page);
+    await d.open('reps=4&sets=1');
+    await d.to('countdown').catch(async () => {
+      await page.getByTestId('skip').click();
+    });
+    const seen = await watch(d);
+    expect([...seen.hints].join()).toContain('bàn chân');
+    await expect(page.getByTestId('workout-counted')).toHaveText('4 rep');
+    const sum = page.getByTestId('workout-summary');
+    await expect(sum).toContainText('4 lần chưa rõ bàn chân');
+    await expect(sum).toContainText('Camera chưa quan sát đủ để nhận xét');
+    await expect(sum).not.toContainText('4/4');
+  });
+
+  test('low light: joints lost again and again, no false accusation', async ({
+    page,
+  }) => {
+    // A third of every second without a person.
+    await damage(page, (f) => {
+      if (f[0]! % 1000 < 330) for (let j = 0; j < 33; j++) vis(f, j, 0.02);
+    });
+    const d = new Drive(page);
+    await d.open('reps=4&sets=1');
+    await page.getByTestId('skip').click();
+    await d.to('set');
+    await d.run(20_000);
+    if ((await step(page)) !== 'summary')
+      await page.getByTestId('exit').click();
+    await expect(page.getByTestId('correction')).toHaveCount(0);
+    const text = await page.getByTestId('guided').innerText();
+    expect(text).not.toMatch(/Cần sửa|4\/4/);
+  });
+
+  test('someone else walks in: the rep is not judged as one person', async ({
+    page,
+  }) => {
+    // In the fourth rep's way up the tracker jumps to a smaller figure on
+    // the other side for a second, then back.
+    await damage(page, (f) => {
+      if (f[0]! < 10_000 || f[0]! > 11_000) return;
+      for (let j = 0; j < 33; j++) {
+        f[1 + j * 3] = 0.1 + f[1 + j * 3]! * 0.4;
+        f[2 + j * 3] = 0.3 + f[2 + j * 3]! * 0.4;
+      }
+    });
+    const d = new Drive(page);
+    await d.open('reps=4&sets=1');
+    await d.to('set');
+    const seen = await watch(d);
+    const sum = page.getByTestId('workout-summary');
+    expect([...seen.hints].join()).toContain('Đang nhận lại bạn');
+    await expect(page.getByTestId('workout-counted')).toHaveText('4 rep');
+    await expect(sum).toContainText(
+      'Quan sát đủ để nhận xét 3 lần. 1 lần bị mất dấu giữa chừng.'
+    );
+    await expect(page.getByTestId('workout-per-set')).toHaveText(
+      'Hiệp 1/1: 3/3'
+    );
+    expect(seen.corrections.size).toBe(0);
+  });
+});

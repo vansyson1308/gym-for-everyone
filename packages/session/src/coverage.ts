@@ -209,3 +209,15 @@ export function checkCoverageContent(c: CoverageContent): string[] {
   }
   return e;
 }
+
+/**
+ * Good-form reps for a place that shows one ratio of the whole workout (the
+ * card to share): null unless every counted rep was seen well enough.
+ */
+export const goodFormOfAll = (s: {
+  graded: boolean;
+  counted: number;
+  assessed: number;
+  goodForm: number;
+}): number | null =>
+  s.graded && s.counted > 0 && s.assessed === s.counted ? s.goodForm : null;

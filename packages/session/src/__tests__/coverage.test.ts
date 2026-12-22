@@ -3,6 +3,7 @@ import { SetSession } from '../session';
 import {
   commentScope,
   coverageLines,
+  goodFormOfAll,
   hintKind,
   HINT_AFTER_MS,
   noCorrectionText,
@@ -144,4 +145,14 @@ describe('what the camera comments on (SQ-3)', () => {
         expect(names.filter((n) => n.includes('.'))).toEqual([]);
       }
   });
+});
+
+it('one ratio of the whole workout only when every rep was seen (SQ-3)', () => {
+  const s = { graded: true, counted: 8, assessed: 8, goodForm: 6 };
+  expect(goodFormOfAll(s)).toBe(6);
+  expect(goodFormOfAll({ ...s, assessed: 7 })).toBeNull();
+  expect(goodFormOfAll({ ...s, graded: false })).toBeNull();
+  expect(
+    goodFormOfAll({ graded: true, counted: 0, assessed: 0, goodForm: 0 })
+  ).toBeNull();
 });

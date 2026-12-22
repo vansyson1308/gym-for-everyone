@@ -18,6 +18,7 @@ import {
   commentScope,
   defaultPlan,
   fillSlots,
+  goodFormOfAll,
   normalizePlan,
   PLAN_LIMITS,
   suggestionFor,
@@ -155,14 +156,7 @@ function SummaryShare({
         exercise: reel.exercise,
         name,
         counted: summary.counted,
-        // A ratio of all reps, so only when every rep was seen well enough.
-        goodForm:
-          mode === 'rep' &&
-          summary.graded &&
-          summary.counted > 0 &&
-          summary.assessed === summary.counted
-            ? summary.goodForm
-            : null,
+        goodForm: mode === 'rep' ? goodFormOfAll(summary) : null,
         heldSec:
           mode === 'hold' ? Math.round((summary.heldMs ?? 0) / 1000) : null,
         tempo: summary.avgTempo
