@@ -28,14 +28,15 @@ Cùng dữ liệu này làm **mẫu chuẩn cho điểm "giống mẫu"** (DTW g
 
 - Chiếu 3D → 2D (orthographic), người dùng kéo để xoay quanh trục dọc 360°; mặc định đặt góc nhìn theo `camera.view` của bài.
 - Cơ thể vẽ bằng các khối bo tròn (thân, đùi, cẳng chân, cánh tay…) sắp xếp theo độ sâu, tô sáng tối theo hướng; 2 dáng người (nam, nữ) với tỉ lệ khác nhau; bảng màu trung tính, hợp chế độ sáng/tối.
-- **Tô cơ:** cơ chính màu đậm, cơ phụ màu nhạt, theo `muscles` của bài; nhịp đậm nhạt theo pha co cơ.
+- **Tô cơ:** theo mức điện cơ 1–4 của `content/muscles/exercises.json`; nhịp đậm nhạt theo `MuscleTracker` của `packages/core` (ADR-0031).
 - Điều khiển: phát/dừng, 0,5× / 1×, lặp; đếm nhịp bằng giọng khớp `phaseMarks`.
 - Hiệu năng: không dựng lại path mỗi frame nếu không cần; mục tiêu 60 fps.
 
 ## Bản đồ cơ
 
-Dùng `react-native-body-highlighter` (MIT) hoặc tự vẽ tương đương: mặt trước/sau, cho từng bài và tổng hợp tuần.
-Kèm 1–2 câu giải thích tiếng Việt vì sao bài này tác động nhóm cơ đó (lấy từ nguồn uy tín trong `references`).
+Tự vẽ (R20, ADR-0031): `packages/avatar` (`mapFigure('front' | 'back')`, mảng cơ trong `src/muscles.ts`), mặt trước/sau cho từng bài và cho
+từng hiệp. Không chép hình của `react-native-body-highlighter`: nguồn gốc hình trong đó không kiểm chứng được. Tổng hợp tuần: M5-4.
+Kèm một câu tiếng Việt vì sao bài này dùng nhóm cơ đó, và mức 1–4 lấy từ số điện cơ đã công bố (`content/muscles/`).
 
 ## v2 (ngoài phạm vi v1)
 

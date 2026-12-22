@@ -50,6 +50,10 @@ chân của mọi rep đã đếm trên các lượt squat dev (sạch và nhi�
 `loso` chạy từng lượt khi tắt cơ chế, với ngưỡng của lần bỏ người đó ra và với ngưỡng trên mọi người (`loso-sum` cộng các mảnh);
 `lifts` là người mô phỏng đứng nhấc chân ở góc chính diện; `march` là dậm chân ở góc ngang (chỉ báo cáo).
 
+Nhìn cơ (ADR-0031, R20): `yarn muscles:fixtures [--deg <web-detector>] [--check] [--reps]` đo MV-2 trên mọi clip dev; `yarn loads:fixtures [--check]
+[--reps]` đo MV-3 trên tư thế dựng bằng số và clip dev; cả hai chạy với `--check` trong job `dev-gates (mp-full)`. `yarn tsx
+tools/design/muscleColors.ts` in độ sáng, tương phản và sắc độ của màu cơ. `yarn workspace @gfe/web-demo muscle-showcase` vẽ lại ảnh trưng bày.
+
 Emulator cần Android SDK và KVM. Có máy Linux có KVM:
 
 ```bash

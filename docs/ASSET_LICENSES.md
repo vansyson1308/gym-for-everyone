@@ -51,6 +51,7 @@ nhưng không nằm trong repo (tải lúc build, xem hai dòng model ở trên;
 | Fixture tổng hợp `standing-still` | `fixtures/_synthetic/standing-still.landmarks.json` (+ `.labels.json`) | MIT | Toạ độ dựng bằng tay, không từ video/người thật |
 | Định nghĩa bài tập | `content/exercises/*.json` | MIT | Chuyển từ 41 cấu hình `src/config/*.ts` của upstream (MIT, xem NOTICE) bằng `tools/content/convert-upstream.ts` (R02), rồi tinh chỉnh |
 | Bảng nhóm cơ, mức hoạt động, câu "vì sao" | `content/muscles/*.json` | MIT | R20: số lấy từ các bài báo ở mục "Bài báo khoa học"; tên và câu chữ tự viết |
+| Ảnh trưng bày "Nhìn cơ" `r20-muscle-*.png` (12 ảnh) | `docs/showcase/` | MIT; tư thế từ landmark CC BY / Public domain của clip dev trong bảng video nguồn | R20: chỉ avatar và mảng cơ tự vẽ, không có hình người thật; tư thế cầu mông dựng bằng số vì không có clip dev |
 | Nhãn fixture | `fixtures/**/*.labels.json` | MIT | Do builder gắn nhãn bằng mắt từ khung hình video nguồn |
 
 Dữ liệu landmark trích từ video CC BY là tác phẩm phái sinh: ghi công tác giả và license nằm trong `meta.source` của
@@ -74,6 +75,7 @@ bài báo. Con số đo được là dữ kiện; bản quyền bài báo thuộ
 | `nadzalan-2021` | Nadzalan AM et al. (2021). Comparison of muscle activation between traditional, diamond and knuckle push up among trained men. *J Phys Conf Ser 1874:012016* | https://doi.org/10.1088/1742-6596/1874/1/012016 |
 | `oliva-lozano-2020` | Oliva-Lozano JM, Muyor JM (2020). Core muscle activity during physical fitness exercises: a systematic review. *Int J Environ Res Public Health 17:4306* | https://doi.org/10.3390/ijerph17124306 |
 | `moore-2020` | Moore D, Semciw AI, Pizzari T (2020). A systematic review and meta-analysis of common therapeutic exercises that generate highest muscle activity in the gluteus medius and gluteus minimus segments. *Int J Sports Phys Ther 15:856–881* | https://doi.org/10.26603/ijspt20200856 |
+| (trong mã, `packages/core/src/muscles/load.ts`) | de Leva P (1996). Adjustments to Zatsiorsky-Seluyanov's segment inertia parameters. *J Biomech 29:1223–1230*. Số chép từ hai tệp dữ liệu của BMC (github.com/BMClab/BMC, mã MIT, nội dung CC BY 4.0); chưa đối chiếu bảng gốc | https://doi.org/10.1016/0021-9290(95)00178-6 |
 
 ## Video nguồn (fixtures & motion)
 

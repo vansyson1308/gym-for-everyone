@@ -7,4 +7,12 @@ Mỗi hình có sẵn đường viền (đa giác, đơn vị pixel) nên web v�
 TypeScript thuần, không import React hay React Native. Bộ lọc chống giật (`AvatarSmoother`) chỉ dùng cho tầng vẽ:
 dữ liệu đưa vào engine giữ nguyên.
 
+## Cơ (R20, ADR-0031)
+
+`src/muscles.ts` có bảng mảng cơ tự vẽ: mỗi đoạn thân là một khối trụ, mỗi mảng là một khoảng dọc trục và một khoảng góc quanh trục. Truyền
+`muscles: { [nhóm]: { shade: 0..4, dashed? } }` vào tuỳ chọn thì danh sách hình có thêm hình `kind: 'muscle'` ngay trên phần thân tương ứng.
+`mapFigure('front' | 'back')` cho hai dáng đứng của bản đồ cơ. Phần thân mang màu lỗi thì mọi mảng cơ chạm vào nó bị bỏ.
+
+Gói này không biết bài tập hay điện cơ: mức lấy từ `content/muscles`, nhịp lấy từ `MuscleTracker` của `@gfe/core`.
+
 Test: `yarn jest --selectProjects avatar`.

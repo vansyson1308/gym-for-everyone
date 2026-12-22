@@ -38,6 +38,11 @@ Thông tin trung tính: `text` `#F8FAFC` (17,89:1), `textMuted` `#A5B4CC` (8,92:
 (7,36:1). Tỉ lệ tính theo công thức độ chói tương đối của WCAG 2.1 (test `packages/tokens`); trên `surface` `#141E33` các màu
 vẫn ≥ 6:1. Chữ trên nút màu dùng màu `background` (≥ 6,77:1).
 
+**Màu cơ (R20, ADR-0031)** không phải trạng thái, nên có một sắc riêng (tím) cách `attention` và `danger` ≥ 60° sắc độ. Bốn mức, càng cao càng
+đậm: `muscleLevels` `#B88BF6`, `#9255E7`, `#6322BF`, `#37106E` (biến `--c-muscle-1…4`). Hai mức liền nhau cách nhau ≥ 12 L*, kể cả khi giả
+lập mù màu đỏ và lục; mức 3 và 4 tương phản ≥ 3:1 với màu thân avatar (kiểm bằng `tools/design/muscleColors.ts` và test). Chưa có số đo: nét
+gạch, không tô mức. Màu lỗi luôn thắng: `danger` > `attention` > cơ.
+
 ## 3. Màn hình tập (từ trên xuống, điện thoại dọc)
 
 1. **Thanh trên**: tên bài, mục tiêu ("Mục tiêu 10 rep"), huy hiệu khung/s thật ("24 khung/s"), nút thoát.
@@ -287,3 +292,15 @@ Viết **trước khi** code, theo QC-R14 ("0 nhảy lên 3"). Engine không đ�
 
 `yarn workspace @gfe/web-demo scan-count-ux` (A3–A6 của `docs/MVP_CHECKLIST.md`); test Jest chặn A3 > 0, A4 < 100%,
 A5 > 0 trên clip dev.
+
+## 6.15 Nhìn cơ (R20, ADR-0031)
+
+- **Trước khi tập và trong ngăn chi tiết:** bản đồ cơ mặt trước/sau, danh sách nhóm cơ kèm mức bằng chữ (Thấp, Vừa, Cao, Rất cao hoặc "chưa
+  có số đo"), một câu vì sao, câu trung thực và đường tới trang Nguồn. Mức luôn có chữ đi kèm, không chỉ dựa vào màu.
+- **Trong hiệp:** mảng cơ trên avatar sáng theo nhịp. Ô chú giải nằm ở **chỗ của thẻ tầng 2**: có thẻ (lời sửa, đang chậm lại, an toàn) thì ô
+  này ẩn. Trong ô: công tắc "Nhìn cơ" (mặc định bật, nhớ trên máy, vùng chạm cao 48 px) và thang màu.
+- **Tải ước tính** (chỉ chống đẩy và squat, chỉ góc ngang, chỉ khi hiệp đã đếm được rep): một dòng dưới thang màu. Chống đẩy: "Tải ước tính: tay
+  đang đỡ khoảng N% trọng lượng cơ thể", số đổi nhiều nhất hai lần mỗi giây. Squat: "Tải lên khớp (ước tính)" với thanh Gối ↔ Hông. Không
+  chắc thì cả dòng biến mất, không hiện số cũ.
+- **Sau hiệp:** "Cơ đã làm việc", bản đồ và 3 nhóm đứng đầu theo tỉ lệ của hiệp. Hiệp không có rep nào được đếm thì không hiện.
+- `prefers-reduced-motion`: tô mức tĩnh, không sáng tối theo nhịp.

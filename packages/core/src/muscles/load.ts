@@ -6,7 +6,8 @@
  * Assumptions, all fixed before the first measurement on a clip:
  * - Segment masses and centres are those of de Leva 1996 (J Biomech
  *   29:1223–1230), the mean of the values for women and men, since the app
- *   does not ask. The mass of the head is put at the nose: the ear, nearer to its
+ *   does not ask, as tabulated in the BMC notebooks (github.com/BMClab/BMC,
+ *   CC BY 4.0); not yet checked against the paper's own table. The mass of the head is put at the nose: the ear, nearer to its
  *   centre, is a face point that this app drops (golden rule 4). The error
  *   is about a tenth of a metre on 7 % of the mass.
  * - Both sides do the same, so the side near the camera stands for both.
