@@ -142,6 +142,12 @@
             "min": 0.6,
             "reason": "Top of a squat: standing on straight legs, so the hips rest about one leg length (thigh + shin) above the ankles. Sitting or kneeling puts them a shin length or less above.",
             "chosen": "R11 (ADR-0011): 0.7 x p1 of the start ratio of counted reps on dev positive sets (mp-full + mediapipe, sigma 0/0.003/0.005), rounded down to 0.05; leave-one-subject-out lost no exact run."
+          },
+          "hipDrop": {
+            "unit": "leg",
+            "min": 0.05,
+            "reason": "A squat lowers the hips. This signal is the hips' height above the ankles, so a standing person who lifts a foot (marching in place, stepping away) shortens it like a squat does while the hips stay where they are.",
+            "chosen": "R19 (ADR-0030): 0.5 x min(smallest hip drop / leg of a counted rep on dev squat runs = 0.334, hip drop of the shallowest countable cycle = minAmplitude x 1 leg = 0.11), rounded down to 0.05; the same in every leave-one-person-out fold."
           }
         }
       ]
