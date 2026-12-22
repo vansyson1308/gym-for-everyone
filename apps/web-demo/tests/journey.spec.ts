@@ -524,6 +524,8 @@ test.describe('what the camera cannot see', () => {
     await expect(page.getByTestId('workout-per-set')).toHaveText(
       'Hiệp 1/1: 3/3'
     );
+    // Not the green card: one rep was not seen.
+    await expect(page.getByTestId('workout-correction')).toHaveClass(/info/);
     expect(seen.corrections.size).toBe(0);
   });
 });

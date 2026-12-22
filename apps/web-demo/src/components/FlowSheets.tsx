@@ -53,21 +53,24 @@ export function Coverage({
 /** The correction to work on, or what having none does and does not mean. */
 export function CorrectionCard({
   correction,
+  counted,
   assessed,
   graded,
   title,
   testId,
 }: {
   correction: string | null;
+  counted: number;
   assessed: number;
   graded: boolean;
   title: string;
   testId: string;
 }) {
   const { locale } = useI18n();
+  // Green only when nothing was left unseen: half a picture is no approval.
   const tone: Tone = correction
     ? 'attention'
-    : graded && assessed > 0
+    : graded && assessed > 0 && assessed === counted
       ? 'ok'
       : 'info';
   return (

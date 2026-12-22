@@ -275,6 +275,7 @@ export function Summary({ state }: { state: SessionState }) {
       {(s.mainCorrection || state.mode === 'rep') && (
         <CorrectionCard
           correction={s.mainCorrection}
+          counted={s.confirmedReps}
           assessed={s.assessedReps}
           graded={s.graded}
           title={t('summary.main')}

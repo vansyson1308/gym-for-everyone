@@ -17,6 +17,7 @@
     "moments": "yarn run -T tsx scripts/moments.ts",
     "avatar-audit": "yarn run -T tsx scripts/avatar-audit.ts",
     "muscle-showcase": "yarn run -T tsx scripts/muscle-showcase.ts",
+    "journey-showcase": "yarn build && yarn run -T tsx scripts/journey-showcase.ts",
     "showcase": "yarn build && yarn run -T tsx scripts/showcase.ts",
     "brand": "yarn build && yarn run -T tsx scripts/brand.ts"
   },

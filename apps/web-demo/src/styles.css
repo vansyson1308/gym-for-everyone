@@ -608,7 +608,7 @@ button.danger { background: var(--c-danger); border-color: var(--c-danger); colo
 .discomfort ol { margin: 0; padding-left: 22px; font-size: 18px; display: grid; gap: 8px; }
 
 .lesson section { margin: var(--s-lg) 0; }
-.lesson h1 { font-size: 28px; margin: 4px 0; }
+.lesson h1, [data-testid='history'] h1 { font-size: 28px; margin: 4px 0; }
 .lesson h2 { font-size: 20px; margin: 0 0 var(--s-sm); display: flex; align-items: center; gap: 8px; }
 .lesson ol, .lesson ul { margin: 0 0 var(--s-sm); padding-left: 22px; display: grid; gap: 6px; }
 .lesson .scope { padding-left: 0; }

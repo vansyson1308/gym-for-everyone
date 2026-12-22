@@ -952,6 +952,7 @@ export function Guided({ params }: { params: GuidedParams }) {
           {worked && !hurt && def.mode === 'rep' && s.graded && (
             <CorrectionCard
               correction={s.correction}
+              counted={s.counted}
               assessed={s.assessed}
               graded={s.graded}
               title={t('workout.correction')}
@@ -961,6 +962,7 @@ export function Guided({ params }: { params: GuidedParams }) {
           {worked && !hurt && def.mode === 'hold' && s.correction && (
             <CorrectionCard
               correction={s.correction}
+              counted={0}
               assessed={0}
               graded={s.graded}
               title={t('workout.correction')}
