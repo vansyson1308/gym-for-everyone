@@ -343,6 +343,8 @@ export class SetSession {
     { t: number; value: number; severity: Severity }
   >();
   private faultCounts = new Map<string, number>();
+  /** The depth of the last rep was in view, so it may be commented on. */
+  private romSeen = true;
   private transcript: CoachLine[] = [];
   private slow: Slowdown | null = null;
   private frameTimes: number[] = [];
@@ -567,7 +569,16 @@ export class SetSession {
     if (this.engineShown < n) this.engineShown = n;
     this.pendingRanges = this.pendingRanges.filter((p) => p.endT > rep.endT);
     this.marks.push({ t: rep.countT, n });
+    // Callers without landmarks (event-only) are taken at their word.
+    const seen = this.seen?.observe(rep.startT, rep.endT) ?? null;
+    const assessed = this.graded && (seen?.assessable ?? true);
+    this.romSeen =
+      seen?.aspects.every((a) => a.id !== 'rom' || a.state === 'observable') ??
+      true;
+    // The summary corrects only what it says it could judge; something
+    // dangerous is never left out.
     for (const f of rep.faults) {
+      if (!assessed && f.severity !== 'danger') continue;
       this.faultCounts.set(f.ruleId, (this.faultCounts.get(f.ruleId) ?? 0) + 1);
     }
     const lift = liftMs(rep);
@@ -616,9 +627,6 @@ export class SetSession {
         shown: true,
       });
     }
-    // Callers without landmarks (event-only) are taken at their word.
-    const seen = this.seen?.observe(rep.startT, rep.endT) ?? null;
-    const assessed = this.graded && (seen?.assessable ?? true);
     this.views.push({
       n,
       outcome: rep.outcome,
@@ -753,7 +761,12 @@ export class SetSession {
     const last = this.confirmed[this.confirmed.length - 1];
     if (!last) return null;
     const rom = this.def.rom;
-    if (rom && last.romPct !== null && last.romPct < rom.minPct) {
+    if (
+      rom &&
+      this.romSeen &&
+      last.romPct !== null &&
+      last.romPct < rom.minPct
+    ) {
       return {
         kind: 'rom',
         ruleId: null,
@@ -875,10 +888,11 @@ export class SetSession {
     }
     const rom = this.def.rom;
     if (rom) {
-      const short = this.confirmed.filter(
-        (r) => r.romPct !== null && r.romPct < rom.minPct
+      const judged = this.views.filter((v) => v.assessed);
+      const short = judged.filter(
+        (v) => v.romPct !== null && v.romPct < rom.minPct
       );
-      if (short.length > 0 && short.length * 2 >= this.confirmed.length) {
+      if (short.length > 0 && short.length * 2 >= judged.length) {
         const avg = mean(short.map((r) => r.romPct!))!;
         return {
           text: fillSlots(this.content.corrections.rom[this.locale], {
@@ -898,7 +912,7 @@ export class SetSession {
       return null;
     const here = this.seen
       .observe(this.startT, this.endT ?? this.t)
-      .aspects.filter((a) => a.state !== 'unsupportedView');
+      .aspects.filter((a) => a.here);
     return here.length ? Math.min(...here.map((a) => a.share)) : 0;
   }
 

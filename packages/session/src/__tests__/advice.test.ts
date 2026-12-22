@@ -97,8 +97,43 @@ describe('next workout (SQ-5)', () => {
       kind: 'less',
       plan: { ...PLAN, reps: 8 },
     });
-    const least = { ...PLAN, reps: PLAN_LIMITS.reps.min };
-    expect(nextWorkout(least, done(['hard'], [2])).plan!.reps).toBe(3);
+  });
+
+  it('at the limits "less" and "more rest" are never empty words', () => {
+    const L = PLAN_LIMITS;
+    const few = { ...PLAN, reps: L.reps.min };
+    expect(nextWorkout(few, done(['hard'], [2]))).toMatchObject({
+      kind: 'less',
+      plan: { ...few, sets: 1 },
+    });
+    // Nothing left to take away: a longer rest, then simply the same.
+    const least = { ...few, sets: 1 };
+    expect(nextWorkout(least, done(['hard'], [2]))).toMatchObject({
+      kind: 'moreRest',
+      plan: { ...least, restSec: 90 },
+    });
+    const rested = { ...least, restSec: L.restSec.max };
+    expect(nextWorkout(rested, done(['hard'], [2]))).toMatchObject({
+      kind: 'same',
+      plan: rested,
+    });
+    // Every "less" and "more" really changes the plan.
+    for (const reps of [3, 4, 10, 20])
+      for (const sets of [1, 2, 5])
+        for (const e of ['easy', 'hard'] as const) {
+          const p = { ...PLAN, reps, sets };
+          const n = Array.from({ length: sets }, () =>
+            e === 'easy' ? reps : reps - 1
+          );
+          const a = nextWorkout(
+            p,
+            done(
+              n.map(() => e),
+              n
+            )
+          );
+          if (a.kind !== 'same') expect(a.plan).not.toEqual(p);
+        }
   });
 
   it('not knowing is not a reason to add', () => {
@@ -113,6 +148,33 @@ describe('next workout (SQ-5)', () => {
     expect(
       nextWorkout(PLAN, done(['easy'], [10], { end: 'early' }))
     ).toMatchObject({ kind: 'same', reasons: ['early'] });
+  });
+
+  it('nothing is added on a set nobody rated, or after pain', () => {
+    const today = done(['ok', 'ok']);
+    // "Fine twice" needs both times said, the last set included.
+    for (const efforts of [
+      [null, null],
+      ['ok', null],
+      ['unsure', 'ok'],
+    ] as Array<Array<Effort | null>>)
+      expect(nextWorkout(PLAN, today, [past({ efforts })]).kind).toBe('same');
+    expect(nextWorkout(PLAN, done([null, 'ok']), [past()]).kind).toBe('more');
+    for (const e of ['ok', 'easy'] as const)
+      expect(
+        nextWorkout(PLAN, done([e, e]), [past({ end: 'discomfort' }), past()])
+      ).toMatchObject({ kind: 'same', reasons: ['painBefore'] });
+  });
+
+  it('nothing is added while most reps still have something to fix', () => {
+    const rough = done(['easy', 'easy']);
+    rough.goodForm = 9;
+    expect(nextWorkout(PLAN, rough)).toMatchObject({
+      kind: 'same',
+      reasons: ['form'],
+    });
+    rough.goodForm = 10;
+    expect(nextWorkout(PLAN, rough).kind).toBe('more');
   });
 
   it('scenario 02: only what was done counts, nothing about the body', () => {

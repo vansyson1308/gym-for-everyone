@@ -98,6 +98,39 @@ describe('what the camera could see (SQ-3)', () => {
     expect(stateOf(all, 'squat.torsoLean').state).toBe('unsupportedView');
     expect(stateOf(all, 'squat.heelsLifting').state).toBe('unsupportedView');
     expect(stateOf(all, 'squat.kneesCaving').state).toBe('observable');
+    // The knee angle is foreshortened from here: no verdict on the depth,
+    // and nothing the coach comments on is left, so the rep is not judged.
+    expect(stateOf(all, 'rom')).toMatchObject({
+      state: 'unsupportedView',
+      here: false,
+    });
+    expect(all).toMatchObject({
+      assessable: false,
+      reason: 'unsupportedView',
+    });
+  });
+
+  it('a view estimate that wavers excuses the rules of neither view', () => {
+    // Mostly side-on; for 40 % of the time the estimate says "front".
+    const { all } = watch((i) => ({
+      lm: side(),
+      view: i % 5 < 2 ? 'front' : 'side',
+    }));
+    expect(stateOf(all, 'squat.torsoLean')).toMatchObject({
+      here: true,
+      state: 'unsupportedView',
+    });
+    expect(stateOf(all, 'squat.kneesCaving').here).toBe(false);
+    expect(all).toMatchObject({
+      assessable: false,
+      reason: 'unsupportedView',
+    });
+    // One wrong frame in twenty changes nothing.
+    const steady = watch((i) => ({
+      lm: side(),
+      view: i % 20 === 0 ? 'front' : 'side',
+    })).all;
+    expect(steady.assessable).toBe(true);
   });
 
   it('scenario 08: landmarks lost again and again are lost tracking, not a fault', () => {
@@ -161,7 +194,7 @@ describe('what the camera could see (SQ-3)', () => {
     const c = Object.fromEntries(capabilities(SQUAT).map((x) => [x.id, x]));
     expect(c.rom).toEqual({
       id: 'rom',
-      views: ['side', 'front'],
+      views: ['side'],
       spoken: true,
     });
     expect(c['squat.heelsLifting']).toMatchObject({

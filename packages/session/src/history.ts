@@ -4,14 +4,24 @@
  *
  * Rules: numbers only (no frames, no joints, no body data); nothing is
  * written unless the person asked to keep it; a damaged or full store never
- * breaks a workout and never loses what can still be read; deleting removes
+ * breaks a workout and never loses what is there, readable or not; a file
+ * from a newer version of the app is read, never rewritten; deleting removes
  * every key this module ever wrote.
  */
-import type { Effort, WorkoutPlan, WorkoutSummary } from './workout';
+import type { ExerciseDef } from '@gfe/core';
+import {
+  clampPlan,
+  defaultPlan,
+  normalizePlan,
+  type Effort,
+  type WorkoutPlan,
+  type WorkoutSummary,
+} from './workout';
 import {
   nextWorkout,
   reachedTarget,
   type Advice,
+  type DoneWorkout,
   type PastWorkout,
 } from './advice';
 
@@ -55,14 +65,24 @@ export type SavedWorkout = {
   sets: SavedSet[];
 };
 
-type HistoryFile = { version: 2; workouts: SavedWorkout[] };
+const VERSION = 2;
+type HistoryFile = { version: typeof VERSION; workouts: unknown[] };
 
 export type LoadResult = {
   workouts: SavedWorkout[];
   /** Records that could not be read were put aside (DAMAGED_KEY). */
   damaged: boolean;
+  /** Written by a newer version of the app: read only. */
+  newer: boolean;
 };
-export type SaveResult = 'saved' | 'updated' | 'full' | 'unavailable';
+export type SaveResult =
+  | 'saved'
+  | 'updated'
+  | 'full'
+  | 'unavailable'
+  | 'newer'
+  /** The person does not (or no longer) keep workouts on this device. */
+  | 'off';
 
 export function workoutId(startedAt: number, exercise: string): string {
   return `${new Date(startedAt).toISOString()}#${exercise}`;
@@ -98,6 +118,7 @@ const isNum = (x: unknown): x is number =>
   typeof x === 'number' && Number.isFinite(x) && x >= 0;
 const numOrNull = (x: unknown) => (isNum(x) ? x : null);
 const EFFORT_SET = new Set(['easy', 'ok', 'hard', 'unsure']);
+const END_SET = new Set(['done', 'early', 'discomfort']);
 
 function readSet(x: unknown): SavedSet | null {
   if (typeof x !== 'object' || x === null) return null;
@@ -132,14 +153,20 @@ export function readWorkout(x: unknown): SavedWorkout | null {
   if (typeof o.exercise !== 'string' || typeof o.date !== 'string') return null;
   const at = Date.parse(o.date);
   if (Number.isNaN(at) || !Array.isArray(o.sets)) return null;
+  // Records before R21 have neither field. A value this version does not
+  // know is not guessed: "ended well" might be the wrong guess.
+  const end = o.end ?? 'done';
+  const source = o.source ?? 'camera';
+  if (!END_SET.has(end as string)) return null;
+  if (source !== 'camera' && source !== 'manual') return null;
   const sets = o.sets.map(readSet);
   if (sets.some((s) => s === null)) return null;
   return {
     id: typeof o.id === 'string' ? o.id : workoutId(at, o.exercise),
     date: o.date,
     exercise: o.exercise,
-    source: o.source === 'manual' ? 'manual' : 'camera',
-    end: o.end === 'early' || o.end === 'discomfort' ? o.end : 'done',
+    source,
+    end: end as SavedWorkout['end'],
     plan: readPlan(o.plan),
     sets: sets as SavedSet[],
   };
@@ -157,13 +184,28 @@ function damagedParts(raw: string | null): unknown[] {
 }
 
 /** Newest first, one record per id. */
-function tidy(list: readonly SavedWorkout[]): SavedWorkout[] {
+export function tidy(list: readonly SavedWorkout[]): SavedWorkout[] {
   const by = new Map<string, SavedWorkout>();
   for (const w of list) if (!by.has(w.id)) by.set(w.id, w);
   return [...by.values()]
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
     .slice(0, MAX_WORKOUTS);
 }
+
+type Parsed = {
+  list: SavedWorkout[];
+  /** Rows that make no sense to this version. */
+  rows: unknown[];
+  /** The whole text cannot be read. */
+  broken: boolean;
+  newer: boolean;
+};
+type Opened = LoadResult & {
+  /** Unreadable rows there was no room to set aside: written back as is. */
+  rows: unknown[];
+  /** Unreadable as a whole and not set aside: nothing may replace it. */
+  blocked: boolean;
+};
 
 export class HistoryStore {
   constructor(private readonly store: () => KeyValueStore | null) {}
@@ -178,79 +220,109 @@ export class HistoryStore {
     }
   }
 
-  private parse(raw: string | null): { list: SavedWorkout[]; bad: boolean } {
-    if (raw === null) return { list: [], bad: false };
+  private parse(raw: string | null): Parsed {
+    const out: Parsed = { list: [], rows: [], broken: false, newer: false };
+    if (raw === null) return out;
     let data: unknown;
     try {
       data = JSON.parse(raw);
     } catch {
-      return { list: [], bad: true };
+      return { ...out, broken: true };
     }
-    const rows = Array.isArray(data)
-      ? data
-      : (data as Partial<HistoryFile> | null)?.workouts;
-    if (!Array.isArray(rows)) return { list: [], bad: true };
-    const list = rows.map(readWorkout);
-    return {
-      list: list.filter((x): x is SavedWorkout => x !== null),
-      bad: list.some((x) => x === null),
-    };
+    const file = data as Partial<HistoryFile> | null;
+    out.newer = !Array.isArray(data) && Number(file?.version) > VERSION;
+    const rows = Array.isArray(data) ? data : file?.workouts;
+    if (!Array.isArray(rows)) return { ...out, broken: true };
+    for (const x of rows) {
+      const w = readWorkout(x);
+      if (w) out.list.push(w);
+      else out.rows.push(x);
+    }
+    return out;
   }
 
   /**
    * Reads what is there. The old format is taken over once; anything that
-   * cannot be read is set aside, never silently dropped.
+   * cannot be read is set aside, never silently dropped. While there is no
+   * room to set it aside it stays where it is (`rows`, `blocked`).
    */
+  private open(s: KeyValueStore): Opened {
+    const raw = s.getItem(HISTORY_KEY);
+    const oldRaw = s.getItem(OLD_HISTORY_KEY);
+    const now = this.parse(raw);
+    const old = this.parse(oldRaw);
+    const workouts = tidy([...now.list, ...old.list]);
+    const aside = s.getItem(DAMAGED_KEY);
+    const out: Opened = {
+      workouts,
+      damaged: aside !== null,
+      newer: now.newer,
+      rows: [],
+      blocked: false,
+    };
+    if (now.newer) return out;
+    const lost = [
+      ...now.rows,
+      ...(now.broken ? [raw] : []),
+      ...old.rows,
+      ...(old.broken ? [oldRaw] : []),
+    ];
+    if (lost.length === 0 && oldRaw === null) return out;
+    if (lost.length > 0) {
+      out.damaged = true;
+      try {
+        const parts = new Map(
+          [...damagedParts(aside), ...lost].map((x) => [JSON.stringify(x), x])
+        );
+        s.setItem(DAMAGED_KEY, JSON.stringify([...parts.values()]));
+      } catch {
+        out.rows = now.rows;
+        out.blocked = now.broken;
+        return out;
+      }
+    }
+    try {
+      this.write(s, workouts);
+      s.removeItem(OLD_HISTORY_KEY);
+    } catch {
+      // No room to tidy up now: the old data stays where it is.
+    }
+    return out;
+  }
+
   load(): LoadResult {
-    return this.use(
+    return this.use<LoadResult>(
       (s) => {
-        const raw = s.getItem(HISTORY_KEY);
-        const oldRaw = s.getItem(OLD_HISTORY_KEY);
-        const now = this.parse(raw);
-        const old = this.parse(oldRaw);
-        const workouts = tidy([...now.list, ...old.list]);
-        const bad = now.bad || old.bad;
-        if (bad || oldRaw !== null) {
-          try {
-            if (bad)
-              s.setItem(
-                DAMAGED_KEY,
-                JSON.stringify([
-                  ...damagedParts(s.getItem(DAMAGED_KEY)),
-                  ...(now.bad ? [raw] : []),
-                  ...(old.bad ? [oldRaw] : []),
-                ])
-              );
-            this.write(s, workouts);
-            s.removeItem(OLD_HISTORY_KEY);
-          } catch {
-            // No room to tidy up now: the old data stays where it is.
-          }
-        }
-        return { workouts, damaged: s.getItem(DAMAGED_KEY) !== null };
+        const { workouts, damaged, newer } = this.open(s);
+        return { workouts, damaged, newer };
       },
-      { workouts: [], damaged: false }
+      { workouts: [], damaged: false, newer: false }
     );
   }
 
-  private write(s: KeyValueStore, workouts: SavedWorkout[]): void {
-    const file: HistoryFile = { version: 2, workouts };
+  private write(
+    s: KeyValueStore,
+    workouts: SavedWorkout[],
+    rows: unknown[] = []
+  ): void {
+    const file: HistoryFile = {
+      version: VERSION,
+      workouts: [...workouts, ...rows],
+    };
     s.setItem(HISTORY_KEY, JSON.stringify(file));
   }
 
   /** Saves a workout, or replaces the record with the same id. */
   save(w: SavedWorkout): SaveResult {
-    let s: KeyValueStore | null;
     try {
-      s = this.store();
-    } catch {
-      return 'unavailable';
-    }
-    if (!s) return 'unavailable';
-    const { workouts } = this.load();
-    const had = workouts.some((x) => x.id === w.id);
-    try {
-      this.write(s, tidy([w, ...workouts]));
+      const s = this.store();
+      if (!s) return 'unavailable';
+      const now = this.open(s);
+      if (now.newer) return 'newer';
+      // The only copy of something unreadable is never written over.
+      if (now.blocked) return 'full';
+      const had = now.workouts.some((x) => x.id === w.id);
+      this.write(s, tidy([w, ...now.workouts]), now.rows);
       return had ? 'updated' : 'saved';
     } catch (e) {
       const name = (e as { name?: string } | null)?.name ?? '';
@@ -258,10 +330,13 @@ export class HistoryStore {
     }
   }
 
-  remove(id: string): SavedWorkout[] {
-    const left = this.load().workouts.filter((w) => w.id !== id);
-    this.use((s) => this.write(s, left), undefined);
-    return left;
+  remove(id: string): void {
+    this.use((s) => {
+      const now = this.open(s);
+      if (now.newer || now.blocked) return;
+      const left = now.workouts.filter((w) => w.id !== id);
+      if (left.length < now.workouts.length) this.write(s, left, now.rows);
+    }, undefined);
   }
 
   /** Every key this module ever wrote, the choice to keep included. */
@@ -281,14 +356,16 @@ export class HistoryStore {
 
   /** Everything stored, for the person's own copy (damaged parts too). */
   export(): string {
-    const { workouts } = this.load();
+    const { workouts, newer } = this.load();
     const damaged = this.use((s) => s.getItem(DAMAGED_KEY), null);
+    const raw = newer ? this.use((s) => s.getItem(HISTORY_KEY), null) : null;
     return JSON.stringify(
       {
         app: 'gym-for-everyone',
-        version: 2,
+        version: VERSION,
         workouts,
         ...(damaged ? { damaged } : {}),
+        ...(raw ? { newer: raw } : {}),
       },
       null,
       2
@@ -314,48 +391,109 @@ export function pastOf(
 ): PastWorkout[] {
   return workouts
     .filter((w) => w.exercise === exercise && w.id !== exceptId && w.plan)
-    .map((w) => ({
-      plan: w.plan!,
-      end: w.end,
-      reached: reachedTarget(w.plan!, w),
-      efforts: w.sets.map((s) => s.effort),
-    }));
+    .map((w) => {
+      const plan = clampPlan(w.plan!);
+      return {
+        plan,
+        end: w.end,
+        reached: reachedTarget(plan, w),
+        efforts: w.sets.map((s) => s.effort),
+      };
+    });
 }
 
+/**
+ * The suggestion right after a workout. Nothing is added when the workout
+ * before it, of any exercise, ended because something hurt.
+ */
+export function adviceAfter(
+  plan: WorkoutPlan,
+  s: DoneWorkout,
+  others: readonly SavedWorkout[],
+  exercise: string,
+  id: string
+): Advice {
+  const rest = others.filter((w) => w.id !== id);
+  const a = nextWorkout(plan, s, pastOf(rest, exercise, id));
+  return a.kind === 'more' && rest[0]?.end === 'discomfort'
+    ? { kind: 'same', plan, reasons: ['painBefore'] }
+    : a;
+}
+
+const DAY_MS = 24 * 3600 * 1000;
 /** After this long away the app suggests the same again, never more. */
-export const LONG_AGO_MS = 14 * 24 * 3600 * 1000;
+export const LONG_AGO_MS = 14 * DAY_MS;
 
 /**
  * The suggestion for the next workout of an exercise, from what is kept on
- * the device; null without a workout to go by.
+ * the device (newest first); null without a workout to go by.
  */
 export function suggestionFor(
   workouts: readonly SavedWorkout[],
   exercise: string,
   now: number
 ): { from: SavedWorkout; advice: Advice } | null {
-  const from = workouts.find((w) => w.exercise === exercise && w.plan);
+  // A date still to come is a clock that was wrong: it would hide every
+  // workout after it, a painful one included.
+  const seen = workouts.filter((w) => Date.parse(w.date) <= now + DAY_MS);
+  const i = seen.findIndex((w) => w.exercise === exercise && w.plan);
+  const from = seen[i];
   if (!from) return null;
+  const plan = clampPlan(from.plan!);
   const sum = (f: (x: SavedSet) => number) =>
     from.sets.reduce((a, x) => a + f(x), 0);
-  const advice = nextWorkout(
-    from.plan!,
+  const advice = adviceAfter(
+    plan,
     {
       end: from.end,
       source: from.source,
       graded: from.sets.some((x) => x.goodForm !== null),
       counted: sum((x) => x.counted),
       assessed: sum((x) => x.assessed ?? x.counted),
+      goodForm: sum((x) => x.goodForm ?? x.assessed ?? x.counted),
       sets: from.sets,
     },
-    pastOf(workouts, exercise, from.id)
+    seen.slice(i + 1),
+    exercise,
+    from.id
   );
-  if (advice.kind === 'more' && now - Date.parse(from.date) > LONG_AGO_MS)
-    return {
-      from,
-      advice: { kind: 'same', plan: from.plan, reasons: ['longAgo'] },
-    };
-  return { from, advice };
+  if (advice.kind !== 'more') return { from, advice };
+  // Nothing is added when something hurt since, in any exercise, nor after
+  // a long time away.
+  const hurt = seen.slice(0, i).some((w) => w.end === 'discomfort');
+  const reason = hurt
+    ? 'painBefore'
+    : now - Date.parse(from.date) > LONG_AGO_MS
+      ? 'longAgo'
+      : null;
+  return {
+    from,
+    advice: reason ? { kind: 'same', plan, reasons: [reason] } : advice,
+  };
+}
+
+/**
+ * The plan a new workout starts from: the last one done, else the exercise's
+ * own. After one that ended because something hurt, never more than either.
+ */
+export function startPlanFor(
+  def: ExerciseDef,
+  workouts: readonly SavedWorkout[],
+  now: number
+): WorkoutPlan {
+  const own = defaultPlan(def);
+  const from = suggestionFor(workouts, def.id, now)?.from;
+  if (!from) return own;
+  const last = normalizePlan(def, from.plan!);
+  if (from.end !== 'discomfort') return last;
+  const least = (a: number | null, b: number | null) =>
+    a === null || b === null ? null : Math.min(a, b);
+  return {
+    sets: Math.min(last.sets, own.sets),
+    reps: least(last.reps, own.reps),
+    holdSec: least(last.holdSec, own.holdSec),
+    restSec: Math.max(last.restSec, own.restSec),
+  };
 }
 
 /**
@@ -376,11 +514,14 @@ export class DraftStore {
     }
   }
 
-  write(w: SavedWorkout): void {
+  /** False when it could not be written: the workout itself goes on. */
+  write(w: SavedWorkout): boolean {
     try {
-      this.store()?.setItem(DRAFT_KEY, JSON.stringify(w));
+      const s = this.store();
+      s?.setItem(DRAFT_KEY, JSON.stringify(w));
+      return !!s;
     } catch {
-      // Full or blocked: the workout itself goes on.
+      return false;
     }
   }
 

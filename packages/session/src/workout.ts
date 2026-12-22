@@ -80,6 +80,23 @@ export function normalizePlan(
   };
 }
 
+/**
+ * A plan read back from storage, within PLAN_LIMITS. The exercise is not
+ * known here, so what the plan leaves out stays out.
+ */
+export function clampPlan(p: WorkoutPlan): WorkoutPlan {
+  const L = PLAN_LIMITS;
+  return {
+    sets: clamp(p.sets, L.sets.min, L.sets.max),
+    reps: p.reps === null ? null : clamp(p.reps, L.reps.min, L.reps.max),
+    holdSec:
+      p.holdSec === null
+        ? null
+        : clamp(p.holdSec, L.holdSec.min, L.holdSec.max),
+    restSec: clamp(p.restSec, L.restSec.min, L.restSec.max),
+  };
+}
+
 /** How the set felt, in the person's own words. */
 export type Effort = 'easy' | 'ok' | 'hard' | 'unsure';
 export const EFFORTS: readonly Effort[] = ['easy', 'ok', 'hard', 'unsure'];
@@ -87,6 +104,11 @@ export const EFFORTS: readonly Effort[] = ['easy', 'ok', 'hard', 'unsure'];
 /** What one finished set left behind. */
 export type SetResult = {
   counted: number;
+  /**
+   * Reps the screen had shown but the engine had not confirmed when the set
+   * ended (ADR-0020): not counted, and said so.
+   */
+  unconfirmed: number;
   /** Reps seen well enough to comment on; 0 for a hand-logged set. */
   assessed: number;
   missed: Missed[];
@@ -114,6 +136,7 @@ export function setResult(state: SessionState, skipped = false): SetResult {
   const key = s?.mainCorrectionKey ?? null;
   return {
     counted: s?.confirmedReps ?? state.reps.confirmed,
+    unconfirmed: s?.unconfirmedReps ?? 0,
     assessed:
       s?.assessedReps ?? state.repHistory.filter((r) => r.assessed).length,
     missed: s?.missed ?? [],
@@ -140,6 +163,7 @@ export function manualResult(
 ): SetResult {
   return {
     counted: mode === 'rep' ? value : 0,
+    unconfirmed: 0,
     assessed: 0,
     missed: [],
     goodForm: 0,
@@ -174,6 +198,8 @@ export type WorkoutSummary = {
   end: WorkoutEnd;
   sets: SummarySet[];
   counted: number;
+  /** Shown on the screen, never confirmed, so not counted. */
+  unconfirmed: number;
   assessed: number;
   missed: Missed[];
   /** False: this exercise is counted and measured, never judged. */
@@ -285,6 +311,7 @@ export function summarizeWorkout(
       pausedMs: extra.pausedMs?.[i] ?? 0,
     })),
     counted: results.reduce((a, r) => a + r.counted, 0),
+    unconfirmed: results.reduce((a, r) => a + r.unconfirmed, 0),
     assessed: results.reduce((a, r) => a + r.assessed, 0),
     missed: mergeMissed(results.map((r) => r.missed)),
     graded: extra.graded ?? true,
@@ -401,13 +428,17 @@ export class Workout {
   finishSet(t: number, result: SetResult): FlowCue[] {
     const cues: FlowCue[] = [];
     if (this.step !== 'set') return cues;
+    this.record(t, result);
+    if (this.setIndex >= this.plan.sets) this.enter('summary', t, cues);
+    else this.enter('rest', t, cues);
+    return cues;
+  }
+
+  private record(t: number, result: SetResult): void {
     if (this.pauseAt) this.addPaused(t - this.pauseAt.t);
     this.results.push(result);
     this.efforts.push(null);
     this.setIndex++;
-    if (this.setIndex >= this.plan.sets) this.enter('summary', t, cues);
-    else this.enter('rest', t, cues);
-    return cues;
   }
 
   // ---- Rest: as long as the person needs ----
@@ -491,16 +522,17 @@ export class Workout {
 
   /**
    * Ends the workout now and keeps what was done: `early` by choice,
-   * `discomfort` when something hurts. Without a finished set there is
-   * nothing to sum up.
+   * `discomfort` when something hurts. `current` is what the set in progress
+   * already has; no rest follows it.
    */
-  endNow(t: number, end: WorkoutEnd): FlowCue[] {
+  endNow(t: number, end: WorkoutEnd, current?: SetResult): FlowCue[] {
     if (this.step === 'summary' || this.step === 'stopped') {
       // Said on the summary: the workout still ends on that.
       if (end === 'discomfort') this.end = end;
       this.summed = null;
       return [];
     }
+    if (current && this.step === 'set') this.record(t, current);
     this.end = end;
     // No "well done" cue: nobody finished anything here.
     this.enter('summary', Math.max(this.t, t), []);
@@ -584,6 +616,22 @@ export class Workout {
   /** Time paused so far in the current set, ms: its clock runs without it. */
   get pausedMs(): number {
     return this.step === 'set' ? (this.paused[this.setIndex] ?? 0) : 0;
+  }
+
+  /** How long the current set has run at `t`, pauses left out, ms. */
+  setElapsed(t: number): number {
+    if (this.step !== 'set') return 0;
+    // `stepT` already moved on by the pauses that are over.
+    return Math.max(0, Math.min(t, this.pauseAt?.t ?? t) - this.stepT);
+  }
+
+  /**
+   * The set's own clock at `t`: without the time it was paused, a pause that
+   * still runs included.
+   */
+  setClock(t: number): number {
+    const at = this.step === 'set' && this.pauseAt ? this.pauseAt.t : t;
+    return Math.min(t, at) - this.pausedMs;
   }
 
   get isPaused(): boolean {

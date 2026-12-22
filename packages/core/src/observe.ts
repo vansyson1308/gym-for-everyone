@@ -42,6 +42,8 @@ export type Aspect = {
   phases: readonly string[] | null;
   /** The rule needs both sides of the body, not the better one. */
   bothSides: boolean;
+  /** The coach may say it; otherwise it is measured, on trial, and silent. */
+  spoken: boolean;
 };
 
 /** Chosen before any measurement: seen for this share of the time it needs. */
@@ -92,9 +94,12 @@ export function aspectsOf(def: ExerciseDef): Aspect[] {
     out.push({
       id: 'rom',
       points: rom.points,
-      view: null,
+      // A joint angle in the picture is only right seen from the exercise's
+      // own view; the other views it is counted from foreshorten it.
+      view: def.camera.altViews?.length ? def.camera.view : null,
       phases: null,
       bothSides: false,
+      spoken: true,
     });
   for (const r of def.formRules) {
     const points = rulePoints(r, def);
@@ -105,6 +110,7 @@ export function aspectsOf(def: ExerciseDef): Aspect[] {
       view: r.view ?? null,
       phases: r.phases ?? null,
       bothSides: r.type === 'symmetryDiff',
+      spoken: r.speak !== false && r.severity !== 'info',
     });
   }
   return out;
@@ -173,11 +179,16 @@ export type AspectObservation = {
   share: number;
   /** The area missing most of the time, when not observable. */
   missing: BodyArea | null;
+  /** False: another camera view shows this one, so it is not held against. */
+  here: boolean;
 };
 
 export type RepObservation = {
   aspects: AspectObservation[];
-  /** Everything this view should show was seen: the rep can be judged. */
+  /**
+   * Everything this view should show was seen, and at least one thing the
+   * coach comments on is among it: the rep can be judged.
+   */
   assessable: boolean;
   /** Why not: the area missing longest, or the state of the whole picture. */
   missing: BodyArea | null;
@@ -192,9 +203,11 @@ export class ObservationTracker {
     null;
   private settleUntil = -Infinity;
   private jumpCount = 0;
+  private readonly mainView: CameraView;
 
   constructor(def: ExerciseDef) {
     this.aspects = aspectsOf(def);
+    this.mainView = def.camera.view;
     this.minVis = def.postureGate.minVisibility;
   }
 
@@ -267,6 +280,7 @@ export class ObservationTracker {
     let i0 = this.rows.length;
     while (i0 > 0 && this.rows[i0 - 1]!.t > from) i0--;
     const rows = this.rows.slice(i0).filter((r) => r.t <= to);
+    const view = this.settledView(rows);
     const aspects = this.aspects.map((a, i): AspectObservation => {
       let need = 0;
       let got = 0;
@@ -297,8 +311,10 @@ export class ObservationTracker {
       const share = need > 0 ? got / need : 0;
       const missing =
         [...miss.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
+      const here = a.view === null || a.view === view;
       let state: ObservationState = 'observable';
-      if (share < SEEN_ENOUGH) {
+      if (!here) state = 'unsupportedView';
+      else if (share < SEEN_ENOUGH) {
         const hidden = need - got - off - lost - settling;
         const worst = Math.max(off, lost, settling, hidden);
         if (need === 0 || worst === lost) state = 'trackingLost';
@@ -310,10 +326,25 @@ export class ObservationTracker {
         id: a.id,
         state,
         share,
-        missing: state === 'observable' ? null : missing,
+        missing: state === 'observable' || !here ? null : missing,
+        here,
       };
     });
-    return summarize(aspects);
+    return summarize(aspects, this.aspects);
+  }
+
+  /**
+   * The view these frames were taken from: the one estimated for the longest
+   * time, or the one the exercise asks for while it is not known. An
+   * estimate that wavers must not excuse the rules of either view.
+   */
+  private settledView(rows: readonly Row[]): CameraView {
+    const ms = new Map<CameraView, number>();
+    for (const r of rows)
+      if (r.view !== null) ms.set(r.view, (ms.get(r.view) ?? 0) + r.dt);
+    let best: CameraView | null = null;
+    for (const [v, n] of ms) if (best === null || n > ms.get(best)!) best = v;
+    return best ?? this.mainView;
   }
 
   /**
@@ -345,14 +376,21 @@ export class ObservationTracker {
 
 /**
  * Aspects that belong to another camera view do not count against the rep:
- * the app says about them, once, that this view cannot show them.
+ * the app says about them, once, that this view cannot show them. Those of
+ * the view the rep was taken from do, also when that view was lost.
  */
-function summarize(aspects: AspectObservation[]): RepObservation {
-  const here = aspects.filter((a) => a.state !== 'unsupportedView');
+function summarize(
+  aspects: AspectObservation[],
+  about: readonly Aspect[]
+): RepObservation {
+  const here = aspects.filter((a) => a.here);
   const bad = here
     .filter((a) => a.state !== 'observable')
     .sort((a, b) => a.share - b.share);
-  if (here.length === 0)
+  const mute = about.some((a) => a.spoken)
+    ? !about.some((a, i) => a.spoken && aspects[i]!.here)
+    : here.length === 0;
+  if (mute)
     return {
       aspects,
       assessable: false,
@@ -379,12 +417,9 @@ export type AspectCapability = {
 /** What the camera can judge for an exercise, for the screen that says so. */
 export function capabilities(def: ExerciseDef): AspectCapability[] {
   const allowed = [def.camera.view, ...(def.camera.altViews ?? [])];
-  return aspectsOf(def).map((a) => {
-    const rule = def.formRules.find((r) => r.id === a.id);
-    return {
-      id: a.id,
-      views: a.view ? [a.view] : allowed,
-      spoken: !rule || (rule.speak !== false && rule.severity !== 'info'),
-    };
-  });
+  return aspectsOf(def).map((a) => ({
+    id: a.id,
+    views: a.view ? [a.view] : allowed,
+    spoken: a.spoken,
+  }));
 }

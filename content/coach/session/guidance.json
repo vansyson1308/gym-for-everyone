@@ -43,8 +43,8 @@
         "en": "No target for next time yet"
       },
       "same": {
-        "vi": "Buổi sau: giữ như hôm nay",
-        "en": "Next time: the same as today"
+        "vi": "Buổi sau: giữ nguyên mức này",
+        "en": "Next time: the same amount"
       },
       "more": {
         "vi": "Buổi sau: thêm một chút",
@@ -65,8 +65,8 @@
         "en": "You reported pain or dizziness. Let your body recover first."
       },
       "early": {
-        "vi": "Hôm nay bạn dừng sớm. Lần sau thử lại đúng mức này.",
-        "en": "You ended early today. Try the same amount again next time."
+        "vi": "Buổi này dừng sớm. Lần sau thử lại đúng mức này.",
+        "en": "This one ended early. Try the same amount again next time."
       },
       "hard": {
         "vi": "Bạn thấy hiệp tập nặng.",
@@ -84,6 +84,10 @@
         "vi": "Camera chưa quan sát đủ để biết động tác ra sao, nên chưa tăng.",
         "en": "The camera did not see enough of the movement, so nothing is added."
       },
+      "form": {
+        "vi": "Hơn nửa số lần còn điều cần sửa. Tập cho vững ở mức này rồi hãy tăng.",
+        "en": "More than half of the reps had something to fix. Get steady at this amount before adding more."
+      },
       "firstTime": {
         "vi": "Vừa sức là tốt. Làm được như vậy thêm một buổi nữa rồi hãy tăng.",
         "en": "About right is good. Do it once more before adding anything."
@@ -100,7 +104,14 @@
         "vi": "Bạn làm đủ và thấy nhẹ.",
         "en": "You did all of it and it felt easy."
       },
-      "longAgo": { "vi": "Lần gần nhất đã hơn hai tuần. Bắt đầu lại ở mức này cho quen.", "en": "The last time was over two weeks ago. Start again at the same level." },
+      "longAgo": {
+        "vi": "Lần gần nhất đã hơn hai tuần. Bắt đầu lại ở mức này cho quen.",
+        "en": "The last time was over two weeks ago. Start again at the same level."
+      },
+      "painBefore": {
+        "vi": "Lần gần đây bạn báo đau hoặc chóng mặt, nên chưa tăng.",
+        "en": "You reported pain or dizziness recently, so nothing is added."
+      },
       "atTop": {
         "vi": "Đây đã là mức cao nhất app đặt được. Bạn có thể xuống chậm hơn hoặc đổi bài.",
         "en": "This is the most the app plans. You can lower more slowly or change the exercise."

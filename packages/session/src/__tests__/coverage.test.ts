@@ -76,6 +76,32 @@ describe('counted and seen are two numbers (SQ-3)', () => {
     );
   });
 
+  it('no correction from reps that were not seen (review 1, finding 10)', () => {
+    const shallow = plan.map((p) => ({ ...p, bottomKnee: 118 }));
+    const seen = finish(plannedSquat(shallow));
+    // Seen whole, the depth is what to work on, and the coach says so.
+    expect(seen.end.summary!.assessedReps).toBe(
+      seen.end.summary!.confirmedReps
+    );
+    expect(seen.end.summary!.mainCorrectionKey?.id).toBe('rom');
+    expect(seen.states.some((s) => s.correction?.kind === 'rom')).toBe(true);
+    const KNEES = new Set([25, 26]);
+    const hidden = finish(
+      plannedSquat(shallow).map((f) => ({
+        ...f,
+        // Barely above what the engine counts from, and not all the time.
+        lm: f.lm.map((p, i) =>
+          (KNEES.has(i) || FEET.has(i)) && Math.floor(f.t / 100) % 2 === 0
+            ? { ...p, v: 0.05 }
+            : p
+        ),
+      }))
+    );
+    expect(hidden.end.summary!.assessedReps).toBe(0);
+    expect(hidden.end.summary!.mainCorrection).toBeNull();
+    expect(hidden.states.every((s) => s.correction?.kind !== 'rom')).toBe(true);
+  });
+
   it('an exercise without form rules is counted, not judged', () => {
     const d = def('single-leg-squat');
     const s = new SetSession({ def: d, content: CONTENT, cues: CUES });

@@ -19,7 +19,13 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
 4. Tổng kết nói ba số riêng: đếm được, quan sát đủ, và lý do phần còn lại ("4 lần chưa rõ bàn chân."). Mẫu số của đạt form là số rep quan
    sát đủ. Không có nhận xét thì ghi "Trong 8 lần quan sát đủ, chưa thấy điều gì cần nhắc."
 5. Khi đang tập mà không thấy đủ: một thẻ trung tính trên màn nói bộ phận nào và phải làm gì. Ưu tiên thấp nhất, không có giọng nói.
-6. Thẻ chia sẻ chỉ in tỉ lệ đạt form khi **mọi** rep đều quan sát đủ.
+6. **Một góc máy cho cả rep** (sửa sau phản biện độc lập): lấy góc được ước lượng lâu nhất trong rep. Góc nhảy qua lại không làm một luật
+   biến mất khỏi danh sách phải thấy.
+7. **Độ sâu chỉ xét ở góc chính của bài.** Squat đếm được cả từ phía trước, nhưng góc gối nhìn từ trước bị thu ngắn nên không nhận xét độ
+   sâu ở góc đó. Rep mà không còn điều gì HLV được phép nói thì ghi "góc máy này không cho thấy", không tính là quan sát đủ.
+8. **Lời sửa chỉ lấy từ rep quan sát đủ.** Lỗi mức `danger` thì luôn giữ.
+9. **Rep hiện mà chưa xác nhận** (ADR-0020) khi dừng sớm: tổng kết nói số đó và vì sao chưa tính, không thoát im lặng.
+10. Thẻ chia sẻ chỉ in tỉ lệ đạt form khi **mọi** rep đều quan sát đủ.
 
 ## Ngưỡng (chọn trước khi đo, không chỉnh theo dữ liệu)
 
@@ -35,5 +41,9 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
 ## Hệ quả
 
 - Sáu clip xem thử: 0 lần nhảy, mọi rep đều quan sát đủ, nên số đạt form không đổi.
+- Trên clip dev (chỉ là góc chụp của dữ liệu, không phải thước độ chính xác): quan sát đủ 223/373 rep squat, 203/205 chống đẩy, 60/60
+  lunge, 125/125 gập bụng. 149 rep squat bị loại vì quay từ phía trước.
+- **Giới hạn đã biết:** góc chéo vẫn được nhận xét như góc ngang. Tỉ lệ vai/thân không tách được hai góc này: clip lệch góc
+  `pushup-mmfit-w19` có 0,23–0,26, còn các clip ngang nằm trong 0,04–0,27.
 - Độ tin cậy là do bộ dò tự khai. Khớp bị che mà bộ dò vẫn tự tin thì lớp này không phát hiện được.
 - Hai người trong khung: chỉ phát hiện khi hình nhảy từ người này sang người kia. Chưa thử với cảnh quay thật có hai người.

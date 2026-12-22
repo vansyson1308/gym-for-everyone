@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import {
+  adviceAfter,
   DAMAGED_KEY,
   DRAFT_KEY,
   DraftStore,
@@ -10,13 +11,15 @@ import {
   OLD_HISTORY_KEY,
   LONG_AGO_MS,
   pastOf,
+  startPlanFor,
   suggestionFor,
   toSaved,
   workoutId,
   type KeyValueStore,
   type SavedWorkout,
 } from '../history';
-import { manualResult, summarizeWorkout } from '../workout';
+import { defaultPlan, manualResult, summarizeWorkout } from '../workout';
+import { def } from './helpers';
 
 class Memory implements KeyValueStore {
   readonly data = new Map<string, string>();
@@ -114,11 +117,15 @@ describe('history on the device (SQ-6)', () => {
         workouts: [good, { exercise: 'squat' }, 7],
       })
     );
-    expect(h.load()).toEqual({ workouts: [good], damaged: true });
-    expect(m.getItem(DAMAGED_KEY)).toContain('\\"exercise\\":\\"squat\\"');
+    expect(h.load()).toEqual({
+      workouts: [good],
+      damaged: true,
+      newer: false,
+    });
+    expect(m.getItem(DAMAGED_KEY)).toBe('[{"exercise":"squat"},7]');
     m.setItem(HISTORY_KEY, '{"version":2,"workouts":[{"da');
-    expect(h.load()).toEqual({ workouts: [], damaged: true });
-    expect(JSON.parse(m.getItem(DAMAGED_KEY)!)).toHaveLength(2);
+    expect(h.load()).toEqual({ workouts: [], damaged: true, newer: false });
+    expect(JSON.parse(m.getItem(DAMAGED_KEY)!)).toHaveLength(3);
     // And saving works again.
     expect(h.save(workout(2))).toBe('saved');
     expect(h.load().workouts).toHaveLength(1);
@@ -133,13 +140,91 @@ describe('history on the device (SQ-6)', () => {
     expect(h.load().workouts).toHaveLength(1);
     const none = new HistoryStore(() => null);
     expect(none.save(workout(1))).toBe('unavailable');
-    expect(none.load()).toEqual({ workouts: [], damaged: false });
+    expect(none.load()).toEqual({
+      workouts: [],
+      damaged: false,
+      newer: false,
+    });
     const blocked = new HistoryStore(() => {
       throw new Error('blocked');
     });
     expect(blocked.save(workout(1))).toBe('unavailable');
     expect(blocked.keep).toBeNull();
     expect(blocked.clear()).toBe(false);
+  });
+
+  it('no room to set damaged data aside: it stays where it is', () => {
+    const { m, h } = store();
+    // One row that cannot be read, between two that can.
+    const rows = [workout(2), { exercise: 'squat', note: 'x' }, workout(1)];
+    const raw = JSON.stringify({ version: 2, workouts: rows });
+    m.setItem(HISTORY_KEY, raw);
+    const set = m.setItem.bind(m);
+    m.setItem = (k, v) => {
+      if (k === DAMAGED_KEY)
+        throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+      set(k, v);
+    };
+    expect(h.load()).toMatchObject({ damaged: true });
+    expect(m.getItem(HISTORY_KEY)).toBe(raw);
+    // Saving and deleting work, and carry the unreadable row along.
+    expect(h.save(workout(3))).toBe('saved');
+    h.remove(workout(1).id);
+    expect(h.load().workouts.map((w) => w.id)).toEqual([
+      workout(3).id,
+      workout(2).id,
+    ]);
+    expect(m.getItem(HISTORY_KEY)).toContain('"note":"x"');
+    // Unreadable as a whole: nothing may take its place.
+    const torn = '{"version":2,"workouts":[{"da';
+    m.setItem(HISTORY_KEY, torn);
+    expect(h.save(workout(4))).toBe('full');
+    h.remove(workout(3).id);
+    expect(m.getItem(HISTORY_KEY)).toBe(torn);
+  });
+
+  it('damaged parts are set aside once, not once for every visit', () => {
+    const { m, h } = store();
+    const file = JSON.stringify({ version: 2, workouts: [workout(1), 7] });
+    for (let i = 0; i < 3; i++) {
+      m.setItem(HISTORY_KEY, file);
+      h.load();
+    }
+    expect(JSON.parse(m.getItem(DAMAGED_KEY)!)).toEqual([7]);
+    h.remove(workout(1).id);
+    expect(h.load()).toMatchObject({ workouts: [], damaged: true });
+  });
+
+  it('a history from a newer version is read, never rewritten', () => {
+    const { m, h } = store();
+    const raw = JSON.stringify({
+      version: 3,
+      workouts: [{ ...workout(1), mood: 'good' }],
+      added: true,
+    });
+    m.setItem(HISTORY_KEY, raw);
+    expect(h.load()).toMatchObject({ newer: true, damaged: false });
+    expect(h.load().workouts).toHaveLength(1);
+    expect(h.save(workout(2))).toBe('newer');
+    h.remove(workout(1).id);
+    expect(m.getItem(HISTORY_KEY)).toBe(raw);
+    // Still the person's own data: it can be taken out and deleted.
+    expect(h.export()).toContain('mood');
+    expect(h.clear()).toBe(true);
+    expect(h.load()).toMatchObject({ workouts: [], newer: false });
+  });
+
+  it('a value this version does not know is not guessed', () => {
+    const { m, h } = store();
+    m.setItem(
+      HISTORY_KEY,
+      JSON.stringify({
+        version: 2,
+        workouts: [{ ...workout(1), end: 'injured' }, workout(2)],
+      })
+    );
+    expect(h.load().workouts.map((w) => w.id)).toEqual([workout(2).id]);
+    expect(m.getItem(DAMAGED_KEY)).toContain('injured');
   });
 
   it('scenario 18: deleting removes every key, and it stays usable', () => {
@@ -209,6 +294,72 @@ describe('the suggestion on coming back (SQ-5)', () => {
       reasons: ['longAgo'],
     });
   });
+  it('pain is remembered, also before the first repetition', () => {
+    const now = Date.parse(workout(3).date) + 1;
+    const hurt = workout(3, { end: 'discomfort', sets: [] });
+    // The next suggestion for it: no target.
+    expect(suggestionFor([hurt, easy(2)], 'squat', now)!.advice).toEqual({
+      kind: 'rest',
+      plan: null,
+      reasons: ['discomfort'],
+    });
+    // Another exercise since then: nothing is added there, either.
+    const plank = { ...hurt, id: 'p', exercise: 'plank' };
+    expect(suggestionFor([plank, easy(2)], 'squat', now)!.advice).toEqual({
+      kind: 'same',
+      plan: PLAN,
+      reasons: ['painBefore'],
+    });
+    // Right after the first good workout that follows it: still the same.
+    const today = summarizeWorkout([manualResult('rep', 10, 1000)], 'rep', {
+      efforts: ['easy'],
+    });
+    expect(
+      adviceAfter(PLAN, today, [plank, easy(2)], 'squat', 'today')
+    ).toMatchObject({ kind: 'same', reasons: ['painBefore'] });
+    expect(adviceAfter(PLAN, today, [easy(2)], 'squat', 'today').kind).toBe(
+      'more'
+    );
+  });
+
+  it('the plan to start from never grows after pain', () => {
+    const now = Date.parse(workout(3).date) + 1;
+    const SQUAT = def('squat');
+    const own = defaultPlan(SQUAT);
+    expect(startPlanFor(SQUAT, [], now)).toEqual(own);
+    const big = { sets: 5, reps: 20, holdSec: null, restSec: 15 };
+    const last = (end: SavedWorkout['end']) =>
+      startPlanFor(SQUAT, [workout(3, { plan: big, end })], now);
+    expect(last('done')).toEqual(big);
+    expect(last('discomfort')).toEqual({
+      ...own,
+      restSec: Math.max(own.restSec, 15),
+    });
+    const small = { sets: 1, reps: 5, holdSec: null, restSec: 120 };
+    expect(
+      startPlanFor(SQUAT, [workout(3, { plan: small, end: 'discomfort' })], now)
+    ).toEqual(small);
+  });
+
+  it('a plan out of range or a date still to come misleads nobody', () => {
+    const now = Date.parse(workout(3).date) + 1;
+    const wild = easy(3);
+    wild.plan = { sets: 40, reps: 900, holdSec: null, restSec: 1 };
+    expect(suggestionFor([wild], 'squat', now)!.advice.plan).toEqual({
+      sets: 5,
+      reps: 20,
+      holdSec: null,
+      restSec: 15,
+    });
+    // The clock was a year ahead once: that workout does not hide the pain
+    // reported since.
+    const ahead = easy(365);
+    const hurt = workout(3, { end: 'discomfort' });
+    expect(suggestionFor([ahead, hurt], 'squat', now)!.advice.kind).toBe(
+      'rest'
+    );
+  });
+
   it('records from before R21 (no plan) suggest nothing', () => {
     expect(suggestionFor([workout(1, { plan: null })], 'squat', 0)).toBeNull();
   });
@@ -228,6 +379,6 @@ describe('a workout in progress (SQ-6, scenario 14)', () => {
     d.clear();
     expect(m.getItem(DRAFT_KEY)).toBeNull();
     m.room = 1;
-    expect(() => d.write(workout(1))).not.toThrow();
+    expect(d.write(workout(1))).toBe(false);
   });
 });

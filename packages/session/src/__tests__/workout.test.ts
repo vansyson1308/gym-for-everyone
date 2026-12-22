@@ -149,6 +149,7 @@ describe('plan', () => {
 
 const result = (over: Partial<SetResult> = {}): SetResult => ({
   counted: 8,
+  unconfirmed: 0,
   assessed: 8,
   missed: [],
   source: 'camera',
@@ -359,6 +360,39 @@ describe('pause, rest and ending (SQ-4, ADR-0034)', () => {
     w.finishSet(70_000, result());
     w.endNow(71_000, 'early');
     expect(w.state().summary!.sets[0]!.pausedMs).toBe(53_000);
+  });
+
+  it('the set clock leaves pauses out once, not twice', () => {
+    const w = ready({ sets: 2 });
+    run(w, 3000, 10_000);
+    expect(w.setElapsed(10_000)).toBe(7000);
+    w.pause(10_000);
+    run(w, 10_000, 40_000);
+    // Still while paused, and while 3-2-1 leads back into the set.
+    expect(w.setElapsed(40_000)).toBe(7000);
+    w.resume(40_000);
+    run(w, 40_000, 45_000);
+    // Back in the set at 43 s; two more seconds since.
+    expect(w.setElapsed(45_000)).toBe(9000);
+    expect(w.setClock(45_000)).toBe(45_000 - w.pausedMs);
+    w.finishSet(45_000, result());
+    expect(w.setElapsed(46_000)).toBe(0);
+  });
+
+  it('ending in the middle of a set keeps it, and invents no rest', () => {
+    const w = ready({ sets: 3 });
+    run(w, 3000, 9000);
+    w.pause(9000);
+    run(w, 9000, 12_000);
+    w.endNow(12_000, 'early', result({ counted: 4, skipped: true }));
+    const s = w.state().summary!;
+    expect(s).toMatchObject({ end: 'early', counted: 4 });
+    expect(s.sets).toHaveLength(1);
+    expect(s.sets[0]).toMatchObject({
+      pausedMs: 3000,
+      restMs: null,
+      restPlannedMs: null,
+    });
   });
 
   it('scenario 14: a call during a set pauses it where it was', () => {

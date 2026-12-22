@@ -27,16 +27,25 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 | 2 | nặng và chưa đủ số | bớt 2 rep (hoặc 5 giây) |
 | 3 | nặng nhưng đủ số | giữ số, nghỉ thêm 30 giây |
 | 4 | dừng sớm hoặc chưa đủ số | giữ nguyên |
-| 5 | không trả lời, không chắc, hoặc camera quan sát đủ dưới một nửa | giữ nguyên |
-| 6 | nhẹ | thêm 2 rep (hoặc 5 giây) |
-| 7 | vừa sức hai buổi liền cùng mức | thêm 2 rep (hoặc 5 giây); một buổi thì giữ |
+| 5 | không trả lời sau hiệp cuối, có "Không chắc", hoặc camera quan sát đủ dưới một nửa | giữ nguyên |
+| 6 | dưới một nửa số rep quan sát đủ là đạt form | giữ nguyên |
+| 7 | buổi trước dừng vì đau (bài nào cũng tính) | giữ nguyên |
+| 8 | nhẹ | thêm 2 rep (hoặc 5 giây) |
+| 9 | vừa sức hai buổi liền cùng mức, cả hai buổi đều có trả lời | thêm 2 rep (hoặc 5 giây); một buổi thì giữ |
 
-   Hơn 14 ngày chưa tập thì giữ mức cũ. Mỗi gợi ý kèm lý do và câu "Đây chỉ là gợi ý. Bạn quyết định." App không tự đổi kế hoạch.
+   Đang ở mức thấp nhất mà cần bớt thì bớt hiệp, rồi nghỉ thêm, rồi giữ. Hơn 14 ngày chưa tập thì giữ mức cũ. Mỗi gợi ý kèm lý do và câu "Đây chỉ là gợi ý. Bạn quyết định." App không tự đổi kế hoạch.
 7. **Không dùng** cân nặng, tuổi, giới tính, ngoại hình. Không yêu cầu thử sức tối đa.
 8. **Tập không cần camera** dùng chung máy trạng thái. Người tập tự nhập số; mọi nơi ghi "Tự ghi, camera không đo"; không có thẻ chia sẻ.
 
+9. **Báo đau trước rep đầu tiên cũng được nhớ** trong lần mở trang này, kể cả khi không lưu lịch sử. Kế hoạch điền sẵn sau khi báo đau
+   không bao giờ lớn hơn mức mặc định của bài.
+10. **Chạm đúp không bấm nhầm.** Tấm mới hiện ra bỏ qua mọi chạm trong 500 ms; phần trang nằm dưới không chạm, không Tab tới được.
+11. **Dữ liệu mẫu chạy như thật không phải buổi tập của ai:** không lưu, không gợi ý, không chia sẻ, và tổng kết nói rõ.
+
 ## Hệ quả
 
+- Tập không camera: báo đau giữa hiệp thì số rep của hiệp đó không được hỏi, nên không ghi.
+- Không lưu lịch sử thì lời báo đau mất khi tải lại trang.
 - Bước tăng 2 rep, 5 giây, 30 giây nghỉ và mốc 14 ngày là **lựa chọn của dự án**, chưa có nguồn nào đã đọc chống lưng. Hai nguồn định đọc
   (ACSM 2026, PMC11349676) chưa mở được từ môi trường này.
 - Gợi ý chỉ nhớ buổi trước khi người tập chọn lưu lịch sử (ADR-0035).

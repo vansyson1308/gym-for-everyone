@@ -29,11 +29,13 @@ export type AdviceReason =
   | 'missedTarget'
   | 'unsure'
   | 'notSeen'
+  | 'form'
   | 'firstTime'
   | 'okTwice'
   | 'ok'
   | 'easy'
   | 'longAgo'
+  | 'painBefore'
   | 'atTop';
 
 export type Advice = {
@@ -81,6 +83,7 @@ export type DoneWorkout = {
   graded: boolean;
   counted: number;
   assessed: number;
+  goodForm: number;
   sets: ReadonlyArray<{
     counted: number;
     heldMs: number | null;
@@ -104,17 +107,25 @@ function stepUp(p: WorkoutPlan): WorkoutPlan | null {
   return null;
 }
 
-function stepDown(p: WorkoutPlan): WorkoutPlan {
+/** One small step down: reps or seconds first, then a set. */
+function stepDown(p: WorkoutPlan): WorkoutPlan | null {
   const L = PLAN_LIMITS;
-  return {
-    ...p,
-    reps: p.reps === null ? null : Math.max(L.reps.min, p.reps - REP_STEP),
-    holdSec:
-      p.holdSec === null
-        ? null
-        : Math.max(L.holdSec.min, p.holdSec - HOLD_STEP_SEC),
-  };
+  if (p.reps !== null && p.reps > L.reps.min)
+    return { ...p, reps: Math.max(L.reps.min, p.reps - REP_STEP) };
+  if (p.holdSec !== null && p.holdSec > L.holdSec.min)
+    return {
+      ...p,
+      holdSec: Math.max(L.holdSec.min, p.holdSec - HOLD_STEP_SEC),
+    };
+  return p.sets > L.sets.min ? { ...p, sets: p.sets - 1 } : null;
 }
+
+/**
+ * The person said how it felt: after the last set, which tells most about
+ * what is left, and never "không chắc".
+ */
+const known = (efforts: ReadonlyArray<Effort | null>): boolean =>
+  !efforts.includes('unsure') && (efforts[efforts.length - 1] ?? null) !== null;
 
 /**
  * The rules, in this order (chosen before any use, ADR-0034):
@@ -122,9 +133,14 @@ function stepDown(p: WorkoutPlan): WorkoutPlan {
  * 2. hard and short of the target → a little less;
  * 3. hard but done → the same, with more rest;
  * 4. short of the target or ended early → the same;
- * 5. no answer, "không chắc", or too little seen → the same;
- * 6. easy → one small step up;
- * 7. fine twice in a row on this plan → one small step up; fine once → same.
+ * 5. no answer after the last set, any "không chắc", or too little seen →
+ *    the same;
+ * 6. fewer than half of the reps seen had good form → the same;
+ * 7. the workout before ended because something hurt → the same;
+ * 8. easy → one small step up;
+ * 9. fine twice in a row on this plan (said both times) → one small step up;
+ *    fine once → the same.
+ * A plan that cannot go lower gets more rest, or stays.
  */
 export function nextWorkout(
   plan: WorkoutPlan,
@@ -136,45 +152,43 @@ export function nextWorkout(
   if (s.end === 'discomfort')
     return { kind: 'rest', plan: null, reasons: ['discomfort'] };
   const reached = reachedTarget(plan, s);
-  const hard = answered.includes('hard');
-  if (hard && !reached)
-    return {
-      kind: 'less',
-      plan: stepDown(plan),
-      reasons: ['hard', 'missedTarget'],
-    };
-  if (hard)
-    return {
-      kind: 'moreRest',
-      plan: {
-        ...plan,
-        restSec: Math.min(PLAN_LIMITS.restSec.max, plan.restSec + REST_ADD_SEC),
-      },
-      reasons: ['hard'],
-    };
   const same = (reasons: AdviceReason[]): Advice => ({
     kind: 'same',
     plan,
     reasons,
   });
+  if (answered.includes('hard')) {
+    const reasons: AdviceReason[] = reached
+      ? ['hard']
+      : ['hard', 'missedTarget'];
+    const down = reached ? null : stepDown(plan);
+    if (down) return { kind: 'less', plan: down, reasons };
+    const max = PLAN_LIMITS.restSec.max;
+    if (plan.restSec >= max) return same(reasons);
+    const restSec = Math.min(max, plan.restSec + REST_ADD_SEC);
+    return { kind: 'moreRest', plan: { ...plan, restSec }, reasons };
+  }
   if (s.end === 'early') return same(['early']);
   if (!reached) return same(['missedTarget']);
   // The last set says most about what is left in the tank.
-  const last = efforts[efforts.length - 1] ?? null;
-  if (last === null || last === 'unsure') return same(['unsure']);
+  if (!known(efforts)) return same(['unsure']);
   if (s.source === 'camera' && s.graded && s.assessed * 2 < s.counted)
     return same(['notSeen']);
+  if (s.source === 'camera' && s.graded && s.goodForm * 2 < s.assessed)
+    return same(['form']);
+  const before = past[0];
+  if (before?.end === 'discomfort') return same(['painBefore']);
   const up = stepUp(plan);
   const easy = answered.every((e) => e === 'easy');
   if (easy)
     return up
       ? { kind: 'more', plan: up, reasons: ['easy'] }
       : same(['easy', 'atTop']);
-  const before = past[0];
   if (
     before &&
     samePlan(before.plan, plan) &&
     before.reached &&
+    known(before.efforts) &&
     !before.efforts.includes('hard')
   )
     return up

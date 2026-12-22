@@ -23,6 +23,7 @@ export {
 export {
   Workout,
   defaultPlan,
+  clampPlan,
   normalizePlan,
   setResult,
   summarizeWorkout,
@@ -140,7 +141,10 @@ export {
   OLD_HISTORY_KEY,
   LONG_AGO_MS,
   pastOf,
+  adviceAfter,
+  startPlanFor,
   suggestionFor,
+  tidy,
   toSaved,
   workoutId,
   type KeyValueStore,

@@ -17,16 +17,19 @@
 | `gfe.history.v2` | `{version: 2, workouts: […]}`, tối đa 200 buổi |
 | `gfe.history.keep` | lựa chọn lưu |
 | `gfe.history.damaged` | phần không đọc được, giữ để tải về |
-| `gfe.draft.v1` | buổi đang dở: trong thẻ (`sessionStorage`), hoặc trên máy nếu đã chọn lưu |
+| `gfe.draft.v1` | buổi đang dở: trong thẻ (`sessionStorage`), hoặc trên máy nếu đã chọn lưu (hết chỗ thì quay về thẻ) |
+| `gfe.lang.v1` | ngôn ngữ, chỉ khi người dùng bấm đổi |
 
 4. **Bản nháp là ngoại lệ có chủ ý** của luật "không ghi gì khi chưa hỏi". Nó cần để một cuộc gọi hay lần tải lại không làm mất hiệp đã
    tập; nó chết cùng thẻ trình duyệt, chỉ có con số, và được nói rõ ở trang Riêng tư. Test riêng tư liệt kê từng trường được phép.
 5. **Không nhân đôi:** mã buổi = giờ bắt đầu + tên bài; lưu lại là ghi đè.
 6. **Chuyển đổi:** đọc mảng `gfe.history.v1` của R13, ghi sang v2 rồi bỏ khoá cũ.
-7. **Hỏng thì nói.** JSON hỏng: phần đọc được vẫn hiện, phần hỏng để riêng và nằm trong file tải về. Bộ nhớ đầy hoặc bị chặn: báo rõ là
-   chưa lưu, kết quả vẫn ở trên màn.
+7. **Hỏng thì nói.** JSON hỏng: phần đọc được vẫn hiện, phần hỏng để riêng và nằm trong file tải về. Không đủ chỗ để riêng thì để nguyên
+   tại chỗ, không ghi đè. Bộ nhớ đầy hoặc bị chặn: báo rõ là chưa lưu, kết quả vẫn ở trên màn.
+   **Lịch sử của phiên bản mới hơn** (`version` > 2): chỉ đọc, tải về và xoá hết; không ghi đè để khỏi mất trường lạ. Giá trị lạ (vd. cách
+   kết thúc không biết) thì để riêng, không đoán.
 8. **Xoá thật.** Xoá từng buổi, xoá lịch sử (hai bước), và ở trang Riêng tư "Xoá mọi thứ trang này đã lưu": xoá mọi khoá `gfe.` ở cả hai bộ
-   nhớ rồi kiểm lại, còn sót thì báo chưa xoá được.
+   nhớ rồi kiểm lại, còn sót thì báo chưa xoá được. Xoá ở một thẻ thì thẻ khác cũng quên ngay (sự kiện `storage`).
 
 ## Phương án đã loại
 
