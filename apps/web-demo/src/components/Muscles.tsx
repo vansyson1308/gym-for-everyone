@@ -149,6 +149,8 @@ export function LoadReadout({ load }: { load: PostureLoad }) {
     kept.current = { at: now, load };
   if (load.kind === 'legs') {
     const at = Math.round(100 * loadBalance(load));
+    const more =
+      Math.abs(at - 50) <= 5 ? 'even' : at > 50 ? 'hip' : ('knee' as const);
     return (
       <div className="loadRow" data-testid="load-joints">
         <span>{t('load.joints')}</span>
@@ -157,7 +159,7 @@ export function LoadReadout({ load }: { load: PostureLoad }) {
           <span
             className="loadBar"
             role="img"
-            aria-label={`${t('load.knee')} ${100 - at}%, ${t('load.hip')} ${at}%`}
+            aria-label={t(`load.more.${more}`)}
           >
             <span style={{ left: `${at}%` }} />
           </span>
@@ -246,12 +248,12 @@ export function SetMuscles({
               <Swatch level={s.level} />
               <span>
                 {muscleName(s.group, locale)}{' '}
+                {/* The order says enough: a share of the set in per cent
+                    would read as a measurement of this person. */}
                 <span className="muted small">
                   {s.level === null
                     ? t('muscle.unmeasured')
-                    : fillSlots(t('muscle.share'), {
-                        n: String(Math.round(s.pct)),
-                      })}
+                    : t(`muscle.level.${s.level}` as MessageKey)}
                 </span>
               </span>
             </li>

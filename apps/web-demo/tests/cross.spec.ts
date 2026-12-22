@@ -74,7 +74,7 @@ test('preview: a whole set ends in two separate numbers', async ({ page }) => {
   await page.goto('./#/preview?set=pushup-hips&at=999999');
   await expect(page.getByTestId('summary')).toBeVisible();
   await expect(page.getByTestId('counted')).toHaveText(/^\d+ rep/);
-  await expect(page.getByTestId('good-form')).toHaveText(/^\d+\/\d+/);
+  await expect(page.getByTestId('good-form')).toHaveText(/^\d+ trong \d+/);
   await noSideScroll(page);
 });
 
@@ -117,7 +117,7 @@ test('guided session on the fake camera: 2 sets, rest, summary', async ({
   await driveTo(page, 'summary', t);
   await expect(page.getByTestId('workout-counted')).toHaveText('8 rep');
   await expect(page.getByTestId('workout-per-set')).toHaveText(
-    'Hiệp 1/2: 4/4 · Hiệp 2/2: 4/4'
+    'Hiệp 1/2: 4 trong 4 · Hiệp 2/2: 4 trong 4'
   );
   await noSideScroll(page);
   // History is off until asked for; on, it stays in this browser; delete works.

@@ -200,7 +200,9 @@ describe('posture load (MV-3)', () => {
 
   it('shows the balance between knees and hips', () => {
     const html = render(createElement(LoadReadout, { load: legs }));
-    expect(html).toContain('Gối 67%, Hông 33%');
+    // In words: the split is an estimate, not a measured percentage.
+    expect(html).toContain('aria-label="Nghiêng về gối"');
+    expect(html.replace(/style="[^"]*"/g, '')).not.toContain('%');
   });
 
   it('is absent from the legend when there is nothing sure to show', () => {

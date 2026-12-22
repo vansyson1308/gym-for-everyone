@@ -4,11 +4,13 @@
  * only, unless they keep their history), and small choices. All of it under
  * keys that begin with `gfe.`, so that deleting is one pass over them.
  */
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import {
   DRAFT_KEY,
   DraftStore,
   HistoryStore,
+  KEEP_KEY,
+  tidy,
   type LoadResult,
   type SavedWorkout,
   type SaveResult,
@@ -24,12 +26,38 @@ const forThisTab = new DraftStore(tab);
 
 const listeners = new Set<() => void>();
 let seen: LoadResult | null = null;
+/**
+ * Workouts of this visit that ended because something hurt. Only in memory:
+ * the next suggestion must know, also when the person keeps nothing.
+ */
+let hurt: readonly SavedWorkout[] = [];
+/** The draft as last read; undefined: read it again. */
+let draftSeen: SavedWorkout | null | undefined;
 function changed(): void {
   seen = null;
+  draftSeen = undefined;
   for (const f of listeners) f();
 }
 
 const PREFIX = 'gfe.';
+
+// Another tab of the page saved or deleted something. Listened to all the
+// time: what was read before must not come back on a page opened later.
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (e.key !== null && !e.key.startsWith(PREFIX)) return;
+    if (e.key === DRAFT_KEY) {
+      // A workout under way over there: nothing to show here now.
+      draftSeen = undefined;
+      return;
+    }
+    // Deleted there: this tab forgets it as well.
+    if (e.key === null || (e.key === KEEP_KEY && e.newValue === null)) {
+      hurt = [];
+      forThisTab.clear();
+    }
+    changed();
+  });
 
 /** Keys this page wrote, in one storage. */
 function ours(s: Storage): string[] {
@@ -40,12 +68,28 @@ function ours(s: Storage): string[] {
 
 export const localData = {
   load: (): LoadResult => (seen ??= store.load()),
+  /** Workouts of this visit that hurt, newest first (never stored). */
+  hurt: (): readonly SavedWorkout[] => hurt,
+  noteHurt(w: SavedWorkout): void {
+    if (JSON.stringify(hurt.find((x) => x.id === w.id)) === JSON.stringify(w))
+      return;
+    hurt = [w, ...hurt.filter((x) => x.id !== w.id)];
+    changed();
+  },
   save(w: SavedWorkout): SaveResult {
+    // The choice may have been taken back in another tab.
+    if (store.keep !== true) return 'off';
     const r = store.save(w);
     changed();
     return r;
   },
   remove(id: string): void {
+    store.remove(id);
+    hurt = hurt.filter((x) => x.id !== id);
+    changed();
+  },
+  /** Takes one workout off the device; this visit still knows it. */
+  unkeep(id: string): void {
     store.remove(id);
     changed();
   },
@@ -61,12 +105,14 @@ export const localData = {
   clearHistory(): boolean {
     const ok = store.clear();
     forThisTab.clear();
+    hurt = [];
     changed();
     return ok;
   },
   /** Deletes everything this page ever wrote; true when nothing is left. */
   clearAll(): boolean {
     let ok = true;
+    hurt = [];
     for (const get of [local, tab]) {
       try {
         const s = get();
@@ -81,9 +127,14 @@ export const localData = {
     return ok;
   },
   draft: {
-    read: (): SavedWorkout | null => forThisTab.read() ?? kept.read(),
+    read: (): SavedWorkout | null =>
+      (draftSeen ??= forThisTab.read() ?? kept.read()),
     write(w: SavedWorkout): void {
-      (store.keep ? kept : forThisTab).write(w);
+      // No room on the device: this tab still keeps it until it closes.
+      if (store.keep && kept.write(w)) forThisTab.clear();
+      else forThisTab.write(w);
+      // Written while the page is being left: the next one must show it.
+      changed();
     },
     clear(): void {
       forThisTab.clear();
@@ -93,15 +144,8 @@ export const localData = {
   },
   subscribe(f: () => void): () => void {
     listeners.add(f);
-    // Another tab of the page saved or deleted something.
-    const on = (e: StorageEvent) => {
-      if (e.key === null || (e.key.startsWith(PREFIX) && e.key !== DRAFT_KEY))
-        changed();
-    };
-    window.addEventListener('storage', on);
     return () => {
       listeners.delete(f);
-      window.removeEventListener('storage', on);
     };
   },
 };
@@ -112,4 +156,27 @@ export function useHistory(): LoadResult {
     localData.load,
     localData.load
   );
+}
+
+/** The workout that was cut off, if there is one. */
+export function useDraft(): SavedWorkout | null {
+  const get = localData.draft.read;
+  return useSyncExternalStore(localData.subscribe, get, get);
+}
+
+/** Whether the person keeps workouts here (null: never asked). */
+export function useKeepChoice(): boolean | null {
+  const get = () => localData.keep;
+  return useSyncExternalStore(localData.subscribe, get, get);
+}
+
+/** What the suggestions go by: what is kept, and what hurt this visit. */
+export function useRecent(): SavedWorkout[] {
+  const { workouts } = useHistory();
+  const pain = useSyncExternalStore(
+    localData.subscribe,
+    localData.hurt,
+    localData.hurt
+  );
+  return useMemo(() => tidy([...workouts, ...pain]), [workouts, pain]);
 }

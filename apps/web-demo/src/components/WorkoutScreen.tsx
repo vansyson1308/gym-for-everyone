@@ -26,6 +26,8 @@ import { postureFor, useReducedMotion } from '../lib/stage';
 import { SignalTrace } from './SignalTrace';
 import { SESSION_CONTENT } from '../lib/content';
 import { CorrectionCard, Coverage } from './FlowSheets';
+import { Tempo } from './Tempo';
+import { useInertBehind } from './Sheet';
 import { StatusIcon } from './StatusIcon';
 import { isProvisional } from '../lib/countStyle';
 
@@ -368,21 +370,29 @@ export function DepthBar({
 }
 
 /** One rep: good, to improve, or (neutral) not seen well enough to say. */
-export function RepChip({ r }: { r: SessionState['repHistory'][number] }) {
+export function RepChip({
+  r,
+  judged = true,
+}: {
+  r: SessionState['repHistory'][number];
+  /** False: form is not judged on this data, whatever was measured. */
+  judged?: boolean;
+}) {
   const { t } = useI18n();
-  const tone = !r.assessed ? 'muted' : r.goodForm ? 'ok' : 'attention';
+  const assessed = r.assessed && judged;
+  const tone = !assessed ? 'muted' : r.goodForm ? 'ok' : 'attention';
   return (
     <span
       className={`chip ${tone}`}
       data-tone={tone}
       title={
-        r.assessed
+        assessed
           ? r.checks.map((c) => `${c.ok ? '✓' : '!'} ${c.label}`).join('\n')
-          : t('rep.unassessed')
+          : t(judged ? 'rep.unassessed' : 'noForm.summary')
       }
     >
-      <StatusIcon tone={tone} size={14} /> {r.n} ·{' '}
-      {r.assessed ? r.score : t('rep.unclear')}
+      <StatusIcon tone={tone} size={14} /> {r.n}
+      {judged && ` · ${assessed ? r.score : t('rep.unclear')}`}
     </span>
   );
 }
@@ -391,16 +401,20 @@ export function Details({
   state,
   def,
   processor,
+  noForm,
   extra,
 }: {
   state: SessionState | null;
   def: ExerciseDef;
+  /** Why form is not judged on this data; reps and tempo still show. */
+  noForm?: string | null;
   processor?: ProcessorInfo | null;
   extra?: ReactNode;
 }) {
   const { t, locale } = useI18n();
   const last = state?.lastRep ?? null;
   const tempo = last?.tempo;
+  const judged = last?.assessed && !noForm;
   const fps = state?.support.fps ?? null;
   const fmt = (x: number) =>
     locale === 'vi' ? x.toFixed(1).replace('.', ',') : x.toFixed(1);
@@ -411,29 +425,25 @@ export function Details({
           <div className="metric">
             <div className="mLabel">{t('tempo')}</div>
             <div className="mValue">
-              {tempo
-                ? `${seconds(tempo.downMs, locale)} · ${seconds(tempo.holdMs, locale)} · ${seconds(tempo.upMs, locale)} ${t('unit.s')}`
-                : t('noData')}
-            </div>
-            <div className="mHint">
-              {t('tempo.down')} · {t('tempo.hold')} · {t('tempo.up')}
+              {tempo ? <Tempo tempo={tempo} /> : t('noData')}
             </div>
           </div>
           <DepthBar
-            pct={last?.romPct ?? null}
+            pct={judged ? last.romPct : null}
             minPct={def.rom?.minPct ?? null}
           />
           <div className="metric" data-testid="deductions">
             <div className="mLabel">
               {t('deductions')}
-              {last?.assessed ? `: ${last.score}/100` : ''}
+              {judged ? `: ${last.score}/100` : ''}
             </div>
-            {last && !last.assessed && (
+            {noForm && <p className="muted">{noForm}</p>}
+            {last && !last.assessed && !noForm && (
               <p className="muted" data-testid="rep-unassessed">
                 {t('rep.unassessed')}
               </p>
             )}
-            {last?.assessed && (
+            {judged && (
               <ul className="deductions">
                 {last.deductions.length === 0 && (
                   <li className="muted">{t('deductions.none')}</li>
@@ -448,14 +458,14 @@ export function Details({
                 ))}
               </ul>
             )}
-            <div className="mHint">{t('score.formula')}</div>
+            {!noForm && <div className="mHint">{t('score.formula')}</div>}
           </div>
           {state.repHistory.length > 0 && (
             <div className="metric">
               <div className="mLabel">{t('reps.list')}</div>
               <div className="chips">
                 {state.repHistory.slice(-20).map((r) => (
-                  <RepChip key={r.n} r={r} />
+                  <RepChip key={r.n} r={r} judged={!noForm} />
                 ))}
               </div>
             </div>
@@ -547,7 +557,10 @@ export function SetSummaryCard({
               ) : (
                 <>
                   {s.graded && s.assessedReps > 0
-                    ? `${s.goodFormReps}/${s.assessedReps}`
+                    ? fillSlots(t('outOf'), {
+                        n: String(s.goodFormReps),
+                        m: String(s.assessedReps),
+                      })
                     : t('noForm.summary')}{' '}
                   {s.graded && (
                     <span className="muted small">({t('goodForm.hint')})</span>
@@ -572,9 +585,7 @@ export function SetSummaryCard({
           <>
             <dt>{t('summary.tempo')}</dt>
             <dd>
-              {seconds(s.avgTempo.downMs, locale)} ·{' '}
-              {seconds(s.avgTempo.holdMs, locale)} ·{' '}
-              {seconds(s.avgTempo.upMs, locale)} {t('unit.s')}
+              <Tempo tempo={s.avgTempo} />
             </dd>
           </>
         )}
@@ -656,6 +667,26 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
     (w: number, h: number) => measureStage(mainRef.current, w, h),
     []
   );
+  // Esc closes the drawer; the focus goes in with it and comes back out.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      if (wasOpen.current) toggleRef.current?.focus({ preventScroll: true });
+      wasOpen.current = false;
+      return;
+    }
+    wasOpen.current = true;
+    drawerRef.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  useInertBehind(rootRef);
   // Full screen: the page under it must not scroll (DESIGN §6.1).
   useEffect(() => {
     document.body.classList.add('wsOpen');
@@ -665,6 +696,7 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
     <div
       className={`ws ${open ? 'drawerOpen' : ''} ${p.stage ? 'wsStaged' : ''}`}
       data-testid="workout-screen"
+      ref={rootRef}
     >
       <div className="wsMain" ref={mainRef}>
         {p.videoRef && (
@@ -747,6 +779,7 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           <button
             type="button"
             className="wsIcon detailsBtn"
+            ref={toggleRef}
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-label={t('details')}
@@ -792,7 +825,12 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           </div>
         )}
       </div>
-      <aside className="wsDrawer" aria-label={t('details')}>
+      <aside
+        className="wsDrawer"
+        aria-label={t('details')}
+        ref={drawerRef}
+        tabIndex={-1}
+      >
         <div className="wsDrawerHead">
           <strong>{t('details')}</strong>
           <button
@@ -808,6 +846,7 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           state={st}
           def={p.def}
           processor={p.processor}
+          noForm={p.noForm}
           extra={
             <>
               <div className="metric">

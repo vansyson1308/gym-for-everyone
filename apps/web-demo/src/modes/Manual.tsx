@@ -11,6 +11,7 @@ import {
   Workout,
   workoutId,
   type FlowCue,
+  type SetResult,
   type WorkoutPlan,
   type WorkoutState,
 } from '@gfe/session';
@@ -22,6 +23,7 @@ import {
 } from '../components/FlowSheets';
 import { ReferenceFigure } from '../components/MovementPlayer';
 import { AvatarCanvas } from '../components/AvatarCanvas';
+import { SheetInPage } from '../components/Sheet';
 import { StartSafety } from '../components/StartSafety';
 import { Stepper } from '../components/Stepper';
 import { REFERENCES } from '../lib/content';
@@ -50,10 +52,15 @@ export function Manual({
   const [w, setW] = useState<WorkoutState | null>(null);
   const [now, setNow] = useState(0);
   const target = plan.reps ?? plan.holdSec ?? 10;
-  /** Typing in the number of the set that just ended. */
-  const [asking, setAsking] = useState<{ value: number; ms: number } | null>(
-    null
-  );
+  /**
+   * Typing in the number of the set that just ended. `end`: the person is
+   * stopping here, and what this set already has still counts.
+   */
+  const [asking, setAsking] = useState<{
+    value: number;
+    ms: number;
+    end: boolean;
+  } | null>(null);
   const reduced = useReducedMotion();
 
   const say = useCallback((cues: FlowCue[]) => {
@@ -105,15 +112,28 @@ export function Manual({
     m: String(w.plan.sets),
   });
   const setMs =
-    w.step === 'set' && run.current
-      ? now - run.current.stepStart() - run.current.pausedMs
-      : 0;
+    w.step === 'set' && run.current ? run.current.setElapsed(now) : 0;
   const unit = def.mode === 'hold' ? t('unit.s') : t('unit.times');
-  const end = () => {
-    if (w.results.some((r) => r.counted > 0 || (r.heldMs ?? 0) > 0))
-      act((r, at) => r.endNow(at, 'early'))();
-    else onExit();
+  const mode = def.mode === 'hold' ? 'hold' : 'rep';
+  const worked = (rs: readonly SetResult[]) =>
+    rs.some((r) => r.counted > 0 || (r.heldMs ?? 0) > 0);
+  const ask = (ending: boolean) =>
+    setAsking({
+      // Stopping early: nobody knows the number, so none is suggested.
+      value: mode === 'hold' ? Math.round(setMs / 1000) : ending ? 0 : target,
+      ms: setMs,
+      end: ending,
+    });
+  /** Ends here with what was done, `current` included; with nothing, leaves. */
+  const endWith = (current?: SetResult) => {
+    const own = current && worked([current]) ? current : undefined;
+    if (own || worked(w.results)) act((r, at) => r.endNow(at, 'early', own))();
+    else {
+      localData.draft.clear();
+      onExit();
+    }
   };
+  const end = () => (w.step === 'set' ? ask(true) : endWith());
   const hurt = () => {
     voice.stopAll();
     act((r, at) => r.endNow(at, 'discomfort'))();
@@ -154,10 +174,11 @@ export function Manual({
           {w.countdown}
         </div>
       ) : asking ? (
-        <section className="wsSheet" data-testid="manual-ask">
-          <h2>
-            {t(def.mode === 'hold' ? 'manual.askHold' : 'manual.askReps')}
-          </h2>
+        <SheetInPage
+          label={t(mode === 'hold' ? 'manual.askHold' : 'manual.askReps')}
+          testId="manual-ask"
+        >
+          <h2>{t(mode === 'hold' ? 'manual.askHold' : 'manual.askReps')}</h2>
           <Stepper
             label={unit}
             value={asking.value}
@@ -170,24 +191,24 @@ export function Manual({
             type="button"
             className="primary big"
             onClick={() => {
-              const a = asking;
+              const done = manualResult(mode, asking.value, asking.ms);
               setAsking(null);
-              act((r, at) =>
-                r.finishSet(
-                  at,
-                  manualResult(
-                    def.mode === 'hold' ? 'hold' : 'rep',
-                    a.value,
-                    a.ms
-                  )
-                )
-              )();
+              if (asking.end) endWith(done);
+              else act((r, at) => r.finishSet(at, done))();
             }}
             data-testid="manual-save"
           >
             {t('manual.save')}
           </button>
-        </section>
+          <button
+            type="button"
+            className="big"
+            onClick={() => setAsking(null)}
+            data-testid="manual-back"
+          >
+            {t('pause.resume')}
+          </button>
+        </SheetInPage>
       ) : (
         w.step === 'set' && (
           <>
@@ -198,13 +219,7 @@ export function Manual({
             <button
               type="button"
               className="primary big"
-              onClick={() =>
-                setAsking({
-                  value:
-                    def.mode === 'hold' ? Math.round(setMs / 1000) : target,
-                  ms: setMs,
-                })
-              }
+              onClick={() => ask(false)}
               data-testid="finish-set"
             >
               {t('set.finish')}
@@ -233,7 +248,13 @@ export function Manual({
   return (
     <div className="page train manual" data-testid="manual" data-step={w.step}>
       {s ? (
-        <section className="wsSheet wide" data-testid="workout-summary">
+        <SheetInPage
+          key={s.end}
+          label={t('workout.summary')}
+          testId="workout-summary"
+          className="wide"
+          data={{ end: s.end }}
+        >
           {s.end === 'discomfort' && <DiscomfortCard />}
           <h2>{t('workout.summary')}</h2>
           <p>
@@ -270,7 +291,10 @@ export function Manual({
               <button
                 type="button"
                 className="primary"
-                onClick={onAgain}
+                onClick={() => {
+                  localData.draft.clear();
+                  onAgain();
+                }}
                 data-testid="again"
               >
                 {t('workout.again')}
@@ -287,7 +311,7 @@ export function Manual({
               {t('workout.close')}
             </button>
           </div>
-        </section>
+        </SheetInPage>
       ) : (
         <>
           <StartSafety id={def.id} />
@@ -295,10 +319,12 @@ export function Manual({
         </>
       )}
       {w.pause &&
+        !asking &&
         (w.pause.resuming === null ? (
           <PauseSheet
             reason={w.pause.reason}
             done={null}
+            modal
             onResume={act((r, at) => r.resume(at))}
             onEnd={end}
             onDiscomfort={hurt}
@@ -313,6 +339,7 @@ export function Manual({
       {w.step === 'rest' && (
         <RestSheet
           w={w}
+          modal
           onReady={act((r, at) => r.skip(at))}
           onMore={act((r, at) => r.extendRest(at))}
           onRate={(i, e) => act((r) => r.rate(i, e))()}

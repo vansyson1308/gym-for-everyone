@@ -95,8 +95,6 @@ const vi = {
   'camera.start': 'Bật camera',
   'camera.stop': 'Tắt camera',
   'camera.loading': 'Đang tải mô hình nhận dạng (9 MB, một lần)…',
-  'camera.denied':
-    'Không mở được camera. Hãy cho phép camera trong trình duyệt, hoặc dùng "Chấm video".',
   'camera.exercise': 'Bài tập',
   'camera.height': 'Chiều cao (không bắt buộc, cm)',
   'camera.go': 'Bắt đầu',
@@ -132,11 +130,13 @@ const vi = {
   'muscle.level.3': 'Cao',
   'muscle.level.4': 'Rất cao',
   'muscle.unmeasured': 'chưa có số đo',
-  'muscle.share': 'khoảng {n}% của hiệp',
   'muscle.honest':
     'Ước tính theo các nghiên cứu đo điện cơ trên người khác và theo tư thế của bạn. Không phải số đo cơ của bạn.',
   'muscle.sources': 'Xem nguồn',
   'load.hands': 'Tải ước tính: tay đang đỡ khoảng {n}% trọng lượng cơ thể',
+  'load.more.knee': 'Nghiêng về gối',
+  'load.more.hip': 'Nghiêng về hông',
+  'load.more.even': 'Gần đều giữa gối và hông',
   'load.joints': 'Tải lên khớp (ước tính)',
   'load.knee': 'Gối',
   'load.hip': 'Hông',
@@ -166,6 +166,8 @@ const vi = {
   'home.preview.sub': 'Phát lại toạ độ khớp đã trích từ video công khai.',
   'home.video': 'Chấm một video trên máy bạn',
   'home.video.sub': 'Chọn một video có sẵn; video không rời máy.',
+  'sample.note':
+    'Đây là buổi tập mẫu chạy bằng dữ liệu có sẵn, không phải của bạn. App không lưu và không dùng nó để gợi ý.',
   'home.replay': 'Buổi tập mẫu không cần camera',
   'home.replay.sub':
     'Cả buổi 2 hiệp chạy bằng dữ liệu mẫu, để xem các bước và nghe HLV.',
@@ -229,24 +231,32 @@ const vi = {
   'train.source.replay':
     'Camera giả: phát lại dữ liệu khớp, không phải camera thật.',
   'setup.title': 'Đặt máy',
-  'setup.sentence': 'Dựng máy {orient} {height}, cách khoảng {dist} m, {view}.',
-  'setup.orient.portrait': 'dọc',
-  'setup.orient.landscape': 'ngang',
-  'setup.height.floor': 'trên sàn',
-  'setup.height.waist': 'ngang hông',
-  'setup.view.side': 'quay ngang người bạn',
-  'setup.view.front': 'quay thẳng vào bạn',
+  'setup.sentence':
+    'Dựng điện thoại {orient}, {height}, cách bạn khoảng {dist} m. {view}.',
+  'setup.orient.portrait': 'thẳng đứng',
+  'setup.orient.landscape': 'nằm ngang',
+  'setup.height.floor': 'ngay trên sàn',
+  'setup.height.waist': 'cao ngang hông',
+  'setup.view.side': 'Xoay người để máy nhìn thấy một bên người bạn',
+  'setup.view.front': 'Đứng quay mặt về phía máy',
+  'setup.plan': 'Nhìn từ trên xuống',
+  'setup.sees': 'Máy sẽ thấy bạn thế này',
   'setup.start': 'Bật camera',
   'setup.startReplay': 'Bắt đầu',
   'setup.audio': 'Tiếng HLV bật sau khi bạn bấm nút này.',
   'stop': 'Dừng',
   'skip': 'Bỏ qua',
+  'precheck.title': 'Kiểm tra trước khi tập',
   'precheck.hold': 'Vào tư thế bắt đầu và giữ yên 1 giây.',
   'countdown.go': 'Bắt đầu!',
   'rest.next': 'Hiệp tiếp theo',
   'rest.last': 'Hiệp vừa xong',
   'workout.summary': 'Tổng kết buổi',
-  'workout.perSet': 'Đạt form / số lần quan sát đủ',
+  'outOf': '{n} trong {m}',
+  'workout.unconfirmed': '{n} rep cuối hiệp chưa đủ chắc nên chưa tính.',
+  'workout.tooFew':
+    'Màn hình đã hiện {n} rep nhưng chưa tính: phải thấy 2–3 rep liền nhau mới đủ chắc.',
+  'workout.perSet': 'Số lần đạt form trong các lần nhìn rõ',
   'workout.correction': 'Điều nên sửa nhất',
   'workout.again': 'Tập lại',
   'workout.change': 'Đổi bài',
@@ -254,6 +264,13 @@ const vi = {
   'history.title': 'Lịch sử trên máy này',
   'history.delete': 'Xoá lịch sử',
   'history.empty': 'Chưa có buổi nào được lưu.',
+  'camera.failedTitle': 'Không mở được camera',
+  'camera.none':
+    'Không tìm thấy camera nào trên máy này. Bạn vẫn tập được không cần camera.',
+  'camera.busy':
+    'Camera đang được app khác dùng. Hãy đóng app đó rồi bấm Thử lại.',
+  'camera.failed':
+    'Hãy tải lại trang rồi thử lần nữa. Bạn vẫn tập được không cần camera.',
   'camera.deniedTitle': 'Chưa có quyền dùng camera',
   'camera.deniedHow':
     'Bấm vào biểu tượng ổ khoá hoặc camera cạnh thanh địa chỉ, chọn Cho phép, rồi bấm Thử lại.',
@@ -320,6 +337,7 @@ const vi = {
   'pause.gap':
     'Trang bị gián đoạn nên buổi tập tự tạm dừng. Số đã đếm vẫn còn.',
   'pause.counted': 'Hiệp này đã đếm {n} lần.',
+  'pause.confirming': 'Đang xác nhận thêm {n} lần.',
   'pause.held': 'Hiệp này đã giữ {n} giây.',
   'pause.resume': 'Tập tiếp',
   'pause.resumeHint': 'Bấm xong bạn có 3 giây để vào chỗ.',
@@ -340,6 +358,11 @@ const vi = {
   'history.early': 'dừng sớm',
   'history.discomfort': 'dừng vì khó chịu',
   'history.remove': 'Xoá buổi này',
+  'history.removeYes': 'Xoá',
+  'history.removed': 'Đã xoá buổi đó khỏi máy này.',
+  'history.none': 'Dừng trước khi đếm được lần nào.',
+  'history.more': 'Xem thêm (còn {n})',
+  'history.limit': 'Máy giữ {n} buổi gần nhất.',
   'history.all': 'Xem tất cả ({n})',
   'history.where':
     'Chỉ có số liệu buổi tập, chỉ nằm trong trình duyệt này. Xoá dữ liệu trình duyệt là mất.',
@@ -348,7 +371,7 @@ const vi = {
   'history.export': 'Tải về (JSON)',
   'history.deleteYes': 'Xoá hết',
   'history.deleteNo': 'Giữ lại',
-  'history.deleted': 'Đã xoá hết khỏi máy này.',
+  'history.deleted': 'Đã xoá hết lịch sử tập khỏi máy này.',
   'history.deleteFailed':
     'Trình duyệt không cho xoá. Hãy xoá dữ liệu trang trong cài đặt trình duyệt.',
   'history.saved': 'Đã lưu trên máy này.',
@@ -356,6 +379,8 @@ const vi = {
     'Bộ nhớ của trình duyệt đã đầy nên chưa lưu được. Kết quả vẫn ở màn hình này.',
   'history.unavailable':
     'Trình duyệt này không cho lưu (có thể đang ở chế độ ẩn danh).',
+  'history.newer':
+    'Lịch sử trên máy này do bản app mới hơn ghi. Bản này chỉ đọc, không ghi thêm. Hãy tải lại trang để lấy bản mới.',
   'draft.title': 'Có một buổi tập chưa lưu',
   'draft.save': 'Lưu vào lịch sử',
   'draft.drop': 'Bỏ đi',
@@ -410,6 +435,7 @@ const vi = {
   'lesson.unread': 'chưa đọc được bản gốc',
   'lesson.train': 'Tập với camera',
   'privacy.all': 'Xoá mọi thứ trang này đã lưu',
+  'privacy.deleted': 'Đã xoá hết những gì trang này lưu trên máy.',
   'privacy.p6':
     'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Nó mất khi bạn đóng thẻ, trừ khi bạn chọn lưu lịch sử.',
 } as const;
@@ -511,8 +537,6 @@ const en: Record<MessageKey, string> = {
   'camera.start': 'Turn on camera',
   'camera.stop': 'Turn off camera',
   'camera.loading': 'Loading the pose model (9 MB, once)…',
-  'camera.denied':
-    'Could not open the camera. Allow the camera in your browser, or use "Score a video".',
   'camera.exercise': 'Exercise',
   'camera.height': 'Height (optional, cm)',
   'camera.go': 'Start',
@@ -548,11 +572,13 @@ const en: Record<MessageKey, string> = {
   'muscle.level.3': 'High',
   'muscle.level.4': 'Very high',
   'muscle.unmeasured': 'not measured yet',
-  'muscle.share': 'about {n}% of the set',
   'muscle.honest':
     'Estimated from studies that measured muscle activity (EMG) in other people, and from your posture. Not a measurement of your muscles.',
   'muscle.sources': 'See sources',
   'load.hands': 'Estimated load: hands carry about {n}% of body weight',
+  'load.more.knee': 'More at the knees',
+  'load.more.hip': 'More at the hips',
+  'load.more.even': 'About even between knees and hips',
   'load.joints': 'Joint load (estimate)',
   'load.knee': 'Knee',
   'load.hip': 'Hip',
@@ -582,6 +608,8 @@ const en: Record<MessageKey, string> = {
   'home.preview.sub': 'Replays joint coordinates extracted from public videos.',
   'home.video': 'Score a video on your device',
   'home.video.sub': 'Pick a video you have; it never leaves your device.',
+  'sample.note':
+    'This is a sample workout made from stored data, not yours. It is not saved and no suggestion is made from it.',
   'home.replay': 'Sample workout without a camera',
   'home.replay.sub':
     'A full 2-set workout on sample data, to see the steps and hear the coach.',
@@ -646,24 +674,31 @@ const en: Record<MessageKey, string> = {
   'train.source.replay': 'Fake camera: replays joint data, not a real camera.',
   'setup.title': 'Place your phone',
   'setup.sentence':
-    'Stand the phone {orient} {height}, about {dist} m away, {view}.',
+    'Set the phone {orient}, {height}, about {dist} m away from you. {view}.',
   'setup.orient.portrait': 'upright',
-  'setup.orient.landscape': 'sideways',
+  'setup.orient.landscape': 'on its side',
   'setup.height.floor': 'on the floor',
-  'setup.height.waist': 'at waist height',
-  'setup.view.side': 'side-on to you',
-  'setup.view.front': 'facing you',
+  'setup.height.waist': 'at hip height',
+  'setup.view.side': 'Turn so that it sees you from the side',
+  'setup.view.front': 'Face the phone',
+  'setup.plan': 'Seen from above',
+  'setup.sees': 'What the phone should see',
   'setup.start': 'Turn on camera',
   'setup.startReplay': 'Start',
   'setup.audio': 'The coach voice starts after you press this button.',
   'stop': 'Stop',
   'skip': 'Skip',
+  'precheck.title': 'Check before you start',
   'precheck.hold': 'Get into the start position and hold still for 1 second.',
   'countdown.go': 'Go!',
   'rest.next': 'Next set',
   'rest.last': 'Last set',
   'workout.summary': 'Workout summary',
-  'workout.perSet': 'Good form / reps seen well enough',
+  'outOf': '{n} of {m}',
+  'workout.unconfirmed': '{n} at the end of a set not clear enough to count.',
+  'workout.tooFew':
+    'The screen showed {n}, but they are not counted: it takes 2–3 in a row to be sure.',
+  'workout.perSet': 'Reps with good form, of those seen well enough',
   'workout.correction': 'Main thing to fix',
   'workout.again': 'Again',
   'workout.change': 'Change exercise',
@@ -671,6 +706,13 @@ const en: Record<MessageKey, string> = {
   'history.title': 'History on this device',
   'history.delete': 'Delete history',
   'history.empty': 'No workout saved yet.',
+  'camera.failedTitle': 'Could not open the camera',
+  'camera.none':
+    'No camera was found on this device. You can still train without one.',
+  'camera.busy':
+    'Another app is using the camera. Close it, then tap Try again.',
+  'camera.failed':
+    'Reload the page and try once more. You can still train without a camera.',
   'camera.deniedTitle': 'No camera permission yet',
   'camera.deniedHow':
     'Tap the lock or camera icon next to the address bar, choose Allow, then tap Try again.',
@@ -738,6 +780,7 @@ const en: Record<MessageKey, string> = {
   'pause.gap':
     'The page was interrupted, so the workout paused itself. The count is kept.',
   'pause.counted': '{n} counted in this set.',
+  'pause.confirming': '{n} more still being confirmed.',
   'pause.held': '{n} s held in this set.',
   'pause.resume': 'Go on',
   'pause.resumeHint': 'You then get 3 seconds to get back in place.',
@@ -758,6 +801,11 @@ const en: Record<MessageKey, string> = {
   'history.early': 'ended early',
   'history.discomfort': 'stopped, discomfort',
   'history.remove': 'Delete this one',
+  'history.removeYes': 'Delete',
+  'history.removed': 'That workout is deleted from this device.',
+  'history.none': 'Stopped before anything was counted.',
+  'history.more': 'Show more ({n} left)',
+  'history.limit': 'The latest {n} workouts are kept.',
   'history.all': 'See all ({n})',
   'history.where':
     'Workout numbers only, in this browser only. Clearing the browser’s data removes them.',
@@ -766,7 +814,7 @@ const en: Record<MessageKey, string> = {
   'history.export': 'Export (JSON)',
   'history.deleteYes': 'Delete all',
   'history.deleteNo': 'Keep it',
-  'history.deleted': 'All of it is gone from this device.',
+  'history.deleted': 'The whole workout history is gone from this device.',
   'history.deleteFailed':
     'The browser did not allow it. Clear this site’s data in the browser settings.',
   'history.saved': 'Kept on this device.',
@@ -774,6 +822,8 @@ const en: Record<MessageKey, string> = {
     'The browser’s storage is full, so this was not kept. The result is still on this screen.',
   'history.unavailable':
     'This browser does not allow saving (a private window, perhaps).',
+  'history.newer':
+    'The history on this device was written by a newer version of the app. This version only reads it. Reload the page to get the new one.',
   'draft.title': 'There is a workout you have not kept',
   'draft.save': 'Keep it',
   'draft.drop': 'Discard',
@@ -828,6 +878,7 @@ const en: Record<MessageKey, string> = {
   'lesson.unread': 'original not read yet',
   'lesson.train': 'Train with the camera',
   'privacy.all': 'Delete everything this page has stored',
+  'privacy.deleted': 'Everything this page kept on the device is deleted.',
   'privacy.p6':
     'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. They go when you close the tab, unless you keep a history.',
 };

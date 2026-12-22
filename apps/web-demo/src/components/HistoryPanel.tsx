@@ -3,10 +3,16 @@
  * numbers. Counted, seen well enough and typed in by hand are told apart.
  */
 import { useState } from 'react';
-import { fillSlots, type SavedWorkout } from '@gfe/session';
-import { EXERCISES, GUIDANCE } from '../lib/content';
+import {
+  fillSlots,
+  MAX_WORKOUTS,
+  type SavedWorkout,
+  type SaveResult,
+} from '@gfe/session';
+import { exerciseName, GUIDANCE } from '../lib/content';
 import { clock, useI18n, type MessageKey } from '../lib/i18n';
-import { localData, useHistory } from '../lib/localData';
+import { localData, useDraft, useHistory } from '../lib/localData';
+import { SAVE_TEXT } from './FlowSheets';
 import { download } from '../lib/share/share';
 
 /** "10 lần (nhận xét được 8)" or "30 giây". */
@@ -44,18 +50,21 @@ function Tags({ w }: { w: SavedWorkout }) {
 export function WorkoutRow({
   w,
   full = false,
+  onRemove,
 }: {
   w: SavedWorkout;
-  /** With efforts, rests and a way to delete this one. */
+  /** With efforts and rests, and a way to delete this one. */
   full?: boolean;
+  onRemove?: () => void;
 }) {
   const { t, locale } = useI18n();
   const setText = useSetText();
+  const [sure, setSure] = useState(false);
   const at = new Date(w.date);
   return (
     <li className="workoutRow" data-testid="history-row" data-id={w.id}>
       <div>
-        <strong>{EXERCISES[w.exercise]?.name[locale] ?? w.exercise}</strong>{' '}
+        <strong>{exerciseName(w.exercise, locale)}</strong>
         <Tags w={w} />
         <div className="muted small">
           {at.toLocaleDateString(locale)}{' '}
@@ -65,7 +74,9 @@ export function WorkoutRow({
           })}
         </div>
       </div>
-      {full ? (
+      {w.sets.length === 0 ? (
+        <div className="muted">{t('history.none')}</div>
+      ) : full ? (
         <ol className="setRows">
           {w.sets.map((x, i) => (
             <li key={i}>
@@ -88,15 +99,30 @@ export function WorkoutRow({
       ) : (
         <div>{w.sets.map((_, i) => setText(w, i)).join(', ')}</div>
       )}
-      {full && (
-        <button
-          type="button"
-          onClick={() => localData.remove(w.id)}
-          data-testid="history-remove"
-        >
-          {t('history.remove')}
-        </button>
-      )}
+      {onRemove &&
+        (sure ? (
+          <div className="row">
+            <button
+              type="button"
+              className="danger"
+              onClick={onRemove}
+              data-testid="history-remove-yes"
+            >
+              {t('history.removeYes')}
+            </button>
+            <button type="button" onClick={() => setSure(false)}>
+              {t('history.deleteNo')}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setSure(true)}
+            data-testid="history-remove"
+          >
+            {t('history.remove')}
+          </button>
+        ))}
     </li>
   );
 }
@@ -104,10 +130,13 @@ export function WorkoutRow({
 /** Deleting asks once more; then says whether everything is really gone. */
 export function DeleteData({
   label,
+  done,
   run,
   testId,
 }: {
   label: string;
+  /** What is gone afterwards, in words. */
+  done: string;
   run: () => boolean;
   testId: string;
 }) {
@@ -140,7 +169,7 @@ export function DeleteData({
       )}
       {(step === 'gone' || step === 'failed') && (
         <p role="status" data-testid={`${testId}-result`} data-result={step}>
-          {t(step === 'gone' ? 'history.deleted' : 'history.deleteFailed')}
+          {step === 'gone' ? done : t('history.deleteFailed')}
         </p>
       )}
     </div>
@@ -174,35 +203,37 @@ export function HistoryShort() {
   );
 }
 
-/** Everything kept, with export and delete. */
+/** Workouts shown at first, and with each "Xem thêm". */
+const PAGE = 20;
+
+/** Everything kept, with export and delete within reach above the list. */
 export function HistoryPage() {
   const { t } = useI18n();
-  const { workouts, damaged } = useHistory();
+  const { workouts, damaged, newer } = useHistory();
+  const [shown, setShown] = useState(PAGE);
+  const [removed, setRemoved] = useState(false);
   return (
     <article className="page" data-testid="history">
       <h1>{t('history.title')}</h1>
-      <p className="note">{t('history.where')}</p>
+      <p className="note">
+        {t('history.where')}{' '}
+        {fillSlots(t('history.limit'), { n: String(MAX_WORKOUTS) })}
+      </p>
+      {newer && (
+        <p className="attentionText" data-testid="history-newer">
+          {t('history.newer')}
+        </p>
+      )}
       {damaged && (
         <p className="attentionText" data-testid="history-damaged">
           {t('history.damaged')}
         </p>
       )}
-      {workouts.length === 0 ? (
-        <p className="muted" data-testid="history-empty">
-          {t('history.empty')}
-        </p>
-      ) : (
-        <ul className="workoutRows">
-          {workouts.map((w) => (
-            <WorkoutRow key={w.id} w={w} full />
-          ))}
-        </ul>
-      )}
       <div className="row">
         <a className="button primary" href="#/train">
           {t('nav.train')}
         </a>
-        {(workouts.length > 0 || damaged) && (
+        {(workouts.length > 0 || damaged || newer) && (
           <button
             type="button"
             onClick={() =>
@@ -220,9 +251,50 @@ export function HistoryPage() {
       </div>
       <DeleteData
         label={t('history.delete')}
+        done={t('history.deleted')}
         run={() => localData.clearHistory()}
         testId="history-delete"
       />
+      {removed && (
+        <p role="status" data-testid="history-removed">
+          {t('history.removed')}
+        </p>
+      )}
+      {workouts.length === 0 ? (
+        <p className="muted" data-testid="history-empty">
+          {t('history.empty')}
+        </p>
+      ) : (
+        <ul className="workoutRows">
+          {workouts.slice(0, shown).map((w) => (
+            <WorkoutRow
+              key={w.id}
+              w={w}
+              full
+              onRemove={
+                newer
+                  ? undefined
+                  : () => {
+                      localData.remove(w.id);
+                      setRemoved(true);
+                    }
+              }
+            />
+          ))}
+        </ul>
+      )}
+      {workouts.length > shown && (
+        <button
+          type="button"
+          className="big"
+          onClick={() => setShown((n) => n + PAGE)}
+          data-testid="history-more"
+        >
+          {fillSlots(t('history.more'), {
+            n: String(workouts.length - shown),
+          })}
+        </button>
+      )}
     </article>
   );
 }
@@ -230,12 +302,10 @@ export function HistoryPage() {
 /** A workout that a call or a closed tab cut off: keep it or let it go. */
 export function DraftCard() {
   const { t } = useI18n();
-  const [draft, setDraft] = useState(() => localData.draft.read());
+  const draft = useDraft();
+  const [failed, setFailed] = useState<SaveResult | null>(null);
   if (!draft) return null;
-  const close = () => {
-    localData.draft.clear();
-    setDraft(null);
-  };
+  const close = () => localData.draft.clear();
   return (
     <section className="advice" data-testid="draft">
       <h3>{t('draft.title')}</h3>
@@ -250,6 +320,7 @@ export function DraftCard() {
             localData.keep = true;
             const r = localData.save(draft);
             if (r === 'saved' || r === 'updated') close();
+            else setFailed(r);
           }}
           data-testid="draft-save"
         >
@@ -259,6 +330,16 @@ export function DraftCard() {
           {t('draft.drop')}
         </button>
       </div>
+      {failed && (
+        <p
+          className="attentionText"
+          role="status"
+          data-testid="draft-failed"
+          data-result={failed}
+        >
+          {t(SAVE_TEXT[failed])}
+        </p>
+      )}
     </section>
   );
 }

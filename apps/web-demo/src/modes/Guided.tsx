@@ -16,12 +16,13 @@ import {
 } from 'react';
 import {
   commentScope,
-  defaultPlan,
   fillSlots,
   goodFormOfAll,
   normalizePlan,
   PLAN_LIMITS,
+  startPlanFor,
   suggestionFor,
+  tidy,
   workoutId,
   type WorkoutEnd,
   type WorkoutPlan,
@@ -58,6 +59,8 @@ import {
 } from '../components/FlowSheets';
 import { DraftCard, HistoryShort } from '../components/HistoryPanel';
 import { PrecheckList } from '../components/PrecheckList';
+import { Sheet } from '../components/Sheet';
+import { Tempo } from '../components/Tempo';
 import { SetupGuide } from '../components/SetupGuide';
 import { MuscleInfo, SetMuscles } from '../components/Muscles';
 import { StartSafety } from '../components/StartSafety';
@@ -78,7 +81,7 @@ import {
 } from '../lib/share/link';
 import type { Reel, ShareInput } from '../lib/share/reel';
 import { writeDraft } from '../lib/draft';
-import { localData, useHistory } from '../lib/localData';
+import { localData, useRecent } from '../lib/localData';
 import { Manual } from './Manual';
 
 export type GuidedParams = {
@@ -149,7 +152,9 @@ function SummaryShare({
 }) {
   const input = useMemo<ShareInput | null>(() => {
     const reel = pickReel(reels);
-    if (!reel) return null;
+    // A card that says "0 lần" is nothing to show anyone.
+    if (!reel || (summary.counted === 0 && (summary.heldMs ?? 0) < 1000))
+      return null;
     return {
       reel,
       stats: {
@@ -171,14 +176,12 @@ function SummaryShare({
   return input ? <SharePanel input={input} /> : null;
 }
 
-/** The plan to start from: the last one done, else the exercise's own. */
-function startPlan(id: ExerciseId): WorkoutPlan {
-  const def = EXERCISES[id]!;
-  const last = suggestionFor(localData.load().workouts, id, Date.now());
-  return last && last.from.end !== 'discomfort' && last.from.plan
-    ? normalizePlan(def, last.from.plan)
-    : defaultPlan(def);
-}
+const startPlan = (id: ExerciseId): WorkoutPlan =>
+  startPlanFor(
+    EXERCISES[id]!,
+    tidy([...localData.load().workouts, ...localData.hurt()]),
+    Date.now()
+  );
 
 export function Guided({ params }: { params: GuidedParams }) {
   const { t, locale } = useI18n();
@@ -210,12 +213,15 @@ export function Guided({ params }: { params: GuidedParams }) {
   );
   /** A new hand-logged workout each time it starts. */
   const [manualRun, setManualRun] = useState(0);
-  const { workouts } = useHistory();
+  const workouts = useRecent();
   const [answered, setAnswered] = useState<string | null>(null);
   const [snap, setSnap] = useState<GuidedSnapshot | null>(null);
   const [processor, setProcessor] = useState<ProcessorInfo | null>(null);
   const [showVideo, setShowVideo] = useState(true);
-  const [errorText, setErrorText] = useState('');
+  const [failure, setFailure] = useState<{
+    reason: CameraError['reason'];
+    text: string;
+  }>({ reason: 'unavailable', text: '' });
   const challenge = useMemo(() => {
     const c = parseChallenge(params.c, EXERCISES);
     if (!c || c.exercise !== exercise) return null;
@@ -231,9 +237,17 @@ export function Guided({ params }: { params: GuidedParams }) {
   const replayId = params.src?.startsWith('replay:')
     ? params.src.slice('replay:'.length)
     : null;
+  /**
+   * Sample data in real time is somebody else's workout: it is never kept,
+   * shared or used for a suggestion. (`drive=1`, a script's clock, stands in
+   * for the camera in the tests.)
+   */
+  const sample = replayId !== null && !params.drive;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const runRef = useRef<GuidedRun | null>(null);
   const sourceRef = useRef<FrameSource | null>(null);
+  /** The start in progress: leaving meanwhile turns the camera off. */
+  const startingRef = useRef<AbortController | null>(null);
   const clockRef = useRef<() => number>(() => performance.now());
   // The script clock (`drive=1`). Published on `window` only after the run
   // screen has been committed (effect below), so a script that sees
@@ -249,6 +263,8 @@ export function Guided({ params }: { params: GuidedParams }) {
   };
 
   const teardown = useCallback(() => {
+    startingRef.current?.abort();
+    startingRef.current = null;
     sourceRef.current?.close();
     sourceRef.current = null;
     runRef.current = null;
@@ -256,7 +272,6 @@ export function Guided({ params }: { params: GuidedParams }) {
     keepAwake(false);
     delete window.__gfeSeek;
   }, []);
-  useEffect(() => teardown, [teardown]);
 
   const exit = useCallback(() => {
     runRef.current?.stop(clockRef.current());
@@ -289,6 +304,9 @@ export function Guided({ params }: { params: GuidedParams }) {
 
   // Start: the person's tap. Sound unlocks here; the camera opens here.
   const start = useCallback(async () => {
+    startingRef.current?.abort();
+    const starting = new AbortController();
+    startingRef.current = starting;
     const unlocked = voice.unlock();
     delete window.__gfeFirstCount;
     delete window.__gfeGo;
@@ -306,7 +324,7 @@ export function Guided({ params }: { params: GuidedParams }) {
       } else {
         const v = videoRef.current;
         if (!v) throw new CameraError('unavailable', 'no video element');
-        const cam = await CameraSource.open(v);
+        const cam = await CameraSource.open(v, starting.signal);
         source = cam;
         setProcessor({
           delegate: cam.auto.detector.delegate,
@@ -321,14 +339,23 @@ export function Guided({ params }: { params: GuidedParams }) {
         };
       }
     } catch (e) {
+      if (starting.signal.aborted) return;
       if (e instanceof CameraError && e.reason === 'denied')
         setScreen('denied');
       else {
-        setErrorText(String(e instanceof Error ? e.message : e));
+        setFailure({
+          reason: e instanceof CameraError ? e.reason : 'unavailable',
+          text: String(e instanceof Error ? e.message : e),
+        });
         setScreen('error');
       }
       return;
     }
+    if (starting.signal.aborted) {
+      source.close();
+      return;
+    }
+    startingRef.current = null;
     sourceRef.current = source;
     const run = new GuidedRun({
       def,
@@ -430,13 +457,27 @@ export function Guided({ params }: { params: GuidedParams }) {
   const doneSets = snap?.workout.results.length ?? 0;
   const saveProgress = useCallback(() => {
     const run = runRef.current;
-    if (!run || run.workout.state().step === 'summary') return;
+    if (!run || sample || run.workout.state().step === 'summary') return;
     const s = run.progress();
     if (s) writeDraft(idRef.current, def.id, run.workout.plan, s);
-  }, [def]);
+  }, [def, sample]);
   useEffect(() => {
     if (doneSets > 0) saveProgress();
   }, [doneSets, saveProgress]);
+  // Leaving by the browser's back button, too: keep it, then switch off.
+  const leaveRef = useRef(() => {});
+  leaveRef.current = () => {
+    saveProgress();
+    teardown();
+  };
+  useEffect(
+    () => () => {
+      leaveRef.current();
+      // React's strict mode mounts twice: the second time starts again.
+      quickStarted.current = false;
+    },
+    []
+  );
   useEffect(() => {
     const on = () => {
       if (document.visibilityState === 'hidden') saveProgress();
@@ -632,13 +673,26 @@ export function Guided({ params }: { params: GuidedParams }) {
           <StatusIcon tone="attention" size={30} />
           <div className="wsCardText">
             <div className="wsCardTitle">
-              {screen === 'denied'
-                ? t('camera.deniedTitle')
-                : t('camera.denied')}
+              {t(
+                screen === 'denied'
+                  ? 'camera.deniedTitle'
+                  : 'camera.failedTitle'
+              )}
             </div>
-            <div className="wsCardDetail">
-              {screen === 'denied' ? t('camera.deniedHow') : errorText}
+            <div className="wsCardDetail" data-testid="camera-why">
+              {t(
+                screen === 'denied'
+                  ? 'camera.deniedHow'
+                  : failure.reason === 'none'
+                    ? 'camera.none'
+                    : failure.reason === 'busy'
+                      ? 'camera.busy'
+                      : 'camera.failed'
+              )}
             </div>
+            {screen === 'error' && failure.text && (
+              <div className="muted small">{failure.text}</div>
+            )}
           </div>
         </div>
         <div className="row">
@@ -673,10 +727,16 @@ export function Guided({ params }: { params: GuidedParams }) {
   const sess = snap?.session ?? null;
   const setNo = w ? Math.min(w.setIndex + 1, w.plan.sets) : 1;
   const title = def.name[locale];
-  const label = fillSlots(t('setOf'), {
-    n: String(setNo),
-    m: String(plan.sets),
-  });
+  // Between sets the number of the next one would read as already begun.
+  const label =
+    w?.step === 'rest'
+      ? t('rest')
+      : w?.step === 'summary'
+        ? t('workout.summary')
+        : fillSlots(t('setOf'), {
+            n: String(setNo),
+            m: String(plan.sets),
+          });
   const scope = commentScope(
     def,
     def.camera.view === 'front' ? 'front' : 'side',
@@ -690,69 +750,74 @@ export function Guided({ params }: { params: GuidedParams }) {
       return fillSlots(t('pause.held'), {
         n: String(Math.floor(sess.hold.heldMs / 1000)),
       });
-    return fillSlots(t('pause.counted'), { n: String(sess.reps.shown) });
+    // A rep still being confirmed is not promised as counted.
+    const { confirmed, shown } = sess.reps;
+    const counted = fillSlots(t('pause.counted'), { n: String(confirmed) });
+    return shown > confirmed
+      ? `${counted} ${fillSlots(t('pause.confirming'), { n: String(shown - confirmed) })}`
+      : counted;
   })();
   let overlay: ReactNode = null;
   let quiet = true;
   if (screen === 'setup' || screen === 'starting') {
     overlay = (
-      <div className="wsOverlay scroll">
-        <section className="wsSheet" data-testid="setup">
-          <h2>{t('setup.title')}</h2>
-          <StartSafety id={exercise} />
-          <SetupGuide def={def} id={exercise} />
-          {replayId && <p className="note">{t('train.source.replay')}</p>}
-          <p className="note">{t('setup.audio')}</p>
-          {screen === 'starting' && !replayId && (
-            <p className="note">
-              {t('camera.loading')} {t('camera.picking')}
-            </p>
-          )}
-          <div className="row">
-            <button
-              type="button"
-              className="primary big"
-              disabled={screen === 'starting'}
-              onClick={() => void start()}
-              data-testid="setup-start"
-            >
-              {replayId ? t('setup.startReplay') : t('setup.start')}
-            </button>
-            <button type="button" onClick={exit} data-testid="stop">
-              {t('stop')}
-            </button>
-          </div>
-          <h3>{t('lesson.camera')}</h3>
-          <ScopeList scope={scope} />
-          <MuscleInfo exercise={exercise} />
-        </section>
-      </div>
+      <Sheet key="setup" label={t('setup.title')} testId="setup">
+        <h2>{t('setup.title')}</h2>
+        <StartSafety id={exercise} />
+        <SetupGuide def={def} id={exercise} />
+        {replayId && <p className="note">{t('train.source.replay')}</p>}
+        <p className="note">{t('setup.audio')}</p>
+        {screen === 'starting' && !replayId && (
+          <p className="note">
+            {t('camera.loading')} {t('camera.picking')}
+          </p>
+        )}
+        <div className="row">
+          <button
+            type="button"
+            className="primary big"
+            disabled={screen === 'starting'}
+            onClick={() => void start()}
+            data-testid="setup-start"
+          >
+            {replayId ? t('setup.startReplay') : t('setup.start')}
+          </button>
+          <button type="button" onClick={exit} data-testid="stop">
+            {t('stop')}
+          </button>
+        </div>
+        <h3>{t('lesson.camera')}</h3>
+        <ScopeList scope={scope} />
+        <MuscleInfo exercise={exercise} />
+      </Sheet>
     );
   } else if (w?.step === 'precheck') {
     overlay = (
-      <div className="wsOverlay low">
-        <section className="wsSheet compact">
-          <StartSafety id={exercise} />
-          <PrecheckList items={snap?.precheck ?? []} />
-          <p className="wsHold" data-testid="hold">
-            {t('precheck.hold')}{' '}
-            {snap && snap.heldMs > 0 ? `${seconds(snap.heldMs, locale)} s` : ''}
-          </p>
-          <div className="row">
-            <button
-              type="button"
-              className="primary"
-              onClick={act((r, n) => r.skip(n))}
-              data-testid="skip"
-            >
-              {t('skip')}
-            </button>
-            <button type="button" onClick={exit} data-testid="stop">
-              {t('stop')}
-            </button>
-          </div>
-        </section>
-      </div>
+      <Sheet
+        key="precheck"
+        label={t('precheck.title')}
+        className="compact"
+        overlay="low"
+      >
+        <StartSafety id={exercise} />
+        <PrecheckList items={snap?.precheck ?? []} />
+        <p className="wsHold" data-testid="hold">
+          {t('precheck.hold')}{' '}
+          {snap && snap.heldMs > 0 ? `${seconds(snap.heldMs, locale)} s` : ''}
+        </p>
+        <div className="row">
+          <button
+            type="button"
+            onClick={act((r, n) => r.skip(n))}
+            data-testid="skip"
+          >
+            {t('skip')}
+          </button>
+          <button type="button" onClick={exit} data-testid="stop">
+            {t('stop')}
+          </button>
+        </div>
+      </Sheet>
     );
   } else if (w?.pause && w.pause.resuming === null) {
     overlay = (
@@ -886,89 +951,102 @@ export function Guided({ params }: { params: GuidedParams }) {
     const hurt = s.end === 'discomfort';
     const worked = s.sets.length > 0;
     overlay = (
-      <div className="wsOverlay scroll">
-        <section
-          className="wsSheet"
-          data-testid="workout-summary"
-          data-end={s.end}
-        >
-          {hurt && <DiscomfortCard />}
-          {worked && (
-            <>
-              <h2>{t('workout.summary')}</h2>
-              {s.end === 'early' && (
-                <p data-testid="ended-early">
-                  {fillSlots(t('workout.early'), {
-                    n: String(s.sets.length),
-                    m: String(w.plan.sets),
-                  })}
-                </p>
+      // Saying on the summary that something hurts opens it anew, at the top.
+      <Sheet
+        key={`summary-${hurt}`}
+        label={t('workout.summary')}
+        testId="workout-summary"
+        data={{ end: s.end }}
+      >
+        {hurt && <DiscomfortCard />}
+        {sample && (
+          <p className="note" data-testid="sample-note">
+            {t('sample.note')}
+          </p>
+        )}
+        {worked && (
+          <>
+            <h2>{t('workout.summary')}</h2>
+            {s.end === 'early' && (
+              <p data-testid="ended-early">
+                {fillSlots(t('workout.early'), {
+                  n: String(s.sets.length),
+                  m: String(w.plan.sets),
+                })}
+              </p>
+            )}
+            <dl>
+              {def.mode === 'rep' ? (
+                <>
+                  <dt>{t('counted')}</dt>
+                  <dd data-testid="workout-counted">
+                    {s.counted} {t('unit.reps')}
+                  </dd>
+                  {s.graded && (
+                    <>
+                      <dt className="whole">{t('workout.perSet')}</dt>
+                      <dd className="whole" data-testid="workout-per-set">
+                        {s.sets
+                          .map(
+                            (x, i) =>
+                              `${fillSlots(t('setOf'), { n: String(i + 1), m: String(w.plan.sets) })}: ${x.assessed > 0 ? fillSlots(t('outOf'), { n: String(x.goodForm), m: String(x.assessed) }) : t('noData')}`
+                          )
+                          .join(' · ')}
+                      </dd>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <dt>{t('summary.held')}</dt>
+                  <dd>
+                    {seconds(s.heldMs ?? 0, locale)} {t('unit.s')}
+                  </dd>
+                </>
               )}
-              <dl>
-                {def.mode === 'rep' ? (
-                  <>
-                    <dt>{t('counted')}</dt>
-                    <dd data-testid="workout-counted">
-                      {s.counted} {t('unit.reps')}
-                    </dd>
-                    {s.graded && (
-                      <>
-                        <dt className="whole">{t('workout.perSet')}</dt>
-                        <dd className="whole" data-testid="workout-per-set">
-                          {s.sets
-                            .map(
-                              (x, i) =>
-                                `${fillSlots(t('setOf'), { n: String(i + 1), m: String(s.sets.length) })}: ${x.assessed > 0 ? `${x.goodForm}/${x.assessed}` : t('noData')}`
-                            )
-                            .join(' · ')}
-                        </dd>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <dt>{t('summary.held')}</dt>
-                    <dd>
-                      {seconds(s.heldMs ?? 0, locale)} {t('unit.s')}
-                    </dd>
-                  </>
-                )}
-                {s.avgTempo && (
-                  <>
-                    <dt>{t('summary.tempo')}</dt>
-                    <dd>
-                      {seconds(s.avgTempo.downMs, locale)} ·{' '}
-                      {seconds(s.avgTempo.holdMs, locale)} ·{' '}
-                      {seconds(s.avgTempo.upMs, locale)} {t('unit.s')}
-                    </dd>
-                  </>
-                )}
-              </dl>
-              {def.mode === 'rep' && (
-                <Coverage s={s} graded={s.graded} skipCount />
+              {s.avgTempo && (
+                <>
+                  <dt>{t('summary.tempo')}</dt>
+                  <dd>
+                    <Tempo tempo={s.avgTempo} />
+                  </dd>
+                </>
               )}
-            </>
-          )}
-          {worked && !hurt && def.mode === 'rep' && s.graded && (
-            <CorrectionCard
-              correction={s.correction}
-              counted={s.counted}
-              assessed={s.assessed}
-              graded={s.graded}
-              title={t('workout.correction')}
-              testId="workout-correction"
-            />
-          )}
-          {worked && !hurt && def.mode === 'hold' && s.correction && (
-            <CorrectionCard
-              correction={s.correction}
-              counted={0}
-              assessed={0}
-              graded={s.graded}
-              title={t('workout.correction')}
-              testId="workout-correction"
-            />
-          )}
+            </dl>
+            {s.unconfirmed > 0 && (
+              <p className="muted small" data-testid="unconfirmed">
+                {fillSlots(
+                  t(s.counted > 0 ? 'workout.unconfirmed' : 'workout.tooFew'),
+                  { n: String(s.unconfirmed) }
+                )}
+              </p>
+            )}
+            {def.mode === 'rep' && (
+              <Coverage s={s} graded={s.graded} skipCount />
+            )}
+          </>
+        )}
+        {worked && !hurt && def.mode === 'rep' && s.graded && (
+          <CorrectionCard
+            correction={s.correction}
+            counted={s.counted}
+            assessed={s.assessed}
+            graded={s.graded}
+            title={t('workout.correction')}
+            testId="workout-correction"
+          />
+        )}
+        {worked && !hurt && def.mode === 'hold' && s.correction && (
+          <CorrectionCard
+            correction={s.correction}
+            counted={0}
+            assessed={0}
+            graded={s.graded}
+            title={t('workout.correction')}
+            testId="workout-correction"
+          />
+        )}
+        {!sample && (
           <AfterWorkout
             w={w}
             s={s}
@@ -977,17 +1055,19 @@ export function Guided({ params }: { params: GuidedParams }) {
             onRate={(i, e) => act((r) => r.rate(i, e))()}
             onDiscomfort={() => endNow('discomfort')}
           />
-          {snap?.lastKnee && (
-            <KneeReport report={snap.lastKnee} exercise={exercise} />
-          )}
-          {!hurt && (
-            <>
-              <SetMuscles
-                exercise={exercise}
-                work={snap?.lastMuscles ?? null}
-                counted={countedOf(snap?.lastSet ?? null)}
-              />
-              {s.end === 'done' && <InstallPrompt />}
+        )}
+        {snap?.lastKnee && (
+          <KneeReport report={snap.lastKnee} exercise={exercise} />
+        )}
+        {!hurt && (
+          <>
+            <SetMuscles
+              exercise={exercise}
+              work={snap?.lastMuscles ?? null}
+              counted={countedOf(snap?.lastSet ?? null)}
+            />
+            {s.end === 'done' && <InstallPrompt />}
+            {!sample && (
               <SummaryShare
                 reels={reels}
                 summary={s}
@@ -995,37 +1075,37 @@ export function Guided({ params }: { params: GuidedParams }) {
                 mode={def.mode}
                 challenge={challenge}
               />
-            </>
-          )}
-          <div className="row">
-            {!hurt && (
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  localData.draft.clear();
-                  teardown();
-                  setSnap(null);
-                  setScreen('setup');
-                }}
-                data-testid="again"
-              >
-                {t('workout.again')}
-              </button>
             )}
+          </>
+        )}
+        <div className="row">
+          {!hurt && (
             <button
               type="button"
+              className="primary"
               onClick={() => {
                 localData.draft.clear();
-                exit();
+                teardown();
+                setSnap(null);
+                setScreen('setup');
               }}
-              data-testid="change"
+              data-testid="again"
             >
-              {t(hurt ? 'workout.close' : 'workout.change')}
+              {t('workout.again')}
             </button>
-          </div>
-        </section>
-      </div>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              localData.draft.clear();
+              exit();
+            }}
+            data-testid="change"
+          >
+            {t(hurt ? 'workout.close' : 'workout.change')}
+          </button>
+        </div>
+      </Sheet>
     );
   }
 

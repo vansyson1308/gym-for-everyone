@@ -5,13 +5,12 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  adviceAfter,
   adviceText,
   coverageLines,
   EFFORTS,
   fillSlots,
-  nextWorkout,
   noCorrectionText,
-  pastOf,
   toSaved,
   type Advice,
   type CommentScope,
@@ -25,7 +24,8 @@ import {
 } from '@gfe/session';
 import { GUIDANCE, SESSION_CONTENT } from '../lib/content';
 import { clock, useI18n, type MessageKey } from '../lib/i18n';
-import { localData, useHistory } from '../lib/localData';
+import { localData, useKeepChoice, useRecent } from '../lib/localData';
+import { Sheet } from './Sheet';
 import { StatusIcon, type Tone } from './StatusIcon';
 
 /** "Đếm được 12 lần. Quan sát đủ để nhận xét 8 lần. …" */
@@ -166,6 +166,7 @@ export function DiscomfortButton({ onClick }: { onClick: () => void }) {
 export function PauseSheet({
   reason,
   done,
+  modal,
   onResume,
   onEnd,
   onDiscomfort,
@@ -173,46 +174,46 @@ export function PauseSheet({
   reason: 'tap' | 'gap';
   /** What this set already has ("Hiệp này đã đếm 4 lần."). */
   done: string | null;
+  /** No toolbar above it (the workout logged by hand). */
+  modal?: boolean;
   onResume: () => void;
   onEnd: () => void;
   onDiscomfort: () => void;
 }) {
   const { t } = useI18n();
   return (
-    <div className="wsOverlay scroll">
-      <section
-        className="wsSheet"
-        role="dialog"
-        aria-label={t('pause.title')}
-        data-testid="pause"
-        data-reason={reason}
+    <Sheet
+      label={t('pause.title')}
+      testId="pause"
+      data={{ reason }}
+      modal={modal}
+    >
+      <h2>{t('pause.title')}</h2>
+      {reason === 'gap' && <p>{t('pause.gap')}</p>}
+      {done && <p data-testid="pause-done">{done}</p>}
+      <button
+        type="button"
+        className="primary big"
+        onClick={onResume}
+        data-testid="resume"
       >
-        <h2>{t('pause.title')}</h2>
-        {reason === 'gap' && <p>{t('pause.gap')}</p>}
-        {done && <p data-testid="pause-done">{done}</p>}
-        <button
-          type="button"
-          className="primary big"
-          onClick={onResume}
-          data-testid="resume"
-        >
-          {t('pause.resume')}
+        {t('pause.resume')}
+      </button>
+      <p className="mHint">{t('pause.resumeHint')}</p>
+      <div className="row">
+        <button type="button" onClick={onEnd} data-testid="end-now">
+          {t('flow.end')}
         </button>
-        <p className="mHint">{t('pause.resumeHint')}</p>
-        <div className="row">
-          <button type="button" onClick={onEnd} data-testid="end-now">
-            {t('flow.end')}
-          </button>
-          <DiscomfortButton onClick={onDiscomfort} />
-        </div>
-      </section>
-    </div>
+        <DiscomfortButton onClick={onDiscomfort} />
+      </div>
+    </Sheet>
   );
 }
 
 /** Rest, for as long as the person needs. */
 export function RestSheet({
   w,
+  modal,
   last,
   children,
   onReady,
@@ -222,6 +223,7 @@ export function RestSheet({
   onDiscomfort,
 }: {
   w: WorkoutState;
+  modal?: boolean;
   /** What the set just done left behind. */
   last?: ReactNode;
   children?: ReactNode;
@@ -236,51 +238,50 @@ export function RestSheet({
   const over = r.waiting || r.remainingMs <= 0;
   const i = w.results.length - 1;
   return (
-    <div className="wsOverlay scroll">
-      <section
-        className="wsSheet"
-        data-testid="rest"
-        data-waiting={r.waiting ? 'true' : 'false'}
-      >
-        <h2>{over ? t('restOver') : t('rest')}</h2>
-        <div className="restValue" data-testid="rest-clock">
-          {over ? clock(r.elapsedMs) : clock(r.remainingMs)}
-        </div>
-        <p className="restNote">
-          {over
-            ? t('rest.waiting')
-            : `${t('rest.next')}: ${fillSlots(t('setOf'), {
-                n: String(w.setIndex + 1),
-                m: String(w.plan.sets),
-              })}`}
-        </p>
-        <div className="row">
-          <button
-            type="button"
-            className="primary"
-            onClick={onReady}
-            data-testid="skip"
-          >
-            {t('rest.ready')}
-          </button>
-          <button type="button" onClick={onMore} data-testid="rest-more">
-            {t('rest.more')}
-          </button>
-        </div>
-        {last}
-        <EffortQuestion
-          value={w.efforts[i] ?? null}
-          onPick={(e) => onRate(i, e)}
-        />
-        {children}
-        <div className="row">
-          <button type="button" onClick={onEnd} data-testid="stop">
-            {t('flow.end')}
-          </button>
-          <DiscomfortButton onClick={onDiscomfort} />
-        </div>
-      </section>
-    </div>
+    <Sheet
+      label={t('rest')}
+      testId="rest"
+      data={{ waiting: r.waiting ? 'true' : 'false' }}
+      modal={modal}
+    >
+      <h2>{over ? t('restOver') : t('rest')}</h2>
+      <div className="restValue" data-testid="rest-clock">
+        {over ? clock(r.elapsedMs) : clock(r.remainingMs)}
+      </div>
+      <p className="restNote">
+        {over
+          ? t('rest.waiting')
+          : `${t('rest.next')}: ${fillSlots(t('setOf'), {
+              n: String(w.setIndex + 1),
+              m: String(w.plan.sets),
+            })}`}
+      </p>
+      <div className="row">
+        <button
+          type="button"
+          className="primary"
+          onClick={onReady}
+          data-testid="skip"
+        >
+          {t('rest.ready')}
+        </button>
+        <button type="button" onClick={onMore} data-testid="rest-more">
+          {t('rest.more')}
+        </button>
+      </div>
+      {last}
+      <EffortQuestion
+        value={w.efforts[i] ?? null}
+        onPick={(e) => onRate(i, e)}
+      />
+      {children}
+      <div className="row">
+        <button type="button" onClick={onEnd} data-testid="stop">
+          {t('flow.end')}
+        </button>
+        <DiscomfortButton onClick={onDiscomfort} />
+      </div>
+    </Sheet>
   );
 }
 
@@ -330,11 +331,13 @@ export function AdviceCard({
   );
 }
 
-const SAVE_TEXT: Record<SaveResult, MessageKey> = {
+export const SAVE_TEXT: Record<SaveResult, MessageKey> = {
   saved: 'history.saved',
   updated: 'history.saved',
   full: 'history.full',
   unavailable: 'history.unavailable',
+  newer: 'history.newer',
+  off: 'history.unavailable',
 };
 
 /**
@@ -342,7 +345,8 @@ const SAVE_TEXT: Record<SaveResult, MessageKey> = {
  * remembered, so the next workout is kept without asking again.
  */
 export function useKeep(record: SavedWorkout | null) {
-  const [on, setOn] = useState(() => localData.keep === true);
+  // Read from the store: the choice can be taken back in another tab.
+  const on = useKeepChoice() === true;
   const [result, setResult] = useState<SaveResult | null>(null);
   // Saved again whenever the record changes (an answer given later).
   const key = record ? JSON.stringify(record) : null;
@@ -358,10 +362,7 @@ export function useKeep(record: SavedWorkout | null) {
   }, [on, key]);
   const toggle = (next: boolean) => {
     localData.keep = next;
-    setOn(next);
-    if (!next && record) {
-      localData.remove(record.id);
-    }
+    if (!next && record) localData.unkeep(record.id);
   };
   return { on, result, toggle };
 }
@@ -369,7 +370,7 @@ export function useKeep(record: SavedWorkout | null) {
 export function KeepToggle({ record }: { record: SavedWorkout | null }) {
   const { t } = useI18n();
   const k = useKeep(record);
-  const failed = k.result === 'full' || k.result === 'unavailable';
+  const failed = k.result !== 'saved' && k.result !== 'updated';
   return (
     <>
       <label className="check">
@@ -402,9 +403,9 @@ export function useAdvice(
   exercise: string,
   id: string
 ): Advice | null {
-  const { workouts } = useHistory();
+  const workouts = useRecent();
   return useMemo(
-    () => s && nextWorkout(plan, s, pastOf(workouts, exercise, id)),
+    () => s && adviceAfter(plan, s, workouts, exercise, id),
     [plan, s, workouts, exercise, id]
   );
 }
@@ -434,12 +435,19 @@ export function AfterWorkout({
   const { t } = useI18n();
   const last = w.results.length - 1;
   const worked = s.counted > 0 || (s.heldMs ?? 0) >= 1000;
-  const record = useMemo(
-    () => (worked ? toSaved(id, id.split('#')[0]!, exercise, w.plan, s) : null),
-    [s, id, exercise, worked, w.plan]
-  );
-  const advice = useAdvice(w.plan, s, exercise, id);
   const hurt = s.end === 'discomfort';
+  // Pain is worth remembering before the first repetition, too.
+  const record = useMemo(
+    () =>
+      worked || hurt
+        ? toSaved(id, id.split('#')[0]!, exercise, w.plan, s)
+        : null,
+    [s, id, exercise, worked, hurt, w.plan]
+  );
+  useEffect(() => {
+    if (hurt && record) localData.noteHurt(record);
+  }, [hurt, record]);
+  const advice = useAdvice(w.plan, s, exercise, id);
   return (
     <>
       {!hurt && worked && last >= 0 && (
@@ -453,7 +461,7 @@ export function AfterWorkout({
           <p className="mHint">{t('advice.when')}</p>
         </AdviceCard>
       )}
-      {worked && <KeepToggle record={record} />}
+      {record && <KeepToggle record={record} />}
       {between}
       {!hurt && <DiscomfortButton onClick={onDiscomfort} />}
     </>

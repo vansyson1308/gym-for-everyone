@@ -178,8 +178,9 @@ Các bước, mỗi bước có nút **Dừng** (về chọn bài) và **Bỏ qu
 
 1. **Chọn bài**: ba thẻ (squat, push-up, plank) có avatar ở tư thế của bài; tuỳ chỉnh số hiệp (1–5, mặc định 2), số rep
    (3–20, mặc định theo bài) hoặc giây giữ, thời gian nghỉ (15–120 s, mặc định theo bài).
-2. **Đặt máy**: hình avatar ở đúng góc quay của bài (`camera.view`) cạnh một chiếc điện thoại vẽ phẳng, mũi tên khoảng
-   cách (`camera.distanceM`), và **một câu** ("Dựng máy dọc trên sàn, cách khoảng 2 m, quay ngang người bạn").
+2. **Đặt máy** (vẽ lại ở R21): bên trái là sơ đồ nhìn từ trên xuống (máy, vùng nhìn, người, khoảng cách `camera.distanceM`), bên phải là
+   khung điện thoại với đúng tư thế bắt đầu mà máy phải thấy, và **một câu** ("Dựng điện thoại thẳng đứng, cao ngang hông, cách bạn
+   khoảng 2,5 m. Xoay người để máy nhìn thấy một bên người bạn.").
 3. **Kiểm tra trước khi tập** (mục 4), rồi giữ tư thế bắt đầu 1 s.
 4. **Đếm ngược 3-2-1** (số chiếm giữa màn, có tiếng), rồi "Bắt đầu!" và `engine.arm()`.
 5. **Hiệp**: màn tập v2. Đủ mục tiêu thì tự kết hiệp; có nút "Xong hiệp".
@@ -304,7 +305,8 @@ A5 > 0 trên clip dev.
 - **Tải ước tính** (chỉ chống đẩy và squat, chỉ góc ngang, chỉ khi hiệp đã đếm được rep): một dòng dưới thang màu. Chống đẩy: "Tải ước tính: tay
   đang đỡ khoảng N% trọng lượng cơ thể", số đổi nhiều nhất hai lần mỗi giây. Squat: "Tải lên khớp (ước tính)" với thanh Gối ↔ Hông. Không
   chắc thì cả dòng biến mất, không hiện số cũ.
-- **Sau hiệp:** "Cơ đã làm việc", bản đồ và 3 nhóm đứng đầu theo tỉ lệ của hiệp. Hiệp không có rep nào được đếm thì không hiện.
+- **Sau hiệp:** "Cơ đã làm việc", bản đồ và 3 nhóm đứng đầu của hiệp, mức bằng chữ. R21 bỏ số phần trăm: người xem đọc nó như số đo cơ của
+  chính mình. Hiệp không có rep nào được đếm thì không hiện.
 - `prefers-reduced-motion`: tô mức tĩnh, không sáng tối theo nhịp.
 
 ## 6.16 Hành trình squat (R21, ADR-0032…0035)
@@ -318,4 +320,7 @@ A5 > 0 trên clip dev.
 - **Tổng kết:** số đếm, đạt form từng hiệp trên số quan sát đủ, điều cần sửa (nếu có), cảm nhận, gợi ý buổi sau, ô lưu. Không thấy lỗi thì
   nói "chưa thấy điều gì cần nhắc", không khen là đúng form.
 - **Báo đau:** thẻ `danger` lên đầu; bỏ khen, chia sẻ, mời cài, gợi ý tăng.
+- **Cỡ chữ** tính bằng `rem`, theo cỡ chữ của trình duyệt. Rộng dưới 300 px (phóng 200 % trên điện thoại): tên bài lên một dòng riêng trên các
+  nút. Cao dưới 600 px: hình mẫu và thanh nút của bài học không còn dính, để không che chỗ đang đọc.
+- **Tấm phủ** (tạm dừng, nghỉ, tổng kết…): 500 ms đầu không nhận chạm; phần dưới là `inert`; Esc đóng ngăn chi tiết và trả focus về nút mở.
 - **Tập không cần camera:** nhãn "Tự ghi, camera không đo" ở lúc tập, tổng kết và lịch sử.

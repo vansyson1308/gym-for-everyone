@@ -4,13 +4,7 @@
  * person is behind them (rule 4).
  */
 import type { Landmark } from '@gfe/core';
-import {
-  bodyExtent,
-  buildAvatar,
-  placeOnFloor,
-  placementBox,
-  postureOf,
-} from '@gfe/avatar';
+import { buildAvatar } from '@gfe/avatar';
 import {
   dirFromUp,
   SEGMENTS,
@@ -176,27 +170,6 @@ export function startPose(exercise: string): Landmark[] {
     cache.set(id, lm);
   }
   return lm;
-}
-
-/**
- * Zoom box that puts a pose on a floor line at `floor` (share of the
- * height), centred at `cx` (share of the width), `size` tall (standing) or
- * long (lying) as a share of the height or width.
- */
-export function floorBox(
-  lm: Landmark[],
-  w: number,
-  h: number,
-  o: { floor: number; cx: number; size: number }
-): { x0: number; y0: number; x1: number; y1: number } {
-  const e = bodyExtent(lm, POSE_ASPECT, { solidOnly: false })!;
-  const lying = postureOf(e) === 'lying';
-  const p = placeOnFloor(e, {
-    floorY: o.floor * h,
-    cx: o.cx * w,
-    ...(lying ? { length: o.size * w } : { height: o.size * h }),
-  });
-  return placementBox(p, POSE_ASPECT, { width: w, height: h });
 }
 
 /**

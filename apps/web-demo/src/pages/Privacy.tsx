@@ -15,6 +15,7 @@ export function Privacy() {
       <p>{t('privacy.p6')}</p>
       <DeleteData
         label={t('privacy.all')}
+        done={t('privacy.deleted')}
         run={() => localData.clearAll()}
         testId="delete-all"
       />

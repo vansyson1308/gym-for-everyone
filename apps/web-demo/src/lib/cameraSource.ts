@@ -4,12 +4,22 @@ import type { FrameSource, Sample } from './sources';
 
 export class CameraError extends Error {
   constructor(
-    readonly reason: 'denied' | 'unavailable',
+    readonly reason: 'denied' | 'none' | 'busy' | 'unavailable' | 'cancelled',
     message: string
   ) {
     super(message);
   }
 }
+
+/** What the browser's own error names mean for the person. */
+const WHY: Readonly<Record<string, CameraError['reason']>> = {
+  NotAllowedError: 'denied',
+  SecurityError: 'denied',
+  NotFoundError: 'none',
+  OverconstrainedError: 'none',
+  NotReadableError: 'busy',
+  AbortError: 'busy',
+};
 
 /** The front camera, mirrored on screen, through the auto-picked model. */
 export class CameraSource implements FrameSource {
@@ -27,7 +37,14 @@ export class CameraSource implements FrameSource {
     readonly auto: AutoDetector
   ) {}
 
-  static async open(video: HTMLVideoElement): Promise<CameraSource> {
+  /**
+   * Opens the camera, then loads the model (seconds on a slow phone). When
+   * `signal` aborts in between, the camera goes off at once.
+   */
+  static async open(
+    video: HTMLVideoElement,
+    signal?: AbortSignal
+  ): Promise<CameraSource> {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -39,21 +56,36 @@ export class CameraSource implements FrameSource {
         audio: false,
       });
     } catch (e) {
-      const denied =
-        e instanceof DOMException &&
-        (e.name === 'NotAllowedError' || e.name === 'SecurityError');
-      throw new CameraError(denied ? 'denied' : 'unavailable', String(e));
+      const name = e instanceof DOMException ? e.name : '';
+      throw new CameraError(WHY[name] ?? 'unavailable', String(e));
     }
+    const off = () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      if (video.srcObject === stream) video.srcObject = null;
+    };
+    const cancelled = () => new CameraError('cancelled', 'left while starting');
+    if (signal?.aborted) {
+      off();
+      throw cancelled();
+    }
+    signal?.addEventListener('abort', off, { once: true });
     try {
       video.srcObject = stream;
       await video.play();
       const auto = await createAutoDetector(video);
+      if (signal?.aborted) {
+        auto.detector.close();
+        throw cancelled();
+      }
+      signal?.removeEventListener('abort', off);
       const src = new CameraSource(video, stream, auto);
       src.loop();
       return src;
     } catch (e) {
-      stream.getTracks().forEach((tr) => tr.stop());
-      throw new CameraError('unavailable', String(e));
+      off();
+      throw e instanceof CameraError
+        ? e
+        : new CameraError('unavailable', String(e));
     }
   }
 

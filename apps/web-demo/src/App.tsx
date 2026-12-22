@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Locale } from '@gfe/session';
 import { I18nContext, STRINGS, type MessageKey } from './lib/i18n';
+import { keepLocale, readLocale } from './lib/locale';
 import { Guided, type GuidedParams } from './modes/Guided';
 import { Preview, type PreviewParams } from './modes/Preview';
 import { VideoScore } from './modes/VideoScore';
@@ -52,9 +53,11 @@ export function App() {
       EXERCISES
     )
   );
-  const [locale, setLocale] = useState<Locale>(() =>
-    readHash().q.get('lang') === 'en' ? 'en' : 'vi'
-  );
+  // A link's own language first, then the one picked here before.
+  const [locale, setLocale] = useState<Locale>(() => {
+    const asked = readHash().q.get('lang');
+    return asked === 'en' || asked === 'vi' ? asked : (readLocale() ?? 'vi');
+  });
   useEffect(() => {
     const on = () => {
       setLoc(readHash());
@@ -118,7 +121,11 @@ export function App() {
         <button
           type="button"
           className="lang"
-          onClick={() => setLocale(locale === 'vi' ? 'en' : 'vi')}
+          onClick={() => {
+            const next = locale === 'vi' ? 'en' : 'vi';
+            keepLocale(next);
+            setLocale(next);
+          }}
         >
           {t('language')}
         </button>

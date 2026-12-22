@@ -17,6 +17,7 @@ import {
   type Locale,
   type PrecheckItem,
   type SessionState,
+  type SetResult,
   type WorkoutEnd,
   type WorkoutPlan,
   type WorkoutState,
@@ -188,17 +189,28 @@ export class GuidedRun {
    */
   endNow(now: number, end: WorkoutEnd): void {
     const w = this.workout;
+    let current: SetResult | undefined;
     if (w.state().step === 'set' && this.runner) {
+      const last = w.state().setIndex === w.plan.sets - 1;
+      if (end === 'early' && last && this.finishAt !== null) {
+        // The last target is reached: that is the end, not an early one.
+        this.endSet(now, false);
+        return;
+      }
       const final = this.closeSet(now);
-      if (final.reps.confirmed > 0 || (final.hold?.heldMs ?? 0) > 0)
-        w.finishSet(now, setResult(final, true));
+      const own = setResult(final, true);
+      if (own.counted + own.unconfirmed > 0 || (own.heldMs ?? 0) > 0)
+        current = own;
     }
-    if (end !== 'discomfort' && this.progress() === null) {
+    // Two reps on the screen that were never confirmed are not "nothing":
+    // the summary says why they do not count.
+    const s = this.sumUp(current);
+    if (end !== 'discomfort' && !worked(s) && s.unconfirmed === 0) {
       this.stop(now);
       return;
     }
     this.runner = null;
-    w.endNow(now, end);
+    w.endNow(now, end, current);
   }
 
   /**
@@ -209,17 +221,23 @@ export class GuidedRun {
     const st = this.workout.state();
     if (st.summary) return worked(st.summary) ? st.summary : null;
     const cur = st.step === 'set' ? this.session : null;
-    const s = summarizeWorkout(
-      cur ? [...st.results, setResult(cur, true)] : st.results,
+    const s = this.sumUp(cur ? setResult(cur, true) : undefined);
+    return worked(s) ? s : null;
+  }
+
+  /** The finished sets and `current`. */
+  private sumUp(current?: SetResult): WorkoutSummary {
+    const st = this.workout.state();
+    return summarizeWorkout(
+      current ? [...st.results, current] : st.results,
       this.o.def.mode === 'hold' ? 'hold' : 'rep',
       { end: 'early', graded: isGraded(this.o.def), efforts: st.efforts }
     );
-    return worked(s) ? s : null;
   }
 
   /** The set's own clock: `now` without the time it was paused. */
   private local(now: number): number {
-    return now - this.workout.pausedMs;
+    return this.workout.setClock(now);
   }
 
   private closeSet(now: number): SessionState {

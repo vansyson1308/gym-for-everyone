@@ -5,7 +5,12 @@ import type {
   ExerciseDef,
   ReferenceMovement,
 } from '@gfe/core';
-import type { CueMap, GuidanceContent, SessionContent } from '@gfe/session';
+import type {
+  CueMap,
+  GuidanceContent,
+  Locale,
+  SessionContent,
+} from '@gfe/session';
 import squat from '../../../../content/exercises/squat.json';
 import pushup from '../../../../content/exercises/pushup.json';
 import plank from '../../../../content/exercises/plank.json';
@@ -72,6 +77,10 @@ export const START_SAFETY: StartSafetyLines = Object.fromEntries(
     ([k]) => !k.startsWith('$')
   )
 ) as StartSafetyLines;
+
+/** An exercise's name; a name from storage that is not one stays as it is. */
+export const exerciseName = (id: string, locale: Locale): string =>
+  Object.hasOwn(EXERCISES, id) ? EXERCISES[id]!.name[locale] : id;
 
 /** The exercise's pre-start safety line, or null (no line for it). */
 export function startSafetyLine(

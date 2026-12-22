@@ -5,56 +5,7 @@
  * No camera: the fake one feeds a preview set on a script clock.
  */
 import { expect, test, type Page } from '@playwright/test';
-
-declare global {
-  interface Window {
-    __gfeSeek?: (ms: number) => Promise<number>;
-  }
-}
-
-const step = (page: Page) =>
-  page.getByTestId('guided').getAttribute('data-step');
-
-/** A driven workout: the script clock moves in frames of 250 ms. */
-class Drive {
-  t = 0;
-  constructor(readonly page: Page) {}
-  async open(query = 'reps=4&sets=2&rest=15') {
-    this.t = 0;
-    await this.page.goto(
-      `./#/train?src=replay:squat-clean&exercise=squat&${query}&drive=1&go=1&case=${Date.now()}`
-    );
-    await this.page.getByTestId('setup-start').click();
-    await this.page.waitForFunction(
-      () => typeof window.__gfeSeek === 'function'
-    );
-    await expect
-      .poll(() => step(this.page), { timeout: 15_000 })
-      .toBe('precheck');
-  }
-  async run(ms: number) {
-    for (const end = this.t + ms; this.t < end;) {
-      this.t += 250;
-      await this.page.evaluate((x) => window.__gfeSeek!(x), this.t);
-    }
-  }
-  async to(want: string, limit = 120_000) {
-    for (const end = this.t + limit; this.t < end;) {
-      await this.run(250);
-      if ((await step(this.page)) === want) return;
-    }
-    throw new Error(`never reached ${want}; at ${await step(this.page)}`);
-  }
-}
-
-const shown = async (page: Page) =>
-  parseInt(await page.getByTestId('count').innerText(), 10) || 0;
-const stored = (page: Page) =>
-  page.evaluate(() =>
-    [localStorage, sessionStorage].flatMap((s) =>
-      Array.from({ length: s.length }, (_, i) => s.key(i)!)
-    )
-  );
+import { Drive, shown, step, stored } from './drive';
 
 test('lesson: purpose, reference movement, stance, muscles, limits', async ({
   page,
@@ -279,8 +230,12 @@ test('a reload in the middle: the sets are there, once', async ({ page }) => {
   await page.getByTestId('home-history').click();
   await expect(page.getByTestId('history-row')).toHaveCount(1);
   await expect(page.getByTestId('history-row')).toContainText('dừng sớm');
+  // One tap asks, the second one deletes.
   await page.getByTestId('history-remove').click();
+  await expect(page.getByTestId('history-row')).toHaveCount(1);
+  await page.getByTestId('history-remove-yes').click();
   await expect(page.getByTestId('history-empty')).toBeVisible();
+  await expect(page.getByTestId('history-removed')).toBeVisible();
 });
 
 test('damaged history and a full storage are said, not hidden', async ({
@@ -522,7 +477,7 @@ test.describe('what the camera cannot see', () => {
       'Quan sát đủ để nhận xét 3 lần. 1 lần bị mất dấu giữa chừng.'
     );
     await expect(page.getByTestId('workout-per-set')).toHaveText(
-      'Hiệp 1/1: 3/3'
+      'Hiệp 1/1: 3 trong 3'
     );
     // Not the green card: one rep was not seen.
     await expect(page.getByTestId('workout-correction')).toHaveClass(/info/);

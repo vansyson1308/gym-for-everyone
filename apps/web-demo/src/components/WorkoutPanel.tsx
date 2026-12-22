@@ -2,12 +2,13 @@
  * The workout screen's information (docs/DESIGN.md §3): one huge number,
  * one message, metrics with units, signal, slowdown, summary and rest.
  */
-import type { SessionState } from '@gfe/session';
+import { fillSlots, type SessionState } from '@gfe/session';
 import { clock, seconds, useI18n } from '../lib/i18n';
 import { isProvisional } from '../lib/countStyle';
 import { angleKey } from '../lib/messages';
 import { SignalTrace } from './SignalTrace';
 import { CorrectionCard, Coverage } from './FlowSheets';
+import { Tempo } from './Tempo';
 import { StatusIcon } from './StatusIcon';
 import { RepChip } from './WorkoutScreen';
 
@@ -149,7 +150,7 @@ function Message({ state }: { state: SessionState }) {
 }
 
 function Metrics({ state }: { state: SessionState }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const last = state.lastRep;
   const tempo = last?.tempo;
   return (
@@ -165,18 +166,13 @@ function Metrics({ state }: { state: SessionState }) {
           <div className="metric wide">
             <div className="mLabel">{t('tempo')}</div>
             <div className="mValue">
-              {tempo
-                ? `${seconds(tempo.downMs, locale)} · ${seconds(tempo.holdMs, locale)} · ${seconds(tempo.upMs, locale)} ${t('unit.s')}`
-                : t('noData')}
-            </div>
-            <div className="mHint">
-              {t('tempo.down')} · {t('tempo.hold')} · {t('tempo.up')}
+              {tempo ? <Tempo tempo={tempo} /> : t('noData')}
             </div>
           </div>
           <div className="metric">
             <div className="mLabel">{t('rom')}</div>
             <div className="mValue">
-              {last?.romPct != null
+              {last?.assessed && last.romPct != null
                 ? `${Math.round(last.romPct)}${t('depth.unit')}`
                 : t('noData')}
             </div>
@@ -184,7 +180,7 @@ function Metrics({ state }: { state: SessionState }) {
           <div className="metric">
             <div className="mLabel">{t('score')}</div>
             <div className="mValue">
-              {last ? `${last.score}/100` : t('noData')}
+              {last?.assessed ? `${last.score}/100` : t('noData')}
             </div>
           </div>
           {last?.travelCm != null && (
@@ -228,7 +224,10 @@ export function Summary({ state }: { state: SessionState }) {
             <dt>{t('goodForm')}</dt>
             <dd>
               {s.graded && s.assessedReps > 0
-                ? `${s.goodFormReps}/${s.assessedReps}`
+                ? fillSlots(t('outOf'), {
+                    n: String(s.goodFormReps),
+                    m: String(s.assessedReps),
+                  })
                 : t('noForm.summary')}
             </dd>
           </>
@@ -248,9 +247,7 @@ export function Summary({ state }: { state: SessionState }) {
           <>
             <dt>{t('summary.tempo')}</dt>
             <dd>
-              {seconds(s.avgTempo.downMs, locale)} ·{' '}
-              {seconds(s.avgTempo.holdMs, locale)} ·{' '}
-              {seconds(s.avgTempo.upMs, locale)} {t('unit.s')}
+              <Tempo tempo={s.avgTempo} />
             </dd>
           </>
         )}

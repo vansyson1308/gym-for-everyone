@@ -260,10 +260,10 @@ describe('guided workout with the replay camera', () => {
 });
 
 describe('pause, no unattended set, ending early (SQ-4)', () => {
-  const start = (sets = 2) => {
+  const start = (sets = 2, reps = 6) => {
     const run = new GuidedRun({
       def: EXERCISES.squat!,
-      plan: { sets, reps: 6, restSec: 15 },
+      plan: { sets, reps, restSec: 15 },
       locale: 'vi',
       source: new ReplaySource(frames('squat-clean')),
     });
@@ -317,6 +317,37 @@ describe('pause, no unattended set, ending early (SQ-4)', () => {
     expect(s.summary!.sets).toHaveLength(1);
     expect(run.events.filter((e) => e.kind === 'flow').at(-1)).toMatchObject({
       cue: { kind: 'go' },
+    });
+  });
+
+  it('ending right after the last target is reached is no early end', () => {
+    const { run, t: t0 } = start(1, 3);
+    let t = t0;
+    while ((run.snapshot().session?.reps.confirmed ?? 0) < 3 && t < t0 + 60_000)
+      run.tick((t += 33));
+    run.tick((t += 33));
+    expect(run.snapshot().workout.step).toBe('set');
+    run.endNow(t, 'early');
+    const s = run.snapshot().workout.summary!;
+    expect(s.end).toBe('done');
+    expect(s.counted).toBeGreaterThanOrEqual(3);
+  });
+
+  it('reps on the screen that were never confirmed are not lost in silence', () => {
+    const { run, t: t0 } = start(1, 20);
+    let t = t0;
+    while ((run.snapshot().session?.reps.shown ?? 0) < 1 && t < t0 + 20_000)
+      run.tick((t += 33));
+    expect(run.snapshot().session!.reps).toMatchObject({
+      shown: 1,
+      confirmed: 0,
+    });
+    // Nothing worth keeping for later, but something to explain now.
+    expect(run.progress()).toBeNull();
+    run.endNow(t, 'early');
+    expect(run.snapshot().workout).toMatchObject({
+      step: 'summary',
+      summary: { end: 'early', counted: 0, unconfirmed: 1 },
     });
   });
 

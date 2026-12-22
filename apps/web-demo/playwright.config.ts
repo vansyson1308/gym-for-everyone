@@ -8,8 +8,9 @@ import { defineConfig, devices } from '@playwright/test';
  *   precheck, screenshots).
  * - WebKit and Firefox at a phone and a desktop size (R13 MS-11 f): the
  *   tests that need no camera (`tests/cross.spec.ts` and, since R21,
- *   `tests/journey.spec.ts`). WebKit is the engine
- *   of Safari, not iPhone Safari itself: an approximation.
+ *   `tests/journey.spec.ts`; `tests/edges.spec.ts` on the WebKit phone).
+ *   WebKit is the engine of Safari, not iPhone Safari itself: an
+ *   approximation.
  *   `GFE_BROWSERS=chromium` runs Chromium only (machines with no other
  *   browser installed).
  */
@@ -32,7 +33,8 @@ const projects = [
   },
   {
     name: 'webkit-phone',
-    testMatch: cross,
+    // Focus, `inert` and storage events differ most on Safari's engine.
+    testMatch: [...cross, 'tests/edges.spec.ts'],
     use: { ...devices['iPhone 13'] },
   },
   {
