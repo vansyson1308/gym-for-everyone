@@ -94,7 +94,7 @@ Không phải lỗi: gối vượt mũi chân (phụ thuộc tỉ lệ cơ thể
 | Id | Định nghĩa | Nhận bằng mắt | An toàn | Đo 2D | Giọng |
 |---|---|---|---|---|---|
 | `pushup.hipSag` | Hông võng xuống dưới đường vai–cổ chân (ưỡn thắt lưng) | Thân không thẳng, hông thấp hơn hẳn đường nối vai–gót | warn | đo được: góc lệch tại hông so với đường vai–cổ chân, nhìn ngang rõ | có |
-| `pushup.hipPike` | Hông nhô cao trên đường vai–cổ chân (thân hình chữ V ngược) | Mông là điểm cao nhất, thân gập ở hông | info | đo được (như trên) | có |
+| `pushup.hipPike` | Hông nhô cao trên đường vai–cổ chân (thân hình chữ V ngược) | Mông là điểm cao nhất, thân gập ở hông | info | đo được (như trên) | tắt (`speak: false`, R19): precision 41–44% trên bộ kiểm định, dưới ngưỡng 80% của M1-7; luật vẫn chạy và ghi vào tổng kết |
 | `pushup.headDrop` | Đầu rủ xuống trước vai, cổ gập | Đầu chúc xuống sàn trước tay, không thẳng hàng với thân | info | không chắc: điểm mũi/tai so với đường vai–hông, nhiễu cỡ tín hiệu | chưa có luật |
 | `pushup.elbowFlare` | Khuỷu bè ngang 90° so với thân | Nhìn từ trên/chính diện | info | không đo được ở góc ngang (trục sâu) | không |
 
@@ -146,3 +146,7 @@ Không phải lỗi: gối vượt mũi chân (phụ thuộc tỉ lệ cơ thể
   58%, người kém nhất 0% (s004: lệch "bình thường" theo rep tới 13,1° trên `mp-full`, khung lệch vượt 15°). Luật mới: giá
   trị theo rep lớn nhất của clip không gắn lỗi, làm tròn lên 2,5°, cộng lề 7,5° (chọn theo luật viết trước, LOSO 100%,
   nhãn rõ trúng 124/124 lượt). `pushup.hipPike` giữ 20°. Chấm theo rep (thay vì từng khung) đã thử và thua theo luật.
+- R19 (`docs/qc/PREREG-R19.md` quyết định D1): `pushup.hipPike` **tắt giọng** (`speak: false`). PM đo trên bộ kiểm định: mọi lần
+  báo lỗi push-up đều là luật này, 7 đúng và 10 sai (precision 41–44%, ngưỡng M1-7 là 80%). Luật giữ nguyên ngưỡng 20°, vẫn chạy,
+  vẫn ghi vào từng rep và nhật ký buổi tập; HLV không nói và màn hình không hiện. Vì chỉ luật có giọng mới vào M1-7, luật này
+  ra khỏi phép chấm M1-7. `pushup.hipSag` (22,5°) không đổi. `plank.hipPike` không đổi (ngoài phạm vi D1).

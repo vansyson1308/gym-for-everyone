@@ -130,7 +130,8 @@
       "maxDeg": 20,
       "direction": "above",
       "severity": "info",
-      "cueConcept": "hips-down"
+      "cueConcept": "hips-down",
+      "speak": false
     }
   ],
   "tempo": {
