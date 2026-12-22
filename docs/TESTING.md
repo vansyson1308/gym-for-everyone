@@ -132,11 +132,34 @@ job bỏ qua.
   A (số clip trùng byte với A được in trong `cut-tools-B.txt` và log của job `clips`). Mỗi thế hệ phát lại 3 lần trên 16
   shard. Clip và APK chuyển giữa các job qua cache gắn số lần chạy, job `cleanup` xoá cache khi xong.
 - Báo cáo (`holdoutReport.ts`, nhận phiên bản làm đối số thứ sáu): tiêu đề `# Máy đo holdout <phiên bản>`, dòng nguồn
-  ghi bộ holdout, commit dữ liệu và engine; phần mô phỏng ghi phiên bản. Ngưỡng M1-6, M1-7 giữ nguyên như R14. Nội dung:
+  ghi bộ holdout, commit dữ liệu và engine; phần mô phỏng ghi phiên bản. Ngưỡng M1-6 giữ nguyên như R14 (clip đúng
+  ≥ 90%, sai số rep ≤ 5% từng bài, 0 rep ảo từng bài, giữ lệch ≤ 1,5 s). Nội dung:
   tốc độ gốc, f_min (lấy mẫu thưa có seed), hồ sơ nhiễu G5, ba hồ sơ suy giảm (chỉ báo
   cáo); bảng riêng trong khung / ngoài khung (`inView`) / ngoài lõi / âm (`squatLike`). Số đếm mỗi thế hệ lấy trung vị
-  3 lần; mỗi ngưỡng lấy thế hệ kém hơn; rep ma và thời gian giữ lấy lần chạy tệ nhất của mọi lần. Nhãn `repsAlt` được
-  chấp nhận, kết quả chấm chặt in riêng. Thế hệ không có lần chạy nào thì clip tính sai.
+  3 lần; mỗi ngưỡng lấy thế hệ kém hơn; rep ma và thời gian giữ lấy lần chạy tệ nhất của mọi lần. Thế hệ không có lần
+  chạy nào thì clip tính sai. Báo cáo không in id clip.
+- Cách chấm từ R19 theo giao kèo PM viết trước khi đo v4, `docs/qc/PREREG-R19.md` mục 3 và mục 4 (báo cáo ghi tên luật
+  ở đầu bảng 1 và bảng 2):
+  - **Clip cắt giữa động tác** (`isEdgeCut`): nhãn có ít nhất một người gắn nhãn (`labellers.<tên>`) ghi
+    `startsAtTop: false` hoặc `endsAtTop: false`. Chỉ dựa vào trường người gắn nhãn ghi trước khi đo, không dùng đầu ra
+    engine. Nhãn không có `labellers`, hoặc có mà thiếu hai trường đó (bộ lấy nhãn sẵn của dataset), không phải clip cắt
+    giữa động tác.
+  - **Clip đúng (M1-6, mục 3):** số đếm của lần trung vị bằng `reps` hoặc thuộc `repsAlt` (như cũ); hoặc clip là clip
+    cắt giữa động tác và |số đếm − `reps`| ≤ 1 (so với `reps`, không so với `repsAlt`). Clip không cắt giữa động tác vẫn
+    phải bằng `reps`/`repsAlt`. Nới ±1 chỉ đổi việc clip có được tính đúng hay không: sai số rep, rep ảo trên clip âm và
+    thời gian giữ tính như trước.
+  - Bảng 1 (từng bài) và bảng 1b (squat + push-up gộp, từng thế hệ và thế hệ kém hơn) in cạnh nhau ba con số: đúng theo
+    PREREG-R19 mục 3, đúng theo **luật cũ** (`reps`/`repsAlt`, không nới ±1), đúng theo **luật chặt** (chỉ `reps`), kèm
+    số clip cắt giữa động tác. Dòng kết luận M1-6 dùng luật mới và ghi thêm kết quả theo luật cũ để so sánh.
+  - **M1-7 (mục 4):** chỉ luật có `speak: true`, clip push-up đúng góc, lần trung vị. Mỗi thế hệ đạt khi precision ≥ 80%
+    **hoặc** tổng số lần báo sai của các luật được nói trên cả bộ ≤ 1; cả hai thế hệ phải đạt. Recall chỉ báo cáo. Bảng 2
+    in precision, số lần báo đúng, số lần báo sai, recall, nhánh nào của luật quyết định, và kết quả theo luật cũ
+    (precision ≥ 80% và recall ≥ 70%). Lần báo sai đếm như mẫu số của precision: chỉ trên clip đã gắn đủ nhãn lỗi
+    (`faultsComplete`); lần báo ngoài nhãn trên clip chưa gắn đủ nhãn được in riêng, không chấm. Nhánh "≤ 1 lần báo
+    sai" chỉ dùng được khi mọi clip push-up đúng góc có lần chạy ở thế hệ đó (thiếu lần chạy thì chưa đo cả bộ).
+  - Dòng "Kết luận M1 trên holdout theo PREREG-R19" gộp M1-6 nhóm lõi và M1-7 push-up theo luật mới. Đó là số của máy
+    đo; chỉ PM/QC đóng milestone.
+  - Bảng 3, 4 và ba hồ sơ suy giảm chỉ để báo cáo, cột "clip đúng" ở đó vẫn theo luật cũ.
 - Artifact chỉ có báo cáo và landmark (`holdout-report-<run_id>`, `holdout-replay-<gen>-<shard>-<run_id>`,
   `holdout-digests-<run_id>`), không video, không ảnh.
 - Diễn tập: nhánh `data/rehearsal` (6 clip dev đổi id: 2 squat, 2 push-up, 1 plank, 1 âm; theo đường dẫn v3, nên chạy
