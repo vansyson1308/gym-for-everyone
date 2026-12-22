@@ -136,6 +136,25 @@ export type CounterSignal = {
    * whose unit is the image length body units are measured in.
    */
   start?: StartPose;
+  /**
+   * The hips really go down (R19, ADR-0030): a cycle is a rep only if the
+   * mid-hip travelled down, since the cycle left rest, at least `min` of
+   * the person's body unit (bodyUnits.ts). Asked of every cycle, before and
+   * after the set opens. A lifted foot shortens a hip-above-ankle height
+   * like a squat does, with the hips where they were.
+   */
+  hipDrop?: HipDrop;
+};
+
+/** See CounterSignal.hipDrop. */
+export type HipDrop = {
+  unit: BodyUnit;
+  /** Smallest hip drop of a rep, in body units. */
+  min: number;
+  /** The physics of the movement that the bound expresses. */
+  reason: string;
+  /** How the bound was chosen (rule, data, commit). */
+  chosen?: string;
 };
 
 /** See CounterSignal.start. */

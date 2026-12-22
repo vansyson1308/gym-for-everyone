@@ -147,6 +147,35 @@ describe('content exercises on synthetic motion', () => {
     );
   });
 
+  it('pushup: piked hips are recorded but never announced (PREREG-R19 D1)', () => {
+    const pushup = def('pushup');
+    const rule = (id: string) => pushup.formRules.find((r) => r.id === id)!;
+    expect(rule('pushup.hipPike').speak).toBe(false);
+    // The sag rule keeps its voice.
+    expect(rule('pushup.hipSag').speak).toBeUndefined();
+    const { events, engine } = run(pushup, pushupFrames(-28));
+    const faults = ofType(events, 'FORM_FAULT');
+    // The rule still runs: the fault is in the events and in the reps.
+    expect(faults.length).toBeGreaterThan(0);
+    expect(new Set(faults.map((f) => f.ruleId))).toEqual(
+      new Set(['pushup.hipPike'])
+    );
+    expect(faults.every((f) => f.announce === false)).toBe(true);
+    const reps = ofType(events, 'REP_DONE').map((e) => e.rep);
+    expect(
+      reps.some((r) => r.faults.some((f) => f.ruleId === 'pushup.hipPike'))
+    ).toBe(true);
+    expect(engine.summary().reps.total).toBe(4);
+    // With its voice (as before R19) the same frames announce it.
+    const loud = def('pushup');
+    delete loud.formRules.find((r) => r.id === 'pushup.hipPike')!.speak;
+    expect(
+      ofType(run(loud, pushupFrames(-28)).events, 'FORM_FAULT').some(
+        (f) => f.announce
+      )
+    ).toBe(true);
+  });
+
   it('plank: times the hold and stops it on a long, deep sag', () => {
     const steady = run(
       def('plank'),

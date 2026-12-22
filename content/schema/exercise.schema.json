@@ -220,6 +220,17 @@
               "reason": { "type": "string", "minLength": 20 },
               "chosen": { "type": "string" }
             }
+          },
+          "hipDrop": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["unit", "min", "reason"],
+            "properties": {
+              "unit": { "enum": ["arm", "torso", "thigh", "shin", "leg"] },
+              "min": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+              "reason": { "type": "string", "minLength": 20 },
+              "chosen": { "type": "string" }
+            }
           }
         }
       }

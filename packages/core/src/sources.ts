@@ -186,12 +186,18 @@ export function sourceSupport(
         const unitMiss = s.start
           ? missingOf(bodyUnitJoints(s.start.unit), source)
           : [];
-        const miss = [...angleMiss(s.measure), ...unitMiss];
+        // R19 (ADR-0030): so does a hip drop in body units, and the hips.
+        const dropMiss = s.hipDrop
+          ? missingOf([...bodyUnitJoints(s.hipDrop.unit), 'hip'], source)
+          : [];
+        const miss = [...angleMiss(s.measure), ...unitMiss, ...dropMiss];
         if (miss.length) {
           droppedSignals.push(
             unitMiss.length
               ? `${view}:${s.measure} (start ${s.start!.unit})`
-              : `${view}:${s.measure}`
+              : dropMiss.length
+                ? `${view}:${s.measure} (hipDrop ${s.hipDrop!.unit})`
+                : `${view}:${s.measure}`
           );
           miss.forEach((m) => missing.add(m));
         }

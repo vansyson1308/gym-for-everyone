@@ -312,6 +312,74 @@ describe('SetSession — one correction (MS-1)', () => {
   });
 });
 
+describe('SetSession — pushup.hipPike is silent (PREREG-R19 D1)', () => {
+  const fault = (t: number, announce: boolean) =>
+    ({
+      type: 'FORM_FAULT',
+      t,
+      ruleId: 'pushup.hipPike',
+      severity: 'info',
+      cueConcept: 'hips-down',
+      value: 28,
+      announce,
+    }) as const;
+
+  it('the content marks the rule speak: false, the sag rule keeps its voice', () => {
+    const rule = (id: string) => PUSHUP.formRules.find((r) => r.id === id)!;
+    expect(rule('pushup.hipPike').speak).toBe(false);
+    expect(rule('pushup.hipSag').speak).not.toBe(false);
+  });
+
+  it('never says or shows it, whatever the engine event carries', () => {
+    const s = new SetSession({ def: PUSHUP, content: CONTENT, cues: CUES });
+    s.update({ t: 0, events: [], snapshot: snap(0) });
+    for (const [t, announce] of [
+      [100, false],
+      [4000, true],
+    ] as const) {
+      const st = s.update({
+        t,
+        events: [fault(t, announce)],
+        snapshot: snap(t),
+      });
+      expect(st.correction).toBeNull();
+      expect(st.transcript).toEqual([]);
+    }
+  });
+
+  it('keeps it in the written record of the rep, off the checklist', () => {
+    const s = new SetSession({ def: PUSHUP, content: CONTENT, cues: CUES });
+    s.update({ t: 0, events: [], snapshot: snap(0) });
+    const rep: RepRecord = {
+      index: 1,
+      startT: 1000,
+      endT: 2600,
+      countT: 2600,
+      durationMs: 1600,
+      outcome: 'valid',
+      formScore: 100,
+      romPct: 100,
+      romAngle: 0.5,
+      tempo: { downMs: 700, bottomMs: 100, upMs: 800 },
+      romLeftPct: null,
+      romRightPct: null,
+      faults: [{ ruleId: 'pushup.hipPike', severity: 'info' }],
+      slow: false,
+    };
+    const st = s.update({
+      t: 2600,
+      events: [fault(1800, false), { type: 'REP_DONE', t: 2600, rep }],
+      snapshot: snap(2600),
+    });
+    const said = st.transcript.map((l) => l.text).join(' ');
+    expect(said).not.toContain(CUES['hips-down']!.vi);
+    const row = st.repHistory[0]!;
+    expect(row.checks.map((c) => c.id)).not.toContain('pushup.hipPike');
+    expect(row.checks.map((c) => c.id)).toContain('pushup.hipSag');
+    expect(st.correction).toBeNull();
+  });
+});
+
 describe('SetSession — support zone (MS-8)', () => {
   it('switches to timer mode below f_min and says why', () => {
     const s = new SetSession({ def: SQUAT, content: CONTENT, cues: CUES });
