@@ -121,6 +121,25 @@ const vi = {
   'sources.author': 'Tác giả',
   'sources.license': 'Giấy phép',
   'sources.software': 'Phần mềm và mô hình',
+  'muscle.view': 'Nhìn cơ',
+  'muscle.title': 'Cơ làm việc trong bài này',
+  'muscle.worked': 'Cơ đã làm việc',
+  'muscle.front': 'Mặt trước',
+  'muscle.back': 'Mặt sau',
+  'muscle.map.front': 'Bản đồ cơ, mặt trước',
+  'muscle.map.back': 'Bản đồ cơ, mặt sau',
+  'muscle.level.1': 'Thấp',
+  'muscle.level.2': 'Vừa',
+  'muscle.level.3': 'Cao',
+  'muscle.level.4': 'Rất cao',
+  'muscle.unmeasured': 'chưa có số đo',
+  'muscle.share': 'khoảng {n}% của hiệp',
+  'muscle.honest':
+    'Ước tính theo các nghiên cứu đo điện cơ trên người khác và theo tư thế của bạn. Không phải số đo cơ của bạn.',
+  'muscle.sources': 'Xem nguồn',
+  'sources.muscles': 'Nghiên cứu về cơ',
+  'sources.musclesIntro':
+    'Mức làm việc của từng cơ lấy từ số đo điện cơ (EMG) đã công bố trong các bài báo sau.',
   'privacy.title': 'Riêng tư',
   'privacy.p1':
     'Trang này không có máy chủ, không tài khoản, không analytics, không cookie.',
@@ -131,7 +150,7 @@ const vi = {
   'privacy.p4':
     'Chính sách bảo mật nội dung (CSP) của trang chặn mọi kết nối tới nguồn khác. Một bài test tự động ghi lại mọi yêu cầu mạng ở cả ba chế độ và báo lỗi nếu có yêu cầu đi ra ngoài.',
   'privacy.p5':
-    'Thẻ kết quả và clip avatar được dựng ngay trên máy từ toạ độ khớp, không có hình camera. Tệp chỉ rời trang khi bạn bấm Chia sẻ hoặc Tải về, tới nơi bạn chọn. Trang chỉ ghi vào bộ nhớ máy khi bạn bấm: lịch sử buổi tập (nếu bạn chọn lưu) và câu trả lời cho lời mời thêm vào màn hình chính.',
+    'Thẻ kết quả và clip avatar được dựng ngay trên máy từ toạ độ khớp, không có hình camera. Tệp chỉ rời trang khi bạn bấm Chia sẻ hoặc Tải về, tới nơi bạn chọn. Trang chỉ ghi vào bộ nhớ máy khi bạn bấm: lịch sử buổi tập (nếu bạn chọn lưu), lựa chọn bật/tắt “Nhìn cơ” và câu trả lời cho lời mời thêm vào màn hình chính.',
   'nav.home': 'Trang đầu',
   'nav.train': 'Tập',
   'home.lead':
@@ -408,6 +427,25 @@ const en: Record<MessageKey, string> = {
   'sources.author': 'Author',
   'sources.license': 'License',
   'sources.software': 'Software and model',
+  'muscle.view': 'Muscle view',
+  'muscle.title': 'Muscles this exercise works',
+  'muscle.worked': 'Muscles you worked',
+  'muscle.front': 'Front',
+  'muscle.back': 'Back',
+  'muscle.map.front': 'Muscle map, front',
+  'muscle.map.back': 'Muscle map, back',
+  'muscle.level.1': 'Low',
+  'muscle.level.2': 'Moderate',
+  'muscle.level.3': 'High',
+  'muscle.level.4': 'Very high',
+  'muscle.unmeasured': 'not measured yet',
+  'muscle.share': 'about {n}% of the set',
+  'muscle.honest':
+    'Estimated from studies that measured muscle activity (EMG) in other people, and from your posture. Not a measurement of your muscles.',
+  'muscle.sources': 'See sources',
+  'sources.muscles': 'Muscle studies',
+  'sources.musclesIntro':
+    'How hard each muscle works comes from the published electromyography (EMG) values in these papers.',
   'privacy.title': 'Privacy',
   'privacy.p1':
     'This page has no server, no account, no analytics and no cookies.',
@@ -418,7 +456,7 @@ const en: Record<MessageKey, string> = {
   'privacy.p4':
     'The page’s Content Security Policy blocks connections to any other origin. An automated test logs every network request in all three modes and fails on any request that leaves the page’s origin.',
   'privacy.p5':
-    'The result card and the avatar clip are drawn on your device from joint coordinates, with no camera image. A file leaves the page only when you tap Share or Download, to the place you pick. The page writes to the device’s storage only when you tap: the workout history (if you choose to keep it) and your answer to the add-to-home-screen offer.',
+    'The result card and the avatar clip are drawn on your device from joint coordinates, with no camera image. A file leaves the page only when you tap Share or Download, to the place you pick. The page writes to the device’s storage only when you tap: the workout history (if you choose to keep it), your “Muscle view” choice and your answer to the add-to-home-screen offer.',
   'nav.home': 'Home',
   'nav.train': 'Train',
   'home.lead': 'Pick a way to start. Everything runs right in your browser.',

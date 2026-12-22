@@ -51,6 +51,11 @@ declare global {
   interface Window {
     /** Last framing of the workout stage (tests read it). */
     __gfeFraming?: FramingInfo;
+    /**
+     * Set to an array by a test: time of each avatar drawing, ms, from the
+     * draw list to the finished picture (tests/muscles.spec.ts, MV-4g).
+     */
+    __gfePaintMs?: number[];
   }
 }
 
@@ -65,6 +70,8 @@ export type AvatarCanvasProps = {
   mirrored?: boolean;
   minVis?: number;
   highlight?: Partial<Record<PartKey, 'attention' | 'danger'>>;
+  /** Muscle groups to colour (R20 MV-4); fault colours win over them. */
+  muscles?: AvatarOptions['muscles'];
   smooth?: boolean;
   className?: string;
   label?: string;
@@ -84,6 +91,7 @@ export function AvatarCanvas({
   mirrored = false,
   minVis = 0.5,
   highlight,
+  muscles,
   smooth = true,
   className = 'avatar',
   label = 'avatar',
@@ -174,8 +182,16 @@ export function AvatarCanvas({
       mirrored,
       minVis,
       highlight,
+      muscles,
     };
+    const timing = window.__gfePaintMs;
+    const from = timing ? performance.now() : 0;
     paintAvatar(ctx, lm, opts);
+    if (timing) {
+      // Reading a pixel waits for the canvas to be painted.
+      ctx.getImageData(0, 0, 1, 1);
+      timing.push(performance.now() - from);
+    }
   });
   return (
     <canvas ref={ref} className={className} aria-label={label} role="img" />

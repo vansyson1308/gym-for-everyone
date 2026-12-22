@@ -7,16 +7,19 @@
 import {
   ExerciseEngine,
   KneeRecorder,
+  MuscleTracker,
   sourceSupport,
   type EngineEvent,
   type EngineSnapshot,
   type ExerciseDef,
   type KneeSetReport,
+  type MuscleWeight,
   type PoseFrame,
   type PoseSource,
 } from '@gfe/core';
 import { SetSession, type Locale, type SessionState } from '@gfe/session';
 import { CUES, SESSION_CONTENT } from './content';
+import { EXERCISE_MUSCLES } from './muscles';
 
 export type RunnerOptions = {
   def: ExerciseDef;
@@ -26,6 +29,15 @@ export type RunnerOptions = {
   targetReps?: number | null;
   targetHoldMs?: number | null;
   heightCm?: number | null;
+};
+
+/** The muscle model at a frame (R20 MV-2): it reads the engine only. */
+export type MuscleState = {
+  /** How hard the movement works now, 0..1. */
+  drive: number;
+  /** Drive × time of the set, seconds. */
+  workSec: number;
+  weights: readonly MuscleWeight[];
 };
 
 export type Step = {
@@ -40,6 +52,7 @@ export class Runner {
   readonly def: ExerciseDef;
   /** Frames and counted reps of exercises with a knee report (ADR-0025). */
   private readonly kneeRec: KneeRecorder | null;
+  private readonly muscleTracker: MuscleTracker | null;
 
   constructor(o: RunnerOptions) {
     const source = o.source ?? 'mediapipe';
@@ -53,6 +66,10 @@ export class Runner {
       armed: o.armed ?? true,
       ...(targetHoldMs !== null ? { targetHoldMs } : {}),
     });
+    const muscles = EXERCISE_MUSCLES[o.def.id];
+    this.muscleTracker = muscles
+      ? new MuscleTracker(support.def ?? o.def, muscles)
+      : null;
     this.kneeRec = o.def.kneeReport ? new KneeRecorder(o.def.kneeReport) : null;
     this.session = new SetSession({
       def: o.def,
@@ -76,12 +93,18 @@ export class Runner {
       for (const e of events)
         if (e.type === 'REP_DONE') this.kneeRec.rep(e.rep, snapshot.view);
     }
+    const aspect = frame ? frame.width / frame.height : undefined;
+    this.muscleTracker?.update(snapshot, {
+      events,
+      landmarks: frame?.lm ?? null,
+      aspect,
+    });
     const state = this.session.update({
       t: frame?.t ?? t,
       events,
       snapshot,
       landmarks: frame?.lm ?? null,
-      aspect: frame ? frame.width / frame.height : undefined,
+      aspect,
     });
     return { state, snapshot, events };
   }
@@ -92,6 +115,12 @@ export class Runner {
    */
   knee(): KneeSetReport | null {
     return this.kneeRec?.report(this.engine.snapshot().view) ?? null;
+  }
+
+  /** Muscle model of the set so far; null for an exercise not in the table. */
+  muscles(): MuscleState | null {
+    const m = this.muscleTracker;
+    return m && { drive: m.drive, workSec: m.workSec, weights: m.weights };
   }
 
   arm(t: number): void {

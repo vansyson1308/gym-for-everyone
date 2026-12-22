@@ -30,7 +30,8 @@ const OUT = path.resolve(
 );
 
 /** The interface, hidden for one screenshot (the avatar canvas stays). */
-const HIDE = '.wsTop, .wsBottom, .wsMain > .wsCard, .wsOverlay, .wsDrawer';
+const HIDE =
+  '.wsTop, .wsBottom, .wsMain > .wsCard, .wsMuscle, .wsOverlay, .wsDrawer';
 
 async function setHidden(page: Page, on: boolean) {
   await page.evaluate(
@@ -51,6 +52,7 @@ async function measure(page: Page, lab: Page) {
       '.wsProv',
       '.wsMain > .wsCard',
       '.wsCoach',
+      '.wsMuscle',
     ]) {
       for (const el of Array.from(document.querySelectorAll(sel))) {
         const r = el.getBoundingClientRect();

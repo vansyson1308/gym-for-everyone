@@ -51,16 +51,22 @@ export function paintAvatar(
 ): number {
   const { shapes, unit } = buildAvatar(lm, opts);
   ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(1.5, unit * 0.018);
+  const outline = Math.max(1.5, unit * 0.018);
   for (const s of shapes) {
+    // A muscle is a flat tint; only an unmeasured one has an outline.
+    const muscle = s.kind === 'muscle';
     ctx.globalAlpha = s.alpha;
     ctx.beginPath();
     s.path.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.closePath();
     ctx.fillStyle = s.fill;
     ctx.fill();
+    if (muscle && !s.dashed) continue;
+    ctx.lineWidth = muscle ? Math.max(1, unit * 0.012) : outline;
+    if (muscle) ctx.setLineDash([unit * 0.03, unit * 0.022]);
     ctx.strokeStyle = s.stroke;
     ctx.stroke();
+    if (muscle) ctx.setLineDash([]);
   }
   ctx.globalAlpha = 1;
   return unit;

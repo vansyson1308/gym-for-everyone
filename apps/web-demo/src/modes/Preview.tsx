@@ -20,7 +20,7 @@ import {
   loadIndex,
   type PreviewSetInfo,
 } from '../lib/preview';
-import { Runner } from '../lib/runner';
+import { Runner, type MuscleState } from '../lib/runner';
 import { WorkoutScreen } from '../components/WorkoutScreen';
 import { speakNew, useVoice } from '../lib/voice';
 
@@ -46,7 +46,12 @@ declare global {
   }
 }
 
-type View = { state: SessionState; frame: PoseFrame | null; ok: boolean };
+type View = {
+  state: SessionState;
+  frame: PoseFrame | null;
+  ok: boolean;
+  muscles?: MuscleState | null;
+};
 
 export function Preview({ params }: { params: PreviewParams }) {
   const { t, locale } = useI18n();
@@ -120,6 +125,7 @@ export function Preview({ params }: { params: PreviewParams }) {
           state: step.state,
           frame: f,
           ok: step.snapshot.posture === 'ok',
+          muscles: r.muscles(),
         };
       }
       if (
@@ -133,6 +139,7 @@ export function Preview({ params }: { params: PreviewParams }) {
             state: done,
             frame: last?.frame ?? feed[feed.length - 1]!,
             ok: true,
+            muscles: r.muscles(),
           };
         }
       }
@@ -175,6 +182,7 @@ export function Preview({ params }: { params: PreviewParams }) {
         state,
         frame: v?.frame ?? cur?.frame ?? null,
         ok: v ? v.ok : (cur?.ok ?? false),
+        muscles: v ? v.muscles : cur?.muscles,
       }));
       await new Promise<void>((res) =>
         requestAnimationFrame(() => requestAnimationFrame(() => res()))
@@ -290,6 +298,7 @@ export function Preview({ params }: { params: PreviewParams }) {
         title={info.title[locale]}
         setLabel={null}
         def={def}
+        muscles={view?.muscles ?? null}
         state={view?.state ?? null}
         frame={frame}
         aspect={frame ? frame.width / frame.height : 16 / 9}

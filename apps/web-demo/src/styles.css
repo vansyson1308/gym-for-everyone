@@ -252,6 +252,44 @@ body.wsOpen { overflow: hidden; }
 .wsCard.ok .wsCardTitle { color: var(--c-ok); }
 .wsCard.inline { margin: var(--s-sm) 0; background: var(--c-surface-alt); }
 
+/* "Nhìn cơ" (R20 MV-4): the legend and its switch, in the card's place. */
+.wsMuscle {
+  position: absolute; z-index: 1; top: calc(var(--ws-top) + 8px); right: max(var(--ws-pad), env(safe-area-inset-right));
+  display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 12px;
+  max-width: calc(100% - 2 * var(--ws-pad)); padding: 0 12px; border-radius: var(--r-md); background: var(--scrim);
+}
+.wsMain > .wsCard ~ .wsMuscle { display: none; }
+.muscleScale { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-size: 14px; }
+.muscleSwitch {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0; border: 0; background: transparent;
+  color: var(--c-text); font-size: 15px; font-weight: 700;
+}
+.switchTrack {
+  position: relative; flex: none; width: 40px; height: 24px; border-radius: 12px; border: 2px solid var(--c-text-muted);
+}
+.switchTrack::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--c-text-muted);
+}
+.muscleSwitch[aria-checked='true'] .switchTrack { background: var(--c-muscle-2); border-color: var(--c-text); }
+.muscleSwitch[aria-checked='true'] .switchTrack::after { left: 19px; background: var(--c-text); }
+/* The ring is the avatar's body colour, so the dark levels show on dark. */
+.mSwatch { flex: none; display: inline-block; width: 18px; height: 18px; border-radius: 5px; border: 2px solid #E2E8F0; }
+.mSwatch.level1 { background: var(--c-muscle-1); }
+.mSwatch.level2 { background: var(--c-muscle-2); }
+.mSwatch.level3 { background: var(--c-muscle-3); }
+.mSwatch.level4 { background: var(--c-muscle-4); }
+.mSwatch.dashed { background: #E2E8F0; border: 2px dashed var(--c-muscle-3); }
+.muscleInfo { margin: var(--s-md) 0; }
+.muscleInfo h3 { margin: 0 0 4px; font-size: 18px; }
+.muscleInfo p { margin: 0 0 var(--s-sm); }
+.muscleBody { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-sm) var(--s-md); margin-bottom: var(--s-sm); }
+.muscleMap { flex: 0 1 260px; display: flex; gap: 4px; background: #070C16; border-radius: var(--r-md); padding: 8px 4px; }
+.muscleMap figure { flex: 1 1 0; min-width: 0; margin: 0; text-align: center; }
+.muscleMap figcaption { font-size: 14px; color: var(--c-text-muted); }
+.muscleFigure { display: block; width: 100%; height: 220px; }
+.muscleList { flex: 1 1 150px; list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.muscleList li { display: flex; align-items: center; gap: 8px; }
+
 /* Tier 1: the big count bottom-left, one coach line along the bottom. */
 .wsBottom {
   position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column;

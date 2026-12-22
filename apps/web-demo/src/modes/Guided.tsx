@@ -41,9 +41,14 @@ import { keepAwake } from '../lib/wakeLock';
 import { AvatarCanvas } from '../components/AvatarCanvas';
 import { PrecheckList } from '../components/PrecheckList';
 import { SetupGuide } from '../components/SetupGuide';
+import { MuscleInfo, SetMuscles } from '../components/Muscles';
 import { StartSafety } from '../components/StartSafety';
 import { StatusIcon } from '../components/StatusIcon';
-import { WorkoutScreen, type ProcessorInfo } from '../components/WorkoutScreen';
+import {
+  countedOf,
+  WorkoutScreen,
+  type ProcessorInfo,
+} from '../components/WorkoutScreen';
 import { SharePanel } from '../components/SharePanel';
 import { InstallPrompt } from '../components/InstallPrompt';
 import {
@@ -461,6 +466,7 @@ export function Guided({ params }: { params: GuidedParams }) {
           ))}
         </div>
         <StartSafety id={exercise} />
+        <MuscleInfo exercise={exercise} />
         {isBetaExercise(exercise) && (
           <p className="muted small" data-testid="beta-note">
             {t('exercise.betaNote')}
@@ -624,6 +630,7 @@ export function Guided({ params }: { params: GuidedParams }) {
               {t('stop')}
             </button>
           </div>
+          <MuscleInfo exercise={exercise} />
         </section>
       </div>
     );
@@ -716,6 +723,11 @@ export function Guided({ params }: { params: GuidedParams }) {
           {snap?.lastKnee && (
             <KneeReport report={snap.lastKnee} exercise={exercise} />
           )}
+          <SetMuscles
+            exercise={exercise}
+            work={snap?.lastMuscles ?? null}
+            counted={countedOf(snap?.lastSet ?? null)}
+          />
           <p className="muted">
             {t('rest.next')}:{' '}
             {fillSlots(t('setOf'), { n: String(setNo), m: String(plan.sets) })}
@@ -796,6 +808,11 @@ export function Guided({ params }: { params: GuidedParams }) {
           {snap?.lastKnee && (
             <KneeReport report={snap.lastKnee} exercise={exercise} />
           )}
+          <SetMuscles
+            exercise={exercise}
+            work={snap?.lastMuscles ?? null}
+            counted={countedOf(snap?.lastSet ?? null)}
+          />
           <InstallPrompt />
           <SummaryShare
             reels={reels}
@@ -867,6 +884,7 @@ export function Guided({ params }: { params: GuidedParams }) {
         title={title}
         setLabel={w ? label : null}
         def={def}
+        muscles={snap?.muscles ?? null}
         state={sess}
         frame={frame}
         aspect={aspect}

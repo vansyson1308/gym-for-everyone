@@ -19,7 +19,7 @@ import {
 } from '@gfe/session';
 import { SESSION_CONTENT } from './content';
 import { LUMA_MIN } from './light';
-import { Runner } from './runner';
+import { Runner, type MuscleState } from './runner';
 import { ReelRecorder, type Reel } from './share/reel';
 import type { FrameSource } from './sources';
 
@@ -40,6 +40,9 @@ export type GuidedSnapshot = {
   lastSet: SessionState | null;
   /** Per-rep knee values of the last finished set (ADR-0025), or null. */
   lastKnee: KneeSetReport | null;
+  /** Muscle model of the current set, and of the last finished one. */
+  muscles: MuscleState | null;
+  lastMuscles: MuscleState | null;
   frame: PoseFrame | null;
   precheck: PrecheckItem[];
   /** Start pose held so far, ms (precheck). */
@@ -62,6 +65,7 @@ export class GuidedRun {
   private session: SessionState | null = null;
   private lastSet: SessionState | null = null;
   private lastKnee: KneeSetReport | null = null;
+  private lastMuscles: MuscleState | null = null;
   private frame: PoseFrame | null = null;
   private items: PrecheckItem[] = [];
   private holdSince: number | null = null;
@@ -154,6 +158,7 @@ export class GuidedRun {
     this.speak(final, now);
     this.lastSet = final;
     this.lastKnee = r.knee();
+    this.lastMuscles = r.muscles();
     if (this.recorder) this.reelList.push(this.recorder.finish());
     this.recorder = null;
     this.session = null;
@@ -248,6 +253,8 @@ export class GuidedRun {
       session: this.session,
       lastSet: this.lastSet,
       lastKnee: this.lastKnee,
+      muscles: this.runner?.muscles() ?? null,
+      lastMuscles: this.lastMuscles,
       frame: this.frame,
       precheck: this.items,
       heldMs: this.heldMs,

@@ -1,6 +1,7 @@
 /** "Nguồn dữ liệu": credits per docs/ASSET_LICENSES.md. */
 import { useEffect, useState } from 'react';
 import { useI18n } from '../lib/i18n';
+import { MUSCLE_SOURCES } from '../lib/muscles';
 import { loadIndex, type PreviewSetInfo } from '../lib/preview';
 
 const SOFTWARE: ReadonlyArray<{ name: string; license: string; url: string }> =
@@ -72,6 +73,27 @@ export function Sources() {
           ))}
         </tbody>
       </table>
+      <h3 id="muscles">{t('sources.muscles')}</h3>
+      <p>{t('sources.musclesIntro')}</p>
+      <ul data-testid="muscle-sources">
+        {Object.entries(MUSCLE_SOURCES).map(([id, s]) => (
+          <li key={id}>
+            {s.authors} ({s.year}).{' '}
+            {s.doi ? (
+              <a
+                href={`https://doi.org/${s.doi}`}
+                rel="noreferrer noopener"
+                target="_blank"
+              >
+                {s.title}
+              </a>
+            ) : (
+              s.title
+            )}
+            . {s.journal}
+          </li>
+        ))}
+      </ul>
       <h3>{t('sources.software')}</h3>
       <ul>
         {SOFTWARE.map((s) => (

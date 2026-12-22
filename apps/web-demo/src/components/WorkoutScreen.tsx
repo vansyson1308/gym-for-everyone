@@ -18,7 +18,10 @@ import { fillSlots, type SessionState } from '@gfe/session';
 import { clock, seconds, useI18n } from '../lib/i18n';
 import { angleKey, splitMessage } from '../lib/messages';
 import { useVoice } from '../lib/voice';
+import { livePaint, useMuscleView } from '../lib/muscles';
+import type { MuscleState } from '../lib/runner';
 import { AvatarCanvas, type Box } from './AvatarCanvas';
+import { MuscleInfo, MuscleLegend, MuscleSwitch, SetMuscles } from './Muscles';
 import { postureFor, useReducedMotion } from '../lib/stage';
 import { SignalTrace } from './SignalTrace';
 import { StatusIcon } from './StatusIcon';
@@ -69,6 +72,8 @@ export type WorkoutScreenProps = {
    * the reason, said on the screen; no form, depth or speed corrections.
    */
   noForm?: string | null;
+  /** The muscle model at this frame (R20 MV-4); null draws none. */
+  muscles?: MuscleState | null;
 };
 
 /** Tier-2 card height kept free even when no card shows (two lines). */
@@ -582,6 +587,13 @@ export function SetSummaryCard({
   );
 }
 
+/** What a finished set counted: valid reps, or milliseconds held. */
+export function countedOf(state: SessionState | null): number {
+  const s = state?.summary;
+  if (!s) return 0;
+  return state.mode === 'rep' ? s.confirmedReps : (s.heldMs ?? 0);
+}
+
 export function WorkoutScreen(p: WorkoutScreenProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -600,6 +612,7 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
   const ended = st?.summary != null;
   const mainRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
+  const [muscleView] = useMuscleView();
   const measure = useCallback(
     (w: number, h: number) => measureStage(mainRef.current, w, h),
     []
@@ -633,6 +646,11 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           mirrored={p.mirrored}
           minVis={p.def.postureGate.minVisibility}
           highlight={highlight}
+          muscles={
+            muscleView && p.muscles && !p.quiet && !ended
+              ? livePaint(p.def.id, p.muscles.drive, reduced)
+              : null
+          }
           className="wsAvatar"
           stage={
             p.stage
@@ -704,7 +722,11 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
             <Icon name="exit" />
           </button>
         </header>
+        {/* The legend has the card's place: a card replaces it. */}
         {st && !p.quiet && !ended && <Tier2Card state={st} />}
+        {st && !p.quiet && !ended && p.muscles && (
+          <MuscleLegend exercise={p.def.id} />
+        )}
         {st && !p.quiet && !ended && (
           <div className="wsBottom">
             <BigCount state={st} onOpen={() => setOpen(true)} />
@@ -717,6 +739,11 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           <div className="wsOverlay scroll">
             <SetSummaryCard state={st} noForm={!!p.noForm}>
               {p.noForm && <p className="mHint">{p.noForm}</p>}
+              <SetMuscles
+                exercise={p.def.id}
+                work={p.muscles ?? null}
+                counted={countedOf(st)}
+              />
             </SetSummaryCard>
           </div>
         )}
@@ -737,7 +764,15 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           state={st}
           def={p.def}
           processor={p.processor}
-          extra={p.drawerExtra}
+          extra={
+            <>
+              <div className="metric">
+                <MuscleSwitch />
+                <MuscleInfo exercise={p.def.id} />
+              </div>
+              {p.drawerExtra}
+            </>
+          }
         />
       </aside>
     </div>
