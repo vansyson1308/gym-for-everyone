@@ -12,10 +12,12 @@
   ],
   "muscles": {
     "primary": [
-      "hamstrings",
       "obliques"
     ],
-    "secondary": []
+    "secondary": [
+      "hamstrings",
+      "adductors"
+    ]
   },
   "mode": "hold",
   "camera": {

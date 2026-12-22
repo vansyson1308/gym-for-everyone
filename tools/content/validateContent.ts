@@ -7,16 +7,20 @@
  * - progressions point to existing exercises;
  * - the v1 catalog flags match the expected list;
  * - every beta exercise has a pre-start safety line (R17,
- *   content/coach/session/start-safety.json), and only known ids have one.
+ *   content/coach/session/start-safety.json), and only known ids have one;
+ * - the muscle table (content/muscles, R20) is complete, cites a source for
+ *   every number, and its levels follow from those numbers.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import Ajv from 'ajv';
 import {
   checkExerciseDef,
+  checkMuscleContent,
   POSE_SOURCES,
   sourceSupport,
   type ExerciseDef,
+  type MuscleContent,
   type SourceSupport,
 } from '@gfe/core';
 
@@ -78,6 +82,43 @@ export function checkStartSafety(
     }
   }
   return errors;
+}
+
+export const MUSCLES_DIR = path.join(CONTENT_DIR, 'muscles');
+/** Core exercises: every drawn muscle has a published measurement (MV-1b). */
+export const MUSCLE_CORE = [
+  'squat',
+  'lunge',
+  'glute-bridge',
+  'situp',
+  'plank',
+  'pushup',
+] as const;
+
+/** content/muscles/*.json (`$` keys are comments). */
+export function loadMuscles(dir = MUSCLES_DIR): MuscleContent {
+  const read = (name: string) =>
+    Object.fromEntries(
+      Object.entries(
+        JSON.parse(readFileSync(path.join(dir, name), 'utf8')) as object
+      ).filter(([k]) => !k.startsWith('$'))
+    );
+  return {
+    groups: read('groups.json'),
+    sources: read('sources.json'),
+    exercises: read('exercises.json'),
+  } as MuscleContent;
+}
+
+/** MV-1 (R20): the muscle table against the exercise files. */
+export function checkMuscles(
+  table: MuscleContent,
+  exercises: ReadonlyArray<Pick<ExerciseDef, 'id' | 'muscles'>>
+): string[] {
+  return checkMuscleContent(table, {
+    exercises: Object.fromEntries(exercises.map((e) => [e.id, e.muscles])),
+    core: MUSCLE_CORE,
+  }).map((e) => `content/muscles: ${e}`);
 }
 
 export type LoadedContent = {

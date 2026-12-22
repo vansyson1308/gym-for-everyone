@@ -12,10 +12,12 @@
   ],
   "muscles": {
     "primary": [
-      "calves",
-      "core"
+      "calves"
     ],
-    "secondary": []
+    "secondary": [
+      "hip-abductors",
+      "abdominals"
+    ]
   },
   "mode": "hold",
   "camera": {

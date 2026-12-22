@@ -13,10 +13,12 @@
   "muscles": {
     "primary": [
       "hamstrings",
-      "glutes",
-      "core"
+      "glutes"
     ],
-    "secondary": []
+    "secondary": [
+      "lower-back",
+      "hip-abductors"
+    ]
   },
   "mode": "hold",
   "camera": {

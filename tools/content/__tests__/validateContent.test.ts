@@ -4,8 +4,10 @@ import { convert, kebab } from '../convert-upstream';
 import {
   catalogUpstreamIds,
   checkRom,
+  checkMuscles,
   checkStartSafety,
   loadContent,
+  loadMuscles,
   loadStartSafety,
   sourceReport,
   validateContent,
@@ -253,5 +255,23 @@ describe('per-source report (R09)', () => {
     ).toBe(true);
     // MediaPipe and ML Kit report all 33 points: nothing to say.
     expect(lines.filter((l) => !l.startsWith('apple-vision'))).toEqual([]);
+  });
+});
+
+describe('muscle table (MV-1)', () => {
+  const defs = content.exercises.map((e) => e.data as ExerciseDef);
+
+  it('covers every exercise and cites a source for every number', () => {
+    const table = loadMuscles();
+    expect(checkMuscles(table, defs)).toEqual([]);
+    expect(Object.keys(table.exercises)).toHaveLength(defs.length);
+  });
+
+  it('fails when a level is edited by hand', () => {
+    const table = structuredClone(loadMuscles());
+    table.exercises.squat!.muscles[0]!.level = 4;
+    expect(checkMuscles(table, defs)).toEqual([
+      expect.stringContaining('squat/quadriceps: level 4'),
+    ]);
   });
 });

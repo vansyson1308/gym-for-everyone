@@ -15,7 +15,9 @@
       "quadriceps",
       "glutes"
     ],
-    "secondary": []
+    "secondary": [
+      "lower-back"
+    ]
   },
   "mode": "hold",
   "camera": {

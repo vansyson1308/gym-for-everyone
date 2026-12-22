@@ -11,7 +11,7 @@ Mọi thứ đưa vào repo hoặc dùng để tạo dữ liệu trong repo ph�
 | faster-whisper (`faster-whisper==1.1.1`) + CTranslate2, model Whisper large-v3 (`Systran/faster-whisper-large-v3`) | https://github.com/SYSTRAN/faster-whisper, https://github.com/openai/whisper | MIT (faster-whisper, CTranslate2: đã đọc `LICENSE`); MIT (Whisper, mã và trọng số: đã đọc `LICENSE` của openai/whisper). Trang model trên Hugging Face không mở được từ môi trường builder (mạng chặn), nên dựa vào license của Whisper gốc | R14-web (MS-18): cổng nghe máy của gói giọng, chỉ chạy trong `voice-packs.yml`; không đóng gói vào app, không commit model |
 | athletics-tracking (quyết định D-053: `docs/KNEE_EXERCISE.md`, `backend/athletics/exercise.py`, `backend/athletics/knee_exercise_rules.py`) | https://github.com/vansyson1308/athletics-tracking | MIT | R16 (ADR-0025): thiết kế số đo gối (FPPA, cổng đùi chiếu ngắn, gập gối, ghi chú sai số MDC 9,2°, số công bố làm bối cảnh, câu miễn trừ). Viết lại bằng TypeScript trong `packages/core/src/knee.ts`, không chép code Python; ghi công trong `NOTICE` |
 | srt-whiteboard-animation (tts.py) | https://github.com/vansyson1308/srt-whiteboard-animation | MIT | Tham khảo cách gọi VieNeu và cách chọn take theo độ dài (R13: `tools/voice/build.py` tự viết theo ý này) |
-| react-native-body-highlighter | https://github.com/HichamELBSI/react-native-body-highlighter | MIT | Bản đồ cơ (nếu dùng) |
+| react-native-body-highlighter | https://github.com/HichamELBSI/react-native-body-highlighter | MIT | **Không dùng** (R20, ADR-0031): bản đồ cơ tự vẽ trong `packages/avatar`, không chép đa giác của thư viện này hay bản fork |
 | free-exercise-db | https://github.com/yuhonas/free-exercise-db | Unlicense | Dữ liệu cơ chính/phụ tham khảo (không dùng ảnh) |
 | MediaPipe Tasks Vision (`com.google.mediapipe:tasks-vision:0.10.32`, Pose Landmarker) | https://github.com/google-ai-edge/mediapipe | Apache-2.0 | Android: ứng viên bộ nhận dạng của ADR-0006 (R07); R08–R09 chỉ trong bản `-PgfeDetectors=all`; **từ R10 là bộ nhận dạng của APK mặc định/phát hành** (chuỗi `mp-full` GPU → CPU, ADR-0006 vòng 4, ADR-0007 mục "R10"). Chạy trên máy, không gửi gì ra ngoài; backend telemetry `cct` của datatransport bị gỡ khỏi manifest (luật 5). Python: `tools/` (offline) |
 | Google ML Kit Pose Detection | https://developers.google.com/ml-kit | Điều khoản Google APIs | Phát hiện tư thế trên Android (R01–R09); từ R10 ra khỏi chuỗi, **chỉ trong bản `-PgfeDetectors=all`** (ADR-0006 vòng 4, ADR-0007 mục "R10") |
@@ -50,11 +50,30 @@ nhưng không nằm trong repo (tải lúc build, xem hai dòng model ở trên;
 | Icon tạm (quả tạ, vector) | `example/assets/icon/gfe-icon.svg`, `example/android/app/src/main/res/drawable/ic_launcher_foreground.xml`, `example/ios/.../AppIcon-1024.png` | MIT | Tự vẽ ở R01; PNG iOS render từ SVG |
 | Fixture tổng hợp `standing-still` | `fixtures/_synthetic/standing-still.landmarks.json` (+ `.labels.json`) | MIT | Toạ độ dựng bằng tay, không từ video/người thật |
 | Định nghĩa bài tập | `content/exercises/*.json` | MIT | Chuyển từ 41 cấu hình `src/config/*.ts` của upstream (MIT, xem NOTICE) bằng `tools/content/convert-upstream.ts` (R02), rồi tinh chỉnh |
+| Bảng nhóm cơ, mức hoạt động, câu "vì sao" | `content/muscles/*.json` | MIT | R20: số lấy từ các bài báo ở mục "Bài báo khoa học"; tên và câu chữ tự viết |
 | Nhãn fixture | `fixtures/**/*.labels.json` | MIT | Do builder gắn nhãn bằng mắt từ khung hình video nguồn |
 
 Dữ liệu landmark trích từ video CC BY là tác phẩm phái sinh: ghi công tác giả và license nằm trong `meta.source` của
 từng file `.landmarks.json` và trong bảng dưới. Không dùng nguồn CC BY-SA (điều kiện chia sẻ tương tự lan sang dữ liệu
 của repo) hay nguồn không rõ license.
+
+## Bài báo khoa học dùng để lấy số (R20, ADR-0031)
+
+Chỉ ghi **con số** và **trích dẫn** (bảng, trang) vào `content/muscles/exercises.json`; không chép bảng, hình hay câu chữ của
+bài báo. Con số đo được là dữ kiện; bản quyền bài báo thuộc tác giả và nhà xuất bản. PDF đọc ở thư mục tạm, không commit.
+
+| Khoá | Bài báo | DOI |
+|---|---|---|
+| `khaiyat-2018` | Khaiyat OA, Norris J (2018). Electromyographic activity of selected trunk, core, and thigh muscles in commonly used exercises for ACL rehabilitation. *J Phys Ther Sci 30:642–648* | https://doi.org/10.1589/jpts.30.642 |
+| `ekstrom-2007` | Ekstrom RA, Donatelli RA, Carp KC (2007). Electromyographic analysis of core trunk, hip, and thigh muscles during 9 rehabilitation exercises. *J Orthop Sports Phys Ther 37:754–762* | https://doi.org/10.2519/jospt.2007.2471 |
+| `escamilla-2016` | Escamilla RF et al. (2016). Muscle activation among supine, prone, and side position exercises with and without a Swiss ball. *Sports Health 8:372–379* | https://doi.org/10.1177/1941738116653931 |
+| `escamilla-2024` | Escamilla RF et al. (2024). Effects of ankle position while performing one- and two-leg floor bridging exercises on core and lower extremity muscle recruitment. *Bioengineering 11:356* | https://doi.org/10.3390/bioengineering11040356 |
+| `kim-2021` | Kim D, Jung J, Chung Y (2021). The effects of performing bridge exercise and hip thrust exercise using various knee joint angles on trunk and lower body muscle activation in healthy subjects. *Phys Ther Rehabil Sci 10:205–211* | https://doi.org/10.14474/ptrs.2021.10.2.205 |
+| `kowalski-2021` | Kowalski KL et al. (2021). Shoulder electromyography activity during push-up variations: a scoping review. *Shoulder & Elbow 14:326–340* | https://doi.org/10.1177/17585732211019373 |
+| `snarr-2013` | Snarr RL, Esco MR (2013). Electromyographic comparison of traditional and suspension push-ups. *J Hum Kinet 39:75–83* | https://doi.org/10.2478/hukin-2013-0070 |
+| `nadzalan-2021` | Nadzalan AM et al. (2021). Comparison of muscle activation between traditional, diamond and knuckle push up among trained men. *J Phys Conf Ser 1874:012016* | https://doi.org/10.1088/1742-6596/1874/1/012016 |
+| `oliva-lozano-2020` | Oliva-Lozano JM, Muyor JM (2020). Core muscle activity during physical fitness exercises: a systematic review. *Int J Environ Res Public Health 17:4306* | https://doi.org/10.3390/ijerph17124306 |
+| `moore-2020` | Moore D, Semciw AI, Pizzari T (2020). A systematic review and meta-analysis of common therapeutic exercises that generate highest muscle activity in the gluteus medius and gluteus minimus segments. *Int J Sports Phys Ther 15:856–881* | https://doi.org/10.26603/ijspt20200856 |
 
 ## Video nguồn (fixtures & motion)
 

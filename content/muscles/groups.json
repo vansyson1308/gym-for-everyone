@@ -1,0 +1,152 @@
+{
+  "$comment": "Muscle groups the app can draw (ADR-0031). Order = head to toe inside each face.",
+  "quadriceps": {
+    "name": {
+      "vi": "Đùi trước",
+      "en": "Quads"
+    },
+    "faces": ["front"],
+    "anatomy": ["vastus lateralis", "vastus medialis", "rectus femoris"]
+  },
+  "hip-flexors": {
+    "name": {
+      "vi": "Cơ gập hông",
+      "en": "Hip flexors"
+    },
+    "faces": ["front"],
+    "anatomy": ["iliopsoas", "rectus femoris"]
+  },
+  "adductors": {
+    "name": {
+      "vi": "Đùi trong",
+      "en": "Inner thighs"
+    },
+    "faces": ["front"],
+    "anatomy": ["adductor longus", "adductor magnus"]
+  },
+  "abdominals": {
+    "name": {
+      "vi": "Bụng",
+      "en": "Abs"
+    },
+    "faces": ["front"],
+    "anatomy": ["rectus abdominis"]
+  },
+  "obliques": {
+    "name": {
+      "vi": "Bụng bên",
+      "en": "Obliques"
+    },
+    "faces": ["front"],
+    "anatomy": ["external oblique", "internal oblique"]
+  },
+  "serratus": {
+    "name": {
+      "vi": "Cơ răng trước",
+      "en": "Serratus"
+    },
+    "faces": ["front"],
+    "anatomy": ["serratus anterior"]
+  },
+  "chest": {
+    "name": {
+      "vi": "Ngực",
+      "en": "Chest"
+    },
+    "faces": ["front"],
+    "anatomy": ["pectoralis major"]
+  },
+  "shoulders": {
+    "name": {
+      "vi": "Vai",
+      "en": "Shoulders"
+    },
+    "faces": ["front", "back"],
+    "anatomy": ["anterior deltoid", "middle deltoid", "posterior deltoid"]
+  },
+  "biceps": {
+    "name": {
+      "vi": "Tay trước",
+      "en": "Biceps"
+    },
+    "faces": ["front"],
+    "anatomy": ["biceps brachii"]
+  },
+  "triceps": {
+    "name": {
+      "vi": "Tay sau",
+      "en": "Triceps"
+    },
+    "faces": ["back"],
+    "anatomy": ["triceps brachii"]
+  },
+  "neck": {
+    "name": {
+      "vi": "Cổ",
+      "en": "Neck"
+    },
+    "faces": ["front", "back"],
+    "anatomy": ["sternocleidomastoid", "neck extensors"]
+  },
+  "upper-back": {
+    "name": {
+      "vi": "Lưng trên",
+      "en": "Upper back"
+    },
+    "faces": ["back"],
+    "anatomy": [
+      "upper trapezius",
+      "middle trapezius",
+      "lower trapezius",
+      "rhomboids"
+    ]
+  },
+  "lats": {
+    "name": {
+      "vi": "Xô",
+      "en": "Lats"
+    },
+    "faces": ["back"],
+    "anatomy": ["latissimus dorsi"]
+  },
+  "lower-back": {
+    "name": {
+      "vi": "Lưng dưới",
+      "en": "Lower back"
+    },
+    "faces": ["back"],
+    "anatomy": ["erector spinae", "longissimus thoracis", "lumbar multifidus"]
+  },
+  "glutes": {
+    "name": {
+      "vi": "Mông",
+      "en": "Glutes"
+    },
+    "faces": ["back"],
+    "anatomy": ["gluteus maximus"]
+  },
+  "hip-abductors": {
+    "name": {
+      "vi": "Mông bên",
+      "en": "Side glutes"
+    },
+    "faces": ["front", "back"],
+    "anatomy": ["gluteus medius", "gluteus minimus"]
+  },
+  "hamstrings": {
+    "name": {
+      "vi": "Đùi sau",
+      "en": "Hamstrings"
+    },
+    "faces": ["back"],
+    "anatomy": ["biceps femoris", "semitendinosus"]
+  },
+  "calves": {
+    "name": {
+      "vi": "Bắp chân",
+      "en": "Calves"
+    },
+    "faces": ["back"],
+    "anatomy": ["gastrocnemius", "soleus"]
+  }
+}

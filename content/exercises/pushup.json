@@ -12,12 +12,16 @@
   ],
   "muscles": {
     "primary": [
+      "shoulders",
       "chest",
       "triceps"
     ],
     "secondary": [
-      "shoulders",
-      "core"
+      "serratus",
+      "obliques",
+      "abdominals",
+      "upper-back",
+      "lower-back"
     ]
   },
   "mode": "rep",

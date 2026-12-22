@@ -12,11 +12,15 @@
   ],
   "muscles": {
     "primary": [
+      "lower-back",
       "glutes"
     ],
     "secondary": [
       "hamstrings",
-      "core"
+      "hip-abductors",
+      "abdominals",
+      "obliques",
+      "lats"
     ]
   },
   "mode": "rep",

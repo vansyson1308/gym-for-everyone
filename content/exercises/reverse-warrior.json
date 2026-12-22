@@ -12,10 +12,11 @@
   ],
   "muscles": {
     "primary": [
-      "quadriceps",
-      "obliques"
+      "quadriceps"
     ],
-    "secondary": []
+    "secondary": [
+      "obliques"
+    ]
   },
   "mode": "hold",
   "camera": {

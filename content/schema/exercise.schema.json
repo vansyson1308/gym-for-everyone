@@ -35,7 +35,7 @@
       "additionalProperties": false,
       "required": ["primary", "secondary"],
       "properties": {
-        "primary": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/slug" } },
+        "primary": { "type": "array", "items": { "$ref": "#/definitions/slug" } },
         "secondary": { "type": "array", "items": { "$ref": "#/definitions/slug" } }
       }
     },

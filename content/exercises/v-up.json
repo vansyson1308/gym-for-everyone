@@ -12,10 +12,12 @@
   ],
   "muscles": {
     "primary": [
-      "abdominals",
-      "hip-flexors"
+      "abdominals"
     ],
-    "secondary": []
+    "secondary": [
+      "obliques",
+      "hip-flexors"
+    ]
   },
   "mode": "rep",
   "camera": {

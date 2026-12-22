@@ -15,7 +15,9 @@
       "glutes",
       "lower-back"
     ],
-    "secondary": []
+    "secondary": [
+      "hamstrings"
+    ]
   },
   "mode": "hold",
   "camera": {

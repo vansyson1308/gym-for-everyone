@@ -11,11 +11,11 @@
     "none"
   ],
   "muscles": {
-    "primary": [
+    "primary": [],
+    "secondary": [
       "lower-back",
       "glutes"
-    ],
-    "secondary": []
+    ]
   },
   "mode": "hold",
   "camera": {

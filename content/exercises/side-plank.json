@@ -12,10 +12,16 @@
   ],
   "muscles": {
     "primary": [
-      "obliques",
-      "core"
+      "hip-abductors",
+      "obliques"
     ],
     "secondary": [
+      "lower-back",
+      "abdominals",
+      "glutes",
+      "quadriceps",
+      "hamstrings",
+      "lats",
       "shoulders"
     ]
   },

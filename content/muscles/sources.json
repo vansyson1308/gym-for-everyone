@@ -1,0 +1,83 @@
+{
+  "$comment": "Papers the numbers in exercises.json were read from (MV-1). kind: study or review.",
+  "khaiyat-2018": {
+    "authors": "Khaiyat OA, Norris J",
+    "year": 2018,
+    "title": "Electromyographic activity of selected trunk, core, and thigh muscles in commonly used exercises for ACL rehabilitation",
+    "journal": "J Phys Ther Sci 30:642–648",
+    "doi": "10.1589/jpts.30.642",
+    "kind": "study"
+  },
+  "ekstrom-2007": {
+    "authors": "Ekstrom RA, Donatelli RA, Carp KC",
+    "year": 2007,
+    "title": "Electromyographic analysis of core trunk, hip, and thigh muscles during 9 rehabilitation exercises",
+    "journal": "J Orthop Sports Phys Ther 37:754–762",
+    "doi": "10.2519/jospt.2007.2471",
+    "kind": "study"
+  },
+  "escamilla-2016": {
+    "authors": "Escamilla RF et al.",
+    "year": 2016,
+    "title": "Muscle activation among supine, prone, and side position exercises with and without a Swiss ball",
+    "journal": "Sports Health 8:372–379",
+    "doi": "10.1177/1941738116653931",
+    "kind": "study"
+  },
+  "escamilla-2024": {
+    "authors": "Escamilla RF et al.",
+    "year": 2024,
+    "title": "Effects of ankle position while performing one- and two-leg floor bridging exercises on core and lower extremity muscle recruitment",
+    "journal": "Bioengineering 11:356",
+    "doi": "10.3390/bioengineering11040356",
+    "kind": "study"
+  },
+  "kim-2021": {
+    "authors": "Kim D, Jung J, Chung Y",
+    "year": 2021,
+    "title": "The effects of performing bridge exercise and hip thrust exercise using various knee joint angles on trunk and lower body muscle activation in healthy subjects",
+    "journal": "Phys Ther Rehabil Sci 10:205–211",
+    "doi": "10.14474/ptrs.2021.10.2.205",
+    "kind": "study"
+  },
+  "kowalski-2021": {
+    "authors": "Kowalski KL et al.",
+    "year": 2021,
+    "title": "Shoulder electromyography activity during push-up variations: a scoping review",
+    "journal": "Shoulder & Elbow 14:326–340",
+    "doi": "10.1177/17585732211019373",
+    "kind": "review"
+  },
+  "snarr-2013": {
+    "authors": "Snarr RL, Esco MR",
+    "year": 2013,
+    "title": "Electromyographic comparison of traditional and suspension push-ups",
+    "journal": "J Hum Kinet 39:75–83",
+    "doi": "10.2478/hukin-2013-0070",
+    "kind": "study"
+  },
+  "nadzalan-2021": {
+    "authors": "Nadzalan AM et al.",
+    "year": 2021,
+    "title": "Comparison of muscle activation between traditional, diamond and knuckle push up among trained men",
+    "journal": "J Phys Conf Ser 1874:012016",
+    "doi": "10.1088/1742-6596/1874/1/012016",
+    "kind": "study"
+  },
+  "oliva-lozano-2020": {
+    "authors": "Oliva-Lozano JM, Muyor JM",
+    "year": 2020,
+    "title": "Core muscle activity during physical fitness exercises: a systematic review",
+    "journal": "Int J Environ Res Public Health 17:4306",
+    "doi": "10.3390/ijerph17124306",
+    "kind": "review"
+  },
+  "moore-2020": {
+    "authors": "Moore D, Semciw AI, Pizzari T",
+    "year": 2020,
+    "title": "A systematic review and meta-analysis of common therapeutic exercises that generate highest muscle activity in the gluteus medius and gluteus minimus segments",
+    "journal": "Int J Sports Phys Ther 15:856–881",
+    "doi": "10.26603/ijspt20200856",
+    "kind": "review"
+  }
+}

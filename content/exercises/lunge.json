@@ -12,12 +12,14 @@
   ],
   "muscles": {
     "primary": [
-      "quadriceps",
-      "glutes"
+      "quadriceps"
     ],
     "secondary": [
-      "hamstrings",
-      "calves"
+      "glutes",
+      "hip-abductors",
+      "lower-back",
+      "obliques",
+      "hamstrings"
     ]
   },
   "mode": "rep",

@@ -15,7 +15,9 @@
       "quadriceps",
       "shoulders"
     ],
-    "secondary": []
+    "secondary": [
+      "adductors"
+    ]
   },
   "mode": "hold",
   "camera": {

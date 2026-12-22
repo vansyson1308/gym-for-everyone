@@ -1,8 +1,10 @@
 /** `yarn validate:content` — see validateContent.ts. */
 import {
   catalogUpstreamIds,
+  checkMuscles,
   checkStartSafety,
   loadContent,
+  loadMuscles,
   loadStartSafety,
   sourceReport,
   validateContent,
@@ -23,9 +25,22 @@ report.errors.push(
     content.exercises.map((e) => e.data as ExerciseDef)
   )
 );
+// R20: which muscles each exercise uses, and the sources (MV-1).
+const muscles = loadMuscles();
+report.errors.push(
+  ...checkMuscles(
+    muscles,
+    content.exercises.map((e) => e.data as ExerciseDef)
+  )
+);
+const entries = Object.values(muscles.exercises).flatMap((e) => e.muscles);
+const graded = (g: string) => entries.filter((m) => m.grade === g).length;
 const { total, v1, beta, hidden, rules } = report.counts;
 console.log(
   `exercises: ${total} (v1 ${v1}, beta ${beta}, hidden ${hidden}), form rules: ${rules}`
+);
+console.log(
+  `muscles: ${entries.length} entries (A ${graded('A')}, B ${graded('B')}, C ${graded('C')}), sources: ${Object.keys(muscles.sources).length}`
 );
 // R09: what each exercise can measure on each pose source.
 const lines = sourceReport(report.sources);

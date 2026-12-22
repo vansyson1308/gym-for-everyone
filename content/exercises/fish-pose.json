@@ -12,10 +12,12 @@
   ],
   "muscles": {
     "primary": [
+      "upper-back"
+    ],
+    "secondary": [
       "chest",
       "neck"
-    ],
-    "secondary": []
+    ]
   },
   "mode": "hold",
   "camera": {

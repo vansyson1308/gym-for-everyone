@@ -12,10 +12,12 @@
   ],
   "muscles": {
     "primary": [
-      "lower-back",
-      "quadriceps"
+      "lower-back"
     ],
-    "secondary": []
+    "secondary": [
+      "glutes",
+      "quadriceps"
+    ]
   },
   "mode": "hold",
   "camera": {

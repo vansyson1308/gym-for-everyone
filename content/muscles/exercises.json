@@ -1,0 +1,3730 @@
+{
+  "$comment": "Which muscles each exercise uses (MV-1, ADR-0031). Values are %MVIC as printed in the source; approx = read off a chart by the review. level, mvic and grade are recomputed by yarn validate:content.",
+  "bicep-curl": {
+    "why": {
+      "vi": "Gập khuỷu tay là việc của tay trước.",
+      "en": "Bending the elbow is the job of the biceps."
+    },
+    "muscles": [
+      {
+        "group": "biceps",
+        "role": "main",
+        "grade": "C"
+      }
+    ]
+  },
+  "boat-pose": {
+    "why": {
+      "vi": "Bụng và cơ gập hông giữ thân và chân cùng nhấc khỏi sàn.",
+      "en": "The abs and hip flexors hold the trunk and legs off the floor."
+    },
+    "muscles": [
+      {
+        "group": "abdominals",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "hip-flexors",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "obliques",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "bow-pose": {
+    "why": {
+      "vi": "Lưng dưới nâng ngực khỏi sàn; mông và đùi trước đẩy chân ra sau.",
+      "en": "The lower back lifts the chest; the glutes and quads press the legs back."
+    },
+    "muscles": [
+      {
+        "group": "lower-back",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "quadriceps",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "bridge-pose": {
+    "why": {
+      "vi": "Mông và lưng dưới giữ hông ở trên cao.",
+      "en": "The glutes and lower back hold the hips up."
+    },
+    "muscles": [
+      {
+        "group": "glutes",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "lower-back",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "hamstrings",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "calf-raise": {
+    "why": {
+      "vi": "Nhấc gót khỏi sàn là việc của bắp chân.",
+      "en": "Lifting the heels is the job of the calves."
+    },
+    "muscles": [
+      {
+        "group": "calves",
+        "role": "main",
+        "grade": "C"
+      }
+    ]
+  },
+  "camel-pose": {
+    "why": {
+      "vi": "Lưng dưới giữ thân ngả sau; phía trước hông và bụng được kéo giãn.",
+      "en": "The lower back holds the backbend; the front of the hips and the abs are stretched."
+    },
+    "muscles": [
+      {
+        "group": "lower-back",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "hip-flexors",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "abdominals",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "chair-pose": {
+    "why": {
+      "vi": "Giữ gối gập như ngồi ghế cần đùi trước và mông.",
+      "en": "Holding a seated position without a chair takes the quads and glutes."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "childs-pose": {
+    "why": {
+      "vi": "Đây là tư thế thả lỏng: lưng dưới và mông được kéo giãn, không cơ nào phải gắng.",
+      "en": "This is a rest pose: the lower back and glutes are stretched and nothing works hard."
+    },
+    "muscles": [
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "cobra-pose": {
+    "why": {
+      "vi": "Lưng dưới giúp nâng ngực; bụng được kéo giãn.",
+      "en": "The lower back helps lift the chest; the abs are stretched."
+    },
+    "muscles": [
+      {
+        "group": "lower-back",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "abdominals",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "cobra-wings": {
+    "why": {
+      "vi": "Lưng trên kéo hai bả vai lại, lưng dưới giữ ngực khỏi sàn.",
+      "en": "The upper back draws the shoulder blades together and the lower back keeps the chest up."
+    },
+    "muscles": [
+      {
+        "group": "upper-back",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "lower-back",
+        "role": "main",
+        "grade": "C"
+      }
+    ]
+  },
+  "deadlift": {
+    "why": {
+      "vi": "Gập và duỗi hông là việc của đùi sau và mông; lưng dưới giữ thân thẳng.",
+      "en": "Hinging at the hips is hamstring and glute work; the lower back keeps the trunk straight."
+    },
+    "muscles": [
+      {
+        "group": "hamstrings",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "downward-dog": {
+    "why": {
+      "vi": "Vai đẩy sàn; đùi sau và bắp chân được kéo giãn.",
+      "en": "The shoulders press the floor away; the hamstrings and calves are stretched."
+    },
+    "muscles": [
+      {
+        "group": "shoulders",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "hamstrings",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "calves",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "extended-side-angle": {
+    "why": {
+      "vi": "Đùi trước giữ gối gập, bụng bên giữ thân nghiêng.",
+      "en": "The quads hold the bent knee and the obliques hold the lean."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "obliques",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "fish-pose": {
+    "why": {
+      "vi": "Lưng trên nâng ngực; ngực và cổ được kéo giãn.",
+      "en": "The upper back lifts the chest; the chest and neck are stretched."
+    },
+    "muscles": [
+      {
+        "group": "upper-back",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "chest",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "neck",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "front-raise": {
+    "why": {
+      "vi": "Nâng tay ra trước là việc của vai trước.",
+      "en": "Raising the arms in front is the job of the front shoulders."
+    },
+    "muscles": [
+      {
+        "group": "shoulders",
+        "role": "main",
+        "grade": "C"
+      }
+    ]
+  },
+  "glute-bridge": {
+    "why": {
+      "vi": "Đẩy hông lên là duỗi hông, việc của mông và lưng dưới; đùi sau phụ giúp.",
+      "en": "Lifting the hips is hip extension, the job of the glutes and lower back; the hamstrings help."
+    },
+    "muscles": [
+      {
+        "group": "lower-back",
+        "role": "main",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 37,
+          "min": 22.8,
+          "max": 46.95
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "two-leg bridge",
+            "n": 12,
+            "values": {
+              "erector spinae": 22.8
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 3, p. 758",
+            "variant": "two-leg bridge",
+            "n": 30,
+            "values": {
+              "longissimus thoracis": 39,
+              "lumbar multifidus": 39
+            }
+          },
+          {
+            "source": "escamilla-2024",
+            "where": "Table 1, p. 10",
+            "variant": "two-leg bridge, feet flat, 5-s hold",
+            "n": 20,
+            "values": {
+              "erector spinae": 25
+            }
+          },
+          {
+            "source": "kim-2021",
+            "where": "Table 1, p. 208",
+            "variant": "bridge, knee 90°",
+            "n": 33,
+            "values": {
+              "erector spinae": 46.95
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Harris 2017",
+            "where": "Table 3, p. 18",
+            "variant": "bridge",
+            "n": 25,
+            "values": {
+              "erector spinae": 45.5
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Biscarini 2018",
+            "where": "Table 3, p. 16",
+            "variant": "bridge",
+            "n": 16,
+            "values": {
+              "lumbar multifidus": 27.2,
+              "erector spinae": 27.1
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Youdas 2015",
+            "where": "Table 3, p. 22",
+            "variant": "bridge",
+            "n": 26,
+            "values": {
+              "lumbar multifidus": 29.2
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Kim 2013",
+            "where": "Table 3, p. 26",
+            "variant": "bridge",
+            "n": 20,
+            "values": {
+              "lumbar multifidus": 39,
+              "erector spinae": 46
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "bridge",
+            "n": 10,
+            "values": {
+              "erector spinae": 35
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "glutes",
+        "role": "main",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 24,
+          "min": 17,
+          "max": 44.5
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "two-leg bridge",
+            "n": 12,
+            "values": {
+              "gluteus maximus": 44.5
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 1, p. 757",
+            "variant": "two-leg bridge",
+            "n": 30,
+            "values": {
+              "gluteus maximus": 25
+            }
+          },
+          {
+            "source": "escamilla-2024",
+            "where": "Table 1, p. 10",
+            "variant": "two-leg bridge, feet flat, 5-s hold",
+            "n": 20,
+            "values": {
+              "gluteus maximus": 17
+            }
+          },
+          {
+            "source": "kim-2021",
+            "where": "Table 1, p. 208",
+            "variant": "bridge, knee 90°",
+            "n": 33,
+            "values": {
+              "gluteus maximus": 21.1
+            }
+          }
+        ]
+      },
+      {
+        "group": "hamstrings",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 20,
+          "min": 15.15,
+          "max": 24
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "two-leg bridge",
+            "n": 12,
+            "values": {
+              "biceps femoris": 22.4,
+              "semitendinosus": 19.2
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 2, p. 757",
+            "variant": "two-leg bridge",
+            "n": 30,
+            "values": {
+              "hamstrings": 24
+            }
+          },
+          {
+            "source": "escamilla-2024",
+            "where": "Table 1, p. 10",
+            "variant": "two-leg bridge, feet flat, 5-s hold",
+            "n": 20,
+            "values": {
+              "semitendinosus": 22,
+              "biceps femoris": 18
+            }
+          },
+          {
+            "source": "kim-2021",
+            "where": "Table 1, p. 208",
+            "variant": "bridge, knee 90°",
+            "n": 33,
+            "values": {
+              "biceps femoris": 15.15
+            }
+          }
+        ]
+      },
+      {
+        "group": "hip-abductors",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 19,
+          "min": 14,
+          "max": 28
+        },
+        "measurements": [
+          {
+            "source": "moore-2020",
+            "where": "Results, p. 871",
+            "variant": "double leg bridge, pooled",
+            "values": {
+              "gluteus medius": 18.8
+            },
+            "pooled": true,
+            "ci": [13.83, 25.66]
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 1, p. 757",
+            "variant": "two-leg bridge",
+            "n": 30,
+            "values": {
+              "gluteus medius": 28
+            }
+          },
+          {
+            "source": "escamilla-2024",
+            "where": "Table 1, p. 10",
+            "variant": "two-leg bridge, feet flat, 5-s hold",
+            "n": 20,
+            "values": {
+              "gluteus medius": 14
+            }
+          }
+        ]
+      },
+      {
+        "group": "abdominals",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 16,
+          "min": 2.16,
+          "max": 57.73
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "two-leg bridge",
+            "n": 12,
+            "values": {
+              "rectus abdominis": 4.8
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 4, p. 758",
+            "variant": "two-leg bridge",
+            "n": 30,
+            "values": {
+              "rectus abdominis": 13
+            }
+          },
+          {
+            "source": "escamilla-2024",
+            "where": "Table 1, p. 10",
+            "variant": "two-leg bridge, feet flat, 5-s hold",
+            "n": 20,
+            "values": {
+              "rectus abdominis": 5
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Harris 2017",
+            "where": "Table 3, p. 18",
+            "variant": "bridge",
+            "n": 25,
+            "values": {
+              "rectus abdominis": 57.73
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Biscarini 2018",
+            "where": "Table 3, p. 16",
+            "variant": "bridge",
+            "n": 16,
+            "values": {
+              "rectus abdominis": 3.6
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Moon 2015",
+            "where": "Table 3, p. 24",
+            "variant": "bridge",
+            "n": 10,
+            "values": {
+              "rectus abdominis": 24.35
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Czaprowski 2014",
+            "where": "Table 3, p. 26",
+            "variant": "supine bridge",
+            "n": 33,
+            "values": {
+              "rectus abdominis": 2.16
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Kim 2013",
+            "where": "Table 3, p. 26",
+            "variant": "bridge",
+            "n": 20,
+            "values": {
+              "rectus abdominis": 21
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "bridge",
+            "n": 10,
+            "values": {
+              "rectus abdominis": 10
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "obliques",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 15,
+          "min": 1.9,
+          "max": 33.11
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 4, p. 758",
+            "variant": "two-leg bridge",
+            "n": 30,
+            "values": {
+              "external oblique": 22
+            }
+          },
+          {
+            "source": "escamilla-2024",
+            "where": "Table 1, p. 10",
+            "variant": "two-leg bridge, feet flat, 5-s hold",
+            "n": 20,
+            "values": {
+              "external oblique": 5,
+              "internal oblique": 7
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Harris 2017",
+            "where": "Table 3, p. 18",
+            "variant": "bridge",
+            "n": 25,
+            "values": {
+              "external oblique": 33.11
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Biscarini 2018",
+            "where": "Table 3, p. 16",
+            "variant": "bridge",
+            "n": 16,
+            "values": {
+              "internal oblique": 4.3,
+              "external oblique": 1.9
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Moon 2015",
+            "where": "Table 3, p. 24",
+            "variant": "bridge",
+            "n": 10,
+            "values": {
+              "external oblique": 20.87
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Czaprowski 2014",
+            "where": "Table 3, p. 26",
+            "variant": "supine bridge",
+            "n": 33,
+            "values": {
+              "external oblique": 3.9
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Kim 2013",
+            "where": "Table 3, p. 26",
+            "variant": "bridge",
+            "n": 20,
+            "values": {
+              "internal oblique": 20
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "bridge",
+            "n": 10,
+            "values": {
+              "internal oblique": 12,
+              "external oblique": 10
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "lats",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 14,
+          "min": 14,
+          "max": 14
+        },
+        "measurements": [
+          {
+            "source": "escamilla-2024",
+            "where": "Table 1, p. 10",
+            "variant": "two-leg bridge, feet flat, 5-s hold",
+            "n": 20,
+            "values": {
+              "latissimus dorsi": 14
+            }
+          }
+        ]
+      },
+      {
+        "group": "adductors",
+        "role": "idle",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 8,
+          "min": 8,
+          "max": 8
+        },
+        "measurements": [
+          {
+            "source": "escamilla-2024",
+            "where": "Table 1, p. 10",
+            "variant": "two-leg bridge, feet flat, 5-s hold",
+            "n": 20,
+            "values": {
+              "adductor longus": 8
+            }
+          }
+        ]
+      },
+      {
+        "group": "quadriceps",
+        "role": "idle",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 3,
+          "min": 2,
+          "max": 4.5
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "two-leg bridge",
+            "n": 12,
+            "values": {
+              "vastus lateralis": 4.5,
+              "rectus femoris": 3.1,
+              "vastus medialis": 3.9
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 2, p. 757",
+            "variant": "two-leg bridge",
+            "n": 30,
+            "values": {
+              "vastus medialis": 3
+            }
+          },
+          {
+            "source": "escamilla-2024",
+            "where": "Table 1, p. 10",
+            "variant": "two-leg bridge, feet flat, 5-s hold",
+            "n": 20,
+            "values": {
+              "vastus medialis": 3,
+              "vastus lateralis": 2,
+              "rectus femoris": 2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "hip-abduction": {
+    "why": {
+      "vi": "Mông bên đưa chân ra ngoài, và giữ hông ở chân trụ.",
+      "en": "The side glutes move the leg out and hold the hip on the standing leg."
+    },
+    "muscles": [
+      {
+        "group": "hip-abductors",
+        "role": "main",
+        "grade": "A",
+        "level": 3,
+        "mvic": {
+          "mean": 43,
+          "min": 43.12,
+          "max": 64
+        },
+        "measurements": [
+          {
+            "source": "moore-2020",
+            "where": "Results, p. 871",
+            "variant": "standing hip abduction, stance leg, pooled",
+            "values": {
+              "gluteus medius": 43.12
+            },
+            "pooled": true,
+            "ci": [35.91, 51.79]
+          },
+          {
+            "source": "moore-2020",
+            "study": "one study in the review",
+            "where": "Results, p. 861",
+            "variant": "standing hip abduction, swing leg, no added load",
+            "values": {
+              "gluteus medius": 64
+            }
+          }
+        ]
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "knee-raise": {
+    "why": {
+      "vi": "Cơ gập hông kéo gối lên, bụng giữ thân thẳng.",
+      "en": "The hip flexors pull the knee up and the abs keep you upright."
+    },
+    "muscles": [
+      {
+        "group": "hip-flexors",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "abdominals",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "lateral-raise": {
+    "why": {
+      "vi": "Vai nâng tay sang ngang, lưng trên giữ bả vai.",
+      "en": "The shoulders lift the arms out and the upper back steadies the shoulder blades."
+    },
+    "muscles": [
+      {
+        "group": "shoulders",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "upper-back",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "leg-raise": {
+    "why": {
+      "vi": "Bụng giữ lưng khỏi võng trong khi cơ gập hông nâng hai chân.",
+      "en": "The abs stop the back from arching while the hip flexors lift the legs."
+    },
+    "muscles": [
+      {
+        "group": "abdominals",
+        "role": "main",
+        "grade": "A",
+        "level": 3,
+        "mvic": {
+          "mean": 56,
+          "min": 43.3,
+          "max": 63.79
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "double leg raise",
+            "n": 12,
+            "values": {
+              "rectus abdominis": 43.3
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Park & Park 2019",
+            "where": "Table 3, p. 16",
+            "variant": "bilateral leg raise",
+            "n": 18,
+            "values": {
+              "rectus abdominis": 63.79
+            }
+          }
+        ]
+      },
+      {
+        "group": "obliques",
+        "role": "support",
+        "grade": "B",
+        "level": 3,
+        "mvic": {
+          "mean": 47,
+          "min": 47.21,
+          "max": 47.21
+        },
+        "measurements": [
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Park & Park 2019",
+            "where": "Table 3, p. 16",
+            "variant": "bilateral leg raise",
+            "n": 18,
+            "values": {
+              "internal oblique": 47.21
+            }
+          }
+        ]
+      },
+      {
+        "group": "hip-flexors",
+        "role": "support",
+        "grade": "B",
+        "level": 2,
+        "mvic": {
+          "mean": 27,
+          "min": 26.6,
+          "max": 26.6
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "double leg raise",
+            "n": 12,
+            "values": {
+              "rectus femoris": 26.6
+            }
+          }
+        ]
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 14,
+          "min": 9.5,
+          "max": 17.77
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "double leg raise",
+            "n": 12,
+            "values": {
+              "erector spinae": 9.5
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Park & Park 2019",
+            "where": "Table 3, p. 16",
+            "variant": "bilateral leg raise",
+            "n": 18,
+            "values": {
+              "erector spinae": 17.77
+            }
+          }
+        ]
+      },
+      {
+        "group": "quadriceps",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 14,
+          "min": 12.6,
+          "max": 15.4
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "double leg raise",
+            "n": 12,
+            "values": {
+              "vastus lateralis": 15.4,
+              "vastus medialis": 12.6
+            }
+          }
+        ]
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 10,
+          "min": 9.8,
+          "max": 9.8
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "double leg raise",
+            "n": 12,
+            "values": {
+              "gluteus maximus": 9.8
+            }
+          }
+        ]
+      },
+      {
+        "group": "hamstrings",
+        "role": "idle",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 4,
+          "min": 3.2,
+          "max": 5.3
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "double leg raise",
+            "n": 12,
+            "values": {
+              "biceps femoris": 5.3,
+              "semitendinosus": 3.2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "lunge": {
+    "why": {
+      "vi": "Một chân gánh phần lớn người nên đùi trước làm rất nhiều; mông và mông bên giúp giữ hông vững. Số đo lấy từ bài bước tới.",
+      "en": "One leg carries most of you, so the quads work very hard; the glutes and side glutes steady the hip. Measured on forward lunges."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "A",
+        "level": 4,
+        "mvic": {
+          "mean": 69,
+          "min": 32.0,
+          "max": 76
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "forward lunge",
+            "n": 12,
+            "values": {
+              "vastus lateralis": 59.2,
+              "rectus femoris": 32.0,
+              "vastus medialis": 61.1
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 2, p. 757",
+            "variant": "lunge",
+            "n": 30,
+            "values": {
+              "vastus medialis": 76
+            }
+          }
+        ]
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 37,
+          "min": 36,
+          "max": 39.7
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "forward lunge",
+            "n": 12,
+            "values": {
+              "gluteus maximus": 39.7
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 1, p. 757",
+            "variant": "lunge",
+            "n": 30,
+            "values": {
+              "gluteus maximus": 36
+            }
+          }
+        ]
+      },
+      {
+        "group": "hip-abductors",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 21,
+          "min": 21.43,
+          "max": 29
+        },
+        "measurements": [
+          {
+            "source": "moore-2020",
+            "where": "Results, p. 867",
+            "variant": "forward lunge, pooled",
+            "values": {
+              "gluteus medius": 21.43
+            },
+            "pooled": true,
+            "ci": [14.83, 30.97]
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 1, p. 757",
+            "variant": "lunge",
+            "n": 30,
+            "values": {
+              "gluteus medius": 29
+            }
+          }
+        ]
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 18,
+          "min": 11.1,
+          "max": 25
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "forward lunge",
+            "n": 12,
+            "values": {
+              "erector spinae": 11.1
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 3, p. 758",
+            "variant": "lunge",
+            "n": 30,
+            "values": {
+              "longissimus thoracis": 17,
+              "lumbar multifidus": 25
+            }
+          }
+        ]
+      },
+      {
+        "group": "obliques",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 17,
+          "min": 17,
+          "max": 17
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 4, p. 758",
+            "variant": "lunge",
+            "n": 30,
+            "values": {
+              "external oblique": 17
+            }
+          }
+        ]
+      },
+      {
+        "group": "hamstrings",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 12,
+          "min": 11,
+          "max": 20.5
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "forward lunge",
+            "n": 12,
+            "values": {
+              "biceps femoris": 20.5,
+              "semitendinosus": 11.5
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 2, p. 757",
+            "variant": "lunge",
+            "n": 30,
+            "values": {
+              "hamstrings": 11
+            }
+          }
+        ]
+      },
+      {
+        "group": "abdominals",
+        "role": "idle",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 7,
+          "min": 6.9,
+          "max": 7
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "forward lunge",
+            "n": 12,
+            "values": {
+              "rectus abdominis": 6.9
+            }
+          },
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 4, p. 758",
+            "variant": "lunge",
+            "n": 30,
+            "values": {
+              "rectus abdominis": 7
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "mountain-pose": {
+    "why": {
+      "vi": "Đứng thẳng chỉ cần bụng và lưng dưới giữ nhẹ.",
+      "en": "Standing tall only asks the abs and lower back for light work."
+    },
+    "muscles": [
+      {
+        "group": "abdominals",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "overarm-reach": {
+    "why": {
+      "vi": "Vai đưa tay lên cao, lưng trên xoay bả vai.",
+      "en": "The shoulders raise the arms and the upper back turns the shoulder blades."
+    },
+    "muscles": [
+      {
+        "group": "shoulders",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "upper-back",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "plank": {
+    "why": {
+      "vi": "Bụng và bụng bên giữ cho hông không võng; mông gần như nghỉ trong các số đo.",
+      "en": "The abs and obliques keep the hips from sagging; the glutes were nearly at rest when measured."
+    },
+    "muscles": [
+      {
+        "group": "obliques",
+        "role": "main",
+        "grade": "A",
+        "level": 3,
+        "mvic": {
+          "mean": 43,
+          "min": 15,
+          "max": 76.4
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 4, p. 758",
+            "variant": "prone-bridge",
+            "n": 30,
+            "values": {
+              "external oblique": 47
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "front plank on toes",
+            "n": 18,
+            "values": {
+              "external oblique": 40,
+              "internal oblique": 29
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Park & Park 2019",
+            "where": "Table 3, p. 16",
+            "variant": "front plank",
+            "n": 18,
+            "values": {
+              "internal oblique": 45.78
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Biscarini 2018",
+            "where": "Table 3, p. 16",
+            "variant": "front plank",
+            "n": 16,
+            "values": {
+              "internal oblique": 16.6,
+              "external oblique": 19.2
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Youdas 2017",
+            "where": "Table 3, p. 17",
+            "variant": "front plank",
+            "n": 26,
+            "values": {
+              "internal oblique": 58.3,
+              "external oblique": 76.4
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2017",
+            "where": "Table 3, p. 18",
+            "variant": "front plank",
+            "n": 20,
+            "values": {
+              "external oblique": 37.0
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Harris 2017",
+            "where": "Table 3, p. 18",
+            "variant": "front plank",
+            "n": 25,
+            "values": {
+              "external oblique": 54.63
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Lee 2017",
+            "where": "Table 3, p. 20",
+            "variant": "front plank",
+            "n": 7,
+            "values": {
+              "external oblique": 34.8
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Kim 2016",
+            "where": "Table 3, p. 20",
+            "variant": "front plank",
+            "n": 20,
+            "values": {
+              "internal oblique": 43.52,
+              "external oblique": 34.18
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "De Blaiser 2016",
+            "where": "Table 3, p. 22",
+            "variant": "front plank to failure",
+            "n": 30,
+            "values": {
+              "internal oblique": 62,
+              "external oblique": 64
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Byrne 2014",
+            "where": "Table 3, p. 25",
+            "variant": "front plank",
+            "n": 21,
+            "values": {
+              "external oblique": 15
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Czaprowski 2014",
+            "where": "Table 3, p. 26",
+            "variant": "front plank",
+            "n": 33,
+            "values": {
+              "external oblique": 42.3
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "front plank",
+            "n": 10,
+            "values": {
+              "internal oblique": 25,
+              "external oblique": 25
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "abdominals",
+        "role": "main",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 40,
+          "min": 15.3,
+          "max": 74.94
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 4, p. 758",
+            "variant": "prone-bridge",
+            "n": 30,
+            "values": {
+              "rectus abdominis": 43
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "front plank on toes",
+            "n": 18,
+            "values": {
+              "upper rectus abdominis": 34,
+              "lower rectus abdominis": 40
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Park & Park 2019",
+            "where": "Table 3, p. 16",
+            "variant": "front plank",
+            "n": 18,
+            "values": {
+              "rectus abdominis": 51.83
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Biscarini 2018",
+            "where": "Table 3, p. 16",
+            "variant": "front plank",
+            "n": 16,
+            "values": {
+              "rectus abdominis": 15.3
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Youdas 2017",
+            "where": "Table 3, p. 17",
+            "variant": "front plank",
+            "n": 26,
+            "values": {
+              "rectus abdominis": 41.2
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2017",
+            "where": "Table 3, p. 18",
+            "variant": "front plank",
+            "n": 20,
+            "values": {
+              "upper rectus abdominis": 32,
+              "lower rectus abdominis": 30
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Harris 2017",
+            "where": "Table 3, p. 18",
+            "variant": "front plank",
+            "n": 25,
+            "values": {
+              "rectus abdominis": 74.94
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Lee 2017",
+            "where": "Table 3, p. 20",
+            "variant": "front plank",
+            "n": 7,
+            "values": {
+              "rectus abdominis": 34.93
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Kim 2016",
+            "where": "Table 3, p. 20",
+            "variant": "front plank",
+            "n": 20,
+            "values": {
+              "rectus abdominis": 41.16
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "De Blaiser 2016",
+            "where": "Table 3, p. 22",
+            "variant": "front plank to failure",
+            "n": 30,
+            "values": {
+              "rectus abdominis": 58
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Byrne 2014",
+            "where": "Table 3, p. 25",
+            "variant": "front plank",
+            "n": 21,
+            "values": {
+              "rectus abdominis": 22
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Czaprowski 2014",
+            "where": "Table 3, p. 26",
+            "variant": "front plank",
+            "n": 33,
+            "values": {
+              "rectus abdominis": 18.1
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "front plank",
+            "n": 10,
+            "values": {
+              "rectus abdominis": 35
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "hip-abductors",
+        "role": "support",
+        "grade": "B",
+        "level": 2,
+        "mvic": {
+          "mean": 27,
+          "min": 27,
+          "max": 27
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 1, p. 757",
+            "variant": "prone-bridge",
+            "n": 30,
+            "values": {
+              "gluteus medius": 27
+            }
+          }
+        ]
+      },
+      {
+        "group": "quadriceps",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 22,
+          "min": 20,
+          "max": 23
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 2, p. 757",
+            "variant": "prone-bridge",
+            "n": 30,
+            "values": {
+              "vastus medialis": 23
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "front plank on toes",
+            "n": 18,
+            "values": {
+              "rectus femoris": 20
+            }
+          }
+        ]
+      },
+      {
+        "group": "lats",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 18,
+          "min": 18,
+          "max": 18
+        },
+        "measurements": [
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "front plank on toes",
+            "n": 18,
+            "values": {
+              "latissimus dorsi": 18
+            }
+          }
+        ]
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 15,
+          "min": 2.0,
+          "max": 41.28
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 3, p. 758",
+            "variant": "prone-bridge",
+            "n": 30,
+            "values": {
+              "longissimus thoracis": 6,
+              "lumbar multifidus": 5
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "front plank on toes",
+            "n": 18,
+            "values": {
+              "lumbar paraspinals": 5
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Park & Park 2019",
+            "where": "Table 3, p. 16",
+            "variant": "front plank",
+            "n": 18,
+            "values": {
+              "erector spinae": 23.42
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Biscarini 2018",
+            "where": "Table 3, p. 16",
+            "variant": "front plank",
+            "n": 16,
+            "values": {
+              "lumbar multifidus": 4.0,
+              "erector spinae": 2.7
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Youdas 2017",
+            "where": "Table 3, p. 17",
+            "variant": "front plank",
+            "n": 26,
+            "values": {
+              "lumbar multifidus": 24.6
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2017",
+            "where": "Table 3, p. 18",
+            "variant": "front plank",
+            "n": 20,
+            "values": {
+              "erector spinae": 2.0
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Harris 2017",
+            "where": "Table 3, p. 18",
+            "variant": "front plank",
+            "n": 25,
+            "values": {
+              "erector spinae": 41.28
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Lee 2017",
+            "where": "Table 3, p. 20",
+            "variant": "front plank",
+            "n": 7,
+            "values": {
+              "erector spinae": 24.81
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "De Blaiser 2016",
+            "where": "Table 3, p. 22",
+            "variant": "front plank to failure",
+            "n": 30,
+            "values": {
+              "lumbar multifidus": 14
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "front plank",
+            "n": 10,
+            "values": {
+              "erector spinae": 5
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "glutes",
+        "role": "idle",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 9,
+          "min": 9,
+          "max": 9
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 1, p. 757",
+            "variant": "prone-bridge",
+            "n": 30,
+            "values": {
+              "gluteus maximus": 9
+            }
+          }
+        ]
+      },
+      {
+        "group": "hamstrings",
+        "role": "idle",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 4,
+          "min": 4,
+          "max": 4
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 2, p. 757",
+            "variant": "prone-bridge",
+            "n": 30,
+            "values": {
+              "hamstrings": 4
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "pull-up": {
+    "why": {
+      "vi": "Cơ xô và tay trước kéo người lên xà.",
+      "en": "The lats and biceps pull you up to the bar."
+    },
+    "muscles": [
+      {
+        "group": "lats",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "biceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "upper-back",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "pushup": {
+    "why": {
+      "vi": "Ngực, vai trước và tay sau đẩy người lên; cơ răng trước giữ xương bả vai, bụng giữ thân thẳng.",
+      "en": "The chest, front shoulders and triceps push you up; the serratus holds the shoulder blades and the abs keep the body straight."
+    },
+    "muscles": [
+      {
+        "group": "shoulders",
+        "role": "main",
+        "grade": "A",
+        "level": 3,
+        "mvic": {
+          "mean": 52,
+          "min": 47.5,
+          "max": 58.91
+        },
+        "measurements": [
+          {
+            "source": "snarr-2013",
+            "where": "Results, p. 78",
+            "variant": "standard push-up",
+            "n": 21,
+            "values": {
+              "anterior deltoid": 58.91
+            }
+          },
+          {
+            "source": "nadzalan-2021",
+            "where": "Table 2, p. 3",
+            "variant": "standard push-up",
+            "n": 30,
+            "values": {
+              "anterior deltoid": 47.5
+            }
+          }
+        ]
+      },
+      {
+        "group": "chest",
+        "role": "main",
+        "grade": "A",
+        "level": 3,
+        "mvic": {
+          "mean": 47,
+          "min": 23.6,
+          "max": 63.62
+        },
+        "measurements": [
+          {
+            "source": "snarr-2013",
+            "where": "Results, p. 78",
+            "variant": "standard push-up",
+            "n": 21,
+            "values": {
+              "pectoralis major": 63.62
+            }
+          },
+          {
+            "source": "nadzalan-2021",
+            "where": "Table 2, p. 3",
+            "variant": "standard push-up",
+            "n": 30,
+            "values": {
+              "pectoralis major": 57.59
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Calatayud 2014c",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 29,
+            "values": {
+              "pectoralis major": 23.6
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Freeman 2006",
+            "where": "Table 1, p. 331",
+            "variant": "standard push-up",
+            "n": 10,
+            "values": {
+              "pectoralis major": 61.2
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Marshall 2006",
+            "where": "Table 1, p. 332",
+            "variant": "standard push-up",
+            "n": 12,
+            "values": {
+              "pectoralis major": 34.1
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "McGill 2014",
+            "where": "Table 1, p. 332",
+            "variant": "standard push-up",
+            "n": 14,
+            "values": {
+              "pectoralis major": 46.6
+            }
+          }
+        ]
+      },
+      {
+        "group": "triceps",
+        "role": "main",
+        "grade": "A",
+        "level": 3,
+        "mvic": {
+          "mean": 46,
+          "min": 14.0,
+          "max": 101.3
+        },
+        "measurements": [
+          {
+            "source": "snarr-2013",
+            "where": "Results, p. 78",
+            "variant": "standard push-up",
+            "n": 21,
+            "values": {
+              "triceps brachii": 74.32
+            }
+          },
+          {
+            "source": "nadzalan-2021",
+            "where": "Table 2, p. 3",
+            "variant": "standard push-up",
+            "n": 30,
+            "values": {
+              "triceps brachii": 42.45
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Ashnagar 2016",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 40,
+            "values": {
+              "triceps brachii": 23.7
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Calatayud 2014b",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 29,
+            "values": {
+              "triceps brachii": 17.1
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Calatayud 2014c",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 29,
+            "values": {
+              "triceps brachii": 14.0
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Cogley 2005",
+            "where": "Table 1, p. 331",
+            "variant": "standard push-up",
+            "n": 40,
+            "values": {
+              "triceps brachii": 101.3
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Freeman 2006",
+            "where": "Table 1, p. 331",
+            "variant": "standard push-up",
+            "n": 10,
+            "values": {
+              "triceps brachii": 66.0
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "McGill 2014",
+            "where": "Table 1, p. 332",
+            "variant": "standard push-up",
+            "n": 14,
+            "values": {
+              "triceps brachii": 23.0
+            }
+          }
+        ]
+      },
+      {
+        "group": "serratus",
+        "role": "support",
+        "grade": "A",
+        "level": 3,
+        "mvic": {
+          "mean": 48,
+          "min": 15.3,
+          "max": 92.3
+        },
+        "measurements": [
+          {
+            "source": "kowalski-2021",
+            "study": "Ashnagar 2016",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 40,
+            "values": {
+              "serratus anterior": 15.3
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Borreani 2015a",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 30,
+            "values": {
+              "serratus anterior": 29.1
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Calatayud 2014c",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 29,
+            "values": {
+              "serratus anterior": 24.4
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "de Araujo 2018",
+            "where": "Table 1, p. 331",
+            "variant": "standard push-up",
+            "n": 18,
+            "values": {
+              "serratus anterior": 27.5
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "de Araujo 2019",
+            "where": "Table 1, p. 331",
+            "variant": "standard push-up",
+            "n": 23,
+            "values": {
+              "serratus anterior": 92.3
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Gioftsos 2016",
+            "where": "Table 1, p. 331",
+            "variant": "standard push-up",
+            "n": 13,
+            "values": {
+              "serratus anterior": 49.0
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Kang 2014",
+            "where": "Table 1, p. 332",
+            "variant": "standard push-up",
+            "n": 15,
+            "values": {
+              "serratus anterior": 45.5
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "McGill 2014",
+            "where": "Table 1, p. 332",
+            "variant": "standard push-up",
+            "n": 14,
+            "values": {
+              "serratus anterior": 72.1
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Santos 2018",
+            "where": "Table 1, p. 332",
+            "variant": "standard push-up",
+            "n": 18,
+            "values": {
+              "serratus anterior": 49.7
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Stoelting 2008",
+            "where": "Table 1, p. 333",
+            "variant": "standard push-up",
+            "n": 19,
+            "values": {
+              "serratus anterior": 91.9
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Tucker 2008",
+            "where": "Table 1, p. 333",
+            "variant": "standard push-up",
+            "n": 28,
+            "values": {
+              "serratus anterior": 68.5
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Tucker 2010",
+            "where": "Table 1, p. 333",
+            "variant": "standard push-up",
+            "n": 15,
+            "values": {
+              "serratus anterior": 56.2
+            }
+          }
+        ]
+      },
+      {
+        "group": "obliques",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 38,
+          "min": 25.14,
+          "max": 52.8
+        },
+        "measurements": [
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Harris 2017",
+            "where": "Table 3, p. 18",
+            "variant": "push-up",
+            "n": 25,
+            "values": {
+              "external oblique": 52.8
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2014 [79]",
+            "where": "Table 3, p. 25",
+            "variant": "push-up",
+            "n": 29,
+            "values": {
+              "external oblique": 25.14
+            }
+          }
+        ]
+      },
+      {
+        "group": "abdominals",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 33,
+          "min": 13.31,
+          "max": 67.47
+        },
+        "measurements": [
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Harris 2017",
+            "where": "Table 3, p. 18",
+            "variant": "push-up",
+            "n": 25,
+            "values": {
+              "rectus abdominis": 67.47
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2014 [17]",
+            "where": "Table 3, p. 24",
+            "variant": "push-up",
+            "n": 29,
+            "values": {
+              "rectus abdominis": 23.85
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2014 [79]",
+            "where": "Table 3, p. 25",
+            "variant": "push-up",
+            "n": 29,
+            "values": {
+              "rectus abdominis": 13.31
+            }
+          }
+        ]
+      },
+      {
+        "group": "upper-back",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 18,
+          "min": 3.4,
+          "max": 58.7
+        },
+        "measurements": [
+          {
+            "source": "kowalski-2021",
+            "study": "Ashnagar 2016",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 40,
+            "values": {
+              "upper trapezius": 4.3
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Calatayud 2014b",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 29,
+            "values": {
+              "upper trapezius": 5.9
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Calatayud 2014c",
+            "where": "Table 1, p. 330",
+            "variant": "standard push-up",
+            "n": 29,
+            "values": {
+              "upper trapezius": 5.3
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "de Araujo 2018",
+            "where": "Table 1, p. 331",
+            "variant": "standard push-up",
+            "n": 18,
+            "values": {
+              "upper trapezius": 17.0,
+              "lower trapezius": 23.9
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "de Araujo 2019",
+            "where": "Table 1, p. 331",
+            "variant": "standard push-up",
+            "n": 23,
+            "values": {
+              "upper trapezius": 51.2,
+              "middle trapezius": 21.9,
+              "lower trapezius": 58.7
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Gioftsos 2016",
+            "where": "Table 1, p. 331",
+            "variant": "standard push-up",
+            "n": 13,
+            "values": {
+              "upper trapezius": 35.9,
+              "lower trapezius": 12.8
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Santos 2018",
+            "where": "Table 1, p. 333",
+            "variant": "standard push-up",
+            "n": 18,
+            "values": {
+              "upper trapezius": 3.4,
+              "middle trapezius": 6.3,
+              "lower trapezius": 10.0
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Stoelting 2008",
+            "where": "Table 1, p. 333",
+            "variant": "standard push-up",
+            "n": 19,
+            "values": {
+              "middle trapezius": 32.6,
+              "lower trapezius": 28.2
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Tucker 2008",
+            "where": "Table 1, p. 333",
+            "variant": "standard push-up",
+            "n": 28,
+            "values": {
+              "middle trapezius": 27.0,
+              "lower trapezius": 36.1
+            }
+          },
+          {
+            "source": "kowalski-2021",
+            "study": "Tucker 2010",
+            "where": "Table 1, p. 333",
+            "variant": "standard push-up",
+            "n": 15,
+            "values": {
+              "upper trapezius": 44.7,
+              "middle trapezius": 18.0,
+              "lower trapezius": 27.0
+            }
+          }
+        ]
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 14,
+          "min": 2.03,
+          "max": 41.1
+        },
+        "measurements": [
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Harris 2017",
+            "where": "Table 3, p. 18",
+            "variant": "push-up",
+            "n": 25,
+            "values": {
+              "erector spinae": 41.1
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2014 [17]",
+            "where": "Table 3, p. 24",
+            "variant": "push-up",
+            "n": 29,
+            "values": {
+              "erector spinae": 2.03
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Borreani 2015",
+            "where": "Table 3, p. 23",
+            "variant": "push-up",
+            "n": 30,
+            "values": {
+              "lumbar multifidus": 3.97
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "reverse-warrior": {
+    "why": {
+      "vi": "Đùi trước giữ gối gập, bụng bên giữ thân ngả.",
+      "en": "The quads hold the bent knee and the obliques hold the lean back."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "obliques",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "shoulder-press": {
+    "why": {
+      "vi": "Vai và tay sau đẩy tay lên quá đầu.",
+      "en": "The shoulders and triceps press the arms overhead."
+    },
+    "muscles": [
+      {
+        "group": "shoulders",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "triceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "upper-back",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "side-lunge": {
+    "why": {
+      "vi": "Chân bước ngang gập và duỗi gối nên dùng đùi trước; đùi trong kéo người về.",
+      "en": "The stepping leg bends and straightens, using the quads; the inner thighs pull you back."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "adductors",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "hip-abductors",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 22,
+          "min": 22.41,
+          "max": 22.41
+        },
+        "measurements": [
+          {
+            "source": "moore-2020",
+            "where": "Results, p. 867",
+            "variant": "side lunge, pooled",
+            "values": {
+              "gluteus medius": 22.41
+            },
+            "pooled": true,
+            "ci": [7.64, 65.78]
+          }
+        ]
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "side-plank": {
+    "why": {
+      "vi": "Bụng bên và mông bên giữ hông không rơi xuống.",
+      "en": "The obliques and side glutes keep the hips from dropping."
+    },
+    "muscles": [
+      {
+        "group": "hip-abductors",
+        "role": "main",
+        "grade": "B",
+        "level": 4,
+        "mvic": {
+          "mean": 74,
+          "min": 74,
+          "max": 74
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 1, p. 757",
+            "variant": "side-bridge",
+            "n": 30,
+            "values": {
+              "gluteus medius": 74
+            }
+          }
+        ]
+      },
+      {
+        "group": "obliques",
+        "role": "main",
+        "grade": "A",
+        "level": 3,
+        "mvic": {
+          "mean": 45,
+          "min": 16.8,
+          "max": 69
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 4, p. 758",
+            "variant": "side-bridge",
+            "n": 30,
+            "values": {
+              "external oblique": 69
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "side plank on toes",
+            "n": 18,
+            "values": {
+              "external oblique": 62,
+              "internal oblique": 28
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Biscarini 2018",
+            "where": "Table 3, p. 16",
+            "variant": "side plank",
+            "n": 16,
+            "values": {
+              "internal oblique": 16.8,
+              "external oblique": 31.8
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2017",
+            "where": "Table 3, p. 18",
+            "variant": "lateral plank",
+            "n": 20,
+            "values": {
+              "external oblique": 62.0
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Ishida & Watanabe 2014",
+            "where": "Table 3, p. 25",
+            "variant": "side plank",
+            "n": 12,
+            "values": {
+              "internal oblique": 18,
+              "external oblique": 25
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Czaprowski 2014",
+            "where": "Table 3, p. 26",
+            "variant": "side plank",
+            "n": 33,
+            "values": {
+              "external oblique": 37.6
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "side plank",
+            "n": 10,
+            "values": {
+              "internal oblique": 26,
+              "external oblique": 35
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 27,
+          "min": 13.0,
+          "max": 42
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 3, p. 758",
+            "variant": "side-bridge",
+            "n": 30,
+            "values": {
+              "longissimus thoracis": 40,
+              "lumbar multifidus": 42
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "side plank on toes",
+            "n": 18,
+            "values": {
+              "lumbar paraspinals": 29
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Biscarini 2018",
+            "where": "Table 3, p. 16",
+            "variant": "side plank",
+            "n": 16,
+            "values": {
+              "lumbar multifidus": 15.2,
+              "erector spinae": 23.3
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2017",
+            "where": "Table 3, p. 18",
+            "variant": "lateral plank",
+            "n": 20,
+            "values": {
+              "erector spinae": 13.0
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "side plank",
+            "n": 10,
+            "values": {
+              "erector spinae": 20
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "abdominals",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 22,
+          "min": 15,
+          "max": 34
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 4, p. 758",
+            "variant": "side-bridge",
+            "n": 30,
+            "values": {
+              "rectus abdominis": 34
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "side plank on toes",
+            "n": 18,
+            "values": {
+              "upper rectus abdominis": 26,
+              "lower rectus abdominis": 21
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Biscarini 2018",
+            "where": "Table 3, p. 16",
+            "variant": "side plank",
+            "n": 16,
+            "values": {
+              "rectus abdominis": 18.1
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Calatayud 2017",
+            "where": "Table 3, p. 18",
+            "variant": "lateral plank",
+            "n": 20,
+            "values": {
+              "upper rectus abdominis": 26,
+              "lower rectus abdominis": 20
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Ishida & Watanabe 2014",
+            "where": "Table 3, p. 25",
+            "variant": "side plank",
+            "n": 12,
+            "values": {
+              "rectus abdominis": 18
+            },
+            "approx": true
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Czaprowski 2014",
+            "where": "Table 3, p. 26",
+            "variant": "side plank",
+            "n": 33,
+            "values": {
+              "rectus abdominis": 16.1
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "side plank",
+            "n": 10,
+            "values": {
+              "rectus abdominis": 15
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "B",
+        "level": 2,
+        "mvic": {
+          "mean": 21,
+          "min": 21,
+          "max": 21
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 1, p. 757",
+            "variant": "side-bridge",
+            "n": 30,
+            "values": {
+              "gluteus maximus": 21
+            }
+          }
+        ]
+      },
+      {
+        "group": "quadriceps",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 17,
+          "min": 14,
+          "max": 19
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 2, p. 757",
+            "variant": "side-bridge",
+            "n": 30,
+            "values": {
+              "vastus medialis": 19
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "side plank on toes",
+            "n": 18,
+            "values": {
+              "rectus femoris": 14
+            }
+          }
+        ]
+      },
+      {
+        "group": "hamstrings",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 12,
+          "min": 12,
+          "max": 12
+        },
+        "measurements": [
+          {
+            "source": "ekstrom-2007",
+            "where": "Table 2, p. 757",
+            "variant": "side-bridge",
+            "n": 30,
+            "values": {
+              "hamstrings": 12
+            }
+          }
+        ]
+      },
+      {
+        "group": "lats",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 12,
+          "min": 12,
+          "max": 12
+        },
+        "measurements": [
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "side plank on toes",
+            "n": 18,
+            "values": {
+              "latissimus dorsi": 12
+            }
+          }
+        ]
+      },
+      {
+        "group": "shoulders",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "single-leg-squat": {
+    "why": {
+      "vi": "Một chân nâng cả người nên đùi trước và mông làm nhiều; mông bên giữ hông không lệch.",
+      "en": "One leg lifts the whole body, so the quads and glutes work hard; the side glutes keep the hip level."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "hip-abductors",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 39,
+          "min": 39.03,
+          "max": 39.03
+        },
+        "measurements": [
+          {
+            "source": "moore-2020",
+            "where": "Results, p. 862",
+            "variant": "single leg squat, pooled",
+            "values": {
+              "gluteus medius": 39.03
+            },
+            "pooled": true,
+            "ci": [31.21, 48.82]
+          }
+        ]
+      },
+      {
+        "group": "hamstrings",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "calves",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "situp": {
+    "why": {
+      "vi": "Cuộn thân lên khỏi sàn là việc của bụng; bụng bên và cơ gập hông kéo phần còn lại.",
+      "en": "Curling up off the floor is abs work; the obliques and hip flexors do the rest."
+    },
+    "muscles": [
+      {
+        "group": "abdominals",
+        "role": "main",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 35,
+          "min": 27.9,
+          "max": 43
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "sit-up",
+            "n": 12,
+            "values": {
+              "rectus abdominis": 36.6
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "bent-knee sit-up",
+            "n": 18,
+            "values": {
+              "upper rectus abdominis": 40,
+              "lower rectus abdominis": 35
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Kim & Lee 2016",
+            "where": "Table 3, p. 20",
+            "variant": "sit-up",
+            "n": 20,
+            "values": {
+              "upper rectus abdominis": 28.5,
+              "lower rectus abdominis": 27.9
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "sit-up",
+            "n": 10,
+            "values": {
+              "rectus abdominis": 43
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "obliques",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 31,
+          "min": 23.1,
+          "max": 47
+        },
+        "measurements": [
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "bent-knee sit-up",
+            "n": 18,
+            "values": {
+              "external oblique": 36,
+              "internal oblique": 31
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Kim & Lee 2016",
+            "where": "Table 3, p. 20",
+            "variant": "sit-up",
+            "n": 20,
+            "values": {
+              "external oblique": 23.1
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "sit-up",
+            "n": 10,
+            "values": {
+              "internal oblique": 38,
+              "external oblique": 47
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "hip-flexors",
+        "role": "support",
+        "grade": "A",
+        "level": 2,
+        "mvic": {
+          "mean": 21,
+          "min": 18.9,
+          "max": 23
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "sit-up",
+            "n": 12,
+            "values": {
+              "rectus femoris": 18.9
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "bent-knee sit-up",
+            "n": 18,
+            "values": {
+              "rectus femoris": 23
+            }
+          }
+        ]
+      },
+      {
+        "group": "quadriceps",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 15,
+          "min": 3.1,
+          "max": 27.2
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "sit-up",
+            "n": 12,
+            "values": {
+              "vastus lateralis": 3.1,
+              "vastus medialis": 27.2
+            }
+          }
+        ]
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 10,
+          "min": 10.0,
+          "max": 10.0
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "sit-up",
+            "n": 12,
+            "values": {
+              "gluteus maximus": 10.0
+            }
+          }
+        ]
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 10,
+          "min": 6,
+          "max": 16.7
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "sit-up",
+            "n": 12,
+            "values": {
+              "erector spinae": 16.7
+            }
+          },
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "bent-knee sit-up",
+            "n": 18,
+            "values": {
+              "lumbar paraspinals": 6
+            }
+          },
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "sit-up",
+            "n": 10,
+            "values": {
+              "erector spinae": 8
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "lats",
+        "role": "idle",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 8,
+          "min": 8,
+          "max": 8
+        },
+        "measurements": [
+          {
+            "source": "escamilla-2016",
+            "where": "Table 1, p. 377",
+            "variant": "bent-knee sit-up",
+            "n": 18,
+            "values": {
+              "latissimus dorsi": 8
+            }
+          }
+        ]
+      },
+      {
+        "group": "hamstrings",
+        "role": "idle",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 5,
+          "min": 4.6,
+          "max": 5.0
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "sit-up",
+            "n": 12,
+            "values": {
+              "biceps femoris": 5.0,
+              "semitendinosus": 4.6
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "squat": {
+    "why": {
+      "vi": "Ngồi xuống và đứng lên là duỗi gối, nên đùi trước làm nhiều nhất; lưng dưới giữ thân thẳng, mông chỉ làm nhẹ khi không có tạ.",
+      "en": "Going down and up is mostly knee work, so the quads do the most; the lower back holds you upright and the glutes stay light without weights."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "B",
+        "level": 3,
+        "mvic": {
+          "mean": 44,
+          "min": 25.9,
+          "max": 55.0
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "bodyweight squat to 90° knee flexion",
+            "n": 12,
+            "values": {
+              "vastus lateralis": 55.0,
+              "rectus femoris": 25.9,
+              "vastus medialis": 51.5
+            }
+          }
+        ]
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "B",
+        "level": 2,
+        "mvic": {
+          "mean": 40,
+          "min": 40.4,
+          "max": 40.4
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "bodyweight squat to 90° knee flexion",
+            "n": 12,
+            "values": {
+              "erector spinae": 40.4
+            }
+          }
+        ]
+      },
+      {
+        "group": "hip-abductors",
+        "role": "support",
+        "grade": "A",
+        "level": 1,
+        "mvic": {
+          "mean": 18,
+          "min": 17.64,
+          "max": 17.64
+        },
+        "measurements": [
+          {
+            "source": "moore-2020",
+            "where": "Results, p. 864",
+            "variant": "double leg squat, pooled",
+            "values": {
+              "gluteus medius": 17.64
+            },
+            "pooled": true,
+            "ci": [10.7, 29.09]
+          }
+        ]
+      },
+      {
+        "group": "hamstrings",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 17,
+          "min": 15.2,
+          "max": 19.0
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "bodyweight squat to 90° knee flexion",
+            "n": 12,
+            "values": {
+              "biceps femoris": 19.0,
+              "semitendinosus": 15.2
+            }
+          }
+        ]
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 14,
+          "min": 13.9,
+          "max": 13.9
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "bodyweight squat to 90° knee flexion",
+            "n": 12,
+            "values": {
+              "gluteus maximus": 13.9
+            }
+          }
+        ]
+      },
+      {
+        "group": "abdominals",
+        "role": "idle",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 9,
+          "min": 9.2,
+          "max": 9.2
+        },
+        "measurements": [
+          {
+            "source": "khaiyat-2018",
+            "where": "Table 1, p. 644",
+            "variant": "bodyweight squat to 90° knee flexion",
+            "n": 12,
+            "values": {
+              "rectus abdominis": 9.2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "step-down": {
+    "why": {
+      "vi": "Chân trên bục hạ người xuống từ từ bằng đùi trước và mông.",
+      "en": "The leg on the step lowers you slowly with the quads and glutes."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "hip-abductors",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "hamstrings",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "calves",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "sumo-squat": {
+    "why": {
+      "vi": "Đứng rộng chân, đùi trước, đùi trong và mông cùng đẩy người lên.",
+      "en": "With a wide stance, the quads, inner thighs and glutes push you up together."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "adductors",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "main",
+        "grade": "C"
+      }
+    ]
+  },
+  "tree-pose": {
+    "why": {
+      "vi": "Bắp chân và mông bên của chân trụ giữ thăng bằng.",
+      "en": "The calf and side glutes of the standing leg keep your balance."
+    },
+    "muscles": [
+      {
+        "group": "calves",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "hip-abductors",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "abdominals",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "triangle-pose": {
+    "why": {
+      "vi": "Bụng bên giữ thân nghiêng; đùi sau và đùi trong được kéo giãn.",
+      "en": "The obliques hold the side bend; the hamstrings and inner thighs are stretched."
+    },
+    "muscles": [
+      {
+        "group": "obliques",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "hamstrings",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "adductors",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "tricep-dip": {
+    "why": {
+      "vi": "Tay sau duỗi khuỷu để đẩy người lên; vai và ngực phụ giúp.",
+      "en": "The triceps straighten the elbows to push you up; the shoulders and chest help."
+    },
+    "muscles": [
+      {
+        "group": "triceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "shoulders",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "chest",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "v-up": {
+    "why": {
+      "vi": "Gập thân và chân lại gần nhau cần bụng làm rất nhiều. Số đo lấy từ tư thế giữ chữ V.",
+      "en": "Folding trunk and legs together takes a lot from the abs. Measured on a held V-sit."
+    },
+    "muscles": [
+      {
+        "group": "abdominals",
+        "role": "main",
+        "grade": "B",
+        "level": 4,
+        "mvic": {
+          "mean": 80,
+          "min": 80,
+          "max": 80
+        },
+        "measurements": [
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "V-sit",
+            "n": 10,
+            "values": {
+              "rectus abdominis": 80
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "obliques",
+        "role": "support",
+        "grade": "B",
+        "level": 3,
+        "mvic": {
+          "mean": 59,
+          "min": 52,
+          "max": 66
+        },
+        "measurements": [
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "V-sit",
+            "n": 10,
+            "values": {
+              "internal oblique": 52,
+              "external oblique": 66
+            },
+            "approx": true
+          }
+        ]
+      },
+      {
+        "group": "hip-flexors",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "lower-back",
+        "role": "idle",
+        "grade": "B",
+        "level": 1,
+        "mvic": {
+          "mean": 7,
+          "min": 7,
+          "max": 7
+        },
+        "measurements": [
+          {
+            "source": "oliva-lozano-2020",
+            "study": "Maeo 2013",
+            "where": "Table 3, p. 26",
+            "variant": "V-sit",
+            "n": 10,
+            "values": {
+              "erector spinae": 7
+            },
+            "approx": true
+          }
+        ]
+      }
+    ]
+  },
+  "wall-sit": {
+    "why": {
+      "vi": "Đùi trước giữ gối gập suốt thời gian ngồi dựa tường.",
+      "en": "The quads hold the knees bent for the whole wall sit."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "warrior-i": {
+    "why": {
+      "vi": "Đùi trước và mông giữ chân trước gập; vai giữ tay trên cao.",
+      "en": "The quads and glutes hold the front leg; the shoulders keep the arms up."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "shoulders",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "warrior-ii": {
+    "why": {
+      "vi": "Đùi trước giữ gối gập, vai giữ tay dang ngang.",
+      "en": "The quads hold the bent knee and the shoulders keep the arms out."
+    },
+    "muscles": [
+      {
+        "group": "quadriceps",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "shoulders",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "adductors",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  },
+  "warrior-iii": {
+    "why": {
+      "vi": "Đùi sau và mông của chân trụ giữ người thăng bằng trên một chân.",
+      "en": "The hamstrings and glutes of the standing leg hold you on one foot."
+    },
+    "muscles": [
+      {
+        "group": "hamstrings",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "glutes",
+        "role": "main",
+        "grade": "C"
+      },
+      {
+        "group": "lower-back",
+        "role": "support",
+        "grade": "C"
+      },
+      {
+        "group": "hip-abductors",
+        "role": "support",
+        "grade": "C"
+      }
+    ]
+  }
+}

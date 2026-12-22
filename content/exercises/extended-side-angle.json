@@ -15,7 +15,9 @@
       "quadriceps",
       "obliques"
     ],
-    "secondary": []
+    "secondary": [
+      "glutes"
+    ]
   },
   "mode": "hold",
   "camera": {

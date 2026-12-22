@@ -15,7 +15,9 @@
       "abdominals",
       "hip-flexors"
     ],
-    "secondary": []
+    "secondary": [
+      "obliques"
+    ]
   },
   "mode": "hold",
   "camera": {

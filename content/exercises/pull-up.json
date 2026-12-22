@@ -15,7 +15,9 @@
       "lats",
       "biceps"
     ],
-    "secondary": []
+    "secondary": [
+      "upper-back"
+    ]
   },
   "mode": "rep",
   "camera": {

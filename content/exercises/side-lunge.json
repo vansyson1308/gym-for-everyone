@@ -13,10 +13,12 @@
   "muscles": {
     "primary": [
       "quadriceps",
-      "adductors",
-      "glutes"
+      "adductors"
     ],
-    "secondary": []
+    "secondary": [
+      "hip-abductors",
+      "glutes"
+    ]
   },
   "mode": "rep",
   "camera": {

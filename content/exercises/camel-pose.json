@@ -12,10 +12,12 @@
   ],
   "muscles": {
     "primary": [
+      "lower-back"
+    ],
+    "secondary": [
       "hip-flexors",
       "abdominals"
-    ],
-    "secondary": []
+    ]
   },
   "mode": "hold",
   "camera": {
