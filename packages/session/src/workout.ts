@@ -130,6 +130,12 @@ export type SetResult = {
   skipped: boolean;
 };
 
+/** A repetition was counted, or a position held for a second. */
+export const didSomething = (r: {
+  counted: number;
+  heldMs: number | null;
+}): boolean => r.counted > 0 || (r.heldMs ?? 0) >= 1000;
+
 /** A SetSession's final state → the set's result. */
 export function setResult(state: SessionState, skipped = false): SetResult {
   const s: SetSummaryView | null = state.summary;
@@ -387,7 +393,9 @@ export class Workout {
       this.lastCountdown = null;
     }
     if (step === 'rest') cues.push({ kind: 'restStart' });
-    if (step === 'summary') cues.push({ kind: 'workoutDone' });
+    // "Well done" needs something that was done.
+    if (step === 'summary' && this.results.some(didSomething))
+      cues.push({ kind: 'workoutDone' });
   }
 
   /**

@@ -7,6 +7,7 @@ import {
   HISTORY_KEY,
   HistoryStore,
   KEEP_KEY,
+  MAX_DRAFTS,
   MAX_WORKOUTS,
   OLD_HISTORY_KEY,
   LONG_AGO_MS,
@@ -250,6 +251,21 @@ describe('history on the device (SQ-6)', () => {
     expect(m.getItem(KEEP_KEY)).toBe('no');
   });
 
+  it('a choice that could not be written down says why', () => {
+    const { m, h } = store();
+    expect(h.choose(true)).toBe('saved');
+    m.room = 0;
+    // "No" still counts when there is no room to write it.
+    expect(h.choose(false)).toBe('full');
+    expect(h.keep).toBeNull();
+    expect(h.choose(true)).toBe('full');
+    expect(new HistoryStore(() => null).choose(true)).toBe('unavailable');
+    const blocked = new HistoryStore(() => {
+      throw new Error('SecurityError');
+    });
+    expect(blocked.choose(true)).toBe('unavailable');
+  });
+
   it('never grows without end', () => {
     const { h } = store();
     for (let i = 0; i < MAX_WORKOUTS + 5; i++) h.save(workout(1 + i));
@@ -280,15 +296,15 @@ describe('the suggestion on coming back (SQ-5)', () => {
   };
   it('follows the last workout of that exercise', () => {
     const now = Date.parse(workout(3).date) + 1;
-    expect(suggestionFor([], 'squat', now)).toBeNull();
-    expect(suggestionFor([easy(3)], 'plank', now)).toBeNull();
-    const s = suggestionFor([easy(3), workout(1)], 'squat', now)!;
+    expect(suggestionFor([], def('squat'), now)).toBeNull();
+    expect(suggestionFor([easy(3)], def('plank'), now)).toBeNull();
+    const s = suggestionFor([easy(3), workout(1)], def('squat'), now)!;
     expect(s.from.id).toBe(workout(3).id);
     expect(s.advice).toMatchObject({ kind: 'more', plan: { reps: 12 } });
   });
   it('after a long break: the same again, never more', () => {
     const now = Date.parse(workout(3).date) + LONG_AGO_MS + 1;
-    expect(suggestionFor([easy(3)], 'squat', now)!.advice).toEqual({
+    expect(suggestionFor([easy(3)], def('squat'), now)!.advice).toEqual({
       kind: 'same',
       plan: PLAN,
       reasons: ['longAgo'],
@@ -298,14 +314,14 @@ describe('the suggestion on coming back (SQ-5)', () => {
     const now = Date.parse(workout(3).date) + 1;
     const hurt = workout(3, { end: 'discomfort', sets: [] });
     // The next suggestion for it: no target.
-    expect(suggestionFor([hurt, easy(2)], 'squat', now)!.advice).toEqual({
+    expect(suggestionFor([hurt, easy(2)], def('squat'), now)!.advice).toEqual({
       kind: 'rest',
       plan: null,
       reasons: ['discomfort'],
     });
     // Another exercise since then: nothing is added there, either.
     const plank = { ...hurt, id: 'p', exercise: 'plank' };
-    expect(suggestionFor([plank, easy(2)], 'squat', now)!.advice).toEqual({
+    expect(suggestionFor([plank, easy(2)], def('squat'), now)!.advice).toEqual({
       kind: 'same',
       plan: PLAN,
       reasons: ['painBefore'],
@@ -341,11 +357,30 @@ describe('the suggestion on coming back (SQ-5)', () => {
     ).toEqual(small);
   });
 
+  it('pain in one exercise goes for the plan of every other', () => {
+    const now = Date.parse(workout(3).date) + 1;
+    const SQUAT = def('squat');
+    const own = defaultPlan(SQUAT);
+    const big = { sets: 5, reps: 20, holdSec: null, restSec: 15 };
+    const before = workout(1, { plan: big });
+    const hurt = workout(2, { id: 'p', exercise: 'plank', end: 'discomfort' });
+    const start = { ...own, restSec: Math.max(own.restSec, 15) };
+    expect(startPlanFor(SQUAT, [hurt, before], now)).toEqual(start);
+    expect(suggestionFor([hurt, before], SQUAT, now)!.advice).toEqual({
+      kind: 'less',
+      plan: start,
+      reasons: ['painRestart'],
+    });
+    // A squat done since then speaks for itself.
+    const since = workout(3, { plan: big });
+    expect(startPlanFor(SQUAT, [since, hurt, before], now)).toEqual(big);
+  });
+
   it('a plan out of range or a date still to come misleads nobody', () => {
     const now = Date.parse(workout(3).date) + 1;
     const wild = easy(3);
     wild.plan = { sets: 40, reps: 900, holdSec: null, restSec: 1 };
-    expect(suggestionFor([wild], 'squat', now)!.advice.plan).toEqual({
+    expect(suggestionFor([wild], def('squat'), now)!.advice.plan).toEqual({
       sets: 5,
       reps: 20,
       holdSec: null,
@@ -355,30 +390,55 @@ describe('the suggestion on coming back (SQ-5)', () => {
     // reported since.
     const ahead = easy(365);
     const hurt = workout(3, { end: 'discomfort' });
-    expect(suggestionFor([ahead, hurt], 'squat', now)!.advice.kind).toBe(
+    expect(suggestionFor([ahead, hurt], def('squat'), now)!.advice.kind).toBe(
       'rest'
     );
   });
 
   it('records from before R21 (no plan) suggest nothing', () => {
-    expect(suggestionFor([workout(1, { plan: null })], 'squat', 0)).toBeNull();
+    expect(
+      suggestionFor([workout(1, { plan: null })], def('squat'), 0)
+    ).toBeNull();
   });
 });
 
-describe('a workout in progress (SQ-6, scenario 14)', () => {
-  it('comes back after a reload; empty or broken drafts do not', () => {
+describe('workouts cut off (SQ-6, scenario 14)', () => {
+  it('come back after a reload; empty or broken ones do not', () => {
     const m = new Memory();
     const d = new DraftStore(() => m);
-    expect(d.read()).toBeNull();
+    expect(d.read()).toEqual([]);
     d.write(workout(1, { end: 'early' }));
-    expect(new DraftStore(() => m).read()).toMatchObject({ end: 'early' });
+    expect(new DraftStore(() => m).read()).toMatchObject([{ end: 'early' }]);
     d.write(workout(1, { sets: [] }));
-    expect(d.read()).toBeNull();
+    expect(d.read()).toEqual([]);
+    // Pain before the first repetition is not nothing.
+    d.write(workout(1, { sets: [], end: 'discomfort' }));
+    expect(d.read()).toMatchObject([{ end: 'discomfort' }]);
     m.setItem(DRAFT_KEY, '{');
-    expect(d.read()).toBeNull();
+    expect(d.read()).toEqual([]);
     d.clear();
     expect(m.getItem(DRAFT_KEY)).toBeNull();
     m.room = 1;
     expect(d.write(workout(1))).toBe(false);
+  });
+
+  it('the next workout does not push the one before out', () => {
+    const m = new Memory();
+    const d = new DraftStore(() => m);
+    d.write(workout(1, { end: 'early' }));
+    d.write(workout(2, { end: 'early' }));
+    // Written again after another set: still one record each.
+    d.write(workout(2, { end: 'discomfort' }));
+    expect(d.read().map((w) => [w.id, w.end])).toEqual([
+      [workout(2).id, 'discomfort'],
+      [workout(1).id, 'early'],
+    ]);
+    d.drop(workout(2).id);
+    expect(d.read().map((w) => w.id)).toEqual([workout(1).id]);
+    d.drop(workout(1).id);
+    expect(m.getItem(DRAFT_KEY)).toBeNull();
+    for (let i = 1; i <= MAX_DRAFTS + 3; i++) d.write(workout(i));
+    expect(d.read()).toHaveLength(MAX_DRAFTS);
+    expect(d.read()[0]!.id).toBe(workout(MAX_DRAFTS + 3).id);
   });
 });

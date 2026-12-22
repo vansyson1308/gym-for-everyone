@@ -1,12 +1,11 @@
 /**
  * What this page keeps on the device (R21, ADR-0035): workouts only when
- * the person asked for it, a draft of the workout in progress (for this tab
- * only, unless they keep their history), and small choices. All of it under
- * keys that begin with `gfe.`, so that deleting is one pass over them.
+ * the person asked for it (then set by set, so that nothing cut off is
+ * lost), interrupted ones for this tab otherwise, and small choices. All of
+ * it under keys that begin with `gfe.`, so that deleting is one pass.
  */
-import { useMemo, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import {
-  DRAFT_KEY,
   DraftStore,
   HistoryStore,
   KEEP_KEY,
@@ -21,7 +20,6 @@ const tab = () =>
   typeof sessionStorage === 'undefined' ? null : sessionStorage;
 
 const store = new HistoryStore(local);
-const kept = new DraftStore(local);
 const forThisTab = new DraftStore(tab);
 
 const listeners = new Set<() => void>();
@@ -31,11 +29,13 @@ let seen: LoadResult | null = null;
  * the next suggestion must know, also when the person keeps nothing.
  */
 let hurt: readonly SavedWorkout[] = [];
-/** The draft as last read; undefined: read it again. */
-let draftSeen: SavedWorkout | null | undefined;
+/** The drafts as last read; null: read them again. */
+let draftsSeen: SavedWorkout[] | null = null;
+let recentSeen: SavedWorkout[] | null = null;
 function changed(): void {
+  recentSeen = null;
   seen = null;
-  draftSeen = undefined;
+  draftsSeen = null;
   for (const f of listeners) f();
 }
 
@@ -46,11 +46,6 @@ const PREFIX = 'gfe.';
 if (typeof window !== 'undefined')
   window.addEventListener('storage', (e) => {
     if (e.key !== null && !e.key.startsWith(PREFIX)) return;
-    if (e.key === DRAFT_KEY) {
-      // A workout under way over there: nothing to show here now.
-      draftSeen = undefined;
-      return;
-    }
     // Deleted there: this tab forgets it as well.
     if (e.key === null || (e.key === KEEP_KEY && e.newValue === null)) {
       hurt = [];
@@ -68,8 +63,6 @@ function ours(s: Storage): string[] {
 
 export const localData = {
   load: (): LoadResult => (seen ??= store.load()),
-  /** Workouts of this visit that hurt, newest first (never stored). */
-  hurt: (): readonly SavedWorkout[] => hurt,
   noteHurt(w: SavedWorkout): void {
     if (JSON.stringify(hurt.find((x) => x.id === w.id)) === JSON.stringify(w))
       return;
@@ -88,7 +81,7 @@ export const localData = {
     hurt = hurt.filter((x) => x.id !== id);
     changed();
   },
-  /** Takes one workout off the device; this visit still knows it. */
+  /** Takes one workout off the device; this tab still knows it. */
   unkeep(id: string): void {
     store.remove(id);
     changed();
@@ -97,9 +90,11 @@ export const localData = {
   get keep(): boolean | null {
     return store.keep;
   },
-  set keep(on: boolean) {
-    store.keep = on;
+  /** The choice to keep workouts; `saved` when it is really written down. */
+  choose(on: boolean): SaveResult {
+    const r = store.choose(on);
     changed();
+    return r;
   },
   /** Deletes the workouts and the choice to keep them; true when gone. */
   clearHistory(): boolean {
@@ -126,22 +121,39 @@ export const localData = {
     changed();
     return ok;
   },
-  draft: {
-    read: (): SavedWorkout | null =>
-      (draftSeen ??= forThisTab.read() ?? kept.read()),
+  /** Workouts cut off, or done and not kept: for this tab only. */
+  drafts: {
+    read: (): SavedWorkout[] => (draftsSeen ??= forThisTab.read()),
+    /**
+     * What is done so far. With the history on it goes straight in there;
+     * without it, or without room, this tab keeps it until it closes.
+     */
     write(w: SavedWorkout): void {
-      // No room on the device: this tab still keeps it until it closes.
-      if (store.keep && kept.write(w)) forThisTab.clear();
+      const r = store.keep === true ? store.save(w) : 'off';
+      if (r === 'saved' || r === 'updated') forThisTab.drop(w.id);
       else forThisTab.write(w);
       // Written while the page is being left: the next one must show it.
       changed();
     },
+    drop(id: string): void {
+      forThisTab.drop(id);
+      changed();
+    },
     clear(): void {
       forThisTab.clear();
-      kept.clear();
       changed();
     },
   },
+  /**
+   * What suggestions go by: what is kept, and whatever hurt, kept or not.
+   * Pain first: it wins over an older copy of the same workout.
+   */
+  recent: (): SavedWorkout[] =>
+    (recentSeen ??= tidy([
+      ...hurt,
+      ...localData.drafts.read().filter((w) => w.end === 'discomfort'),
+      ...localData.load().workouts,
+    ])),
   subscribe(f: () => void): () => void {
     listeners.add(f);
     return () => {
@@ -158,9 +170,9 @@ export function useHistory(): LoadResult {
   );
 }
 
-/** The workout that was cut off, if there is one. */
-export function useDraft(): SavedWorkout | null {
-  const get = localData.draft.read;
+/** The workouts that were cut off, newest first. */
+export function useDrafts(): SavedWorkout[] {
+  const get = localData.drafts.read;
   return useSyncExternalStore(localData.subscribe, get, get);
 }
 
@@ -170,13 +182,7 @@ export function useKeepChoice(): boolean | null {
   return useSyncExternalStore(localData.subscribe, get, get);
 }
 
-/** What the suggestions go by: what is kept, and what hurt this visit. */
 export function useRecent(): SavedWorkout[] {
-  const { workouts } = useHistory();
-  const pain = useSyncExternalStore(
-    localData.subscribe,
-    localData.hurt,
-    localData.hurt
-  );
-  return useMemo(() => tidy([...workouts, ...pain]), [workouts, pain]);
+  const get = localData.recent;
+  return useSyncExternalStore(localData.subscribe, get, get);
 }

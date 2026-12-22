@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Locale } from '@gfe/session';
 import { I18nContext, STRINGS, type MessageKey } from './lib/i18n';
 import { keepLocale, readLocale } from './lib/locale';
 import { Guided, type GuidedParams } from './modes/Guided';
 import { Preview, type PreviewParams } from './modes/Preview';
 import { VideoScore } from './modes/VideoScore';
+import { settle, useFocusKeeper } from './lib/touch';
 import { voice } from './lib/voice';
 import { UpdateBanner } from './components/UpdateBanner';
 import { HistoryPage } from './components/HistoryPanel';
@@ -60,6 +61,7 @@ export function App() {
   });
   useEffect(() => {
     const on = () => {
+      settle();
       setLoc(readHash());
       window.scrollTo(0, 0);
     };
@@ -70,6 +72,8 @@ export function App() {
     document.documentElement.lang = locale;
     voice.setLocale(locale);
   }, [locale]);
+  const mainRef = useRef<HTMLElement>(null);
+  useFocusKeeper(mainRef);
   // `kiosk=1`: the workout screen without its toolbar (showcase recording).
   const kiosk = q.get('kiosk') === '1';
   useEffect(() => {
@@ -142,7 +146,7 @@ export function App() {
           </a>
         ))}
       </nav>
-      <main>
+      <main ref={mainRef} tabIndex={-1}>
         {route === 'preview' && <Preview key={q.toString()} params={preview} />}
         {route === 'home' && (
           <Home challenge={challenge} src={q.get('src') ?? undefined} />

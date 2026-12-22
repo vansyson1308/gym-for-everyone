@@ -61,6 +61,8 @@ export type WorkoutScreenProps = {
   processor?: ProcessorInfo | null;
   /** Hides tiers 1–2 (precheck, countdown, rest, summaries). */
   quiet?: boolean;
+  /** Which step is on screen: when it changes, the details drawer closes. */
+  phase?: string;
   overlay?: ReactNode;
   /** Extra controls at the end of the details drawer. */
   drawerExtra?: ReactNode;
@@ -644,9 +646,18 @@ export function countedOf(state: SessionState | null): number {
   return state.mode === 'rep' ? s.confirmedReps : (s.heldMs ?? 0);
 }
 
+/** From here on the details are a panel at the side (styles.css). */
+const WIDE = '(min-width: 1024px)';
+
 export function WorkoutScreen(p: WorkoutScreenProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  // Another step, another screen: the drawer does not stay over it.
+  const [phase, setPhase] = useState(p.phase);
+  if (phase !== p.phase) {
+    setPhase(p.phase);
+    setOpen(false);
+  }
   const voiceEngine = useVoice().engine;
   const raw = p.state;
   // No form judgement: only safety stays (rule 6), with the slowdown card.
@@ -674,7 +685,11 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
   const wasOpen = useRef(false);
   useEffect(() => {
     if (!open) {
-      if (wasOpen.current) toggleRef.current?.focus({ preventScroll: true });
+      // Back to where it was opened from, unless a new sheet has the focus.
+      const at = document.activeElement;
+      const loose = at === document.body || drawerRef.current?.contains(at);
+      if (wasOpen.current && loose)
+        toggleRef.current?.focus({ preventScroll: true });
       wasOpen.current = false;
       return;
     }
@@ -683,9 +698,19 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    // On a wide screen it is a panel at the side and covers nothing.
+    const wide = window.matchMedia(WIDE);
+    const onWide = () => setOpen(false);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    wide.addEventListener('change', onWide);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      wide.removeEventListener('change', onWide);
+    };
   }, [open]);
+  const openDrawer = () => {
+    if (!window.matchMedia(WIDE).matches) setOpen(true);
+  };
   useInertBehind(rootRef);
   // Full screen: the page under it must not scroll (DESIGN §6.1).
   useEffect(() => {
@@ -697,6 +722,9 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
       className={`ws ${open ? 'drawerOpen' : ''} ${p.stage ? 'wsStaged' : ''}`}
       data-testid="workout-screen"
       ref={rootRef}
+      role="region"
+      aria-label={p.title}
+      tabIndex={-1}
     >
       <div className="wsMain" ref={mainRef}>
         {p.videoRef && (
@@ -804,26 +832,29 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
         {st && !p.quiet && !ended && p.muscles && (
           <MuscleLegend exercise={p.def.id} load={p.muscles.load} />
         )}
-        {st && !p.quiet && !ended && (
-          <div className="wsBottom">
-            <BigCount state={st} onOpen={() => setOpen(true)} />
-            <CoachStrip state={st} />
-            {p.actions && <div className="wsActions">{p.actions}</div>}
-          </div>
-        )}
-        {p.overlay}
-        {st && ended && !p.quiet && (
-          <div className="wsOverlay scroll">
-            <SetSummaryCard state={st} noForm={!!p.noForm}>
-              {p.noForm && <p className="mHint">{p.noForm}</p>}
-              <SetMuscles
-                exercise={p.def.id}
-                work={p.muscles ?? null}
-                counted={countedOf(st)}
-              />
-            </SetSummaryCard>
-          </div>
-        )}
+        {/* Under the open drawer nothing can be reached. */}
+        <div className="wsUnder" inert={open}>
+          {st && !p.quiet && !ended && (
+            <div className="wsBottom">
+              <BigCount state={st} onOpen={openDrawer} />
+              <CoachStrip state={st} />
+              {p.actions && <div className="wsActions">{p.actions}</div>}
+            </div>
+          )}
+          {p.overlay}
+          {st && ended && !p.quiet && (
+            <div className="wsOverlay scroll">
+              <SetSummaryCard state={st} noForm={!!p.noForm}>
+                {p.noForm && <p className="mHint">{p.noForm}</p>}
+                <SetMuscles
+                  exercise={p.def.id}
+                  work={p.muscles ?? null}
+                  counted={countedOf(st)}
+                />
+              </SetSummaryCard>
+            </div>
+          )}
+        </div>
       </div>
       <aside
         className="wsDrawer"

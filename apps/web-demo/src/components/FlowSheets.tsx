@@ -357,14 +357,18 @@ export function useKeep(record: SavedWorkout | null) {
     const r = on ? localData.save(latest.current) : null;
     setResult(r);
     // Not kept (or not possible): this tab still has it until it closes.
-    if (r === 'saved' || r === 'updated') localData.draft.clear();
-    else localData.draft.write(latest.current);
+    if (r === 'saved' || r === 'updated')
+      localData.drafts.drop(latest.current.id);
+    else localData.drafts.write(latest.current);
   }, [on, key]);
+  /** Why "yes" could not be written down: said, not just unticked. */
+  const [refused, setRefused] = useState<SaveResult | null>(null);
   const toggle = (next: boolean) => {
-    localData.keep = next;
+    const r = localData.choose(next);
+    setRefused(next && r !== 'saved' ? r : null);
     if (!next && record) localData.unkeep(record.id);
   };
-  return { on, result, toggle };
+  return { on, result: on ? result : refused, toggle };
 }
 
 export function KeepToggle({ record }: { record: SavedWorkout | null }) {
@@ -382,7 +386,7 @@ export function KeepToggle({ record }: { record: SavedWorkout | null }) {
         />
         {t('history.keep')}
       </label>
-      {k.on && k.result && (
+      {k.result && (
         <p
           className={failed ? 'attentionText' : 'mHint'}
           role="status"

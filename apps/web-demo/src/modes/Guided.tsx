@@ -22,7 +22,6 @@ import {
   PLAN_LIMITS,
   startPlanFor,
   suggestionFor,
-  tidy,
   workoutId,
   type WorkoutEnd,
   type WorkoutPlan,
@@ -82,6 +81,7 @@ import {
 import type { Reel, ShareInput } from '../lib/share/reel';
 import { writeDraft } from '../lib/draft';
 import { localData, useRecent } from '../lib/localData';
+import { settle } from '../lib/touch';
 import { Manual } from './Manual';
 
 export type GuidedParams = {
@@ -177,11 +177,13 @@ function SummaryShare({
 }
 
 const startPlan = (id: ExerciseId): WorkoutPlan =>
-  startPlanFor(
-    EXERCISES[id]!,
-    tidy([...localData.load().workouts, ...localData.hurt()]),
-    Date.now()
-  );
+  startPlanFor(EXERCISES[id]!, localData.recent(), Date.now());
+
+const samePlan = (a: WorkoutPlan, b: WorkoutPlan) =>
+  a.sets === b.sets &&
+  a.reps === b.reps &&
+  a.holdSec === b.holdSec &&
+  a.restSec === b.restSec;
 
 export function Guided({ params }: { params: GuidedParams }) {
   const { t, locale } = useI18n();
@@ -214,7 +216,6 @@ export function Guided({ params }: { params: GuidedParams }) {
   /** A new hand-logged workout each time it starts. */
   const [manualRun, setManualRun] = useState(0);
   const workouts = useRecent();
-  const [answered, setAnswered] = useState<string | null>(null);
   const [snap, setSnap] = useState<GuidedSnapshot | null>(null);
   const [processor, setProcessor] = useState<ProcessorInfo | null>(null);
   const [showVideo, setShowVideo] = useState(true);
@@ -445,6 +446,10 @@ export function Guided({ params }: { params: GuidedParams }) {
   }, [shownCount]);
 
   const step = snap?.workout.step ?? null;
+  // Every change of screen: a second tap was meant for the one before.
+  const paused = snap?.workout.pause ?? null;
+  const phase = `${screen}-${step}-${paused ? (paused.resuming === null ? 'paused' : 'resuming') : ''}`;
+  useEffect(settle, [phase]);
   useEffect(() => {
     if (screen === 'run' && step && seekRef.current)
       window.__gfeSeek = seekRef.current;
@@ -514,7 +519,10 @@ export function Guided({ params }: { params: GuidedParams }) {
     );
 
   if (screen === 'choose') {
-    const sug = suggestionFor(workouts, exercise, Date.now());
+    const sug = suggestionFor(workouts, def, Date.now());
+    const next = sug?.advice.plan && normalizePlan(def, sug.advice.plan);
+    // What it was before: the plan this screen opens with.
+    const own = startPlanFor(def, workouts, Date.now());
     const toManual = () => {
       void voice.unlock();
       setManualRun((n) => n + 1);
@@ -563,28 +571,29 @@ export function Guided({ params }: { params: GuidedParams }) {
           </a>
         )}
         <DraftCard />
-        {sug && answered !== `${sug.from.id}` && (
+        {sug && (
           <AdviceCard advice={sug.advice} heading={t('advice.last')}>
-            {sug.advice.plan && (
+            {next && (
+              // It stays: which one is in use shows on the buttons.
               <div className="row">
                 <button
                   type="button"
-                  className="primary"
-                  onClick={() => {
-                    setPlan(normalizePlan(def, sug.advice.plan!));
-                    setAnswered(sug.from.id);
-                  }}
+                  aria-pressed={samePlan(plan, next)}
+                  onClick={() => setPlan(next)}
                   data-testid="advice-use"
                 >
                   {t('advice.use')}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setAnswered(sug.from.id)}
-                  data-testid="advice-keep"
-                >
-                  {t('advice.keep')}
-                </button>
+                {!samePlan(next, own) && (
+                  <button
+                    type="button"
+                    aria-pressed={samePlan(plan, own)}
+                    onClick={() => setPlan(own)}
+                    data-testid="advice-keep"
+                  >
+                    {t('advice.keep')}
+                  </button>
+                )}
               </div>
             )}
           </AdviceCard>
@@ -1084,7 +1093,7 @@ export function Guided({ params }: { params: GuidedParams }) {
               type="button"
               className="primary"
               onClick={() => {
-                localData.draft.clear();
+                localData.drafts.drop(idRef.current);
                 teardown();
                 setSnap(null);
                 setScreen('setup');
@@ -1097,7 +1106,7 @@ export function Guided({ params }: { params: GuidedParams }) {
           <button
             type="button"
             onClick={() => {
-              localData.draft.clear();
+              localData.drafts.drop(idRef.current);
               exit();
             }}
             data-testid="change"
@@ -1142,12 +1151,13 @@ export function Guided({ params }: { params: GuidedParams }) {
           if (st === 'set' || st === 'rest' || st === 'countdown')
             endNow('early');
           else {
-            if (st === 'summary') localData.draft.clear();
+            if (st === 'summary') localData.drafts.drop(idRef.current);
             exit();
           }
         }}
         processor={processor}
         quiet={quiet}
+        phase={phase}
         overlay={overlay}
         actions={
           w?.step === 'set' ? (

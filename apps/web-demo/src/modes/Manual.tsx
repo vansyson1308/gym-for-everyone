@@ -32,6 +32,7 @@ import { clock, useI18n } from '../lib/i18n';
 import { localData } from '../lib/localData';
 import { POSE_ASPECT, poseBox, startPose } from '../lib/poses';
 import { useReducedMotion } from '../lib/stage';
+import { settle } from '../lib/touch';
 import { voice } from '../lib/voice';
 import { keepAwake } from '../lib/wakeLock';
 
@@ -99,11 +100,16 @@ export function Manual({
 
   // What is done so far survives a call, a reload or a closed tab.
   const results = w?.results.length ?? 0;
+  const efforts = w?.efforts.join() ?? '';
   useEffect(() => {
     const s = run.current?.state();
     if (s && s.results.length > 0 && s.step !== 'summary')
       saveDraft(id.current, def, s.plan, s.results, s.efforts);
-  }, [results, def]);
+  }, [results, efforts, def]);
+  // Every change of screen: a second tap was meant for the one before.
+  const paused = w?.pause ?? null;
+  const phase = `${w?.step}-${!!asking}-${paused ? paused.resuming === null : ''}`;
+  useEffect(settle, [phase]);
 
   if (!w) return null;
   const setNo = Math.min(w.setIndex + 1, w.plan.sets);
@@ -129,7 +135,7 @@ export function Manual({
     const own = current && worked([current]) ? current : undefined;
     if (own || worked(w.results)) act((r, at) => r.endNow(at, 'early', own))();
     else {
-      localData.draft.clear();
+      localData.drafts.drop(id.current);
       onExit();
     }
   };
@@ -292,7 +298,7 @@ export function Manual({
                 type="button"
                 className="primary"
                 onClick={() => {
-                  localData.draft.clear();
+                  localData.drafts.drop(id.current);
                   onAgain();
                 }}
                 data-testid="again"
@@ -303,7 +309,7 @@ export function Manual({
             <button
               type="button"
               onClick={() => {
-                localData.draft.clear();
+                localData.drafts.drop(id.current);
                 onExit();
               }}
               data-testid="change"

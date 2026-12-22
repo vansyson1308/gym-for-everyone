@@ -192,6 +192,11 @@ export function tidy(list: readonly SavedWorkout[]): SavedWorkout[] {
     .slice(0, MAX_WORKOUTS);
 }
 
+const whyNot = (e: unknown): 'full' | 'unavailable' =>
+  /quota/i.test((e as { name?: string } | null)?.name ?? '')
+    ? 'full'
+    : 'unavailable';
+
 type Parsed = {
   list: SavedWorkout[];
   /** Rows that make no sense to this version. */
@@ -325,8 +330,7 @@ export class HistoryStore {
       this.write(s, tidy([w, ...now.workouts]), now.rows);
       return had ? 'updated' : 'saved';
     } catch (e) {
-      const name = (e as { name?: string } | null)?.name ?? '';
-      return /quota/i.test(name) ? 'full' : 'unavailable';
+      return whyNot(e);
     }
   }
 
@@ -379,7 +383,21 @@ export class HistoryStore {
   }
 
   set keep(on: boolean) {
-    this.use((s) => s.setItem(KEEP_KEY, on ? 'yes' : 'no'), undefined);
+    this.choose(on);
+  }
+
+  /** Writes the choice down; `saved` only when it is really there. */
+  choose(on: boolean): SaveResult {
+    try {
+      const s = this.store();
+      if (!s) return 'unavailable';
+      // No room for "no" is no reason to go on keeping workouts.
+      if (!on) s.removeItem(KEEP_KEY);
+      s.setItem(KEEP_KEY, on ? 'yes' : 'no');
+      return this.keep === on ? 'saved' : 'unavailable';
+    } catch (e) {
+      return whyNot(e);
+    }
   }
 }
 
@@ -430,9 +448,10 @@ export const LONG_AGO_MS = 14 * DAY_MS;
  */
 export function suggestionFor(
   workouts: readonly SavedWorkout[],
-  exercise: string,
+  def: ExerciseDef,
   now: number
 ): { from: SavedWorkout; advice: Advice } | null {
+  const exercise = def.id;
   // A date still to come is a clock that was wrong: it would hide every
   // workout after it, a painful one included.
   const seen = workouts.filter((w) => Date.parse(w.date) <= now + DAY_MS);
@@ -457,24 +476,47 @@ export function suggestionFor(
     exercise,
     from.id
   );
-  if (advice.kind !== 'more') return { from, advice };
-  // Nothing is added when something hurt since, in any exercise, nor after
-  // a long time away.
-  const hurt = seen.slice(0, i).some((w) => w.end === 'discomfort');
-  const reason = hurt
-    ? 'painBefore'
-    : now - Date.parse(from.date) > LONG_AGO_MS
-      ? 'longAgo'
-      : null;
+  // Something hurt since, in any exercise: nothing is added, and a plan
+  // above the exercise's own start goes back to it.
+  if (seen.slice(0, i).some((w) => w.end === 'discomfort')) {
+    const asked = advice.kind === 'more' ? plan : (advice.plan ?? plan);
+    const start = noMoreThan(asked, defaultPlan(def));
+    if (!equalPlans(start, asked))
+      return {
+        from,
+        advice: { kind: 'less', plan: start, reasons: ['painRestart'] },
+      };
+    if (advice.kind === 'more')
+      return { from, advice: { kind: 'same', plan, reasons: ['painBefore'] } };
+  }
+  // Nor is anything added after a long time away.
+  if (advice.kind === 'more' && now - Date.parse(from.date) > LONG_AGO_MS)
+    return { from, advice: { kind: 'same', plan, reasons: ['longAgo'] } };
+  return { from, advice };
+}
+
+const equalPlans = (a: WorkoutPlan, b: WorkoutPlan) =>
+  a.sets === b.sets &&
+  a.reps === b.reps &&
+  a.holdSec === b.holdSec &&
+  a.restSec === b.restSec;
+
+/** `p` where it asks for less than `own`, else `own`; the longer rest. */
+function noMoreThan(p: WorkoutPlan, own: WorkoutPlan): WorkoutPlan {
+  const least = (a: number | null, b: number | null) =>
+    a === null || b === null ? null : Math.min(a, b);
   return {
-    from,
-    advice: reason ? { kind: 'same', plan, reasons: [reason] } : advice,
+    sets: Math.min(p.sets, own.sets),
+    reps: least(p.reps, own.reps),
+    holdSec: least(p.holdSec, own.holdSec),
+    restSec: Math.max(p.restSec, own.restSec),
   };
 }
 
 /**
  * The plan a new workout starts from: the last one done, else the exercise's
- * own. After one that ended because something hurt, never more than either.
+ * own. After something hurt, in this exercise or since then in any other,
+ * never more than either.
  */
 export function startPlanFor(
   def: ExerciseDef,
@@ -482,54 +524,73 @@ export function startPlanFor(
   now: number
 ): WorkoutPlan {
   const own = defaultPlan(def);
-  const from = suggestionFor(workouts, def.id, now)?.from;
+  const from = suggestionFor(workouts, def, now)?.from;
   if (!from) return own;
   const last = normalizePlan(def, from.plan!);
-  if (from.end !== 'discomfort') return last;
-  const least = (a: number | null, b: number | null) =>
-    a === null || b === null ? null : Math.min(a, b);
-  return {
-    sets: Math.min(last.sets, own.sets),
-    reps: least(last.reps, own.reps),
-    holdSec: least(last.holdSec, own.holdSec),
-    restSec: Math.max(last.restSec, own.restSec),
-  };
+  const at = Date.parse(from.date);
+  const hurt = workouts.some(
+    (w) =>
+      w.end === 'discomfort' &&
+      Date.parse(w.date) >= at &&
+      Date.parse(w.date) <= now + DAY_MS
+  );
+  return hurt ? noMoreThan(last, own) : last;
 }
 
+/** Interrupted workouts that wait for a decision; the oldest goes first. */
+export const MAX_DRAFTS = 20;
+
 /**
- * A workout in progress, rewritten after every set: a call, a reload or a
- * closed tab must not lose it silently. `store` is session storage unless
- * the person keeps their history, so nothing outlives the tab unasked.
+ * Workouts cut off before the person said whether to keep them: a call, a
+ * reload or the next workout must not lose one silently. `store` is session
+ * storage, so nothing outlives the tab unasked.
  */
 export class DraftStore {
   constructor(private readonly store: () => KeyValueStore | null) {}
 
-  read(): SavedWorkout | null {
+  /** Newest first. */
+  read(): SavedWorkout[] {
     try {
       const raw = this.store()?.getItem(DRAFT_KEY) ?? null;
-      const w = raw === null ? null : readWorkout(JSON.parse(raw));
-      return w && w.sets.length > 0 ? w : null;
+      const x: unknown = raw === null ? [] : JSON.parse(raw);
+      return tidy(
+        (Array.isArray(x) ? x : [x])
+          .map(readWorkout)
+          .filter((w): w is SavedWorkout => w !== null)
+          // Nothing done is nothing to decide on, unless it hurt.
+          .filter((w) => w.sets.length > 0 || w.end === 'discomfort')
+      );
     } catch {
-      return null;
+      return [];
     }
   }
 
-  /** False when it could not be written: the workout itself goes on. */
-  write(w: SavedWorkout): boolean {
+  private put(list: readonly SavedWorkout[]): boolean {
     try {
       const s = this.store();
-      s?.setItem(DRAFT_KEY, JSON.stringify(w));
-      return !!s;
+      if (!s) return false;
+      if (list.length === 0) s.removeItem(DRAFT_KEY);
+      else s.setItem(DRAFT_KEY, JSON.stringify(list.slice(0, MAX_DRAFTS)));
+      return true;
     } catch {
       return false;
     }
   }
 
+  /**
+   * Adds a workout, or replaces the one with the same id. False when it
+   * could not be written: the workout itself goes on.
+   */
+  write(w: SavedWorkout): boolean {
+    return this.put(tidy([w, ...this.read()]));
+  }
+
+  /** One of them is decided. */
+  drop(id: string): void {
+    this.put(this.read().filter((w) => w.id !== id));
+  }
+
   clear(): void {
-    try {
-      this.store()?.removeItem(DRAFT_KEY);
-    } catch {
-      // Nothing to clear.
-    }
+    this.put([]);
   }
 }

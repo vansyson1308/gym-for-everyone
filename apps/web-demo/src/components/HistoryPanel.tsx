@@ -2,7 +2,7 @@
  * Workouts kept on this device (R21, ADR-0035): what was done, in plain
  * numbers. Counted, seen well enough and typed in by hand are told apart.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   fillSlots,
   MAX_WORKOUTS,
@@ -11,7 +11,8 @@ import {
 } from '@gfe/session';
 import { exerciseName, GUIDANCE } from '../lib/content';
 import { clock, useI18n, type MessageKey } from '../lib/i18n';
-import { localData, useDraft, useHistory } from '../lib/localData';
+import { localData, useDrafts, useHistory } from '../lib/localData';
+import { settle } from '../lib/touch';
 import { SAVE_TEXT } from './FlowSheets';
 import { download } from '../lib/share/share';
 
@@ -47,6 +48,60 @@ function Tags({ w }: { w: SavedWorkout }) {
   );
 }
 
+/**
+ * One more question before something is deleted. The answers appear where
+ * the finger is, so they ignore it for a moment.
+ */
+function Confirm({
+  label,
+  yes,
+  testId,
+  onYes,
+}: {
+  label: string;
+  yes: string;
+  testId: string;
+  onYes: () => void;
+}) {
+  const { t } = useI18n();
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (sure) settle();
+  }, [sure]);
+  return (
+    <div role="group" aria-label={label} tabIndex={-1}>
+      {sure ? (
+        <div className="row">
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              setSure(false);
+              // What follows moves up under the finger.
+              settle();
+              onYes();
+            }}
+            data-testid={`${testId}-yes`}
+          >
+            {yes}
+          </button>
+          <button type="button" onClick={() => setSure(false)}>
+            {t('history.deleteNo')}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setSure(true)}
+          data-testid={testId}
+        >
+          {label}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function WorkoutRow({
   w,
   full = false,
@@ -59,7 +114,6 @@ export function WorkoutRow({
 }) {
   const { t, locale } = useI18n();
   const setText = useSetText();
-  const [sure, setSure] = useState(false);
   const at = new Date(w.date);
   return (
     <li className="workoutRow" data-testid="history-row" data-id={w.id}>
@@ -99,35 +153,19 @@ export function WorkoutRow({
       ) : (
         <div>{w.sets.map((_, i) => setText(w, i)).join(', ')}</div>
       )}
-      {onRemove &&
-        (sure ? (
-          <div className="row">
-            <button
-              type="button"
-              className="danger"
-              onClick={onRemove}
-              data-testid="history-remove-yes"
-            >
-              {t('history.removeYes')}
-            </button>
-            <button type="button" onClick={() => setSure(false)}>
-              {t('history.deleteNo')}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setSure(true)}
-            data-testid="history-remove"
-          >
-            {t('history.remove')}
-          </button>
-        ))}
+      {onRemove && (
+        <Confirm
+          label={t('history.remove')}
+          yes={t('history.removeYes')}
+          testId="history-remove"
+          onYes={onRemove}
+        />
+      )}
     </li>
   );
 }
 
-/** Deleting asks once more; then says whether everything is really gone. */
+/** Deletes after one more question, and says whether it is really gone. */
 export function DeleteData({
   label,
   done,
@@ -141,35 +179,18 @@ export function DeleteData({
   testId: string;
 }) {
   const { t } = useI18n();
-  const [step, setStep] = useState<'idle' | 'sure' | 'gone' | 'failed'>('idle');
+  const [result, setResult] = useState<'gone' | 'failed' | null>(null);
   return (
     <div className="deleteData">
-      {step === 'sure' ? (
-        <div className="row">
-          <button
-            type="button"
-            className="danger"
-            onClick={() => setStep(run() ? 'gone' : 'failed')}
-            data-testid={`${testId}-yes`}
-          >
-            {t('history.deleteYes')}
-          </button>
-          <button type="button" onClick={() => setStep('idle')}>
-            {t('history.deleteNo')}
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setStep('sure')}
-          data-testid={testId}
-        >
-          {label}
-        </button>
-      )}
-      {(step === 'gone' || step === 'failed') && (
-        <p role="status" data-testid={`${testId}-result`} data-result={step}>
-          {step === 'gone' ? done : t('history.deleteFailed')}
+      <Confirm
+        label={label}
+        yes={t('history.deleteYes')}
+        testId={testId}
+        onYes={() => setResult(run() ? 'gone' : 'failed')}
+      />
+      {result && (
+        <p role="status" data-testid={`${testId}-result`} data-result={result}>
+          {result === 'gone' ? done : t('history.deleteFailed')}
         </p>
       )}
     </div>
@@ -299,34 +320,51 @@ export function HistoryPage() {
   );
 }
 
-/** A workout that a call or a closed tab cut off: keep it or let it go. */
+/** Workouts that a call or a reload cut off: keep them or let them go. */
 export function DraftCard() {
   const { t } = useI18n();
-  const draft = useDraft();
+  const drafts = useDrafts();
   const [failed, setFailed] = useState<SaveResult | null>(null);
-  if (!draft) return null;
-  const close = () => localData.draft.clear();
+  if (drafts.length === 0) return null;
+  const save = () => {
+    settle();
+    const chosen = localData.choose(true);
+    if (chosen !== 'saved') return setFailed(chosen);
+    for (const w of drafts) {
+      const r = localData.save(w);
+      if (r !== 'saved' && r !== 'updated') return setFailed(r);
+      localData.drafts.drop(w.id);
+    }
+  };
   return (
     <section className="advice" data-testid="draft">
-      <h3>{t('draft.title')}</h3>
+      <h3>
+        {drafts.length === 1
+          ? t('draft.title')
+          : fillSlots(t('draft.titleMany'), { n: String(drafts.length) })}
+      </h3>
       <ul className="workoutRows">
-        <WorkoutRow w={draft} />
+        {drafts.map((w) => (
+          <WorkoutRow key={w.id} w={w} />
+        ))}
       </ul>
       <div className="row">
         <button
           type="button"
           className="primary"
-          onClick={() => {
-            localData.keep = true;
-            const r = localData.save(draft);
-            if (r === 'saved' || r === 'updated') close();
-            else setFailed(r);
-          }}
+          onClick={save}
           data-testid="draft-save"
         >
           {t('draft.save')}
         </button>
-        <button type="button" onClick={close} data-testid="draft-drop">
+        <button
+          type="button"
+          onClick={() => {
+            settle();
+            localData.drafts.clear();
+          }}
+          data-testid="draft-drop"
+        >
           {t('draft.drop')}
         </button>
       </div>

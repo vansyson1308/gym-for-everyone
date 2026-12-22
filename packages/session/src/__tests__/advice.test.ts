@@ -99,6 +99,19 @@ describe('next workout (SQ-5)', () => {
     });
   });
 
+  it('says what was short: a set, or the number of sets', () => {
+    expect(nextWorkout(PLAN, done(['hard', 'hard'], [10, 6])).reasons).toEqual([
+      'hard',
+      'missedTarget',
+    ]);
+    // Stopped in the rest: the set that was done was complete.
+    const early = { ...done(['hard'], [10]), end: 'early' as const };
+    expect(nextWorkout(PLAN, early)).toMatchObject({
+      kind: 'less',
+      reasons: ['hard', 'fewerSets'],
+    });
+  });
+
   it('at the limits "less" and "more rest" are never empty words', () => {
     const L = PLAN_LIMITS;
     const few = { ...PLAN, reps: L.reps.min };

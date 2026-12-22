@@ -36,6 +36,8 @@ export type AdviceReason =
   | 'easy'
   | 'longAgo'
   | 'painBefore'
+  | 'painRestart'
+  | 'fewerSets'
   | 'atTop';
 
 export type Advice = {
@@ -66,13 +68,19 @@ export function reachedTarget(
   }
 ): boolean {
   return (
-    s.end === 'done' &&
-    s.sets.length >= plan.sets &&
-    s.sets.every((x) =>
-      plan.reps !== null
-        ? x.counted >= plan.reps
-        : (x.heldMs ?? 0) >= (plan.holdSec ?? 0) * 1000
-    )
+    s.end === 'done' && s.sets.length >= plan.sets && !shortSet(plan, s.sets)
+  );
+}
+
+/** Some set that was done is short of its own target. */
+function shortSet(
+  plan: WorkoutPlan,
+  sets: ReadonlyArray<{ counted: number; heldMs: number | null }>
+): boolean {
+  return sets.some((x) =>
+    plan.reps !== null
+      ? x.counted < plan.reps
+      : (x.heldMs ?? 0) < (plan.holdSec ?? 0) * 1000
   );
 }
 
@@ -158,9 +166,10 @@ export function nextWorkout(
     reasons,
   });
   if (answered.includes('hard')) {
+    // Say what was short: a set, or the number of sets.
     const reasons: AdviceReason[] = reached
       ? ['hard']
-      : ['hard', 'missedTarget'];
+      : ['hard', shortSet(plan, s.sets) ? 'missedTarget' : 'fewerSets'];
     const down = reached ? null : stepDown(plan);
     if (down) return { kind: 'less', plan: down, reasons };
     const max = PLAN_LIMITS.restSec.max;

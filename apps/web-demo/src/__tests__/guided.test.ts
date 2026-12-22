@@ -320,6 +320,16 @@ describe('pause, no unattended set, ending early (SQ-4)', () => {
     });
   });
 
+  it('a set that has only just begun is not kept as a set of nothing', () => {
+    const { run, t: t0 } = start(2, 3);
+    let t = toEnd(run, t0);
+    expect(run.snapshot().workout.step).toBe('rest');
+    run.skip(t);
+    t = drive(run, t, t + 3300);
+    expect(run.snapshot().workout).toMatchObject({ step: 'set', setIndex: 1 });
+    expect(run.progress()!.sets.map((x) => x.counted)).toEqual([3]);
+  });
+
   it('ending right after the last target is reached is no early end', () => {
     const { run, t: t0 } = start(1, 3);
     let t = t0;

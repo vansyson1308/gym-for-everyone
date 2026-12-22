@@ -229,6 +229,18 @@ describe('Workout flow (MS-11)', () => {
     ]);
   });
 
+  it('no "well done" when nothing was done', () => {
+    const run = (counted: number) => {
+      const w = new Workout(PUSHUP, { sets: 1 });
+      w.skip(0);
+      w.skip(0);
+      w.skip(10);
+      return w.finishSet(100, result({ counted, skipped: true }));
+    };
+    expect(run(0)).toEqual([]);
+    expect(run(1)).toEqual([{ kind: 'workoutDone' }]);
+  });
+
   it('every step can be skipped, and stop ends it', () => {
     const w = new Workout(PUSHUP);
     w.skip(0); // setup

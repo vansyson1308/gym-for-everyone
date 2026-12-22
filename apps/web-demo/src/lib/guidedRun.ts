@@ -6,6 +6,7 @@
  */
 import type { ExerciseDef, KneeSetReport, PoseFrame } from '@gfe/core';
 import {
+  didSomething,
   isGraded,
   precheck,
   setResult,
@@ -35,9 +36,6 @@ export const HOLD_START_MS = 1000;
 export const FINISH_DELAY_MS = 1200;
 /** Nobody seen for this long at the end of a rest: the next set waits. */
 export const ABSENT_MS = 3000;
-
-/** At least one rep or a second held. */
-const worked = (s: WorkoutSummary) => s.counted > 0 || (s.heldMs ?? 0) >= 1000;
 
 export type GuidedEvent =
   | { t: number; kind: 'flow'; cue: FlowCue }
@@ -199,13 +197,12 @@ export class GuidedRun {
       }
       const final = this.closeSet(now);
       const own = setResult(final, true);
-      if (own.counted + own.unconfirmed > 0 || (own.heldMs ?? 0) > 0)
-        current = own;
+      if (didSomething(own) || own.unconfirmed > 0) current = own;
     }
     // Two reps on the screen that were never confirmed are not "nothing":
     // the summary says why they do not count.
     const s = this.sumUp(current);
-    if (end !== 'discomfort' && !worked(s) && s.unconfirmed === 0) {
+    if (end !== 'discomfort' && !didSomething(s) && s.unconfirmed === 0) {
       this.stop(now);
       return;
     }
@@ -219,10 +216,12 @@ export class GuidedRun {
    */
   progress(): WorkoutSummary | null {
     const st = this.workout.state();
-    if (st.summary) return worked(st.summary) ? st.summary : null;
+    if (st.summary) return didSomething(st.summary) ? st.summary : null;
     const cur = st.step === 'set' ? this.session : null;
-    const s = this.sumUp(cur ? setResult(cur, true) : undefined);
-    return worked(s) ? s : null;
+    const own = cur && setResult(cur, true);
+    // A set that has only just begun is not a set of nothing.
+    const s = this.sumUp(own && didSomething(own) ? own : undefined);
+    return didSomething(s) ? s : null;
   }
 
   /** The finished sets and `current`. */

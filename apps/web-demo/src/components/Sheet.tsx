@@ -4,16 +4,8 @@
  *   tap on "Tạm dừng" must not press "Kết thúc buổi" as well;
  * - it takes the focus when it opens and gives it back when it closes.
  */
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
-
-/** How long a sheet ignores taps after it appears, ms. */
-export const SETTLE_MS = 500;
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { settle } from '../lib/touch';
 
 /**
  * Everything around `ref` cannot be reached while it is on screen, by tap,
@@ -51,16 +43,6 @@ export function useFocusHere(ref: RefObject<HTMLElement | null>): void {
   }, [ref]);
 }
 
-/** Its content cannot be tapped for a moment after it appears. */
-function Settle({ children }: { children: ReactNode }) {
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setSettled(true), SETTLE_MS);
-    return () => clearTimeout(id);
-  }, []);
-  return <div inert={!settled}>{children}</div>;
-}
-
 /** The same, for a step that lies in the page and covers nothing. */
 export function SheetInPage({
   label,
@@ -71,6 +53,7 @@ export function SheetInPage({
 }: Omit<Parameters<typeof Sheet>[0], 'overlay' | 'modal'>) {
   const box = useRef<HTMLElement>(null);
   useFocusHere(box);
+  useEffect(settle, []);
   // It takes the place of a longer one: its beginning may be above the screen.
   useEffect(() => {
     const el = box.current;
@@ -85,7 +68,7 @@ export function SheetInPage({
       data-testid={testId}
       {...attrs(data)}
     >
-      <Settle>{children}</Settle>
+      {children}
     </section>
   );
 }
@@ -117,6 +100,7 @@ export function Sheet({
   const box = useRef<HTMLElement>(null);
   useInertBehind(wrap, modal);
   useFocusHere(box);
+  useEffect(settle, []);
   return (
     <div className={`wsOverlay ${overlay}`} ref={wrap}>
       <section
@@ -129,7 +113,7 @@ export function Sheet({
         data-testid={testId}
         {...attrs(data)}
       >
-        <Settle>{children}</Settle>
+        {children}
       </section>
     </div>
   );

@@ -17,7 +17,7 @@ export function writeDraft(
   plan: WorkoutPlan,
   s: WorkoutSummary
 ): void {
-  localData.draft.write(toSaved(id, id.split('#')[0]!, exercise, plan, s));
+  localData.drafts.write(toSaved(id, id.split('#')[0]!, exercise, plan, s));
 }
 
 export function saveDraft(

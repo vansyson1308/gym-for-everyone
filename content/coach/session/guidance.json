@@ -112,6 +112,14 @@
         "vi": "Lần gần đây bạn báo đau hoặc chóng mặt, nên chưa tăng.",
         "en": "You reported pain or dizziness recently, so nothing is added."
       },
+      "painRestart": {
+        "vi": "Lần gần đây bạn báo đau hoặc chóng mặt. Bắt đầu lại nhẹ hơn.",
+        "en": "You reported pain or dizziness recently. Start again with less."
+      },
+      "fewerSets": {
+        "vi": "Buổi này dừng trước khi đủ số hiệp.",
+        "en": "This one stopped before all the sets were done."
+      },
       "atTop": {
         "vi": "Đây đã là mức cao nhất app đặt được. Bạn có thể xuống chậm hơn hoặc đổi bài.",
         "en": "This is the most the app plans. You can lower more slowly or change the exercise."

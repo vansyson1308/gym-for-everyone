@@ -7,7 +7,8 @@
 
 ## Quyết định
 
-1. **Chỉ lưu khi được chọn.** Ô "Lưu kết quả buổi này" tắt sẵn. Đã chọn thì các buổi sau lưu luôn, bỏ chọn thì xoá buổi đang xem.
+1. **Chỉ lưu khi được chọn.** Ô "Lưu kết quả buổi này" tắt sẵn. Đã chọn thì các buổi sau lưu luôn, **từng hiệp một**, nên cuộc gọi hay
+   lần tải lại không làm mất phần đã tập. Bỏ chọn thì xoá buổi đang xem. Không ghi được lựa chọn thì ô trở về như cũ và nói lý do.
 2. **Chỉ có con số:** ngày, bài, kế hoạch, số đếm, số quan sát đủ, số đạt form, cảm nhận, giờ nghỉ, cách kết thúc. Không khung hình, không
    toạ độ khớp, không cân nặng.
 3. **Khoá trong bộ nhớ trình duyệt:**
@@ -17,10 +18,11 @@
 | `gfe.history.v2` | `{version: 2, workouts: […]}`, tối đa 200 buổi |
 | `gfe.history.keep` | lựa chọn lưu |
 | `gfe.history.damaged` | phần không đọc được, giữ để tải về |
-| `gfe.draft.v1` | buổi đang dở: trong thẻ (`sessionStorage`), hoặc trên máy nếu đã chọn lưu (hết chỗ thì quay về thẻ) |
+| `gfe.draft.v1` | các buổi bị ngắt mà chưa lưu, tối đa 20, chỉ trong thẻ này (`sessionStorage`). Đã chọn lưu thì chỉ dùng khi máy hết chỗ |
 | `gfe.lang.v1` | ngôn ngữ, chỉ khi người dùng bấm đổi |
 
-4. **Bản nháp là ngoại lệ có chủ ý** của luật "không ghi gì khi chưa hỏi". Nó cần để một cuộc gọi hay lần tải lại không làm mất hiệp đã
+4. **Bản nháp là một danh sách.** Bắt đầu buổi mới không đè buổi bị ngắt trước đó; thẻ "chưa lưu" hiện đủ các buổi, lưu hoặc bỏ cùng lúc.
+   **Đây là ngoại lệ có chủ ý** của luật "không ghi gì khi chưa hỏi". Nó cần để một cuộc gọi hay lần tải lại không làm mất hiệp đã
    tập; nó chết cùng thẻ trình duyệt, chỉ có con số, và được nói rõ ở trang Riêng tư. Test riêng tư liệt kê từng trường được phép.
 5. **Không nhân đôi:** mã buổi = giờ bắt đầu + tên bài; lưu lại là ghi đè.
 6. **Chuyển đổi:** đọc mảng `gfe.history.v1` của R13, ghi sang v2 rồi bỏ khoá cũ.

@@ -24,7 +24,7 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 | # | Khi | Gợi ý |
 |---|---|---|
 | 1 | báo đau, chóng mặt | không đặt mục tiêu |
-| 2 | nặng và chưa đủ số | bớt 2 rep (hoặc 5 giây) |
+| 2 | nặng và chưa đủ số (có hiệp chưa đủ, hoặc bớt hiệp; lý do nói rõ là cái nào) | bớt 2 rep (hoặc 5 giây) |
 | 3 | nặng nhưng đủ số | giữ số, nghỉ thêm 30 giây |
 | 4 | dừng sớm hoặc chưa đủ số | giữ nguyên |
 | 5 | không trả lời sau hiệp cuối, có "Không chắc", hoặc camera quan sát đủ dưới một nửa | giữ nguyên |
@@ -37,15 +37,17 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 7. **Không dùng** cân nặng, tuổi, giới tính, ngoại hình. Không yêu cầu thử sức tối đa.
 8. **Tập không cần camera** dùng chung máy trạng thái. Người tập tự nhập số; mọi nơi ghi "Tự ghi, camera không đo"; không có thẻ chia sẻ.
 
-9. **Báo đau trước rep đầu tiên cũng được nhớ** trong lần mở trang này, kể cả khi không lưu lịch sử. Kế hoạch điền sẵn sau khi báo đau
-   không bao giờ lớn hơn mức mặc định của bài.
-10. **Chạm đúp không bấm nhầm.** Tấm mới hiện ra bỏ qua mọi chạm trong 500 ms; phần trang nằm dưới không chạm, không Tab tới được.
-11. **Dữ liệu mẫu chạy như thật không phải buổi tập của ai:** không lưu, không gợi ý, không chia sẻ, và tổng kết nói rõ.
+9. **Báo đau trước rep đầu tiên cũng được nhớ**, kể cả khi không lưu lịch sử. Báo đau ở một bài thì **mọi bài** lần sau bắt đầu không
+   quá mức mặc định của bài đó, cho tới khi tập xong một buổi của chính bài đó mà không đau.
+10. **Chạm đúp không bấm nhầm.** Mỗi khi màn đổi (sang bước khác, tấm mới, câu hỏi "Xoá hết?"), trang bỏ qua mọi chạm trong 500 ms. Phần
+    nằm dưới một tấm phủ hoặc dưới ngăn chi tiết không chạm, không Tab tới được.
+11. **Không khen khi chưa làm gì.** Buổi kết thúc với 0 lần, 0 giây thì không có câu "Làm tốt lắm".
+12. **Dữ liệu mẫu chạy như thật không phải buổi tập của ai:** không lưu, không gợi ý, không chia sẻ, và tổng kết nói rõ.
 
 ## Hệ quả
 
 - Tập không camera: báo đau giữa hiệp thì số rep của hiệp đó không được hỏi, nên không ghi.
-- Không lưu lịch sử thì lời báo đau mất khi tải lại trang.
+- Không lưu lịch sử thì lời báo đau chỉ sống trong thẻ đang mở, và mất nếu đóng màn tổng kết rồi tải lại trang.
 - Bước tăng 2 rep, 5 giây, 30 giây nghỉ và mốc 14 ngày là **lựa chọn của dự án**, chưa có nguồn nào đã đọc chống lưng. Hai nguồn định đọc
   (ACSM 2026, PMC11349676) chưa mở được từ môi trường này.
 - Gợi ý chỉ nhớ buổi trước khi người tập chọn lưu lịch sử (ADR-0035).

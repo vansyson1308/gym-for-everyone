@@ -142,8 +142,13 @@ test('pause, a longer rest, how it felt, summary, next time', async ({
   await page.reload();
   await expect(page.getByTestId('draft')).toHaveCount(0);
   await expect(page.getByTestId('advice')).toContainText('Gợi ý từ buổi trước');
-  await page.getByTestId('advice-use').click();
-  await expect(page.getByTestId('advice')).toHaveCount(0);
+  // The same again is what the screen opens with; changed, it comes back.
+  const use = page.getByTestId('advice-use');
+  await expect(use).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('plan-sets').getByRole('button').first().click();
+  await expect(use).toHaveAttribute('aria-pressed', 'false');
+  await use.click();
+  await expect(use).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('history-all').click();
   await expect(page.getByTestId('history-row')).toHaveCount(1);
   await expect(page.getByTestId('history-row')).toContainText('Vừa sức');

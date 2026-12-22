@@ -322,5 +322,9 @@ A5 > 0 trên clip dev.
 - **Báo đau:** thẻ `danger` lên đầu; bỏ khen, chia sẻ, mời cài, gợi ý tăng.
 - **Cỡ chữ** tính bằng `rem`, theo cỡ chữ của trình duyệt. Rộng dưới 300 px (phóng 200 % trên điện thoại): tên bài lên một dòng riêng trên các
   nút. Cao dưới 600 px: hình mẫu và thanh nút của bài học không còn dính, để không che chỗ đang đọc.
-- **Tấm phủ** (tạm dừng, nghỉ, tổng kết…): 500 ms đầu không nhận chạm; phần dưới là `inert`; Esc đóng ngăn chi tiết và trả focus về nút mở.
+- **Tấm phủ** (tạm dừng, nghỉ, tổng kết…): phần dưới là `inert`; Esc đóng ngăn chi tiết và trả focus về nút mở. Ngăn chi tiết tự đóng khi
+  sang bước khác.
+- **Màn vừa đổi:** 500 ms đầu không nhận chạm (lớp `settling` trên `<body>`), kể cả câu hỏi xoá hai bước.
+- **Focus không bao giờ rơi mất:** nút vừa bấm biến mất thì focus về phần tử cha gần nhất còn trên màn (`lib/touch.ts`).
+- **Bề ngang 206 px** (phóng to 200 %): mọi nút và chữ của hành trình squat vẫn nằm trong màn; có test đo.
 - **Tập không cần camera:** nhãn "Tự ghi, camera không đo" ở lúc tập, tổng kết và lịch sử.

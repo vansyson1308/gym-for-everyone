@@ -1,11 +1,11 @@
 /**
- * What two independent reviews broke in the squat journey (R21): pain before
+ * What three independent reviews broke in the squat journey (R21): pain before
  * the first repetition, a second tap too fast, leaving at the wrong moment,
  * another tab, a storage somebody else wrote. Each test failed before its
  * fix. The script clock stands in for the camera (see drive.ts).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { Drive, shown, step } from './drive';
+import { Drive, shown, step, stored } from './drive';
 
 const HISTORY = 'gfe.history.v2';
 type Row = Record<string, unknown>;
@@ -44,8 +44,10 @@ async function put(page: Page, workouts: Row[], version = 2) {
   );
   await page.reload();
 }
-/** Two real taps with no time between them. */
+/** Two real taps with no time between them, on a screen that has settled. */
 async function doubleTap(page: Page, id: string) {
+  await page.getByTestId(id).scrollIntoViewIfNeeded();
+  await expect(page.locator('body')).not.toHaveClass(/settling/);
   const box = (await page.getByTestId(id).boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -367,6 +369,235 @@ test('larger text makes everything larger, and nothing is cut off', async ({
     })
   );
   expect(boxes).toEqual([true, true, true]);
+});
+
+test('a double tap deletes nothing and opens nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('./#/history');
+  await put(page, [kept(1), kept(2)]);
+  const rows = page.getByTestId('history-row');
+  await doubleTap(page, 'history-delete');
+  await expect(page.getByTestId('history-delete-yes')).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await page.goto('./#/privacy');
+  await doubleTap(page, 'delete-all');
+  await expect(page.getByTestId('delete-all-yes')).toBeVisible();
+  expect(await stored(page)).toContain(HISTORY);
+  // Leaving the summary: the tap must not open the lesson behind it.
+  const d = new Drive(page);
+  await d.open('reps=3&sets=1');
+  await d.to('summary');
+  await doubleTap(page, 'change');
+  await expect(page.getByTestId('train-choose')).toBeVisible();
+  // Skipping the check does not skip the 3-2-1 as well.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await d.open('reps=3&sets=1');
+  await doubleTap(page, 'skip');
+  await d.run(250);
+  expect(await step(page)).toBe('countdown');
+});
+
+test('the next workout does not push out the one that was cut off', async ({
+  page,
+}) => {
+  const d = new Drive(page);
+  for (let i = 0; i < 2; i++) {
+    await d.open('reps=3&sets=2&rest=15');
+    await d.to('rest');
+    await page.reload();
+  }
+  await page.goto('./#/train?exercise=squat');
+  const draft = page.getByTestId('draft');
+  await expect(draft).toContainText('2 buổi tập chưa lưu');
+  await expect(draft.getByTestId('history-row')).toHaveCount(2);
+  await page.getByTestId('draft-save').click();
+  await expect(draft).toHaveCount(0);
+  // From here on the person keeps their workouts: nothing left to ask.
+  await d.open('reps=3&sets=2&rest=15');
+  await d.to('rest');
+  await page.goto('./#/history');
+  await expect(draft).toHaveCount(0);
+  await expect(page.getByTestId('history-row')).toHaveCount(3);
+  await expect(page.getByTestId('history-row').first()).toContainText(
+    'dừng sớm'
+  );
+});
+
+test('pain that could not be kept still counts after a reload', async ({
+  page,
+}) => {
+  await page.goto('./#/train?exercise=squat');
+  await put(page, [kept(1)]);
+  await page.addInitScript(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (this === window.localStorage)
+        throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, k, v);
+    };
+  });
+  await page.reload();
+  const d = new Drive(page);
+  await d.open('reps=3&sets=2&rest=15');
+  await d.to('rest');
+  await page.getByTestId('discomfort').click();
+  await expect(page.getByTestId('keep-result')).toHaveAttribute(
+    'data-result',
+    'full'
+  );
+  await page.goto('./#/train?exercise=squat');
+  await page.reload();
+  await expect(page.getByTestId('draft')).toContainText('dừng vì khó chịu');
+  await expect(page.getByTestId('advice')).toHaveAttribute('data-kind', 'rest');
+  await expect(page.getByTestId('advice-use')).toHaveCount(0);
+});
+
+test('"keep it" that cannot be written says so', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('no', 'QuotaExceededError');
+    };
+  });
+  const d = new Drive(page);
+  await d.open('reps=3&sets=1');
+  await d.to('summary');
+  await page.getByTestId('history-keep').click();
+  await expect(page.getByTestId('history-keep')).not.toBeChecked();
+  await expect(page.getByTestId('keep-result')).toHaveAttribute(
+    'data-result',
+    'full'
+  );
+});
+
+test('the drawer takes the focus, and makes way for the next step', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const d = new Drive(page);
+  await d.open('reps=3&sets=2&rest=15');
+  await d.to('set');
+  await page.getByTestId('details-toggle').click();
+  const inside = () =>
+    page.evaluate(() => !!document.activeElement?.closest('.wsDrawer'));
+  await expect.poll(inside).toBe(true);
+  // What it covers cannot be reached.
+  expect(
+    await page
+      .getByTestId('pause-button')
+      .evaluate((e) => !!e.closest('[inert]'))
+  ).toBe(true);
+  await d.to('rest');
+  await expect(page.getByTestId('details')).not.toBeInViewport();
+  await expect(page.getByTestId('rest')).toBeFocused();
+  expect(
+    await page.getByTestId('skip').evaluate((e) => !!e.closest('[inert]'))
+  ).toBe(false);
+});
+
+test('the keyboard never loses its place', async ({ page }) => {
+  await page.goto('./#/history');
+  await put(page, [kept(1), kept(2)]);
+  const lost: string[] = [];
+  /** Presses a button with the keyboard; the focus must rest somewhere. */
+  const enter = async (id: string, then?: () => Promise<void>) => {
+    const b = page.getByTestId(id).first();
+    await b.focus();
+    await page.keyboard.press('Enter');
+    await then?.();
+    await page.waitForTimeout(100);
+    if (await page.evaluate(() => document.activeElement === document.body))
+      lost.push(id);
+  };
+  await enter('history-remove');
+  await enter('history-remove-yes');
+  await enter('history-delete');
+  await enter('history-delete-yes');
+  const d = new Drive(page);
+  await d.open('reps=3&sets=2&rest=15');
+  await enter('skip', () => d.run(250));
+  await enter('skip', () => d.run(250));
+  expect(await step(page)).toBe('set');
+  await enter('pause-button');
+  await enter('resume', () => d.run(3500));
+  await d.to('rest');
+  await enter('skip', () => d.run(250));
+  await enter('stop', () => d.run(250));
+  await enter('change');
+  expect(lost).toEqual([]);
+});
+
+test('half the width: every control of the journey fits', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 206, height: 457 });
+  const cut: string[] = [];
+  /** Controls and words that reach past the edge of the screen. */
+  const look = async (where: string) => {
+    const out = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          'main button, main input, main a, main p, main h1, main h2, main h3, main li, main dd, main output, [data-testid=rest-clock]'
+        ),
+      ]
+        .filter((e) => {
+          const s = getComputedStyle(e);
+          const r = e.getBoundingClientRect();
+          if (s.visibility === 'hidden' || r.width === 0) return false;
+          const text = document.createRange();
+          text.selectNodeContents(e);
+          const right = Math.max(r.right, text.getBoundingClientRect().right);
+          return right > innerWidth + 1 || r.left < -1;
+        })
+        .map(
+          (e) =>
+            (e as HTMLElement).dataset.testid ?? e.textContent!.slice(0, 30)
+        )
+    );
+    for (const x of out) cut.push(`${where}: ${x}`);
+  };
+  await page.goto('./#/learn?exercise=squat');
+  await expect(page.getByTestId('view-back')).toBeVisible();
+  await look('lesson');
+  await page.goto('./#/train?exercise=squat&mode=manual&sets=2&reps=5&go=1');
+  const m = page.getByTestId('manual');
+  await expect(m).toHaveAttribute('data-step', 'set', { timeout: 10_000 });
+  await look('by hand');
+  await page.getByTestId('finish-set').click();
+  await look('by hand, how many');
+  await page.getByTestId('manual-save').click();
+  await expect(page.getByTestId('rest')).toBeVisible();
+  await look('by hand, rest');
+  const d = new Drive(page);
+  await d.open('reps=3&sets=2&rest=15');
+  await look('precheck');
+  await d.to('set');
+  await look('set');
+  await page.getByTestId('pause-button').click();
+  await look('pause');
+  await page.getByTestId('resume').click();
+  await d.to('rest');
+  await look('rest');
+  await page.getByTestId('skip').click();
+  await d.to('summary');
+  await look('summary');
+  await page.getByTestId('history-keep').check();
+  await page.getByTestId('change').click();
+  await look('choose');
+  await page.goto('./#/history');
+  await expect(page.getByTestId('history-row')).toHaveCount(1);
+  await look('history');
+  expect(cut).toEqual([]);
+});
+
+test('by hand: how it felt survives a reload, too', async ({ page }) => {
+  await page.goto('./#/train?exercise=squat&mode=manual&sets=3&reps=5&go=1');
+  const m = page.getByTestId('manual');
+  await expect(m).toHaveAttribute('data-step', 'set', { timeout: 10_000 });
+  await page.getByTestId('finish-set').click();
+  await page.getByTestId('manual-save').click();
+  await page.getByTestId('effort-hard').click();
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('gfe.draft.v1')))
+    .toContain('"effort":"hard"');
 });
 
 test('leaving while the camera is starting turns it off', async ({ page }) => {
