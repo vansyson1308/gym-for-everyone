@@ -5,7 +5,8 @@
  *   bun tools/fixtures/r19Study.ts dist  [--seeds n]             # D per signal, thresholds by the rule
  *   bun tools/fixtures/r19Study.ts loso  [--seeds n] [--shard i/n]   # C1, one JSON row per run
  *   bun tools/fixtures/r19Study.ts loso-sum <file>...            # adds the shards up
- *   bun tools/fixtures/r19Study.ts lifts [--seeds n]             # synthetic foot lifts
+ *   bun tools/fixtures/r19Study.ts lifts [--seeds n]             # synthetic foot lifts, front view
+ *   bun tools/fixtures/r19Study.ts march [--seeds n]             # synthetic marching, side view (information)
  *
  * `dist` measures hip drop ÷ leg length of every rep the engine counted on
  * the dev squat runs, with the check off, and prints the threshold the rule
@@ -22,6 +23,11 @@ import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import type { CycleTrace, ExerciseDef, PoseFrame } from '@gfe/core';
 import { footLiftFrames } from '../../packages/core/src/__tests__/helpers';
+import {
+  renderSequence,
+  SEGMENTS,
+  sideBody,
+} from '../../packages/core/src/synth';
 import { predictWithEngine, type Clip } from './evalLib';
 import { DEFS, loadDev, personOf, seeds } from './r16Study';
 import { positiveRuns } from './r17Study';
@@ -362,13 +368,118 @@ function lifts(argv: readonly string[]): void {
   }
 }
 
+/**
+ * Side view, marching in place (information only: the knee signal declares
+ * no hip drop). The hips stay; one thigh at a time swings `deg` forward
+ * with the shin hanging, every 1.2 s, each lift `ms` long.
+ */
+function sideMarch(
+  lifts: number,
+  deg: number,
+  ms: number,
+  noise: number,
+  seed: number
+) {
+  const every = 1200;
+  const lead = 1500;
+  const stand = sideBody({
+    ankle: { x: 0.28, y: 0.85 },
+    facing: 1,
+    shin: 0,
+    thigh: 0,
+    torso: 3,
+    upperArm: 170,
+    forearm: 170,
+  });
+  const leg = (lift: number) => {
+    const hip = stand.LEFT_HIP!;
+    const a = (lift * deg * Math.PI) / 180;
+    const knee = {
+      x: hip.x + Math.sin(a) * SEGMENTS.thigh,
+      y: hip.y + Math.cos(a) * SEGMENTS.thigh,
+    };
+    const ankle = { x: knee.x, y: knee.y + SEGMENTS.shin };
+    return {
+      knee,
+      ankle,
+      heel: { x: ankle.x - 0.02, y: ankle.y },
+      toe: { x: ankle.x + SEGMENTS.foot, y: ankle.y },
+    };
+  };
+  return renderSequence(
+    (t) => {
+      const local = t - lead;
+      const i = Math.floor(local / every);
+      const x = local - i * every;
+      const on = local >= 0 && i < lifts && x <= ms;
+      const k = on ? (1 - Math.cos((2 * Math.PI * x) / ms)) / 2 : 0;
+      const near = leg(i % 2 === 0 ? k : 0);
+      const far = leg(i % 2 ? k : 0);
+      return {
+        ...stand,
+        LEFT_KNEE: near.knee,
+        LEFT_ANKLE: near.ankle,
+        LEFT_HEEL: near.heel,
+        LEFT_FOOT_INDEX: near.toe,
+        RIGHT_HIP: { x: stand.LEFT_HIP!.x + 0.008, y: stand.LEFT_HIP!.y },
+        RIGHT_KNEE: far.knee,
+        RIGHT_ANKLE: far.ankle,
+        RIGHT_HEEL: far.heel,
+        RIGHT_FOOT_INDEX: far.toe,
+      };
+    },
+    lead + lifts * every + 1500,
+    { mirrorFarSide: 0.5 },
+    { fps: 30, noise, seed }
+  );
+}
+
+function march(argv: readonly string[]): void {
+  const n = Number(arg(argv, '--seeds') ?? 30);
+  const def = DEFS.get('squat')!;
+  console.log(
+    '| Chuỗi (góc ngang) | σ | Lượt | Lượt có rep | Rep: nhỏ nhất … lớn nhất | Tín hiệu | Hông hạ ÷ chân lớn nhất |'
+  );
+  console.log('|---|---|---|---|---|---|---|');
+  for (const [deg, ms] of [
+    [30, 500],
+    [45, 500],
+    [60, 500],
+    [60, 800],
+    [80, 800],
+  ] as const) {
+    for (const sigma of [0, ...SIGMAS]) {
+      const reps: number[] = [];
+      const keys = new Set<string>();
+      let top = 0;
+      for (const seed of sigma ? seeds(n) : [1]) {
+        const frames = sideMarch(10, deg, ms, sigma, seed);
+        const traces: CycleTrace[] = [];
+        const clip = { id: 'synthetic', frames } as unknown as Clip;
+        const p = predictWithEngine(clip, def, {
+          onCycle: (c) => traces.push(c),
+        });
+        reps.push(p.reps);
+        for (const c of traces) {
+          keys.add(c.key ?? '?');
+          top = Math.max(top, c.hipDrop / c.legUnit);
+        }
+      }
+      console.log(
+        `| 10 lần nhấc đùi ${deg}°, ${ms} ms | ${sigma} | ${reps.length} | ${reps.filter((r) => r > 0).length} | ${Math.min(...reps)} … ${Math.max(...reps)} | ${[...keys].join(', ') || '(không chu kỳ)'} | ${f3(top)} |`
+      );
+    }
+  }
+}
+
 function main(argv: string[]): void {
   const cmd = argv[0];
   if (cmd === 'dist') dist(argv);
   else if (cmd === 'loso') loso(argv);
   else if (cmd === 'loso-sum') losoSum(argv.slice(1));
   else if (cmd === 'lifts') lifts(argv);
-  else console.log('usage: r19Study.ts dist|loso|loso-sum|lifts');
+  else if (cmd === 'march') march(argv);
+  else console.log('usage: r19Study.ts dist|loso|loso-sum|lifts|march');
 }
 
 if (require.main === module) main(process.argv.slice(2));
