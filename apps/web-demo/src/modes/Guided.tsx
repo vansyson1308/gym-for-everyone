@@ -15,10 +15,14 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  commentScope,
   defaultPlan,
   fillSlots,
   normalizePlan,
   PLAN_LIMITS,
+  suggestionFor,
+  workoutId,
+  type WorkoutEnd,
   type WorkoutPlan,
   type WorkoutSummary,
 } from '@gfe/session';
@@ -27,11 +31,13 @@ import {
   EXERCISES,
   EXERCISE_IDS,
   isBetaExercise,
+  REFERENCES,
+  SESSION_CONTENT,
   START_SAFETY,
   type ExerciseId,
 } from '../lib/content';
 import { GuidedRun, type GuidedSnapshot } from '../lib/guidedRun';
-import { clock, seconds, useI18n } from '../lib/i18n';
+import { seconds, useI18n } from '../lib/i18n';
 import { POSE_ASPECT, poseBox, startPose } from '../lib/poses';
 import { KneeReport } from '../components/KneeReport';
 import { loadFrames } from '../lib/preview';
@@ -39,11 +45,23 @@ import { ReplaySource, type FrameSource } from '../lib/sources';
 import { useVoice, voice } from '../lib/voice';
 import { keepAwake } from '../lib/wakeLock';
 import { AvatarCanvas } from '../components/AvatarCanvas';
+import {
+  AdviceCard,
+  AfterWorkout,
+  CorrectionCard,
+  Coverage,
+  DiscomfortCard,
+  PauseSheet,
+  RestSheet,
+  ScopeList,
+} from '../components/FlowSheets';
+import { DraftCard, HistoryShort } from '../components/HistoryPanel';
 import { PrecheckList } from '../components/PrecheckList';
 import { SetupGuide } from '../components/SetupGuide';
 import { MuscleInfo, SetMuscles } from '../components/Muscles';
 import { StartSafety } from '../components/StartSafety';
 import { StatusIcon } from '../components/StatusIcon';
+import { Stepper } from '../components/Stepper';
 import {
   countedOf,
   WorkoutScreen,
@@ -58,6 +76,9 @@ import {
   parseChallenge,
 } from '../lib/share/link';
 import type { Reel, ShareInput } from '../lib/share/reel';
+import { writeDraft } from '../lib/draft';
+import { localData, useHistory } from '../lib/localData';
+import { Manual } from './Manual';
 
 export type GuidedParams = {
   exercise?: string;
@@ -74,6 +95,8 @@ export type GuidedParams = {
   c?: string;
   /** One tap from home (MS-17 a): start at once, no setup screen tap. */
   quick?: boolean;
+  /** `manual`: the workout without a camera, logged by hand (R21). */
+  mode?: string;
 };
 
 declare global {
@@ -88,24 +111,6 @@ declare global {
   }
 }
 
-const HISTORY_KEY = 'gfe.history.v1';
-
-type HistoryEntry = {
-  date: string;
-  exercise: string;
-  sets: Array<{ counted: number; goodForm: number }>;
-};
-
-function readHistory(): HistoryEntry[] {
-  try {
-    return JSON.parse(
-      localStorage.getItem(HISTORY_KEY) ?? '[]'
-    ) as HistoryEntry[];
-  } catch {
-    return [];
-  }
-}
-
 declare global {
   interface Window {
     /** Guided run events (flow cues and coach lines) for the showcase mix. */
@@ -117,46 +122,6 @@ declare global {
       delegate: string;
     };
   }
-}
-
-function Stepper({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-  testId,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (v: number) => void;
-  testId: string;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className="stepper" data-testid={testId}>
-      <span className="stepLabel">{label}</span>
-      <button
-        type="button"
-        onClick={() => onChange(Math.max(min, value - 1))}
-        disabled={value <= min}
-        aria-label={`${t('train.less')}: ${label}`}
-      >
-        −
-      </button>
-      <output className="stepValue">{value}</output>
-      <button
-        type="button"
-        onClick={() => onChange(Math.min(max, value + 1))}
-        disabled={value >= max}
-        aria-label={`${t('train.more')}: ${label}`}
-      >
-        +
-      </button>
-    </div>
-  );
 }
 
 /** The reel with the most reps (the last one on a tie). */
@@ -190,7 +155,14 @@ function SummaryShare({
         exercise: reel.exercise,
         name,
         counted: summary.counted,
-        goodForm: mode === 'rep' ? summary.goodForm : null,
+        // A ratio of all reps, so only when every rep was seen well enough.
+        goodForm:
+          mode === 'rep' &&
+          summary.graded &&
+          summary.counted > 0 &&
+          summary.assessed === summary.counted
+            ? summary.goodForm
+            : null,
         heldSec:
           mode === 'hold' ? Math.round((summary.heldMs ?? 0) / 1000) : null,
         tempo: summary.avgTempo
@@ -205,6 +177,15 @@ function SummaryShare({
   return input ? <SharePanel input={input} /> : null;
 }
 
+/** The plan to start from: the last one done, else the exercise's own. */
+function startPlan(id: ExerciseId): WorkoutPlan {
+  const def = EXERCISES[id]!;
+  const last = suggestionFor(localData.load().workouts, id, Date.now());
+  return last && last.from.end !== 'discomfort' && last.from.plan
+    ? normalizePlan(def, last.from.plan)
+    : defaultPlan(def);
+}
+
 export function Guided({ params }: { params: GuidedParams }) {
   const { t, locale } = useI18n();
   const voiceState = useVoice();
@@ -217,7 +198,7 @@ export function Guided({ params }: { params: GuidedParams }) {
   const def = EXERCISES[exercise]!;
   const [plan, setPlan] = useState<WorkoutPlan>(() =>
     normalizePlan(EXERCISES[initial]!, {
-      ...defaultPlan(EXERCISES[initial]!),
+      ...startPlan(initial),
       ...(params.sets !== undefined ? { sets: params.sets } : {}),
       ...(params.reps !== undefined ? { reps: params.reps } : {}),
       ...(params.hold !== undefined ? { holdSec: params.hold } : {}),
@@ -225,15 +206,21 @@ export function Guided({ params }: { params: GuidedParams }) {
     })
   );
   const [screen, setScreen] = useState<
-    'choose' | 'setup' | 'starting' | 'run' | 'denied' | 'error'
-  >(params.go || params.quick ? 'setup' : 'choose');
+    'choose' | 'setup' | 'starting' | 'run' | 'denied' | 'error' | 'manual'
+  >(
+    params.go || params.quick
+      ? params.mode === 'manual'
+        ? 'manual'
+        : 'setup'
+      : 'choose'
+  );
+  /** A new hand-logged workout each time it starts. */
+  const [manualRun, setManualRun] = useState(0);
+  const { workouts } = useHistory();
+  const [answered, setAnswered] = useState<string | null>(null);
   const [snap, setSnap] = useState<GuidedSnapshot | null>(null);
   const [processor, setProcessor] = useState<ProcessorInfo | null>(null);
   const [showVideo, setShowVideo] = useState(true);
-  const [keep, setKeep] = useState(false);
-  const [history, setHistory] = useState<HistoryEntry[]>(() =>
-    typeof localStorage === 'undefined' ? [] : readHistory()
-  );
   const [errorText, setErrorText] = useState('');
   const challenge = useMemo(() => {
     const c = parseChallenge(params.c, EXERCISES);
@@ -259,10 +246,12 @@ export function Guided({ params }: { params: GuidedParams }) {
   // `__gfeSeek` also sees the run's first step in the DOM (R14-web: the
   // WebKit flake of QC-R13 was a test reading `starting` here).
   const seekRef = useRef<((ms: number) => Promise<number>) | null>(null);
+  /** Start time and exercise of the workout on screen (its record's id). */
+  const idRef = useRef('');
 
   const pick = (id: ExerciseId) => {
     setExercise(id);
-    setPlan(defaultPlan(EXERCISES[id]!));
+    setPlan(startPlan(id));
   };
 
   const teardown = useCallback(() => {
@@ -282,6 +271,20 @@ export function Guided({ params }: { params: GuidedParams }) {
     setSnap(null);
     setScreen('choose');
   }, [teardown]);
+
+  /** Ends the workout but keeps what was done; with nothing done, leaves. */
+  const endNow = useCallback(
+    (end: WorkoutEnd) => {
+      const run = runRef.current;
+      if (!run) return exit();
+      voice.stopAll();
+      run.endNow(clockRef.current(), end);
+      const s = run.snapshot();
+      if (s.workout.step === 'stopped') return exit();
+      setSnap(s);
+    },
+    [exit]
+  );
 
   const refresh = useCallback(() => {
     const run = runRef.current;
@@ -350,6 +353,7 @@ export function Guided({ params }: { params: GuidedParams }) {
       },
     });
     runRef.current = run;
+    idRef.current = workoutId(Date.now(), def.id);
     keepAwake(true);
     setScreen('run');
 
@@ -394,6 +398,11 @@ export function Guided({ params }: { params: GuidedParams }) {
         stats.withPerson = source.withPerson;
       }
       refresh();
+      if (run.workout.state().step === 'summary') {
+        // Nothing left to watch: the camera goes off with the last set.
+        source.close();
+        return;
+      }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -423,6 +432,29 @@ export function Guided({ params }: { params: GuidedParams }) {
     if (step === 'summary' || step === 'stopped') keepAwake(false);
   }, [step]);
 
+  // What is done so far survives a call, a reload or a closed tab.
+  const doneSets = snap?.workout.results.length ?? 0;
+  const saveProgress = useCallback(() => {
+    const run = runRef.current;
+    if (!run || run.workout.state().step === 'summary') return;
+    const s = run.progress();
+    if (s) writeDraft(idRef.current, def.id, run.workout.plan, s);
+  }, [def]);
+  useEffect(() => {
+    if (doneSets > 0) saveProgress();
+  }, [doneSets, saveProgress]);
+  useEffect(() => {
+    const on = () => {
+      if (document.visibilityState === 'hidden') saveProgress();
+    };
+    document.addEventListener('visibilitychange', on);
+    window.addEventListener('pagehide', saveProgress);
+    return () => {
+      document.removeEventListener('visibilitychange', on);
+      window.removeEventListener('pagehide', saveProgress);
+    };
+  }, [saveProgress]);
+
   const now = () => clockRef.current();
   const act = (f: (run: GuidedRun, t: number) => void) => () => {
     const run = runRef.current;
@@ -432,7 +464,27 @@ export function Guided({ params }: { params: GuidedParams }) {
   };
 
   // ---- Screens before the camera ----
+  if (screen === 'manual')
+    return (
+      <Manual
+        key={manualRun}
+        def={def}
+        plan={plan}
+        onExit={() => {
+          voice.stopAll();
+          setScreen('choose');
+        }}
+        onAgain={() => setManualRun((n) => n + 1)}
+      />
+    );
+
   if (screen === 'choose') {
+    const sug = suggestionFor(workouts, exercise, Date.now());
+    const toManual = () => {
+      void voice.unlock();
+      setManualRun((n) => n + 1);
+      setScreen('manual');
+    };
     return (
       <div className="page train" data-testid="train-choose">
         <h1>{t('train.title')}</h1>
@@ -466,7 +518,42 @@ export function Guided({ params }: { params: GuidedParams }) {
           ))}
         </div>
         <StartSafety id={exercise} />
-        <MuscleInfo exercise={exercise} />
+        {REFERENCES[exercise] && (
+          <a
+            className="button big lessonLink"
+            href={`#/learn?exercise=${exercise}`}
+            data-testid="to-lesson"
+          >
+            {t('lesson.open')}
+          </a>
+        )}
+        <DraftCard />
+        {sug && answered !== `${sug.from.id}` && (
+          <AdviceCard advice={sug.advice} heading={t('advice.last')}>
+            {sug.advice.plan && (
+              <div className="row">
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    setPlan(normalizePlan(def, sug.advice.plan!));
+                    setAnswered(sug.from.id);
+                  }}
+                  data-testid="advice-use"
+                >
+                  {t('advice.use')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAnswered(sug.from.id)}
+                  data-testid="advice-keep"
+                >
+                  {t('advice.keep')}
+                </button>
+              </div>
+            )}
+          </AdviceCard>
+        )}
         {isBetaExercise(exercise) && (
           <p className="muted small" data-testid="beta-note">
             {t('exercise.betaNote')}
@@ -521,39 +608,25 @@ export function Guided({ params }: { params: GuidedParams }) {
         <button
           type="button"
           className="primary big"
-          onClick={() => setScreen('setup')}
+          onClick={() =>
+            params.mode === 'manual' ? toManual() : setScreen('setup')
+          }
           data-testid="train-next"
         >
-          {t('train.next')}
+          {t(params.mode === 'manual' ? 'manual.start' : 'train.next')}
         </button>
-        <section className="history">
-          <h2>{t('history.title')}</h2>
-          {history.length === 0 ? (
-            <p className="muted">{t('history.empty')}</p>
-          ) : (
-            <>
-              <ul>
-                {history.map((h, i) => (
-                  <li key={i}>
-                    {new Date(h.date).toLocaleDateString(locale)} ·{' '}
-                    {EXERCISES[h.exercise]?.name[locale] ?? h.exercise} ·{' '}
-                    {h.sets.map((s) => `${s.goodForm}/${s.counted}`).join(', ')}
-                  </li>
-                ))}
-              </ul>
-              <button
-                data-testid="history-delete"
-                type="button"
-                onClick={() => {
-                  localStorage.removeItem(HISTORY_KEY);
-                  setHistory([]);
-                }}
-              >
-                {t('history.delete')}
-              </button>
-            </>
-          )}
-        </section>
+        <button
+          type="button"
+          className="big"
+          onClick={() =>
+            params.mode === 'manual' ? setScreen('setup') : toManual()
+          }
+          data-testid="train-manual"
+        >
+          {t(params.mode === 'manual' ? 'home.train' : 'manual.start')}
+        </button>
+        <MuscleInfo exercise={exercise} />
+        <HistoryShort />
       </div>
     );
   }
@@ -583,6 +656,16 @@ export function Guided({ params }: { params: GuidedParams }) {
           >
             {t('camera.retry')}
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setManualRun((n) => n + 1);
+              setScreen('manual');
+            }}
+            data-testid="denied-manual"
+          >
+            {t('manual.start')}
+          </button>
           <a className="button" href="#/preview">
             {t('camera.toPreview')}
           </a>
@@ -600,6 +683,21 @@ export function Guided({ params }: { params: GuidedParams }) {
     n: String(setNo),
     m: String(plan.sets),
   });
+  const scope = commentScope(
+    def,
+    def.camera.view === 'front' ? 'front' : 'side',
+    SESSION_CONTENT.coverage,
+    locale
+  );
+  /** What the set in progress already has, for the pause sheet. */
+  const doneText = (() => {
+    if (!sess) return null;
+    if (sess.hold)
+      return fillSlots(t('pause.held'), {
+        n: String(Math.floor(sess.hold.heldMs / 1000)),
+      });
+    return fillSlots(t('pause.counted'), { n: String(sess.reps.shown) });
+  })();
   let overlay: ReactNode = null;
   let quiet = true;
   if (screen === 'setup' || screen === 'starting') {
@@ -630,6 +728,8 @@ export function Guided({ params }: { params: GuidedParams }) {
               {t('stop')}
             </button>
           </div>
+          <h3>{t('lesson.camera')}</h3>
+          <ScopeList scope={scope} />
           <MuscleInfo exercise={exercise} />
         </section>
       </div>
@@ -660,6 +760,38 @@ export function Guided({ params }: { params: GuidedParams }) {
         </section>
       </div>
     );
+  } else if (w?.pause && w.pause.resuming === null) {
+    overlay = (
+      <PauseSheet
+        reason={w.pause.reason}
+        done={w.step === 'set' ? doneText : null}
+        onResume={act((r, n) => r.resume(n))}
+        onEnd={() => endNow('early')}
+        onDiscomfort={() => endNow('discomfort')}
+      />
+    );
+  } else if (w?.pause) {
+    // 3-2-1 back into the same set: the count on the screen stays.
+    overlay = (
+      <div className="wsOverlay center">
+        <div
+          className="countdown"
+          data-testid="countdown"
+          aria-live="assertive"
+        >
+          {w.pause.resuming}
+        </div>
+        <div className="row">
+          <button
+            type="button"
+            onClick={act((r, n) => r.pause(n))}
+            data-testid="not-ready"
+          >
+            {t('countdown.notReady')}
+          </button>
+        </div>
+      </div>
+    );
   } else if (w?.step === 'countdown') {
     overlay = (
       <div className="wsOverlay center">
@@ -678,7 +810,20 @@ export function Guided({ params }: { params: GuidedParams }) {
           >
             {t('skip')}
           </button>
-          <button type="button" onClick={exit} data-testid="stop">
+          <button
+            type="button"
+            onClick={act((r, n) =>
+              w.setIndex > 0 ? r.extendRest(n) : r.pause(n)
+            )}
+            data-testid="not-ready"
+          >
+            {t('countdown.notReady')}
+          </button>
+          <button
+            type="button"
+            onClick={() => endNow('early')}
+            data-testid="stop"
+          >
             {t('stop')}
           </button>
         </div>
@@ -689,180 +834,198 @@ export function Guided({ params }: { params: GuidedParams }) {
   } else if (w?.step === 'rest' && w.rest) {
     const last = snap?.lastSet?.summary ?? null;
     overlay = (
-      <div className="wsOverlay scroll">
-        <section className="wsSheet" data-testid="rest">
-          <h2>{t('rest')}</h2>
-          <div className="restValue" data-testid="rest-clock">
-            {clock(w.rest.remainingMs)}
-          </div>
-          {last && (
-            <dl>
-              <dt>{t('rest.last')}</dt>
-              <dd>
-                {t('counted')} {last.confirmedReps} · {t('goodForm')}{' '}
-                {last.goodFormReps}/{last.confirmedReps}
-                {last.unconfirmedReps > 0 && (
-                  <span className="muted small" data-testid="unconfirmed">
-                    {' '}
-                    (
-                    {fillSlots(t('summary.unconfirmed'), {
-                      n: String(last.unconfirmedReps),
-                    })}
-                    )
-                  </span>
-                )}
-              </dd>
-              {last.mainCorrection && (
-                <>
-                  <dt>{t('summary.main')}</dt>
-                  <dd>{last.mainCorrection}</dd>
-                </>
+      <RestSheet
+        w={w}
+        onReady={act((r, n) => r.skip(n))}
+        onMore={act((r, n) => r.extendRest(n))}
+        onRate={(i, e) => act((r) => r.rate(i, e))()}
+        onEnd={() => endNow('early')}
+        onDiscomfort={() => endNow('discomfort')}
+        last={
+          last && (
+            <div className="lastSet" data-testid="last-set">
+              <p className="mLabel">{t('rest.last')}</p>
+              {def.mode === 'rep' ? (
+                <Coverage
+                  s={{
+                    counted: last.confirmedReps,
+                    assessed: last.assessedReps,
+                    missed: last.missed,
+                  }}
+                  graded={last.graded}
+                />
+              ) : (
+                <p>
+                  {t('summary.held')}: {seconds(last.heldMs ?? 0, locale)}{' '}
+                  {t('unit.s')}
+                </p>
               )}
-            </dl>
-          )}
-          {snap?.lastKnee && (
-            <KneeReport report={snap.lastKnee} exercise={exercise} />
-          )}
-          <SetMuscles
-            exercise={exercise}
-            work={snap?.lastMuscles ?? null}
-            counted={countedOf(snap?.lastSet ?? null)}
-          />
-          <p className="muted">
-            {t('rest.next')}:{' '}
-            {fillSlots(t('setOf'), { n: String(setNo), m: String(plan.sets) })}
-          </p>
-          <div className="row">
-            <button
-              type="button"
-              className="primary"
-              onClick={act((r, n) => r.skip(n))}
-              data-testid="skip"
-            >
-              {t('rest.skip')}
-            </button>
-            <button type="button" onClick={exit} data-testid="stop">
-              {t('stop')}
-            </button>
-          </div>
-        </section>
-      </div>
+              {last.unconfirmedReps > 0 && (
+                <p className="muted small" data-testid="unconfirmed">
+                  {fillSlots(t('summary.unconfirmed'), {
+                    n: String(last.unconfirmedReps),
+                  })}
+                </p>
+              )}
+              {last.mainCorrection && (
+                <p>
+                  <strong>{t('summary.main')}:</strong> {last.mainCorrection}
+                </p>
+              )}
+            </div>
+          )
+        }
+      >
+        {snap?.lastKnee && (
+          <KneeReport report={snap.lastKnee} exercise={exercise} />
+        )}
+        <SetMuscles
+          exercise={exercise}
+          work={snap?.lastMuscles ?? null}
+          counted={countedOf(snap?.lastSet ?? null)}
+        />
+      </RestSheet>
     );
   } else if (w?.step === 'summary' && w.summary) {
     const s = w.summary;
     const reels = runRef.current?.reels() ?? [];
+    const hurt = s.end === 'discomfort';
+    const worked = s.sets.length > 0;
     overlay = (
       <div className="wsOverlay scroll">
-        <section className="wsSheet" data-testid="workout-summary">
-          <h2>{t('workout.summary')}</h2>
-          <dl>
-            {def.mode === 'rep' ? (
-              <>
-                <dt>{t('counted')}</dt>
-                <dd data-testid="workout-counted">
-                  {s.counted} {t('unit.reps')}
-                </dd>
-                <dt>{t('workout.perSet')}</dt>
-                <dd data-testid="workout-per-set">
-                  {s.sets
-                    .map(
-                      (x, i) =>
-                        `${fillSlots(t('setOf'), { n: String(i + 1), m: String(s.sets.length) })}: ${x.goodForm}/${x.counted}`
-                    )
-                    .join(' · ')}
-                </dd>
-              </>
-            ) : (
-              <>
-                <dt>{t('summary.held')}</dt>
-                <dd>
-                  {seconds(s.heldMs ?? 0, locale)} {t('unit.s')}
-                </dd>
-              </>
-            )}
-            {s.avgTempo && (
-              <>
-                <dt>{t('summary.tempo')}</dt>
-                <dd>
-                  {seconds(s.avgTempo.downMs, locale)} ·{' '}
-                  {seconds(s.avgTempo.holdMs, locale)} ·{' '}
-                  {seconds(s.avgTempo.upMs, locale)} {t('unit.s')}
-                </dd>
-              </>
-            )}
-          </dl>
-          <div
-            className={`wsCard inline ${s.correction ? 'attention' : 'ok'}`}
-            data-testid="workout-correction"
-          >
-            <StatusIcon tone={s.correction ? 'attention' : 'ok'} size={26} />
-            <div className="wsCardText">
-              <div className="wsCardTitle">
-                {s.correction ? t('workout.correction') : t('summary.none')}
-              </div>
-              {s.correction && (
-                <div className="wsCardDetail">{s.correction}</div>
+        <section
+          className="wsSheet"
+          data-testid="workout-summary"
+          data-end={s.end}
+        >
+          {hurt && <DiscomfortCard />}
+          {worked && (
+            <>
+              <h2>{t('workout.summary')}</h2>
+              {s.end === 'early' && (
+                <p data-testid="ended-early">
+                  {fillSlots(t('workout.early'), {
+                    n: String(s.sets.length),
+                    m: String(w.plan.sets),
+                  })}
+                </p>
               )}
-            </div>
-          </div>
+              <dl>
+                {def.mode === 'rep' ? (
+                  <>
+                    <dt>{t('counted')}</dt>
+                    <dd data-testid="workout-counted">
+                      {s.counted} {t('unit.reps')}
+                    </dd>
+                    {s.graded && (
+                      <>
+                        <dt className="whole">{t('workout.perSet')}</dt>
+                        <dd className="whole" data-testid="workout-per-set">
+                          {s.sets
+                            .map(
+                              (x, i) =>
+                                `${fillSlots(t('setOf'), { n: String(i + 1), m: String(s.sets.length) })}: ${x.assessed > 0 ? `${x.goodForm}/${x.assessed}` : t('noData')}`
+                            )
+                            .join(' · ')}
+                        </dd>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <dt>{t('summary.held')}</dt>
+                    <dd>
+                      {seconds(s.heldMs ?? 0, locale)} {t('unit.s')}
+                    </dd>
+                  </>
+                )}
+                {s.avgTempo && (
+                  <>
+                    <dt>{t('summary.tempo')}</dt>
+                    <dd>
+                      {seconds(s.avgTempo.downMs, locale)} ·{' '}
+                      {seconds(s.avgTempo.holdMs, locale)} ·{' '}
+                      {seconds(s.avgTempo.upMs, locale)} {t('unit.s')}
+                    </dd>
+                  </>
+                )}
+              </dl>
+              {def.mode === 'rep' && (
+                <Coverage s={s} graded={s.graded} skipCount />
+              )}
+            </>
+          )}
+          {worked && !hurt && def.mode === 'rep' && s.graded && (
+            <CorrectionCard
+              correction={s.correction}
+              assessed={s.assessed}
+              graded={s.graded}
+              title={t('workout.correction')}
+              testId="workout-correction"
+            />
+          )}
+          {worked && !hurt && def.mode === 'hold' && s.correction && (
+            <CorrectionCard
+              correction={s.correction}
+              assessed={0}
+              graded={s.graded}
+              title={t('workout.correction')}
+              testId="workout-correction"
+            />
+          )}
+          <AfterWorkout
+            w={w}
+            s={s}
+            exercise={exercise}
+            id={idRef.current}
+            onRate={(i, e) => act((r) => r.rate(i, e))()}
+            onDiscomfort={() => endNow('discomfort')}
+          />
           {snap?.lastKnee && (
             <KneeReport report={snap.lastKnee} exercise={exercise} />
           )}
-          <SetMuscles
-            exercise={exercise}
-            work={snap?.lastMuscles ?? null}
-            counted={countedOf(snap?.lastSet ?? null)}
-          />
-          <InstallPrompt />
-          <SummaryShare
-            reels={reels}
-            summary={s}
-            name={title}
-            mode={def.mode}
-            challenge={challenge}
-          />
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={keep}
-              onChange={(e) => {
-                const on = e.target.checked;
-                setKeep(on);
-                const entry: HistoryEntry = {
-                  date: new Date().toISOString(),
-                  exercise,
-                  sets: s.sets.map((x) => ({
-                    counted: x.counted,
-                    goodForm: x.goodForm,
-                  })),
-                };
-                const next = on
-                  ? [entry, ...readHistory()].slice(0, 20)
-                  : readHistory().filter((h) => h.date !== history[0]?.date);
-                if (next.length)
-                  localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
-                else localStorage.removeItem(HISTORY_KEY);
-                setHistory(next);
-              }}
-              data-testid="history-keep"
-            />
-            {t('history.keep')}
-          </label>
+          {!hurt && (
+            <>
+              <SetMuscles
+                exercise={exercise}
+                work={snap?.lastMuscles ?? null}
+                counted={countedOf(snap?.lastSet ?? null)}
+              />
+              {s.end === 'done' && <InstallPrompt />}
+              <SummaryShare
+                reels={reels}
+                summary={s}
+                name={title}
+                mode={def.mode}
+                challenge={challenge}
+              />
+            </>
+          )}
           <div className="row">
+            {!hurt && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  localData.draft.clear();
+                  teardown();
+                  setSnap(null);
+                  setScreen('setup');
+                }}
+                data-testid="again"
+              >
+                {t('workout.again')}
+              </button>
+            )}
             <button
               type="button"
-              className="primary"
               onClick={() => {
-                teardown();
-                setSnap(null);
-                setScreen('setup');
+                localData.draft.clear();
+                exit();
               }}
-              data-testid="again"
+              data-testid="change"
             >
-              {t('workout.again')}
-            </button>
-            <button type="button" onClick={exit} data-testid="change">
-              {t('workout.change')}
+              {t(hurt ? 'workout.close' : 'workout.change')}
             </button>
           </div>
         </section>
@@ -896,20 +1059,39 @@ export function Guided({ params }: { params: GuidedParams }) {
         onToggleVideo={camera ? () => setShowVideo((v) => !v) : undefined}
         muted={voiceState.muted}
         onToggleMute={voiceState.toggle}
-        onExit={exit}
+        role={t(camera ? 'role.live' : 'role.replay')}
+        onExit={() => {
+          // Leaving in the middle never throws away what was done.
+          const st = w?.step;
+          if (st === 'set' || st === 'rest' || st === 'countdown')
+            endNow('early');
+          else {
+            if (st === 'summary') localData.draft.clear();
+            exit();
+          }
+        }}
         processor={processor}
         quiet={quiet}
         overlay={overlay}
         actions={
           w?.step === 'set' ? (
-            <button
-              type="button"
-              className="primary"
-              onClick={act((r, n) => r.finishSet(n))}
-              data-testid="finish-set"
-            >
-              {t('set.finish')}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={act((r, n) => r.pause(n))}
+                data-testid="pause-button"
+              >
+                {t('pause.button')}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                onClick={act((r, n) => r.finishSet(n))}
+                data-testid="finish-set"
+              >
+                {t('set.finish')}
+              </button>
+            </>
           ) : null
         }
       />

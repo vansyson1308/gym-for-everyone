@@ -8,7 +8,9 @@ import {
   KEEP_KEY,
   MAX_WORKOUTS,
   OLD_HISTORY_KEY,
+  LONG_AGO_MS,
   pastOf,
+  suggestionFor,
   toSaved,
   workoutId,
   type KeyValueStore,
@@ -182,6 +184,33 @@ describe('history on the device (SQ-6)', () => {
     expect(past).toEqual([
       { plan: PLAN, end: 'done', reached: true, efforts: ['ok'] },
     ]);
+  });
+});
+
+describe('the suggestion on coming back (SQ-5)', () => {
+  const easy = (day: number) => {
+    const w = workout(day);
+    w.sets[0]!.effort = 'easy';
+    return w;
+  };
+  it('follows the last workout of that exercise', () => {
+    const now = Date.parse(workout(3).date) + 1;
+    expect(suggestionFor([], 'squat', now)).toBeNull();
+    expect(suggestionFor([easy(3)], 'plank', now)).toBeNull();
+    const s = suggestionFor([easy(3), workout(1)], 'squat', now)!;
+    expect(s.from.id).toBe(workout(3).id);
+    expect(s.advice).toMatchObject({ kind: 'more', plan: { reps: 12 } });
+  });
+  it('after a long break: the same again, never more', () => {
+    const now = Date.parse(workout(3).date) + LONG_AGO_MS + 1;
+    expect(suggestionFor([easy(3)], 'squat', now)!.advice).toEqual({
+      kind: 'same',
+      plan: PLAN,
+      reasons: ['longAgo'],
+    });
+  });
+  it('records from before R21 (no plan) suggest nothing', () => {
+    expect(suggestionFor([workout(1, { plan: null })], 'squat', 0)).toBeNull();
   });
 });
 

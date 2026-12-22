@@ -1,6 +1,11 @@
 /** Content the page uses, bundled from content/ at build time. */
-import type { ExerciseDef } from '@gfe/core';
-import type { CueMap, SessionContent } from '@gfe/session';
+import type {
+  EvidenceRegister,
+  Lesson,
+  ExerciseDef,
+  ReferenceMovement,
+} from '@gfe/core';
+import type { CueMap, GuidanceContent, SessionContent } from '@gfe/session';
 import squat from '../../../../content/exercises/squat.json';
 import pushup from '../../../../content/exercises/pushup.json';
 import plank from '../../../../content/exercises/plank.json';
@@ -9,6 +14,10 @@ import stepDown from '../../../../content/exercises/step-down.json';
 import cues from '../../../../content/exercises/_cues.json';
 import lines from '../../../../content/coach/session/lines.json';
 import flow from '../../../../content/coach/session/flow.json';
+import guidance from '../../../../content/coach/session/guidance.json';
+import squatMotion from '../../../../content/motion/squat.json';
+import squatEvidence from '../../../../content/evidence/squat.json';
+import squatLesson from '../../../../content/lessons/squat.json';
 import startSafety from '../../../../content/coach/session/start-safety.json';
 import type { FlowLines, StartSafetyLines } from './voiceCore';
 
@@ -34,6 +43,19 @@ export const isBetaExercise = (id: string) => EXERCISES[id]?.catalog === 'beta';
 
 export const CUES = cues as unknown as CueMap;
 export const SESSION_CONTENT = lines as unknown as SessionContent;
+/** Effort, discomfort and next-time texts (R21, ADR-0034). */
+export const GUIDANCE = guidance as unknown as GuidanceContent;
+/** Reference movements and their evidence, by exercise (R21, ADR-0032). */
+export const REFERENCES: Readonly<Record<string, ReferenceMovement>> = {
+  squat: squatMotion as unknown as ReferenceMovement,
+};
+export const EVIDENCE: Readonly<Record<string, EvidenceRegister>> = {
+  squat: squatEvidence as unknown as EvidenceRegister,
+};
+/** Words of a lesson; its claims point into the evidence register. */
+export const LESSONS: Readonly<Record<string, Lesson>> = {
+  squat: squatLesson as unknown as Lesson,
+};
 export const FLOW_LINES: FlowLines = {
   go: flow.go,
   restStart: flow.restStart,

@@ -7,12 +7,14 @@ import { fillSlots } from '@gfe/session';
 import { EXERCISES } from '../lib/content';
 import { POSE_ASPECT, poseBox, startPose } from '../lib/poses';
 import { useI18n } from '../lib/i18n';
+import { useHistory } from '../lib/localData';
 import {
   challengeHash,
   challengeWhat,
   type Challenge,
 } from '../lib/share/link';
 import { AvatarCanvas } from '../components/AvatarCanvas';
+import { DraftCard } from '../components/HistoryPanel';
 
 declare global {
   interface Window {
@@ -40,14 +42,33 @@ export function Home({
     window.__gfeTap = performance.now();
   };
   const cdef = challenge ? EXERCISES[challenge.exercise] : undefined;
+  const { workouts } = useHistory();
   const cards: Array<{ href: string; title: string; sub: string; id: string }> =
     [
+      {
+        href: '#/learn?exercise=squat',
+        title: t('home.lesson'),
+        sub: t('home.lesson.sub'),
+        id: 'home-lesson',
+      },
       {
         href: '#/train',
         title: t('home.train'),
         sub: t('home.train.sub'),
         id: 'home-train',
       },
+      ...(workouts.length > 0
+        ? [
+            {
+              href: '#/history',
+              title: t('home.history'),
+              sub: fillSlots(t('home.history.sub'), {
+                n: String(workouts.length),
+              }),
+              id: 'home-history',
+            },
+          ]
+        : []),
       {
         href: '#/train?src=replay:squat-clean&exercise=squat&reps=5',
         title: t('home.replay'),
@@ -113,6 +134,7 @@ export function Home({
         />
         <p className="lead">{t('home.lead')}</p>
       </div>
+      <DraftCard />
       <ul className="homeCards">
         {cards.map((c, i) => (
           <li key={c.id}>

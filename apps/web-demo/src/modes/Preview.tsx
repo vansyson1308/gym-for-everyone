@@ -297,6 +297,7 @@ export function Preview({ params }: { params: PreviewParams }) {
       <WorkoutScreen
         title={info.title[locale]}
         setLabel={null}
+        role={t('role.replay')}
         def={def}
         muscles={view?.muscles ?? null}
         state={view?.state ?? null}

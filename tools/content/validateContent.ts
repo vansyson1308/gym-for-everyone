@@ -19,12 +19,14 @@ import * as path from 'node:path';
 import Ajv from 'ajv';
 import {
   checkEvidence,
+  checkLesson,
   checkExerciseDef,
   checkMuscleContent,
   checkReference,
   POSE_SOURCES,
   sourceSupport,
   type EvidenceRegister,
+  type Lesson,
   type ExerciseDef,
   type MuscleContent,
   type ReferenceMovement,
@@ -140,11 +142,15 @@ export const loadReferences = (dir = path.join(CONTENT_DIR, 'motion')) =>
 export const loadEvidence = (dir = path.join(CONTENT_DIR, 'evidence')) =>
   readAll<EvidenceRegister>(dir);
 
-/** R21: the lessons' movements and what they are based on. */
+export const loadLessons = (dir = path.join(CONTENT_DIR, 'lessons')) =>
+  readAll<Lesson>(dir);
+
+/** R21: the lessons, their movements and what they are based on. */
 export function checkLessons(
   movements: readonly ReferenceMovement[],
   registers: readonly EvidenceRegister[],
-  exercises: ReadonlyArray<Pick<ExerciseDef, 'id'>>
+  exercises: ReadonlyArray<Pick<ExerciseDef, 'id'>>,
+  lessons: readonly Lesson[] = []
 ): string[] {
   const ids = exercises.map((e) => e.id);
   return [
@@ -160,6 +166,15 @@ export function checkLessons(
             ?.claims.map((c) => c.id) ?? [],
       }).map((e) => `content/motion: ${e}`)
     ),
+    ...lessons.flatMap((l) => [
+      ...checkLesson(l, {
+        exercises: ids,
+        register: registers.find((r) => r.exerciseId === l.exerciseId),
+      }).map((e) => `content/lessons: ${e}`),
+      ...(movements.some((m) => m.exerciseId === l.exerciseId)
+        ? []
+        : [`content/lessons: ${l.exerciseId}: no reference movement`]),
+    ]),
   ];
 }
 

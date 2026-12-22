@@ -7,7 +7,9 @@ import { clock, seconds, useI18n } from '../lib/i18n';
 import { isProvisional } from '../lib/countStyle';
 import { angleKey } from '../lib/messages';
 import { SignalTrace } from './SignalTrace';
+import { CorrectionCard, Coverage } from './FlowSheets';
 import { StatusIcon } from './StatusIcon';
+import { RepChip } from './WorkoutScreen';
 
 export function BigNumber({ state }: { state: SessionState }) {
   const { t } = useI18n();
@@ -130,6 +132,14 @@ function Message({ state }: { state: SessionState }) {
       </div>
     );
   }
+  if (state.hint) {
+    return (
+      <div className="message info small" role="status" data-testid="hint">
+        <StatusIcon tone="info" size={22} />
+        <span>{state.hint.text}</span>
+      </div>
+    );
+  }
   const line = state.coach;
   return (
     <div className="message coach" role="status" data-testid="coach-line">
@@ -194,21 +204,9 @@ function RepChips({ state }: { state: SessionState }) {
   if (state.repHistory.length === 0) return null;
   return (
     <div className="chips" aria-label={t('repList')}>
-      {state.repHistory.slice(-12).map((r) => {
-        const ok = r.goodForm;
-        return (
-          <span
-            key={r.n}
-            className={`chip ${ok ? 'ok' : 'attention'}`}
-            title={r.checks
-              .map((c) => `${c.ok ? '✓' : '!'} ${c.label}`)
-              .join('\n')}
-          >
-            <StatusIcon tone={ok ? 'ok' : 'attention'} size={14} /> {r.n} ·{' '}
-            {r.score}
-          </span>
-        );
-      })}
+      {state.repHistory.slice(-12).map((r) => (
+        <RepChip key={r.n} r={r} />
+      ))}
     </div>
   );
 }
@@ -229,7 +227,9 @@ export function Summary({ state }: { state: SessionState }) {
             </dd>
             <dt>{t('goodForm')}</dt>
             <dd>
-              {s.goodFormReps}/{s.confirmedReps}
+              {s.graded && s.assessedReps > 0
+                ? `${s.goodFormReps}/${s.assessedReps}`
+                : t('noForm.summary')}
             </dd>
           </>
         ) : (
@@ -261,17 +261,26 @@ export function Summary({ state }: { state: SessionState }) {
           </>
         )}
       </dl>
-      <div
-        className={`message ${s.mainCorrection ? 'attention' : 'ok'}`}
-        data-testid="main-correction"
-      >
-        <StatusIcon tone={s.mainCorrection ? 'attention' : 'ok'} size={26} />
-        <span>
-          {s.mainCorrection
-            ? `${t('summary.main')}: ${s.mainCorrection}`
-            : t('summary.none')}
-        </span>
-      </div>
+      {state.mode === 'rep' && (
+        <Coverage
+          s={{
+            counted: s.confirmedReps,
+            assessed: s.assessedReps,
+            missed: s.missed,
+          }}
+          graded={s.graded}
+          skipCount
+        />
+      )}
+      {(s.mainCorrection || state.mode === 'rep') && (
+        <CorrectionCard
+          correction={s.mainCorrection}
+          assessed={s.assessedReps}
+          graded={s.graded}
+          title={t('summary.main')}
+          testId="main-correction"
+        />
+      )}
       {state.rest && (
         <div className="rest" data-testid="rest">
           <div className="mLabel">

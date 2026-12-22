@@ -9,6 +9,7 @@ import {
   checkStartSafety,
   loadContent,
   loadEvidence,
+  loadLessons,
   loadMuscles,
   loadReferences,
   loadStartSafety,
@@ -286,9 +287,39 @@ describe('lessons (R21)', () => {
   const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
   it('the movements and the evidence register are valid', () => {
-    expect(checkLessons(loadReferences(), loadEvidence(), exercises)).toEqual(
-      []
+    expect(
+      checkLessons(loadReferences(), loadEvidence(), exercises, loadLessons())
+    ).toEqual([]);
+  });
+
+  it('a lesson says nothing it must not, in either language', () => {
+    const bad = (
+      change: (l: ReturnType<typeof loadLessons>[number]) => void
+    ) => {
+      const l = copy(loadLessons());
+      change(l[0]!);
+      return checkLessons(
+        loadReferences(),
+        loadEvidence(),
+        exercises,
+        l
+      ).join();
+    };
+    const purpose = (vi: string) => bad((l) => void (l.purpose.vi = vi));
+    expect(purpose('Kích hoạt đùi trước 87%.')).toMatch(
+      /a percentage.*"activation"/
     );
+    expect(purpose('Giảm cân sau một tuần.')).toMatch(/weight-loss/);
+    expect(purpose('Mũi chân mở 15 độ.')).toMatch(/one angle for everybody/);
+    expect(purpose('Gối không được vượt mũi chân.')).toMatch(/knee rule/);
+    expect(purpose('')).toMatch(/needs vi and en/);
+    expect(bad((l) => void (l.stop = []))).toMatch(/stop is empty/);
+    expect(bad((l) => void l.tips.push('squat.none'))).toMatch(
+      /unknown evidence "squat.none"/
+    );
+    expect(
+      bad((l) => void (l.expertReview = { reviewer: '', date: '' }))
+    ).toMatch(/needs the reviewer/);
   });
 
   it('a source nobody read cannot support a study claim', () => {

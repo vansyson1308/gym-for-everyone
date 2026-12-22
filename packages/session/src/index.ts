@@ -125,6 +125,7 @@ export {
   type AdviceContent,
   type AdviceKind,
   type AdviceReason,
+  type DoneWorkout,
   type PastWorkout,
 } from './advice';
 export {
@@ -136,7 +137,9 @@ export {
   KEEP_KEY,
   MAX_WORKOUTS,
   OLD_HISTORY_KEY,
+  LONG_AGO_MS,
   pastOf,
+  suggestionFor,
   toSaved,
   workoutId,
   type KeyValueStore,

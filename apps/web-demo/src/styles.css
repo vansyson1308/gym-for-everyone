@@ -1,6 +1,9 @@
 /* docs/DESIGN.md: readable from 2–3 m, meaning by colour and shape. */
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--c-background); color: var(--c-text); overflow-x: hidden; }
+/* `clip`, not `hidden`: the body must not become a scroll box of its own,
+   or nothing inside it can stick to the window. */
+body { overflow-x: clip; }
 body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
   font-size: 16px;
@@ -367,7 +370,7 @@ body.wsOpen { overflow: hidden; }
 }
 .wsSheet.compact { padding: var(--s-sm) var(--s-md); }
 .wsSheet h2 { margin: 0 0 var(--s-sm); font-size: 22px; }
-.wsSheet dl { display: grid; grid-template-columns: auto 1fr; gap: 4px var(--s-md); margin: 0 0 var(--s-sm); font-size: 18px; }
+.wsSheet dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px var(--s-md); margin: 0 0 var(--s-sm); font-size: 18px; }
 .wsSheet dt { color: var(--c-text-muted); }
 .wsSheet dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .wsSheet .precheck { padding: 0; background: transparent; }
@@ -572,3 +575,86 @@ body.wsOpen .updateBanner { display: none; }
   background: var(--c-surface-alt);
 }
 .installSteps { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }
+
+/* ---------- R21: lesson, flow sheets, history ---------- */
+button.danger { background: var(--c-danger); border-color: var(--c-danger); color: var(--c-background); }
+.message.info { color: var(--c-text); border-left-color: var(--c-info); }
+.wsCard.info .wsCardTitle { color: var(--c-text); }
+.wsRole { font-size: 13px; }
+.chip.muted { color: var(--c-text-muted); }
+.coverage { margin: var(--s-sm) 0; font-size: 18px; line-height: 1.4; }
+.scope { list-style: none; margin: var(--s-sm) 0; padding: 0; display: grid; gap: 4px; }
+.lessonLink { text-align: center; text-decoration: none; margin: var(--s-sm) 0; min-height: 56px; font-size: 18px; width: 100%; }
+.button.big { width: 100%; min-height: 56px; font-size: 20px; }
+
+.restNote { margin: 0 0 var(--s-sm); text-align: center; }
+.wsSheet .restValue { text-align: center; line-height: 1.1; }
+.lastSet { border-top: 1px solid var(--c-border); margin-top: var(--s-md); padding-top: var(--s-sm); }
+.lastSet p { margin: 4px 0; }
+.effort { border: 0; margin: var(--s-md) 0; padding: 0; min-width: 0; }
+.effort legend { font-size: 18px; font-weight: 700; padding: 0; margin-bottom: 8px; }
+.effortRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.effortRow button { white-space: normal; line-height: 1.25; padding: 8px; }
+[aria-pressed='true'].on, .effortRow button[aria-pressed='true'], .seg button[aria-pressed='true'], .chipsRow button[aria-pressed='true'] {
+  border-color: var(--c-info); box-shadow: inset 0 0 0 2px var(--c-info); background: var(--c-surface);
+}
+.hurts { gap: 8px; white-space: normal; line-height: 1.25; }
+.advice { background: var(--c-surface-alt); border-radius: var(--r-md); border-left: 6px solid var(--c-info); padding: var(--s-sm) var(--s-md); margin: var(--s-md) 0; }
+.advice h3 { margin: 0 0 4px; font-size: 18px; }
+.advice p { margin: 4px 0; }
+.advicePlan { font-size: 20px; font-weight: 800; }
+.discomfort { border-left: 6px solid var(--c-danger); padding-left: var(--s-md); margin-bottom: var(--s-md); }
+.discomfort h2 { display: flex; align-items: center; gap: 8px; }
+.discomfort ol { margin: 0; padding-left: 22px; font-size: 18px; display: grid; gap: 8px; }
+
+.lesson section { margin: var(--s-lg) 0; }
+.lesson h1 { font-size: 28px; margin: 4px 0; }
+.lesson h2 { font-size: 20px; margin: 0 0 var(--s-sm); display: flex; align-items: center; gap: 8px; }
+.lesson ol, .lesson ul { margin: 0 0 var(--s-sm); padding-left: 22px; display: grid; gap: 6px; }
+.lesson .scope { padding-left: 0; }
+.wsSheet dl .whole { grid-column: 1 / -1; }
+.refStage { position: relative; height: min(42vh, 400px); min-height: 220px; background: #070C16; border-radius: var(--r-lg); border: 1px solid var(--c-border); overflow: hidden; }
+.refCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.refFloor { position: absolute; left: 0; right: 0; bottom: 0; border-top: 2px solid var(--c-border); background: rgba(148, 163, 184, 0.06); }
+.player { display: grid; gap: var(--s-sm); }
+.player > p { margin: 0; }
+/* The figure stays in sight while its controls scroll. */
+.player > .refStage { position: sticky; top: 8px; z-index: 1; }
+.phaseCue { font-size: 18px; min-height: 2.8em; }
+input[type='range'] { width: 100%; min-height: 48px; margin: 0; accent-color: var(--c-info); }
+.playRow { margin-top: 0; align-items: center; }
+.seg { display: flex; gap: 6px; flex: 1 1 auto; }
+.seg button { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+.chipsRow { display: flex; flex-wrap: wrap; gap: 6px; }
+.chipsRow button { flex: 1 1 auto; }
+.feetTop { display: block; width: 100%; max-width: 360px; margin: 0 auto var(--s-sm); background: #070C16; border-radius: var(--r-md); }
+.shoulderLine { stroke: var(--c-text-muted); stroke-width: 0.5; stroke-dasharray: 2 1.5; }
+.footShape { fill: var(--c-info); }
+.toeSlider { display: block; margin-top: var(--s-sm); }
+.muscleRoles { flex: 1 1 150px; margin: 0; }
+.muscleRoles dt { font-weight: 700; }
+.muscleRoles dd { margin: 0 0 var(--s-sm); }
+.stopBox { border-left: 6px solid var(--c-danger); padding: var(--s-sm) var(--s-md); background: var(--c-surface); border-radius: var(--r-md); }
+.evidence summary { min-height: 48px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.evidence p { margin: 0 0 4px; }
+.stickyRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stickyRow .button { white-space: normal; line-height: 1.2; text-align: center; padding: 6px 8px; }
+.stickyRow { position: sticky; bottom: 0; padding: 8px 0 max(8px, env(safe-area-inset-bottom)); background: var(--c-background); z-index: 2; }
+
+.workoutRows, .history ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.workoutRow { background: var(--c-surface); border-radius: var(--r-md); padding: var(--s-sm) var(--s-md); display: grid; gap: 4px; }
+.advice .workoutRow { background: transparent; padding: 0; }
+.setRows { margin: 0; padding-left: 22px; }
+.tag { display: inline-block; font-size: 13px; border: 1px solid var(--c-border); border-radius: 10px; padding: 0 8px; color: var(--c-text-muted); }
+.deleteData { margin-top: var(--s-md); }
+
+.manual { max-width: 560px; margin: 0 auto; display: grid; gap: var(--s-sm); }
+.manualHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.manualHead strong { font-size: 20px; }
+.manualFigure { height: 34vh; min-height: 200px; width: 100%; }
+.manualCount { text-align: center; font-size: 96px; font-weight: 800; line-height: 1; color: var(--c-primary); }
+.manualTarget { margin: 0; text-align: center; font-size: 24px; font-weight: 800; }
+.manualClock { margin: 0; text-align: center; font-size: 20px; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
+.manual .wsOverlay { position: fixed; top: 0; z-index: 20; }
+.wsSheet.wide { max-width: none; box-shadow: none; }
+.dlRow { display: contents; }

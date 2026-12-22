@@ -7,14 +7,15 @@ import { defineConfig, devices } from '@playwright/test';
  * - `chromium`: every test, with Chromium's fake camera (privacy, camera
  *   precheck, screenshots).
  * - WebKit and Firefox at a phone and a desktop size (R13 MS-11 f): the
- *   tests that need no camera (`tests/cross.spec.ts`). WebKit is the engine
+ *   tests that need no camera (`tests/cross.spec.ts` and, since R21,
+ *   `tests/journey.spec.ts`). WebKit is the engine
  *   of Safari, not iPhone Safari itself: an approximation.
  *   `GFE_BROWSERS=chromium` runs Chromium only (machines with no other
  *   browser installed).
  */
 const PORT = 4173;
 const only = process.env.GFE_BROWSERS?.split(',');
-const cross = ['tests/cross.spec.ts'];
+const cross = ['tests/cross.spec.ts', 'tests/journey.spec.ts'];
 const projects = [
   {
     name: 'chromium',

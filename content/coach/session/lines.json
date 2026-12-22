@@ -46,6 +46,7 @@
       "tooClose": { "vi": "Hơi gần, lùi thêm một chút.", "en": "A bit close, step back a little." },
       "tooFar": { "vi": "Hơi xa, tiến lại gần hơn.", "en": "A bit far, come a little closer." },
       "dark": { "vi": "Phòng hơi tối, bật thêm đèn để đếm chuẩn hơn.", "en": "The room is a bit dark, turn on more light for a better count." },
+      "part": { "vi": "Thấy bạn rồi nhưng chưa rõ {part}. Lùi xa thêm hoặc chỉnh máy.", "en": "I can see you, but not your {part}. Step back or tilt the device." },
       "startPose": { "vi": "Vào tư thế bắt đầu, nghiêng người sang một bên với máy.", "en": "Get into the start position, side-on to the device." }
     }
   },

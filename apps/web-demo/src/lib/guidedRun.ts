@@ -6,8 +6,10 @@
  */
 import type { ExerciseDef, KneeSetReport, PoseFrame } from '@gfe/core';
 import {
+  isGraded,
   precheck,
   setResult,
+  summarizeWorkout,
   Workout,
   type CoachLine,
   type Effort,
@@ -18,6 +20,7 @@ import {
   type WorkoutEnd,
   type WorkoutPlan,
   type WorkoutState,
+  type WorkoutSummary,
 } from '@gfe/session';
 import { SESSION_CONTENT } from './content';
 import { LUMA_MIN } from './light';
@@ -31,6 +34,9 @@ export const HOLD_START_MS = 1000;
 export const FINISH_DELAY_MS = 1200;
 /** Nobody seen for this long at the end of a rest: the next set waits. */
 export const ABSENT_MS = 3000;
+
+/** At least one rep or a second held. */
+const worked = (s: WorkoutSummary) => s.counted > 0 || (s.heldMs ?? 0) >= 1000;
 
 export type GuidedEvent =
   | { t: number; kind: 'flow'; cue: FlowCue }
@@ -187,12 +193,28 @@ export class GuidedRun {
       if (final.reps.confirmed > 0 || (final.hold?.heldMs ?? 0) > 0)
         w.finishSet(now, setResult(final, true));
     }
-    if (w.state().results.length === 0 && end !== 'discomfort') {
+    if (end !== 'discomfort' && this.progress() === null) {
       this.stop(now);
       return;
     }
     this.runner = null;
     w.endNow(now, end);
+  }
+
+  /**
+   * What has been done so far, the set in progress included: what a call or
+   * a closed tab must not lose. Null while nothing is counted.
+   */
+  progress(): WorkoutSummary | null {
+    const st = this.workout.state();
+    if (st.summary) return worked(st.summary) ? st.summary : null;
+    const cur = st.step === 'set' ? this.session : null;
+    const s = summarizeWorkout(
+      cur ? [...st.results, setResult(cur, true)] : st.results,
+      this.o.def.mode === 'hold' ? 'hold' : 'rep',
+      { end: 'early', graded: isGraded(this.o.def), efforts: st.efforts }
+    );
+    return worked(s) ? s : null;
   }
 
   /** The set's own clock: `now` without the time it was paused. */
@@ -289,6 +311,7 @@ export class GuidedRun {
             luma: this.o.source.luma(),
             lumaMin: LUMA_MIN,
             snapshot: res.snapshot,
+            parts: SESSION_CONTENT.coverage.parts,
           },
           SESSION_CONTENT.precheck,
           this.o.locale

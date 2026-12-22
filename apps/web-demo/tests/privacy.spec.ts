@@ -153,13 +153,37 @@ test('no request leaves the page origin in any mode', async ({
     };
   });
 
-  // Storage: no cookies, nothing kept by the page.
+  // Storage: no cookies, nothing kept on the device. This tab alone holds
+  // the numbers of the workout not yet closed (R21, ADR-0035), so that a
+  // reload does not lose it: every field is listed here, none is a picture,
+  // a joint or a person.
   const cookies = await context.cookies();
   const stored = await page.evaluate(() => ({
     local: localStorage.length,
-    session: sessionStorage.length,
+    session: Object.keys(sessionStorage),
     cookie: document.cookie,
   }));
+  const draft = await page.evaluate(() => {
+    const names = new Set<string>();
+    const walk = (x: unknown) => {
+      if (Array.isArray(x)) x.forEach(walk);
+      else if (x && typeof x === 'object')
+        for (const [k, v] of Object.entries(x)) {
+          names.add(k);
+          walk(v);
+        }
+    };
+    const text = sessionStorage.getItem('gfe.draft.v1') ?? '{}';
+    walk(JSON.parse(text));
+    return { fields: [...names].sort(), bytes: text.length };
+  });
+  // "Delete everything this page has stored" leaves nothing at all.
+  await page.goto('./#/privacy');
+  await page.getByTestId('delete-all').click();
+  await page.getByTestId('delete-all-yes').click();
+  const afterDelete = await page.evaluate(
+    () => localStorage.length + sessionStorage.length
+  );
   const violations = await page.evaluate(
     () => (window as unknown as { __csp: string[] }).__csp
   );
@@ -182,6 +206,8 @@ test('no request leaves the page origin in any mode', async ({
     cspViolations: violations,
     cookies: cookies.length,
     stored,
+    draft,
+    afterDelete,
     camera: {
       delegate: s1.delegate,
       detectionsPerSecond: Number(fps.toFixed(1)),
@@ -203,7 +229,18 @@ test('no request leaves the page origin in any mode', async ({
   expect(net.outside()).toEqual([]);
   expect(violations).toEqual([]);
   expect(cookies).toEqual([]);
-  expect(stored).toEqual({ local: 0, session: 0, cookie: '' });
+  expect(stored).toEqual({
+    local: 0,
+    session: ['gfe.draft.v1'],
+    cookie: '',
+  });
+  expect(draft.bytes).toBeLessThan(1000);
+  const allowed =
+    'assessed counted date effort end exercise goodForm heldMs holdSec id plan reps restMs restSec sets source workout version'.split(
+      ' '
+    );
+  expect(draft.fields.filter((f) => !allowed.includes(f))).toEqual([]);
+  expect(afterDelete).toBe(0);
   expect(errors).toEqual([]);
   expect(video.frames).toBeGreaterThan(30);
   expect(share?.card?.size).toBe('square');

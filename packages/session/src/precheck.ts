@@ -4,13 +4,16 @@
  * start on them.
  */
 import {
+  aspectsOf,
   JOINT_INDEX,
+  missingAreas,
+  type BodyArea,
   type EngineSnapshot,
   type ExerciseDef,
   type Landmark,
 } from '@gfe/core';
 import type { Localized } from './coach';
-import type { Locale } from './format';
+import { fillSlots, type Locale } from './format';
 
 export type PrecheckId = 'inFrame' | 'distance' | 'light' | 'startPose';
 export const PRECHECK_IDS: readonly PrecheckId[] = [
@@ -30,6 +33,8 @@ export type PrecheckContent = {
     dark: Localized;
     startPose: Localized;
     noPerson: Localized;
+    /** Somebody is there, but a body part the comments need is not. */
+    part: Localized;
   };
 };
 
@@ -51,6 +56,8 @@ export type PrecheckInput = {
   /** Luma below which the room reads as dark (measured, R12). */
   lumaMin: number;
   snapshot: EngineSnapshot | null;
+  /** Names of the body parts, to say which one is not seen (R21). */
+  parts?: Readonly<Record<BodyArea, Localized>>;
 };
 
 export type PrecheckItem = {
@@ -102,6 +109,24 @@ export function requiredJoints(
   return best;
 }
 
+/**
+ * A body part that the comments on this exercise need from the asked view
+ * and that this frame does not show (R21, scenario 06): the feet, usually.
+ */
+export function unseenPart(
+  def: ExerciseDef,
+  lm: readonly Landmark[]
+): BodyArea | null {
+  const view = def.camera.view === 'front' ? 'front' : 'side';
+  for (const a of aspectsOf(def)) {
+    if (a.view !== null && a.view !== view) continue;
+    const missing = missingAreas(a, lm, def.postureGate.minVisibility);
+    if (missing.length > 0)
+      return missing.includes('feet') ? 'feet' : missing[0]!;
+  }
+  return null;
+}
+
 export function precheck(
   input: PrecheckInput,
   content: PrecheckContent,
@@ -132,7 +157,14 @@ export function precheck(
         p.y >= EDGE_MARGIN &&
         p.y <= 1 - EDGE_MARGIN
     );
-    items.push(item('inFrame', inside, content.fix.inFrame));
+    const part = inside && input.parts ? unseenPart(input.def, lm!) : null;
+    const fix = part && {
+      vi: fillSlots(content.fix.part.vi, { part: input.parts![part].vi }),
+      en: fillSlots(content.fix.part.en, { part: input.parts![part].en }),
+    };
+    items.push(
+      item('inFrame', inside && part === null, fix ?? content.fix.inFrame)
+    );
     const xs = pts.map((p) => p.x);
     const ys = pts.map((p) => p.y);
     const extent = Math.max(

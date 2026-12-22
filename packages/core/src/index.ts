@@ -249,3 +249,4 @@ export {
   type EvidenceReference,
   type EvidenceRegister,
 } from './reference/evidence';
+export { checkLesson, type Lesson } from './reference/lesson';

@@ -6,7 +6,9 @@ import { Preview, type PreviewParams } from './modes/Preview';
 import { VideoScore } from './modes/VideoScore';
 import { voice } from './lib/voice';
 import { UpdateBanner } from './components/UpdateBanner';
+import { HistoryPage } from './components/HistoryPanel';
 import { Home } from './pages/Home';
+import { Lesson } from './pages/Lesson';
 import { Privacy } from './pages/Privacy';
 import { Sources } from './pages/Sources';
 import { EXERCISES } from './lib/content';
@@ -17,6 +19,8 @@ const ROUTES = [
   'preview',
   'train',
   'video',
+  'learn',
+  'history',
   'sources',
   'privacy',
 ] as const;
@@ -52,7 +56,10 @@ export function App() {
     readHash().q.get('lang') === 'en' ? 'en' : 'vi'
   );
   useEffect(() => {
-    const on = () => setLoc(readHash());
+    const on = () => {
+      setLoc(readHash());
+      window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
@@ -91,6 +98,7 @@ export function App() {
     go: q.get('go') === '1',
     c: q.get('c') ?? undefined,
     quick: q.get('quick') === '1',
+    mode: q.get('mode') ?? undefined,
   };
   const nav: Array<[Route, MessageKey]> = [
     ['home', 'nav.home'],
@@ -98,6 +106,8 @@ export function App() {
     ['preview', 'nav.preview'],
     ['video', 'nav.video'],
   ];
+  // The lesson and the history belong to training.
+  const tab = route === 'learn' || route === 'history' ? 'train' : route;
   return (
     <I18nContext.Provider value={i18n}>
       <header className="top">
@@ -118,7 +128,7 @@ export function App() {
           <a
             key={r}
             href={r === 'home' ? '#/' : `#/${r}`}
-            className={r === route ? 'active' : ''}
+            className={r === tab ? 'active' : ''}
             aria-current={r === route ? 'page' : undefined}
           >
             {t(k)}
@@ -140,6 +150,10 @@ export function App() {
             }}
           />
         )}
+        {route === 'learn' && (
+          <Lesson exercise={q.get('exercise') ?? 'squat'} />
+        )}
+        {route === 'history' && <HistoryPage />}
         {route === 'sources' && <Sources />}
         {route === 'privacy' && <Privacy />}
       </main>

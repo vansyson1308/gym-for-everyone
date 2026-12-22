@@ -24,6 +24,8 @@ import { AvatarCanvas, type Box } from './AvatarCanvas';
 import { MuscleInfo, MuscleLegend, MuscleSwitch, SetMuscles } from './Muscles';
 import { postureFor, useReducedMotion } from '../lib/stage';
 import { SignalTrace } from './SignalTrace';
+import { SESSION_CONTENT } from '../lib/content';
+import { CorrectionCard, Coverage } from './FlowSheets';
 import { StatusIcon } from './StatusIcon';
 import { isProvisional } from '../lib/countStyle';
 
@@ -38,6 +40,8 @@ export type ProcessorInfo = {
 export type WorkoutScreenProps = {
   title: string;
   setLabel: string | null;
+  /** Whose movement this is: the person's own, or a replay (R21). */
+  role?: string;
   def: ExerciseDef;
   state: SessionState | null;
   frame: PoseFrame | null;
@@ -259,11 +263,14 @@ export function BigCount({
   );
 }
 
-/** Tier 2: one card, by priority safety → timer → correction → slowing. */
+/**
+ * Tier 2: one card, by priority safety → timer → correction → slowing →
+ * what the camera cannot see (R21; on the screen only, never spoken).
+ */
 export function Tier2Card({ state }: { state: SessionState }) {
   const { locale } = useI18n();
   const c = state.correction;
-  let tone: 'danger' | 'attention' = 'attention';
+  let tone: 'danger' | 'attention' | 'info' = 'attention';
   let text: string | null = null;
   let testId = '';
   let kind: string | undefined;
@@ -282,6 +289,11 @@ export function Tier2Card({ state }: { state: SessionState }) {
   } else if (state.slowdown?.active && state.slowdown.message) {
     text = state.slowdown.message;
     testId = 'slowdown';
+  } else if (state.hint) {
+    tone = 'info';
+    text = state.hint.text;
+    testId = 'hint';
+    kind = state.hint.kind;
   }
   if (!text) return null;
   const m = splitMessage(text, locale);
@@ -355,6 +367,26 @@ export function DepthBar({
   );
 }
 
+/** One rep: good, to improve, or (neutral) not seen well enough to say. */
+export function RepChip({ r }: { r: SessionState['repHistory'][number] }) {
+  const { t } = useI18n();
+  const tone = !r.assessed ? 'muted' : r.goodForm ? 'ok' : 'attention';
+  return (
+    <span
+      className={`chip ${tone}`}
+      data-tone={tone}
+      title={
+        r.assessed
+          ? r.checks.map((c) => `${c.ok ? '✓' : '!'} ${c.label}`).join('\n')
+          : t('rep.unassessed')
+      }
+    >
+      <StatusIcon tone={tone} size={14} /> {r.n} ·{' '}
+      {r.assessed ? r.score : t('rep.unclear')}
+    </span>
+  );
+}
+
 export function Details({
   state,
   def,
@@ -394,9 +426,14 @@ export function Details({
           <div className="metric" data-testid="deductions">
             <div className="mLabel">
               {t('deductions')}
-              {last ? `: ${last.score}/100` : ''}
+              {last?.assessed ? `: ${last.score}/100` : ''}
             </div>
-            {last && (
+            {last && !last.assessed && (
+              <p className="muted" data-testid="rep-unassessed">
+                {t('rep.unassessed')}
+              </p>
+            )}
+            {last?.assessed && (
               <ul className="deductions">
                 {last.deductions.length === 0 && (
                   <li className="muted">{t('deductions.none')}</li>
@@ -418,19 +455,7 @@ export function Details({
               <div className="mLabel">{t('reps.list')}</div>
               <div className="chips">
                 {state.repHistory.slice(-20).map((r) => (
-                  <span
-                    key={r.n}
-                    className={`chip ${r.goodForm ? 'ok' : 'attention'}`}
-                    title={r.checks
-                      .map((c) => `${c.ok ? '✓' : '!'} ${c.label}`)
-                      .join('\n')}
-                  >
-                    <StatusIcon
-                      tone={r.goodForm ? 'ok' : 'attention'}
-                      size={14}
-                    />{' '}
-                    {r.n} · {r.score}
-                  </span>
+                  <RepChip key={r.n} r={r} />
                 ))}
               </div>
             </div>
@@ -521,8 +546,12 @@ export function SetSummaryCard({
                 t('noForm.summary')
               ) : (
                 <>
-                  {s.goodFormReps}/{s.confirmedReps}{' '}
-                  <span className="muted small">({t('goodForm.hint')})</span>
+                  {s.graded && s.assessedReps > 0
+                    ? `${s.goodFormReps}/${s.assessedReps}`
+                    : t('noForm.summary')}{' '}
+                  {s.graded && (
+                    <span className="muted small">({t('goodForm.hint')})</span>
+                  )}
                 </>
               )}
             </dd>
@@ -556,23 +585,32 @@ export function SetSummaryCard({
           </>
         )}
       </dl>
-      {!noForm && (
-        <div
-          className={`wsCard inline ${s.mainCorrection ? 'attention' : 'ok'}`}
-          data-testid="main-correction"
-        >
-          <StatusIcon tone={s.mainCorrection ? 'attention' : 'ok'} size={26} />
-          <div className="wsCardText">
-            {s.mainCorrection ? (
-              <>
-                <div className="wsCardTitle">{t('summary.main')}</div>
-                <div className="wsCardDetail">{s.mainCorrection}</div>
-              </>
-            ) : (
-              <div className="wsCardTitle">{t('summary.none')}</div>
-            )}
-          </div>
-        </div>
+      {!noForm && state.mode === 'rep' && (
+        <Coverage
+          s={{
+            counted: s.confirmedReps,
+            assessed: s.assessedReps,
+            missed: s.missed,
+          }}
+          graded={s.graded}
+          skipCount
+        />
+      )}
+      {!noForm && state.mode === 'hold' && s.heldSeen !== null && (
+        <p className="coverage" data-testid="coverage">
+          {fillSlots(SESSION_CONTENT.coverage.summary.hold[locale], {
+            n: String(Math.round(100 * s.heldSeen)),
+          })}
+        </p>
+      )}
+      {!noForm && (s.mainCorrection || state.mode === 'rep') && (
+        <CorrectionCard
+          correction={s.mainCorrection}
+          assessed={s.assessedReps}
+          graded={s.graded}
+          title={t('summary.main')}
+          testId="main-correction"
+        />
       )}
       {state.rest && (
         <div className="rest" data-testid="rest">
@@ -667,6 +705,11 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           <div className="wsTitle">
             <strong>{p.title}</strong>
             {p.setLabel && <span data-testid="set-label">{p.setLabel}</span>}
+            {p.role && (
+              <span className="wsRole" data-testid="avatar-role">
+                {p.role}
+              </span>
+            )}
             {p.noForm && (
               <span className="wsNoForm" data-testid="no-form" title={p.noForm}>
                 {t('noForm.badge')}

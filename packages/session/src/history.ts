@@ -8,7 +8,12 @@
  * every key this module ever wrote.
  */
 import type { Effort, WorkoutPlan, WorkoutSummary } from './workout';
-import { reachedTarget, type PastWorkout } from './advice';
+import {
+  nextWorkout,
+  reachedTarget,
+  type Advice,
+  type PastWorkout,
+} from './advice';
 
 export const HISTORY_KEY = 'gfe.history.v2';
 /** R13: `[{ date, exercise, sets: [{ counted, goodForm }] }]`. */
@@ -315,6 +320,42 @@ export function pastOf(
       reached: reachedTarget(w.plan!, w),
       efforts: w.sets.map((s) => s.effort),
     }));
+}
+
+/** After this long away the app suggests the same again, never more. */
+export const LONG_AGO_MS = 14 * 24 * 3600 * 1000;
+
+/**
+ * The suggestion for the next workout of an exercise, from what is kept on
+ * the device; null without a workout to go by.
+ */
+export function suggestionFor(
+  workouts: readonly SavedWorkout[],
+  exercise: string,
+  now: number
+): { from: SavedWorkout; advice: Advice } | null {
+  const from = workouts.find((w) => w.exercise === exercise && w.plan);
+  if (!from) return null;
+  const sum = (f: (x: SavedSet) => number) =>
+    from.sets.reduce((a, x) => a + f(x), 0);
+  const advice = nextWorkout(
+    from.plan!,
+    {
+      end: from.end,
+      source: from.source,
+      graded: from.sets.some((x) => x.goodForm !== null),
+      counted: sum((x) => x.counted),
+      assessed: sum((x) => x.assessed ?? x.counted),
+      sets: from.sets,
+    },
+    pastOf(workouts, exercise, from.id)
+  );
+  if (advice.kind === 'more' && now - Date.parse(from.date) > LONG_AGO_MS)
+    return {
+      from,
+      advice: { kind: 'same', plan: from.plan, reasons: ['longAgo'] },
+    };
+  return { from, advice };
 }
 
 /**

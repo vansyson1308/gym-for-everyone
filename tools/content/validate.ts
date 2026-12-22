@@ -6,6 +6,7 @@ import {
   checkStartSafety,
   loadContent,
   loadEvidence,
+  loadLessons,
   loadMuscles,
   loadReferences,
   loadStartSafety,
@@ -44,11 +45,13 @@ report.errors.push(
 // R21: reference movements and the evidence register.
 const movements = loadReferences();
 const registers = loadEvidence();
+const lessons = loadLessons();
 report.errors.push(
   ...checkLessons(
     movements,
     registers,
-    content.exercises.map((e) => e.data as ExerciseDef)
+    content.exercises.map((e) => e.data as ExerciseDef),
+    lessons
   )
 );
 const entries = Object.values(muscles.exercises).flatMap((e) => e.muscles);
@@ -62,7 +65,7 @@ console.log(
 );
 const refs = registers.flatMap((r) => Object.values(r.references));
 console.log(
-  `lessons: ${movements.length} movement(s), ${movements.filter((m) => m.review.status === 'expert-reviewed').length} reviewed by an expert; ${registers.flatMap((r) => r.claims).length} claims, sources read ${refs.filter((r) => r.opened).length}/${refs.length}`
+  `lessons: ${lessons.length} (${lessons.filter((l) => l.expertReview !== 'pending').length} reviewed), ${movements.length} movement(s), ${movements.filter((m) => m.review.status === 'expert-reviewed').length} reviewed by an expert; ${registers.flatMap((r) => r.claims).length} claims, sources read ${refs.filter((r) => r.opened).length}/${refs.length}`
 );
 // R09: what each exercise can measure on each pose source.
 const lines = sourceReport(report.sources);

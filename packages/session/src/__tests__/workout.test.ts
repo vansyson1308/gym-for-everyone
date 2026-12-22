@@ -436,6 +436,8 @@ describe('pause, rest and ending (SQ-4, ADR-0034)', () => {
       'hard',
       null,
     ]);
+    // The same object until something changes: screens compare it.
+    expect(w.state().summary).toBe(w.state().summary);
     w.rate(1, 'unsure');
     expect(w.state().summary!.sets[1]!.effort).toBe('unsure');
   });

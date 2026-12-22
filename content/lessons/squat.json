@@ -1,0 +1,78 @@
+{
+  "$comment": "Words of the squat lesson (R21, ADR-0032). Every claim about bodies or training points to content/evidence/squat.json. Written by the project, NOT reviewed by a qualified coach yet (expertReview). No looks, no weight loss, no maximum tests.",
+  "schemaVersion": 1,
+  "exerciseId": "squat",
+  "expertReview": "pending",
+  "purpose": {
+    "vi": "Ngồi xuống rồi đứng lên. Bạn làm động tác này mỗi ngày với ghế, bậc thấp hay khi nhặt đồ. Không cần dụng cụ.",
+    "en": "Sit down, stand up. You do it every day with a chair, a low step or something on the floor. No equipment needed."
+  },
+  "terms": [
+    {
+      "term": { "vi": "Lần (rep)", "en": "Rep" },
+      "meaning": {
+        "vi": "một lần xuống rồi đứng lên trọn vẹn.",
+        "en": "once down and all the way up."
+      }
+    },
+    {
+      "term": { "vi": "Hiệp (set)", "en": "Set" },
+      "meaning": {
+        "vi": "nhiều lần làm liền nhau, rồi nghỉ.",
+        "en": "several reps in a row, then a rest."
+      }
+    }
+  ],
+  "start": [
+    {
+      "vi": "Đứng thẳng, hai chân rộng cỡ vai hoặc rộng hẹp tuỳ bạn.",
+      "en": "Stand tall, feet about shoulder-width, or as wide as you like."
+    },
+    {
+      "vi": "Mũi chân mở nhẹ ra ngoài nếu thấy dễ chịu hơn.",
+      "en": "Turn the toes out a little if that feels better."
+    },
+    {
+      "vi": "Cả gót và mũi chân chạm sàn. Tay thả hoặc đưa ra trước để giữ thăng bằng.",
+      "en": "Heels and toes on the floor. Arms down, or in front of you for balance."
+    }
+  ],
+  "startClaims": ["squat.feet"],
+  "tips": [
+    "squat.knees-over-toes",
+    "squat.depth",
+    "squat.trunk",
+    "squat.effort"
+  ],
+  "levels": [
+    {
+      "name": { "vi": "Mới tập", "en": "New to this" },
+      "how": {
+        "vi": "Đặt một chiếc ghế chắc phía sau, ngồi chạm ghế rồi đứng lên. Làm vài lần, dừng khi vẫn còn thoải mái.",
+        "en": "Put a sturdy chair behind you, sit until you touch it, then stand. A few reps; stop while it still feels fine."
+      }
+    },
+    {
+      "name": { "vi": "Đã quen", "en": "Used to it" },
+      "how": {
+        "vi": "Xuống chậm hơn hoặc dừng một chút ở điểm thấp nhất trước khi tăng số lần.",
+        "en": "Go down more slowly, or pause at the bottom, before you add reps."
+      }
+    }
+  ],
+  "stop": [
+    {
+      "vi": "Đau ngực, khó thở bất thường, choáng hoặc buồn nôn.",
+      "en": "Chest pain, unusual shortness of breath, dizziness or nausea."
+    },
+    {
+      "vi": "Đau nhói ở gối, hông hoặc lưng, hoặc đau tăng dần qua từng lần.",
+      "en": "Sharp pain in a knee, hip or the back, or pain that grows with each rep."
+    },
+    {
+      "vi": "Mất thăng bằng và không đứng vững lại được.",
+      "en": "You lose your balance and cannot steady yourself."
+    }
+  ],
+  "limits": ["body.no-diagnosis"]
+}

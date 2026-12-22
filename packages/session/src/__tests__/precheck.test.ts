@@ -63,6 +63,20 @@ describe('precheck (MS-4)', () => {
     expect(run({ luma: 10 }, 'en').light!.fix).toMatch(/dark/);
   });
 
+  it('scenario 06: names the part the comments need and cannot see', () => {
+    const parts = CONTENT.coverage.parts;
+    expect(run({ parts }).inFrame).toMatchObject({ ok: true, fix: null });
+    const noFeet = standing.map((p, i) =>
+      [29, 30, 31, 32].includes(i) ? { ...p, v: 0.05 } : p
+    );
+    // The count does not need the feet: without `parts` nothing changes.
+    expect(run({ landmarks: noFeet }).inFrame!.ok).toBe(true);
+    expect(run({ landmarks: noFeet, parts }).inFrame).toMatchObject({
+      ok: false,
+      fix: 'Thấy bạn rồi nhưng chưa rõ bàn chân. Lùi xa thêm hoặc chỉnh máy.',
+    });
+  });
+
   it('measures mean luma (BT.601)', () => {
     expect(meanLuma([255, 255, 255, 255, 0, 0, 0, 255])).toBeCloseTo(127.5, 6);
     expect(meanLuma([255, 0, 0, 255])).toBeCloseTo(76.245, 3);

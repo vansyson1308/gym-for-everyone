@@ -47,6 +47,7 @@ test('home: every way in, no sideways scroll', async ({ page }) => {
   await expect(page.getByTestId('home')).toBeVisible();
   for (const id of [
     'home-try5',
+    'home-lesson',
     'home-train',
     'home-replay',
     'home-preview',
@@ -122,11 +123,19 @@ test('guided session on the fake camera: 2 sets, rest, summary', async ({
   // History is off until asked for; on, it stays in this browser; delete works.
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   await page.getByTestId('history-keep').check();
-  expect(await page.evaluate(() => localStorage.length)).toBe(1);
+  // The workout, and the choice to keep the next ones (R21, ADR-0035).
+  expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual([
+    'gfe.history.keep',
+    'gfe.history.v2',
+  ]);
   await page.getByTestId('change').click();
   await expect(page.getByTestId('train-choose')).toBeVisible();
+  await page.getByTestId('history-all').click();
   await page.getByTestId('history-delete').click();
+  await page.getByTestId('history-delete-yes').click();
+  await expect(page.getByTestId('history-empty')).toBeVisible();
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   expect(errors).toEqual([]);
 });
 

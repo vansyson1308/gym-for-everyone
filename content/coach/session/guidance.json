@@ -100,6 +100,7 @@
         "vi": "Bạn làm đủ và thấy nhẹ.",
         "en": "You did all of it and it felt easy."
       },
+      "longAgo": { "vi": "Lần gần nhất đã hơn hai tuần. Bắt đầu lại ở mức này cho quen.", "en": "The last time was over two weeks ago. Start again at the same level." },
       "atTop": {
         "vi": "Đây đã là mức cao nhất app đặt được. Bạn có thể xuống chậm hơn hoặc đổi bài.",
         "en": "This is the most the app plans. You can lower more slowly or change the exercise."

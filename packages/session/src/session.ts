@@ -931,7 +931,10 @@ export class SetSession {
               upMs: mean(tempos.map((x) => x.upMs))!,
             },
       avgLiftMs: mean(this.views.map((v) => v.liftMs)),
-      avgScore: mean(reps.map((r) => r.formScore)),
+      // A score of reps nobody could judge would be an invented one.
+      avgScore: this.graded
+        ? mean(this.views.filter((v) => v.assessed).map((v) => v.score))
+        : null,
       avgRomPct: mean(reps.map((r) => r.romPct).filter((x) => x !== null)),
       heldMs:
         this.def.mode === 'hold' ? (this.lastSnapshot?.hold.heldMs ?? 0) : null,

@@ -33,6 +33,7 @@ export type AdviceReason =
   | 'okTwice'
   | 'ok'
   | 'easy'
+  | 'longAgo'
   | 'atTop';
 
 export type Advice = {
@@ -72,6 +73,20 @@ export function reachedTarget(
     )
   );
 }
+
+/** What the advice reads of a finished workout; nothing about the person. */
+export type DoneWorkout = {
+  end: WorkoutSummary['end'];
+  source: WorkoutSummary['source'];
+  graded: boolean;
+  counted: number;
+  assessed: number;
+  sets: ReadonlyArray<{
+    counted: number;
+    heldMs: number | null;
+    effort: Effort | null;
+  }>;
+};
 
 const samePlan = (a: WorkoutPlan, b: WorkoutPlan) =>
   a.sets === b.sets && a.reps === b.reps && a.holdSec === b.holdSec;
@@ -113,7 +128,7 @@ function stepDown(p: WorkoutPlan): WorkoutPlan {
  */
 export function nextWorkout(
   plan: WorkoutPlan,
-  s: WorkoutSummary,
+  s: DoneWorkout,
   past: readonly PastWorkout[] = []
 ): Advice {
   const efforts = s.sets.map((x) => x.effort);

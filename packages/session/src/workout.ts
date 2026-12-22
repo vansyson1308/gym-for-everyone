@@ -330,6 +330,8 @@ export class Workout {
   private pauseAt: { t: number; reason: PauseReason } | null = null;
   private resumeAt: number | null = null;
   private end: WorkoutEnd = 'done';
+  /** Built once per change, so that a screen can compare it by identity. */
+  private summed: WorkoutSummary | null = null;
 
   constructor(def: ExerciseDef, plan?: Partial<WorkoutPlan>) {
     this.mode = def.mode === 'hold' ? 'hold' : 'rep';
@@ -442,8 +444,9 @@ export class Workout {
 
   /** How a finished set felt (asked after it, never required). */
   rate(setIndex: number, effort: Effort | null): void {
-    if (setIndex >= 0 && setIndex < this.results.length)
-      this.efforts[setIndex] = effort;
+    if (setIndex < 0 || setIndex >= this.results.length) return;
+    this.efforts[setIndex] = effort;
+    this.summed = null;
   }
 
   // ---- Pause ----
@@ -495,6 +498,7 @@ export class Workout {
     if (this.step === 'summary' || this.step === 'stopped') {
       // Said on the summary: the workout still ends on that.
       if (end === 'discomfort') this.end = end;
+      this.summed = null;
       return [];
     }
     this.end = end;
@@ -622,16 +626,17 @@ export class Workout {
         : null,
       efforts: [...this.efforts],
       results: [...this.results],
-      summary:
-        this.step === 'summary'
-          ? summarizeWorkout(this.results, this.mode, {
-              end: this.end,
-              graded: this.graded,
-              efforts: this.efforts,
-              rests: this.rests,
-              pausedMs: this.paused,
-            })
-          : null,
+      summary: this.step === 'summary' ? this.sum() : null,
     };
+  }
+
+  private sum(): WorkoutSummary {
+    return (this.summed ??= summarizeWorkout(this.results, this.mode, {
+      end: this.end,
+      graded: this.graded,
+      efforts: this.efforts,
+      rests: this.rests,
+      pausedMs: this.paused,
+    }));
   }
 }
