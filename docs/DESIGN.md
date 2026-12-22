@@ -145,9 +145,11 @@ cao màn < 480 px thì số lớn cao 28% chiều cao.
 - **Đếm được**: rep engine đã xác nhận (`REP_DONE`). Tổng kết dùng số này. Trong hiệp, số lớn còn cộng thêm các rep engine
   đang giữ chờ mở hiệp (§6.14). Rep vẫn đếm được khi form chưa tốt (engine chỉ
   loại rep có lỗi nguy hiểm hoặc chưa đủ biên độ tối thiểu theo luật đếm).
-- **Đạt form**: rep đếm được **và** mọi mục trong danh sách kiểm của rep đều đạt: đủ độ sâu (≥ `rom.minPct`) và không
+- **Quan sát đủ** (R21, ADR-0033): rep đếm được mà camera thấy đủ các khớp cần cho mọi nhận xét của góc máy này. Chỉ những rep này mới có
+  điểm và được xét đạt form.
+- **Đạt form**: rep quan sát đủ **và** mọi mục trong danh sách kiểm của rep đều đạt: đủ độ sâu (≥ `rom.minPct`) và không
   dính lỗi nào trong các luật được hiện (luật nói thành lời, mức `warn` hoặc `danger`).
-- Tổng kết hiện **hai số riêng**: "Đếm được 10" và "Đạt form 3/10". Không dùng chữ "hợp lệ" nữa.
+- Tổng kết hiện **các số riêng**: "Đếm được 10", "Quan sát đủ để nhận xét 8 lần. 2 lần chưa rõ bàn chân." và "Đạt form 3/8". Không dùng chữ "hợp lệ" nữa.
 - **Điểm (0–100)** là điểm engine: 100, trừ 15 mỗi lỗi mức chú ý, 40 mỗi lỗi nguy hiểm, 0,5 mỗi % biên độ còn thiếu so
   với mức chuẩn. Ở tầng 3, mỗi rep ghi rõ các khoản trừ, kể cả lỗi engine thấy nhưng chưa nhắc thành lời (luật
   `speak: false`), để điểm luôn giải thích được.
@@ -304,3 +306,16 @@ A5 > 0 trên clip dev.
   chắc thì cả dòng biến mất, không hiện số cũ.
 - **Sau hiệp:** "Cơ đã làm việc", bản đồ và 3 nhóm đứng đầu theo tỉ lệ của hiệp. Hiệp không có rep nào được đếm thì không hiện.
 - `prefers-reduced-motion`: tô mức tĩnh, không sáng tối theo nhịp.
+
+## 6.16 Hành trình squat (R21, ADR-0032…0035)
+
+- **Ba vai của hình** luôn có nhãn: "Động tác mẫu" (bài học), "Chuyển động của bạn" (camera), "Phát lại" (dữ liệu khớp).
+- **Bài học** `#/learn?exercise=squat`: hình mẫu bám ở đầu màn khi cuộn, nút góc nhìn ngay dưới hình, dòng "chưa được huấn luyện viên duyệt"
+  luôn thấy. Hai nút vào tập nằm cố định ở đáy.
+- **Trong hiệp:** "Tạm dừng" cạnh "Xong hiệp". Thẻ tầng 2 có thêm mức thấp nhất: gợi ý trung tính (`info`) khi camera chưa thấy đủ, ví dụ
+  "Chưa thấy rõ bàn chân: lùi xa thêm…". Không có giọng cho thẻ này.
+- **Nghỉ:** đồng hồ, "Sẵn sàng, tập tiếp", "+30 giây", hiệp vừa xong, câu hỏi cảm nhận. Hết giờ mà không chắc có người thì đứng chờ.
+- **Tổng kết:** số đếm, đạt form từng hiệp trên số quan sát đủ, điều cần sửa (nếu có), cảm nhận, gợi ý buổi sau, ô lưu. Không thấy lỗi thì
+  nói "chưa thấy điều gì cần nhắc", không khen là đúng form.
+- **Báo đau:** thẻ `danger` lên đầu; bỏ khen, chia sẻ, mời cài, gợi ý tăng.
+- **Tập không cần camera:** nhãn "Tự ghi, camera không đo" ở lúc tập, tổng kết và lịch sử.

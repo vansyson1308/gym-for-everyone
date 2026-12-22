@@ -120,6 +120,22 @@ lên làm trước cho bản web và các gói dùng chung; phần còn lại c�
 | MV-5 | Sau mỗi hiệp: "Cơ đã làm việc" (tỉ lệ theo nhóm cơ, 3 nhóm đứng đầu) |
 | MV-6 | Engine đếm rep không đổi: G1–G7, `scan-count-ux`, `device-smoke`, `device-replay` bằng `main` |
 
+## SQ — Bài squat trọn vẹn (builder đề xuất ở R21, **chờ PM chốt**, branch `m4-squat-experience`)
+
+Từ yêu cầu của anh Sơn ngày 22/12/2026 (bản hướng dẫn nâng cấp app): làm **một** bài thật tử tế từ lúc học tới buổi sau, rồi mới mở rộng.
+Các tiêu chí dưới đây do builder đề xuất, chưa phải tiêu chí nghiệm thu cho tới khi PM chốt.
+
+| # | Tiêu chí |
+|---|---|
+| SQ-1 | Avatar: bàn chân luôn nối cổ chân, chân bị che vẽ nhạt thay vì vẽ chắc chắn, không đổi lớp trước/sau liên tục; `yarn workspace @gfe/web-demo avatar-audit` = 0 khung rời chân trên 6 bộ xem thử; không sửa chuyển động của người tập |
+| SQ-2 | Bài học squat: mục đích, động tác mẫu xem được từ 4 phía và dừng ở điểm thấp nhất, đặt chân vừa với mình, cơ chính/cơ phụ, camera nhìn được gì, khi nào dừng; mỗi câu dạy có mã trong sổ bằng chứng; ghi rõ "chưa được huấn luyện viên duyệt" |
+| SQ-3 | Phân biệt "đếm được" và "quan sát đủ"; không có nhận xét không được nói thành "đúng form"; màn hình nói phần nào chưa thấy rõ |
+| SQ-4 | Tạm dừng, nghỉ thêm, "chưa sẵn sàng", dừng sớm, báo đau; không hiệp nào tự chạy khi không có người; tập không cần camera ghi rõ "tự ghi" |
+| SQ-5 | Hỏi cảm nhận (có "Không chắc") và gợi ý buổi sau có lý do; không dùng cân nặng, không thử sức tối đa, không đẩy thêm sau khi báo đau |
+| SQ-6 | Lịch sử trên máy: chỉ lưu khi chọn, cứu buổi dở, không nhân đôi, báo khi hỏng hoặc đầy, tải về, xoá hết và kiểm lại |
+| SQ-7 | Engine đếm rep không đổi: như MV-6 |
+| SQ-8 | Cả hành trình chạy bằng test trình duyệt ở Chromium, WebKit, Firefox; test riêng tư xanh; không tràn ngang ở 320 px |
+
 ## M2 — Trình tập MVP (branch `m2-workout-player`)
 
 Mục tiêu: dùng được app để tập một buổi thật (chưa có giọng).

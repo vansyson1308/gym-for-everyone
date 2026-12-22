@@ -1,0 +1,39 @@
+# ADR-0033: Phân biệt "đếm được" với "quan sát đủ để nhận xét"
+
+- Trạng thái: **đề xuất, đã cài ở R21**, chờ PM.
+- Liên quan: ADR-0010 (bằng chứng hiệp), ADR-0024 (lỗi theo rep).
+- Code: `packages/core/src/observe.ts`, `packages/session/src/coverage.ts`, chữ ở `content/coach/session/lines.json` (`coverage`).
+
+## Bối cảnh
+
+Trước R21, rep không có lỗi nào được báo thì tính là đạt form, kể cả khi bàn chân nằm ngoài khung. Màn tổng kết nói "Không có lỗi nổi bật.
+Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện khác nhau.
+
+## Quyết định
+
+1. Một bộ quan sát riêng đọc **cùng khung hình** với engine và ghi: mỗi thứ app có thể nhận xét (độ sâu, từng luật form) cần khớp nào, và
+   khớp đó có được thấy đủ lâu không. Bộ đếm không biết nó tồn tại: `counter.ts` và `checkExercise.ts` 0 dòng diff.
+2. Sáu trạng thái: `observable`, `partial`, `unobservable`, `unsupportedView`, `trackingLost`, `recalibrating`.
+3. Một rep **quan sát đủ** khi mọi thứ góc máy này phải thấy đều được thấy ≥ 80 % thời gian cần. Chỉ rep quan sát đủ mới có điểm, có đạt
+   form, và có nhận xét.
+4. Tổng kết nói ba số riêng: đếm được, quan sát đủ, và lý do phần còn lại ("4 lần chưa rõ bàn chân."). Mẫu số của đạt form là số rep quan
+   sát đủ. Không có nhận xét thì ghi "Trong 8 lần quan sát đủ, chưa thấy điều gì cần nhắc."
+5. Khi đang tập mà không thấy đủ: một thẻ trung tính trên màn nói bộ phận nào và phải làm gì. Ưu tiên thấp nhất, không có giọng nói.
+6. Thẻ chia sẻ chỉ in tỉ lệ đạt form khi **mọi** rep đều quan sát đủ.
+
+## Ngưỡng (chọn trước khi đo, không chỉnh theo dữ liệu)
+
+| Hằng số | Giá trị | Lý do |
+|---|---|---|
+| `SEEN_ENOUGH` | 0,8 | Mất tối đa một phần năm thời gian cần thấy. |
+| `SEEN_SOME` | 0,3 | Dưới mức này coi như không thấy. |
+| `MAX_FRAME_GAP_MS` | 250 | Khoảng trống dài hơn là lúc không ai quan sát. |
+| `LIVE_WINDOW_MS` | 1200 | Đủ để thẻ không nhấp nháy. |
+| `SETTLE_MS` | 700 | Sau khi mất dấu hoặc hình nhảy, chờ rồi mới xét. |
+| `JUMP_TORSOS` | 0,6 | Người nhảy 3 m/s chỉ dời khoảng 1/5 thân trong 1/30 giây; 0,6 thân giữa hai khung là người khác hoặc lỗi dò. |
+
+## Hệ quả
+
+- Sáu clip xem thử: 0 lần nhảy, mọi rep đều quan sát đủ, nên số đạt form không đổi.
+- Độ tin cậy là do bộ dò tự khai. Khớp bị che mà bộ dò vẫn tự tin thì lớp này không phát hiện được.
+- Hai người trong khung: chỉ phát hiện khi hình nhảy từ người này sang người kia. Chưa thử với cảnh quay thật có hai người.
