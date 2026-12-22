@@ -7,7 +7,7 @@
  *   bun tools/fixtures/r17Study.ts f4-slow   [--opts JSON] [--shard i/n]
  *   bun tools/fixtures/r17Study.ts f4-demo   [--opts JSON]
  *   bun tools/fixtures/r17Study.ts positives [--opts JSON] [--shard i/n]
- *   bun tools/fixtures/r17Study.ts phantom   [--opts JSON] [--shard i/n]
+ *   bun tools/fixtures/r17Study.ts phantom   [--opts JSON] [--shard i/n] [--exercise squat,pushup]
  *
  * F2 "lost set on a fast start": the start-posture noise floor measured on
  * movement switches the engine to timer mode. `f2-floor` is the P set of
@@ -507,8 +507,12 @@ function phantom(opts: EvalEngineOptions, argv: string[]): void {
   let reps = 0;
   const bad: string[] = [];
   const negs = shard(negatives(loadDev()), argv);
+  // `--exercise a,b` runs only those of PHANTOM_EXERCISES (R19).
+  const j = argv.indexOf('--exercise');
+  const only = j < 0 ? null : (argv[j + 1] ?? '').split(',');
   for (const cond of phantomConditions()) {
     for (const ex of PHANTOM_EXERCISES) {
+      if (only && !only.includes(ex)) continue;
       const def = DEFS.get(ex)!;
       for (const c of negs) {
         for (const sd of cond.seeds) {
