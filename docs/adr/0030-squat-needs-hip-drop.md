@@ -226,6 +226,32 @@ Người mô phỏng quay ngang, hông đứng yên, đưa đùi ra trước t�
 **Dậm chân khi quay ngang vẫn bị đếm là squat (5 rep ảo trên 10 lần nhấc).** Vòng này không sửa: luật không cho góc ngang một
 ngưỡng, và dev có rep thật góc ngang với tỉ lệ 0,000 khi có nhiễu.
 
+### Sửa sau review độc lập (trước khi gộp): mốc hông của chu kỳ neo lại
+
+Review độc lập (PM chuyển lại) tìm ra một chỗ lùi so với `main`: rep đầu sau một lần đứng lên không hết bị từ chối.
+
+- **Nguyên nhân:** chu kỳ neo lại (ADR-0004 §2) bắt đầu ở điểm quay đầu, nhưng `hipDrop` của nó được đo từ khung **phát hiện** điểm quay đầu,
+  lúc người tập đã xuống tiếp ít nhất max(`minAmplitude`; 0,5 × biên độ tham chiếu). Squat thật đọc ra 0,02–0,06 chân.
+- **Sửa** (commit `630b71f`): vị trí hông và vai được giữ cùng mẫu quay đầu; khi neo lại, chu kỳ mới đo từ đó. Cơ chế, đơn vị và ngưỡng không
+  đổi; mốc của phép kiểm đi lệch (`maxHipDrift`) không đổi.
+- **Điều này sửa một câu viết trước** ("`hipDrop` giữ đúng định nghĩa đang có trong vết chu kỳ"): với chu kỳ neo lại, định nghĩa cũ là lỗi đo.
+  Chu kỳ thường không đổi. Các đường khác bắt đầu một chu kỳ đã được rà: mốc lấy ở đúng khung bắt đầu.
+- **Tái hiện bằng người mô phỏng** (3 squat rồi một squat nhún 5 lần ở đáy; 9 lần xuống): lên lại 0,4 quãng: tắt 9 · trước khi sửa **8** · sau
+  khi sửa **9**; tỉ lệ của chu kỳ neo lại đầu tiên 0,02 → 0,21. Lên lại 0,5 và 0,6: 9 ở cả ba, tỉ lệ 0,05–0,10 → 0,26–0,32.
+- **Chạy lại sau khi sửa:** C1 2723/2730 đúng, 0 lượt mất, 0 lượt đổi số đếm; `--gates`, `--g6` giống hệt `main` (`diff` rỗng); `scan-count-ux` như trước khi sửa (A3 0 · A4 48/48 · A5 0 · A6 9/48);
+  phần squat của C3: 6576 lượt, 0 rep ảo; phân bố D: chính diện không đổi (min 0,334); góc ngang min 0,000 → 0,018 (một chu kỳ neo lại nay đo đúng; chu kỳ 0,019 ở σ 0,004 còn nguyên); ngưỡng theo luật không đổi (0,05 và 0) ở mọi lần bỏ một người. C4 và ba bài còn lại của C3 ở bảng trên đo **trước** khi sửa; C4 được chạy lại sau
+  commit này (kết quả ở PR #19).
+
+### Giới hạn đã biết sau review (không sửa ở vòng này)
+
+Số trong ba dòng đầu là của người review, builder không chạy lại.
+
+- **Nhấc chân kèm nhún hông cùng nhịp** từ 0,02 chiều cao ảnh trở lên qua được ngưỡng 0,05 ở khoảng cách thường (chân 0,33–0,35 chiều cao ảnh):
+  17 rep ảo mỗi lượt tổng hợp của người review. Đúng như "Rủi ro biết trước": cơ chế không chặn người vừa nhấc chân vừa nhún hông.
+- **Chu kỳ bị từ chối vẫn được `SetSession` tính là đang gắng sức:** một squat thật rồi dậm chân thì màn hình giữ số 1 tới hết (`main` hiện 11).
+- **Chu kỳ bị từ chối trước khi hiệp mở vẫn vào `noteCycle`** (biên độ tham chiếu, mốc chu kỳ cuối), như chu kỳ sai tư thế bắt đầu trên `main`.
+- **Dậm chân ở góc ngang** vẫn bị đếm (bảng ở trên).
+
 ## Quyết định
 
 Theo luật viết trước, không chỉnh gì sau khi đo:

@@ -480,7 +480,7 @@ describe('RepCounter: hip drop of a cycle', () => {
     leg(0.5, 1);
     leg(1, 0);
     for (let x = 0; x < 600; x += DT) values.push([0, 0]);
-    const run = (signal: CounterSignal) => {
+    const count = (signal: CounterSignal) => {
       const traces: CycleTrace[] = [];
       const counter = new RepCounter({
         minRepMs: 400,
@@ -503,8 +503,8 @@ describe('RepCounter: hip drop of a cycle', () => {
     };
     const plain: CounterSignal = { ...SIGNAL };
     delete plain.hipDrop;
-    const off = run(plain);
-    const on = run(SIGNAL);
+    const off = count(plain);
+    const on = count(SIGNAL);
     expect(off.n).toBe(5);
     expect(on.n).toBe(5);
     expect(on.traces.some((c) => c.hipDropRefused)).toBe(false);
