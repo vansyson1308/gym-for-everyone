@@ -2,8 +2,8 @@
 
 **PT ảo miễn phí, mã nguồn mở, cho dân văn phòng tập tại nhà.** · [English](#english)
 
-Camera điện thoại theo dõi tư thế, đếm rep, chấm form; huấn luyện viên ảo nói tiếng Việt; avatar tự vẽ mô phỏng
-động tác chuẩn. Không cần tài khoản, không quảng cáo, không gửi hình ảnh đi đâu cả.
+Camera điện thoại theo dõi tư thế, đếm rep, nhận xét những gì nó thấy đủ rõ; huấn luyện viên ảo nói tiếng Việt; avatar
+tự vẽ lại chuyển động của bạn. Không cần tài khoản, không quảng cáo, không gửi hình ảnh đi đâu cả.
 
 ## Xem nhanh
 
@@ -23,10 +23,11 @@ Camera điện thoại theo dõi tư thế, đếm rep, chấm form; huấn luy�
 Ba điểm mạnh:
 
 1. **Một buổi tập có người dẫn.** Chọn bài và số hiệp → hình hướng dẫn đặt máy → kiểm tra khung hình → đếm ngược 3-2-1 →
-   hiệp → nghỉ → hiệp sau → tổng kết. HLV nói tiếng Việt: đếm từng rep, nhắc giữa hiệp, báo nghỉ. Dừng hoặc bỏ qua được ở
-   mọi bước.
+   hiệp → nghỉ → hiệp sau → tổng kết. HLV nói tiếng Việt: đếm từng rep, nhắc giữa hiệp, báo nghỉ. Tạm dừng, nghỉ thêm,
+   dừng sớm hoặc báo đau được ở mọi lúc; phần đã làm không mất. Riêng squat có bài học trước khi tập: động tác mẫu xem từ
+   bốn phía (hình dựng bằng hình học, **chưa được huấn luyện viên duyệt**), nhóm cơ, và camera nhìn được gì.
 2. **Đọc được từ 2–3 m, đếm từ rep đầu tiên, sửa form có số đo.** Xong rep đầu là con số lớn lên 1 và HLV đọc "Một";
-   tổng kết chỉ tính rep đã được xác nhận; "đếm được" và "đạt form" là hai số riêng.
+   tổng kết chỉ tính rep đã được xác nhận; "đếm được", "quan sát đủ" và "đạt form" là ba số riêng.
    Mỗi lúc chỉ một lời nhắc, an toàn trước; lời sửa ghi số đo và mục tiêu (vd. "đo được 19° · nên ≤ 15°"). Nhận ra khi
    bạn chậm dần và nói rõ chậm bao nhiêu so với đầu hiệp.
 3. **Riêng tư thật.** Mọi xử lý chạy trên máy: không tài khoản, không đám mây, hình ảnh không rời máy. Trang demo có test
@@ -182,8 +183,8 @@ Gautham Vijayan (MIT) — xem [`NOTICE`](NOTICE). README gốc của thư viện
 ## English
 
 **A free, open-source virtual personal trainer for people who work out at home.** The phone camera tracks your pose,
-counts reps and scores form; a virtual coach speaks Vietnamese; a hand-drawn avatar shows each move. No account, no
-ads, and no images leave your device.
+counts reps and comments on what it can see well enough; a virtual coach speaks Vietnamese; a hand-drawn avatar redraws
+your movement. No account, no ads, and no images leave your device.
 
 <p align="center">
   <img src="docs/showcase/showcase.gif" width="300" alt="Showcase clip: a push-up avatar on the floor, the count goes to 1 as the first rep ends and the coach says 'Một' (one), a form correction with its measurement, the coach counting to the last rep, a shareable result card and a challenge link">
@@ -202,10 +203,12 @@ Three strengths:
 
 1. **A guided workout.** Pick an exercise and the number of sets → a picture of where to put the phone → a framing check
    → 3-2-1 → set → rest → next set → summary. The coach speaks Vietnamese: counts each rep, encourages mid-set, calls the
-   rest. Stop or skip at every step.
+   rest. Pause, rest longer, end early or say that something hurts at any time; what you did is kept. The squat has a
+   lesson first: a reference movement from four sides (built by geometry, **not reviewed by a coach yet**), the muscles,
+   and what the camera can see.
 2. **Readable from 2–3 m, counting from the first rep, corrections with numbers.** The large number goes to 1 as the
-   first rep ends and the coach says "Một" (one); the summary counts confirmed reps only; "counted" and "good form" are
-   two separate numbers. One message at a time, safety first; a correction gives the measurement and the target
+   first rep ends and the coach says "Một" (one); the summary counts confirmed reps only; "counted", "seen well enough" and
+   "good form" are three separate numbers. One message at a time, safety first; a correction gives the measurement and the target
    (e.g. "19°, aim for ≤ 15°"). It notices when you slow down and says by how much against the start of the set.
 3. **Private for real.** Everything runs on the device: no account, no cloud, images never leave it. The demo has an
    automated test that logs every network request (offline too) and fails if any request leaves the page's own origin.
