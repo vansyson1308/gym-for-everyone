@@ -156,6 +156,7 @@ const result = (over: Partial<SetResult> = {}): SetResult => ({
   goodForm: 6,
   durationMs: 20_000,
   heldMs: null,
+  hold: null,
   avgTempo: null,
   tempos: [{ downMs: 1000, holdMs: 200, upMs: 800 }],
   correction: null,

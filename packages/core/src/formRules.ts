@@ -343,7 +343,8 @@ export function faultMinDurationMs(
  */
 export class FaultTracker {
   private readonly since = new Map<string, number>();
-  private readonly active = new Set<string>();
+  /** Active faults with their latest measured value. */
+  private readonly active = new Map<string, number>();
   private readonly lastAnnounced = new Map<string, number>();
   private readonly byId: Map<string, FormRule>;
   private readonly minMs = new Map<string, number>();
@@ -360,6 +361,10 @@ export class FaultTracker {
   }
 
   get activeIds(): ReadonlySet<string> {
+    return new Set(this.active.keys());
+  }
+
+  get activeValues(): ReadonlyMap<string, number> {
     return this.active;
   }
 
@@ -373,9 +378,12 @@ export class FaultTracker {
         continue;
       }
       if (!this.since.has(id)) this.since.set(id, t);
-      if (this.active.has(id)) continue;
+      if (this.active.has(id)) {
+        this.active.set(id, r.value);
+        continue;
+      }
       if (t - this.since.get(id)! < this.minMs.get(id)!) continue;
-      this.active.add(id);
+      this.active.set(id, r.value);
       const last = this.lastAnnounced.get(id);
       const announce =
         rule.speak !== false &&

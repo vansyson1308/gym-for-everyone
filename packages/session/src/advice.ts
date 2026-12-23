@@ -9,6 +9,7 @@ import { fillSlots, type Locale } from './format';
 import {
   PLAN_LIMITS,
   type Effort,
+  type HoldFacts,
   type WorkoutPlan,
   type WorkoutSummary,
 } from './workout';
@@ -96,8 +97,28 @@ export type DoneWorkout = {
     counted: number;
     heldMs: number | null;
     effort: Effort | null;
+    /** Holds counted by the camera; absent in records before R23. */
+    hold?: Pick<HoldFacts, 'seen' | 'faultMs' | 'danger'> | null;
   }>;
 };
+
+/**
+ * Rules 5 and 6 for a hold, which has no reps to go by: too little of it
+ * seen, or something to fix for over half of it. A dangerous fault is enough
+ * by itself: the coach has asked for the hips up, or a rest.
+ */
+function holdTrouble(sets: DoneWorkout['sets']): 'notSeen' | 'form' | null {
+  let [held, seen, fault] = [0, 0, 0];
+  for (const { heldMs, hold } of sets) {
+    if (!hold) continue;
+    if (hold.danger) return 'form';
+    held += heldMs ?? 0;
+    seen += (heldMs ?? 0) * (hold.seen ?? 1);
+    fault += hold.faultMs;
+  }
+  if (seen * 2 < held) return 'notSeen';
+  return fault * 2 > held ? 'form' : null;
+}
 
 const samePlan = (a: WorkoutPlan, b: WorkoutPlan) =>
   a.sets === b.sets && a.reps === b.reps && a.holdSec === b.holdSec;
@@ -143,7 +164,8 @@ const known = (efforts: ReadonlyArray<Effort | null>): boolean =>
  * 4. short of the target or ended early → the same;
  * 5. no answer after the last set, any "không chắc", or too little seen →
  *    the same;
- * 6. fewer than half of the reps seen had good form → the same;
+ * 6. fewer than half of the reps seen had good form → the same (a hold:
+ *    something to fix for over half of it, or something dangerous);
  * 7. the workout before ended because something hurt → the same;
  * 8. easy → one small step up;
  * 9. fine twice in a row on this plan (said both times) → one small step up;
@@ -185,6 +207,9 @@ export function nextWorkout(
     return same(['notSeen']);
   if (s.source === 'camera' && s.graded && s.goodForm * 2 < s.assessed)
     return same(['form']);
+  const trouble =
+    s.source === 'camera' && s.graded ? holdTrouble(s.sets) : null;
+  if (trouble) return same([trouble]);
   const before = past[0];
   if (before?.end === 'discomfort') return same(['painBefore']);
   const up = stepUp(plan);
@@ -209,6 +234,8 @@ export function nextWorkout(
 export type AdviceContent = {
   title: Record<AdviceKind, Localized>;
   reason: Record<AdviceReason, Localized>;
+  /** The same for a hold, where the words of `reason` speak of reps. */
+  holdReason: Partial<Record<AdviceReason, Localized>>;
   plan: { rep: Localized; hold: Localized };
 };
 
@@ -227,6 +254,8 @@ export function adviceText(
           rest: String(p.restSec),
         })
       : null,
-    reasons: a.reasons.map((r) => c.reason[r][locale]),
+    reasons: a.reasons.map(
+      (r) => ((p?.holdSec != null && c.holdReason[r]) || c.reason[r])[locale]
+    ),
   };
 }

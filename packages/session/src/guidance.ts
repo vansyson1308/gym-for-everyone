@@ -43,6 +43,9 @@ export function checkGuidance(g: GuidanceContent): string[] {
       ...g.advice.reason,
       ...g.advice.plan,
     }),
+    ...Object.entries(g.advice.holdReason).map(
+      ([k, v]): [string, Localized] => [`advice.holdReason.${k}`, v]
+    ),
   ];
   for (const [k, v] of all) {
     if (!v?.vi || !v.en) fail(`${k} needs vi and en`);

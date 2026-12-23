@@ -101,6 +101,18 @@ export function clampPlan(p: WorkoutPlan): WorkoutPlan {
 export type Effort = 'easy' | 'ok' | 'hard' | 'unsure';
 export const EFFORTS: readonly Effort[] = ['easy', 'ok', 'hard', 'unsure'];
 
+/** How a hold went besides the time on its clock (R23). */
+export type HoldFacts = {
+  /** Share of the hold seen well enough, 0..1 (null: not known). */
+  seen: number | null;
+  /** Time with a correction to make, ms. */
+  faultMs: number;
+  /** …one of them dangerous. */
+  danger: boolean;
+  /** Time seen, but not in the position the clock runs in, ms. */
+  stoppedMs: number;
+};
+
 /** What one finished set left behind. */
 export type SetResult = {
   counted: number;
@@ -118,6 +130,8 @@ export type SetResult = {
   source: 'camera' | 'manual';
   durationMs: number;
   heldMs: number | null;
+  /** Null for reps and for a set the person typed in. */
+  hold: HoldFacts | null;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
   /** Tempo of every rep, to average over the whole workout. */
   tempos: Array<{ downMs: number; holdMs: number; upMs: number }>;
@@ -152,6 +166,7 @@ export function setResult(state: SessionState, skipped = false): SetResult {
     durationMs: s?.durationMs ?? 0,
     // A hold cut off has no summary yet: the clock on the screen counts.
     heldMs: s?.heldMs ?? state.hold?.heldMs ?? null,
+    hold: s?.hold ? { seen: s.heldSeen, ...s.hold } : null,
     avgTempo: s?.avgTempo ?? null,
     tempos: state.repHistory
       .map((r) => r.tempo)
@@ -177,6 +192,7 @@ export function manualResult(
     source: 'manual',
     durationMs,
     heldMs: mode === 'hold' ? value * 1000 : null,
+    hold: null,
     avgTempo: null,
     tempos: [],
     correction: null,
@@ -189,6 +205,7 @@ export type SummarySet = {
   assessed: number;
   goodForm: number;
   heldMs: number | null;
+  hold: HoldFacts | null;
   source: SetResult['source'];
   effort: Effort | null;
   /** Rest after this set: asked for and taken, ms (null: none followed). */
@@ -311,6 +328,7 @@ export function summarizeWorkout(
       assessed: r.assessed,
       goodForm: r.goodForm,
       heldMs: r.heldMs,
+      hold: r.hold,
       source: r.source,
       effort: extra.efforts?.[i] ?? null,
       restPlannedMs: extra.rests?.[i]?.plannedMs ?? null,

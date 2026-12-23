@@ -54,6 +54,10 @@ export const LOW_FPS_MS = 2000;
 export const CORRECTION_MIN_MS = 3000;
 /** A form fault is "current" for this long after its event, ms. */
 export const FAULT_FRESH_MS = 4000;
+/** …in a hold, this long after it ended: it is told while it lasts (R23). */
+export const HOLD_FAULT_FRESH_MS = 1000;
+/** The measured number of a lasting fault is read again this often, ms. */
+const FAULT_VALUE_MS = 1000;
 /** Signal points kept for the trace, ms. */
 export const SIGNAL_WINDOW_MS = 10_000;
 /**
@@ -176,6 +180,15 @@ export type SetSummaryView = {
   goodFormReps: number;
   /** Holds: share of the hold seen well enough, 0..1 (null: not known). */
   heldSeen: number | null;
+  /** Holds: how the time went besides `heldMs` (null for reps). */
+  hold: {
+    /** Time with a correction to make, ms. */
+    faultMs: number;
+    /** …one of them dangerous. */
+    danger: boolean;
+    /** Time seen, but not in the position the clock runs in, ms. */
+    stoppedMs: number;
+  } | null;
   durationMs: number;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
   avgLiftMs: number | null;
@@ -340,9 +353,15 @@ export class SetSession {
   private correction: Correction | null = null;
   private recentFaults = new Map<
     string,
-    { t: number; value: number; severity: Severity }
+    { t: number; value: number; valueT: number; severity: Severity }
   >();
   private faultCounts = new Map<string, number>();
+  /** Holds: time of each fault and its value summed over it (R23). */
+  private readonly holdFaults = new Map<string, { ms: number; sum: number }>();
+  private faultMs = 0;
+  private holdDanger = false;
+  private stoppedMs = 0;
+  private lastFrameT: number | null = null;
   /** The depth of the last rep was in view, so it may be commented on. */
   private romSeen = true;
   private transcript: CoachLine[] = [];
@@ -475,6 +494,8 @@ export class SetSession {
             effort = true;
           break;
         case 'FORM_FAULT':
+          // A hold tells its faults anew after the "go" (engine `arm`).
+          if (this.def.mode === 'hold' && !u.snapshot.armed) break;
           if (this.onFault(e)) safetySaid = true;
           break;
         case 'SIGNAL_TOO_NOISY':
@@ -488,6 +509,7 @@ export class SetSession {
       }
     }
     this.afterEvents(u.t, newReps, raised, effort, safetySaid);
+    this.trackActiveFaults(u.t, u.snapshot);
     if (this.def.mode === 'hold') this.checkHoldHalf(u.t, u.snapshot);
     this.updateCorrection(u.t);
     this.updateHint(u.t, u.snapshot);
@@ -496,7 +518,10 @@ export class SetSession {
 
   /** Only a reason that lasts is worth a hint, and a hint must be readable. */
   private updateHint(t: number, snap: EngineSnapshot): void {
-    const kind = this.seen === null ? null : hintKind(snap, this.live);
+    const kind =
+      this.seen === null
+        ? null
+        : hintKind(snap, this.live, this.holdStopped(snap));
     if (kind === null) this.hintSince = null;
     else if (this.hintSince?.kind !== kind) this.hintSince = { kind, t };
     const due =
@@ -513,11 +538,69 @@ export class SetSession {
             this.hintSince!.kind,
             this.def.camera.view,
             this.content.coverage,
-            this.locale
+            this.locale,
+            this.def.id
           ),
           t,
         }
       : null;
+  }
+
+  /**
+   * R23: the person is there, but not in the position the clock runs in (a
+   * plank on the knees). A dangerous fault stops the clock too and has its
+   * own words.
+   */
+  private holdStopped(snap: EngineSnapshot): boolean {
+    return (
+      this.def.mode === 'hold' &&
+      snap.armed &&
+      !snap.hold.holding &&
+      !this.dangerActive(snap)
+    );
+  }
+
+  private dangerActive(snap: EngineSnapshot): boolean {
+    return snap.activeFaults.some(
+      (id) => this.rules.get(id)?.severity === 'danger'
+    );
+  }
+
+  /**
+   * R23: a fault is news when it starts, but the screen keeps its correction
+   * for as long as it lasts (it used to go after FAULT_FRESH_MS), and a hold
+   * adds up how long that was: it has no reps to count faults on.
+   */
+  private trackActiveFaults(t: number, snap: EngineSnapshot): void {
+    const dt =
+      this.lastFrameT === null ? 0 : Math.min(t - this.lastFrameT, 250);
+    this.lastFrameT = t;
+    const hold = this.def.mode === 'hold' && snap.armed;
+    let any = false;
+    for (const id of snap.activeFaults) {
+      const rule = this.rules.get(id);
+      if (!rule || rule.speak === false || rule.severity === 'info') continue;
+      any = true;
+      const known = this.recentFaults.get(id);
+      const value = snap.faultValues?.[id] ?? known?.value;
+      if (value === undefined) continue;
+      if (hold) {
+        const f = this.holdFaults.get(id) ?? { ms: 0, sum: 0 };
+        this.holdFaults.set(id, { ms: f.ms + dt, sum: f.sum + value * dt });
+        // Read once a second: a number that changes 30 times cannot be read.
+        const stale = !known || t - known.valueT >= FAULT_VALUE_MS;
+        this.recentFaults.set(id, {
+          t,
+          value: stale ? value : known.value,
+          valueT: stale ? t : known.valueT,
+          severity: rule.severity,
+        });
+      } else if (known) known.t = t;
+    }
+    if (!hold) return;
+    if (any) this.faultMs += dt;
+    if (this.dangerActive(snap)) this.holdDanger = true;
+    if (snap.pose !== 'lost' && this.holdStopped(snap)) this.stoppedMs += dt;
   }
 
   private trackFps(t: number): void {
@@ -715,6 +798,7 @@ export class SetSession {
     this.recentFaults.set(e.ruleId, {
       t: e.t,
       value: e.value,
+      valueT: e.t,
       severity: e.severity,
     });
     if (e.severity === 'danger') {
@@ -738,8 +822,10 @@ export class SetSession {
       id: string;
       f: { t: number; value: number; severity: Severity };
     } | null = null;
+    const fresh =
+      this.def.mode === 'hold' ? HOLD_FAULT_FRESH_MS : FAULT_FRESH_MS;
     for (const [id, f] of this.recentFaults) {
-      if (t - f.t > FAULT_FRESH_MS || f.severity === 'info') continue;
+      if (t - f.t > fresh || f.severity === 'info') continue;
       if (
         !best ||
         SEVERITY_RANK[f.severity] > SEVERITY_RANK[best.f.severity] ||
@@ -863,7 +949,16 @@ export class SetSession {
   } | null {
     let bestId: string | null = null;
     let bestKey = -1;
-    for (const [id, count] of this.faultCounts) {
+    // Holds count in seconds, begun ones included.
+    const counts =
+      this.def.mode === 'hold'
+        ? new Map(
+            [...this.holdFaults]
+              .filter(([, f]) => f.ms > 0)
+              .map(([id, f]) => [id, Math.ceil(f.ms / 1000)])
+          )
+        : this.faultCounts;
+    for (const [id, count] of counts) {
       const rule = this.rules.get(id);
       if (!rule || rule.speak === false || rule.severity === 'info') continue;
       const key = SEVERITY_RANK[rule.severity] * 1000 + count;
@@ -874,15 +969,20 @@ export class SetSession {
     }
     if (bestId) {
       const rule = this.rules.get(bestId)!;
-      const recent = this.recentFaults.get(bestId);
+      const held = this.holdFaults.get(bestId);
+      // A hold: the mean over the fault, not what was read as it ended.
+      const value = held
+        ? held.sum / held.ms
+        : this.recentFaults.get(bestId)?.value;
       return {
-        text: recent
-          ? this.faultText(rule, recent.value)
-          : this.cue(rule.cueConcept),
+        text:
+          value === undefined
+            ? this.cue(rule.cueConcept)
+            : this.faultText(rule, value),
         key: {
           id: bestId,
           severity: rule.severity,
-          count: this.faultCounts.get(bestId) ?? 0,
+          count: counts.get(bestId) ?? 0,
         },
       };
     }
@@ -935,6 +1035,14 @@ export class SetSession {
       missed: this.graded ? groupMissed(this.views) : [],
       goodFormReps: this.views.filter((v) => v.goodForm).length,
       heldSeen: this.heldSeen(),
+      hold:
+        this.def.mode === 'hold'
+          ? {
+              faultMs: Math.round(this.faultMs),
+              danger: this.holdDanger,
+              stoppedMs: Math.round(this.stoppedMs),
+            }
+          : null,
       durationMs,
       avgTempo:
         tempos.length === 0

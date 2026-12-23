@@ -14,6 +14,7 @@ import {
   didSomething,
   normalizePlan,
   type Effort,
+  type HoldFacts,
   type WorkoutPlan,
   type WorkoutSummary,
 } from './workout';
@@ -53,6 +54,8 @@ export type SavedSet = {
   /** Null when the camera did not judge (by hand, or an ungraded exercise). */
   goodForm: number | null;
   heldMs: number | null;
+  /** A hold the camera judged (R23): what the next suggestion needs. */
+  hold?: Pick<HoldFacts, 'seen' | 'faultMs' | 'danger'>;
   effort: Effort | null;
   restMs: number | null;
 };
@@ -114,6 +117,15 @@ export function toSaved(
       assessed: x.source === 'camera' ? x.assessed : null,
       goodForm: judged ? x.goodForm : null,
       heldMs: x.heldMs,
+      ...(x.hold && judged
+        ? {
+            hold: {
+              seen: x.hold.seen,
+              faultMs: x.hold.faultMs,
+              danger: x.hold.danger,
+            },
+          }
+        : {}),
       effort: x.effort,
       restMs: x.restMs,
     })),
@@ -126,6 +138,15 @@ const numOrNull = (x: unknown) => (isNum(x) ? x : null);
 const EFFORT_SET = new Set(['easy', 'ok', 'hard', 'unsure']);
 const END_SET = new Set(['done', 'early', 'discomfort']);
 
+/** Absent in records before R23; one that makes no sense is left out. */
+function readHold(x: unknown): Pick<SavedSet, 'hold'> {
+  if (typeof x !== 'object' || x === null) return {};
+  const { seen, faultMs, danger } = x as Record<string, unknown>;
+  return isNum(faultMs) && typeof danger === 'boolean'
+    ? { hold: { seen: numOrNull(seen), faultMs, danger } }
+    : {};
+}
+
 function readSet(x: unknown): SavedSet | null {
   if (typeof x !== 'object' || x === null) return null;
   const o = x as Record<string, unknown>;
@@ -135,6 +156,7 @@ function readSet(x: unknown): SavedSet | null {
     assessed: numOrNull(o.assessed),
     goodForm: numOrNull(o.goodForm),
     heldMs: numOrNull(o.heldMs),
+    ...readHold(o.hold),
     effort: EFFORT_SET.has(o.effort as string) ? (o.effort as Effort) : null,
     restMs: numOrNull(o.restMs),
   };
@@ -659,32 +681,59 @@ export type TabWorkout = {
    * here too.
    */
   older: boolean;
+  /** The highest `order` in the history when this one got its own (R23). */
+  base?: number;
 };
 
 /**
  * Workouts cut off before the person said whether to keep them: a call, a
  * reload or the next workout must not lose one silently. And those that hurt,
  * kept or not. `store` is session storage: nothing outlives the tab unasked,
- * and no other tab writes there, so it is read once.
+ * and no other tab writes there. But "Back" can bring a page back as it was
+ * left, from before what a later page of this tab wrote (R23): so what is
+ * there is looked at each time.
  */
 export class TabStore {
-  private list: TabWorkout[] | null = null;
+  private list: TabWorkout[] = [];
+  /** What was there when `list` was read or written. */
+  private raw: string | null = null;
   constructor(private readonly store: () => KeyValueStore | null) {}
 
-  /** Newest first. */
+  /** Newest first; the same array as long as nothing changed. */
   read(): readonly TabWorkout[] {
-    return (this.list ??= this.stored());
+    const raw = this.there();
+    if (raw !== this.raw) {
+      this.raw = raw;
+      this.list = this.stored(raw);
+    }
+    return this.list;
   }
 
-  private stored(): TabWorkout[] {
+  /** Storage that cannot be read right now is as it was. */
+  private there(): string | null {
     try {
-      const x = parse(this.store()?.getItem(DRAFT_KEY) ?? null);
+      return this.store()?.getItem(DRAFT_KEY) ?? null;
+    } catch {
+      return this.raw;
+    }
+  }
+
+  private stored(raw: string | null): TabWorkout[] {
+    try {
+      const x = parse(raw);
       if (!Array.isArray(x)) return [];
       return x.flatMap((row) => {
         const w = readWorkout(row?.w);
         // Nothing done is nothing to decide on, unless it hurt.
         return w && worthKeeping(w)
-          ? [{ w, waits: row.waits !== false, older: row.older === true }]
+          ? [
+              {
+                w,
+                waits: row.waits !== false,
+                older: row.older === true,
+                ...(isNum(row.base) ? { base: row.base } : {}),
+              },
+            ]
           : [];
       });
     } catch {
@@ -702,6 +751,8 @@ export class TabStore {
       return true;
     } catch {
       return false;
+    } finally {
+      this.raw = this.there();
     }
   }
 

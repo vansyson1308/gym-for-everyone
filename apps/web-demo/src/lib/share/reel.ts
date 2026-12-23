@@ -14,6 +14,8 @@ import { LANDMARK_COUNT, type PoseFrame, type RepRecord } from '@gfe/core';
 export type JointFrame = {
   readonly t: number;
   readonly xyv: readonly number[];
+  /** Hold exercises: time on the clock at this frame, ms (R23). */
+  readonly held?: number;
 };
 
 export type ReelRep = {
@@ -36,8 +38,6 @@ export type Reel = {
   mirrored: boolean;
   frames: JointFrame[];
   reps: ReelRep[];
-  /** Hold exercises: when the hold started being timed (ms), if it did. */
-  holdFromT: number | null;
 };
 
 /** The numbers on a card. No body measures, no name, no place (rule 5). */
@@ -76,7 +76,6 @@ export class ReelRecorder {
   private reps: RepRecord[] = [];
   private aspect = 9 / 16;
   private mirrored = false;
-  private holdFromT: number | null = null;
 
   constructor(
     private readonly exercise: string,
@@ -84,7 +83,8 @@ export class ReelRecorder {
     private readonly maxMs = 90_000
   ) {}
 
-  push(f: PoseFrame): void {
+  /** `heldMs`: the clock of a hold at this frame. */
+  push(f: PoseFrame, heldMs = 0): void {
     const xyv: number[] = new Array(LANDMARK_COUNT * 3);
     for (let i = 0; i < LANDMARK_COUNT; i++) {
       const p = f.lm[i];
@@ -94,7 +94,11 @@ export class ReelRecorder {
     }
     this.aspect = f.width / f.height;
     this.mirrored = f.mirrored === true;
-    this.frames.push({ t: +f.t, xyv });
+    this.frames.push({
+      t: +f.t,
+      xyv,
+      ...(this.mode === 'hold' ? { held: +heldMs } : {}),
+    });
     const cut = f.t - this.maxMs;
     while (this.frames.length && this.frames[0]!.t < cut) this.frames.shift();
   }
@@ -107,10 +111,6 @@ export class ReelRecorder {
     if (!this.reps.includes(r)) this.reps.push(r);
   }
 
-  holdStart(t: number): void {
-    this.holdFromT ??= t;
-  }
-
   finish(): Reel {
     return {
       exercise: this.exercise,
@@ -119,7 +119,6 @@ export class ReelRecorder {
       mirrored: this.mirrored,
       frames: [...this.frames],
       reps: this.reps.map(toReelRep),
-      holdFromT: this.holdFromT,
     };
   }
 }
@@ -245,20 +244,39 @@ export function topOfRep(reel: Reel, r: ReelRep): JointFrame | null {
 /**
  * The pose for the card (R15-web, ADR-0020): near the top of the best rep,
  * on the way up. The R14 card froze the bottom of the rep, which reads as
- * a cramped figure for a squat (QC-R14). Holds: the middle of the hold;
- * else the last frame.
+ * a cramped figure for a squat (QC-R14). Holds: the middle of the longest
+ * stretch held; else the last frame.
  */
 export function cardPose(reel: Reel): JointFrame | null {
   const b = bestRep(reel);
   if (b) return topOfRep(reel, b) ?? frameAt(reel, b.endT);
   const f = reel.frames;
   if (!f.length) return null;
-  if (reel.mode === 'hold') {
-    const from = reel.holdFromT ?? f[0]!.t;
-    return frameAt(reel, (from + f[f.length - 1]!.t) / 2);
-  }
-  return f[f.length - 1]!;
+  const h = longestHold(reel);
+  return h ? frameAt(reel, (h.from + h.to) / 2) : f[f.length - 1]!;
 }
+
+/** Time held up to frame `i` (its clock; 0 for reps). */
+const heldAt = (reel: Reel, i: number) => reel.frames[i]?.held ?? 0;
+
+/** The longest stretch in which the clock of the hold ran without a stop. */
+function longestHold(reel: Reel): { from: number; to: number } | null {
+  let best: { from: number; to: number } | null = null;
+  let cur: { from: number; to: number } | null = null;
+  reel.frames.forEach((f, i) => {
+    if (i === 0 || heldAt(reel, i) <= heldAt(reel, i - 1)) {
+      cur = null;
+      return;
+    }
+    cur = { from: cur?.from ?? reel.frames[i - 1]!.t, to: f.t };
+    if (!best || cur.to - cur.from >= best.to - best.from) best = cur;
+  });
+  return best;
+}
+
+/** Time held in the whole recording, ms. */
+export const heldOf = (reel: Reel): number =>
+  heldAt(reel, reel.frames.length - 1);
 
 export const CLIP_MIN_MS = 5000;
 export const CLIP_MAX_MS = 8000;
@@ -266,7 +284,8 @@ export const CLIP_MAX_MS = 8000;
 /**
  * The clip's time window: the last three reps (or the best rep when the
  * last three are longer than 8 s), stretched to at least 5 s, never past
- * the recorded frames. Holds: the last 6 s.
+ * the recorded frames. Holds: the last 6 s to where the clock last ran (not
+ * the getting up after it).
  */
 export function clipWindow(reel: Reel): { from: number; to: number } | null {
   const f = reel.frames;
@@ -286,8 +305,10 @@ export function clipWindow(reel: Reel): { from: number; to: number } | null {
       to = b.endT + 600;
     }
   } else {
-    to = last;
-    from = last - 6000;
+    const total = heldOf(reel);
+    const end = f.find((_, i) => heldAt(reel, i) === total);
+    to = total > 0 && end ? Math.max(end.t, first + CLIP_MIN_MS) : last;
+    from = to - 6000;
   }
   to = Math.min(to, last);
   if (to - from > CLIP_MAX_MS) from = to - CLIP_MAX_MS;
@@ -305,8 +326,7 @@ export function clipWindow(reel: Reel): { from: number; to: number } | null {
 /** The number shown at time t of the clip: reps counted so far, or seconds held. */
 export function countAt(reel: Reel, t: number): number {
   if (reel.mode === 'hold') {
-    const from = reel.holdFromT;
-    return from === null || t < from ? 0 : Math.floor((t - from) / 1000);
+    return Math.floor((frameAt(reel, t)?.held ?? 0) / 1000);
   }
   let n = 0;
   for (const r of reel.reps) if (r.countT <= t) n++;
@@ -352,19 +372,13 @@ export function checkShareInput(x: unknown): ShareInput {
     if (!plainNumber(f.t) || !Array.isArray(f.xyv)) fail('frame fields');
     if (f.xyv.length !== LANDMARK_COUNT * 3 || !f.xyv.every(plainNumber))
       fail('frame values');
-    if (Object.keys(f).length !== 2) fail('frame extra fields');
+    const more = Object.keys(f).filter((k) => k !== 't' && k !== 'xyv');
+    if (more.some((k) => k !== 'held' || !plainNumber(f.held)))
+      fail('frame extra fields');
   }
   for (const k of Object.keys(r))
     if (
-      ![
-        'exercise',
-        'mode',
-        'aspect',
-        'mirrored',
-        'frames',
-        'reps',
-        'holdFromT',
-      ].includes(k)
+      !['exercise', 'mode', 'aspect', 'mirrored', 'frames', 'reps'].includes(k)
     )
       fail(`reel field ${k}`);
   if (!stats || typeof stats !== 'object') fail('stats');

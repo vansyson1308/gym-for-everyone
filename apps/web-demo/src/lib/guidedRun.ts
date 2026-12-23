@@ -305,11 +305,9 @@ export class GuidedRun {
       const res = r.feed(s.frame, s.t);
       this.session = res.state;
       if (this.recorder && (step === 'set' || step === 'countdown')) {
-        if (s.frame) this.recorder.push(s.frame);
-        for (const e of res.events) {
+        if (s.frame) this.recorder.push(s.frame, res.snapshot.hold.heldMs);
+        for (const e of res.events)
           if (e.type === 'REP_DONE') this.recorder.rep(e.rep);
-          if (e.type === 'HOLD_START') this.recorder.holdStart(e.t);
-        }
       }
       if (step === 'set') {
         this.speak(res.state, s.t);

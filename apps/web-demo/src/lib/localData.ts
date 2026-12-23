@@ -13,6 +13,7 @@ import { useSyncExternalStore } from 'react';
 import {
   didMore,
   HistoryStore,
+  isFurther,
   TabStore,
   tidy,
   worthKeeping,
@@ -20,6 +21,7 @@ import {
   type LoadResult,
   type SavedWorkout,
   type SaveResult,
+  type TabWorkout,
 } from '@gfe/session';
 
 const PREFIX = 'gfe.';
@@ -32,10 +34,13 @@ const PREFIX = 'gfe.';
 export type Kept = SaveResult | 'off' | 'gone' | 'stuck';
 type Where = () => KeyValueStore | null;
 
+const highest = (list: readonly SavedWorkout[]) =>
+  Math.max(0, ...list.map((w) => w.order ?? 0));
 const hurt = (w: SavedWorkout) => w.end === 'discomfort';
 
 /** Everything read at one moment; read again after every change. */
 type Seen = {
+  tab: readonly TabWorkout[];
   history: LoadResult;
   drafts: SavedWorkout[];
   recent: SavedWorkout[];
@@ -65,6 +70,13 @@ export function createLocalData(
   /** `SavedWorkout.order` by id, and the highest one seen. */
   const orders = new Map<string, number>();
   let top = 0;
+  /**
+   * The highest number in the history when a workout of this tab began. A
+   * higher one there is from a tab that did not know of this workout.
+   */
+  const bases = new Map<string, number>();
+  const baseOf = (id: string): number | undefined =>
+    bases.get(id) ?? mine.read().find((e) => e.w.id === id)?.base;
   /** `SavedWorkout.hurtAt` by id. */
   const pains = new Map<string, string>();
   /** Ids to be kept that the history could not take: they go on waiting. */
@@ -111,7 +123,7 @@ export function createLocalData(
   }
 
   function look(): Seen {
-    if (seen) return seen;
+    if (seen && seen.tab === mine.read()) return seen;
     checkGone();
     const history = store.load();
     const own = mine.read().map((e) => e.w);
@@ -126,11 +138,15 @@ export function createLocalData(
     // was done to the end since. Which copy is newer: `tidy` finds out (this
     // tab may be a duplicate that has not heard of the pain).
     const known = own.filter((w) => hurt(w) || (pain && w.end === 'done'));
+    // Nothing to ask about: a duplicate of this tab has kept it already.
+    const isKept = (w: SavedWorkout) =>
+      history.workouts.some((h) => h.id === w.id && !isFurther(w, h));
     return (seen = {
+      tab: mine.read(),
       history,
       drafts: mine
         .read()
-        .filter((e) => e.waits)
+        .filter((e) => e.waits && !isKept(e.w))
         .map((e) => e.w),
       recent: tidy([...known, ...history.workouts]),
     });
@@ -142,7 +158,10 @@ export function createLocalData(
     const { id } = w;
     w.order ??= orders.get(id);
     // Without a look at the others nobody knows the number: it comes later.
-    if (w.order === undefined && !history.unavailable) w.order = ++top;
+    if (w.order === undefined && !history.unavailable) {
+      if (!bases.has(id)) bases.set(id, highest(history.workouts));
+      w.order = ++top;
+    }
     if (w.order === undefined) delete w.order;
     else orders.set(id, w.order);
     if (hurt(w)) {
@@ -150,6 +169,33 @@ export function createLocalData(
       pains.set(id, w.hurtAt);
     }
     return w;
+  }
+  /**
+   * The number of a workout that joins the history late (R23). Two tabs count
+   * apart: what another one kept meanwhile has numbers that say nothing about
+   * this one, so there the clock decides which came later.
+   */
+  function joining(w: SavedWorkout): SavedWorkout {
+    const base = baseOf(w.id);
+    if (w.order === undefined || base === undefined || placed.has(w.id))
+      return w;
+    const time = Date.parse(w.date);
+    const others = store
+      .load()
+      .workouts.filter(
+        (h) =>
+          (h.order ?? 0) > base && baseOf(h.id) === undefined && h.id !== w.id
+      )
+      .map((h) => ({ n: h.order!, before: Date.parse(h.date) <= time }));
+    const own = w.order;
+    if (others.every(({ n, before }) => (before ? n < own : n > own))) return w;
+    const before = others.filter((h) => h.before).map((h) => h.n);
+    // On a tie the clock decides (`tidy`).
+    const order = before.length
+      ? Math.max(...before)
+      : Math.min(...others.map((h) => h.n));
+    orders.set(w.id, order);
+    return { ...w, order };
   }
   /** Decided on: no longer offered; what suggestions need stays known. */
   function decide(id: string): void {
@@ -174,6 +220,17 @@ export function createLocalData(
       else checkGone();
       changed();
     },
+    /**
+     * "Back" brought this page back as it was left: a later page of the tab
+     * may have written, kept or deleted things meanwhile.
+     */
+    onReturn(): void {
+      checkGone();
+      for (const id of written.keys())
+        if (store.has(id) === false && !mine.read().some((e) => e.w.id === id))
+          letGo(id);
+      changed();
+    },
     /** Another tab deleted everything. */
     onDeleted(): void {
       forget();
@@ -186,6 +243,9 @@ export function createLocalData(
       if (decided.has(id)) return;
       decided.set(id, data.wants(id));
       if (data.wants(id)) byChoice.add(id);
+      const { history } = look();
+      if (!orders.has(id) && !history.unavailable)
+        bases.set(id, highest(history.workouts));
     },
     /** Whether a workout is to be kept. */
     wants: (id: string): boolean =>
@@ -198,10 +258,11 @@ export function createLocalData(
     record(workout: SavedWorkout, asked?: boolean): Kept {
       if (!worthKeeping(workout)) return 'off';
       checkGone();
-      const w = placedInTime(workout);
+      let w = placedInTime(workout);
       const { id } = w;
       if (asked === undefined) data.begin(id);
       else byChoice.delete(id);
+      const base = baseOf(id);
       // More was done since its record was deleted: that waits for an answer,
       // as in any workout nobody asked to keep.
       const before = gone.get(id);
@@ -210,7 +271,7 @@ export function createLocalData(
       if (gone.has(id)) {
         r = 'gone';
         // Not written again; but what hurt is remembered in this tab.
-        if (hurt(w)) mine.put({ w, waits: false, older: false });
+        if (hurt(w)) mine.put({ w, waits: false, older: false, base });
       } else {
         let keep = asked ?? data.wants(id);
         // No longer to be kept: it leaves the history, whole.
@@ -219,7 +280,7 @@ export function createLocalData(
           else r = 'stuck';
         }
         if (r === 'stuck') keep = true;
-        else if (keep) r = store.save(w);
+        else if (keep) r = store.save((w = joining(w)));
         decided.set(id, keep);
         written.set(id, w);
         if (r === 'saved') {
@@ -231,7 +292,7 @@ export function createLocalData(
           // goes on waiting.
           if (keep) refused.add(id);
           else if (asked === false) refused.delete(id);
-          mine.put({ w, waits: true, older: keep && placed.has(id) });
+          mine.put({ w, waits: true, older: keep && placed.has(id), base });
         }
       }
       changed();
@@ -295,9 +356,14 @@ export function createLocalData(
     },
     /** Workouts cut off, or done and not kept: for this tab only. */
     drafts: (): SavedWorkout[] => look().drafts,
-    /** Keeps them all; else says what stood in the way. */
+    /**
+     * Keeps them all; else says what stood in the way. Only these: later
+     * workouts are kept when their own box is ticked. (Some choice is always
+     * written down next to a history: without one, it was deleted.)
+     */
     keepDrafts(): Kept {
       let r: Kept = 'saved';
+      if (store.chose() === false) store.choose(false);
       for (const w of data.drafts()) {
         const one = data.record(w, true);
         if (one !== 'saved') r = one;
@@ -335,8 +401,12 @@ export const localData = createLocalData(
 
 // Listened to all the time: what was read before must not come back on a
 // page opened later.
-if (typeof window !== 'undefined')
+if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => localData.onStorage(e.key));
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) localData.onReturn();
+  });
+}
 channel?.addEventListener('message', () => localData.onDeleted());
 
 function useLocal<T>(get: () => T): T {

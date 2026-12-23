@@ -205,8 +205,8 @@ describe('card pose and clip window', () => {
 
   it('clip: hold shows seconds held', () => {
     const r = new ReelRecorder('plank', 'hold');
-    for (let t = 0; t <= 20_000; t += 33) r.push(frame(t));
-    r.holdStart(2000);
+    for (let t = 0; t <= 20_000; t += 33)
+      r.push(frame(t), Math.max(0, t - 2000));
     const reel = r.finish();
     const w = clipWindow(reel)!;
     expect(w.to - w.from).toBe(6000);
@@ -301,7 +301,7 @@ describe('card text', () => {
       'vi'
     );
     expect(c.big).toBe('30');
-    expect(c.bigLabel).toBe('giây giữ');
+    expect(c.bigLabel).toBe('giây giữ, cộng 2 hiệp');
     expect(c.facts).toEqual([]);
     expect(c.cta).toBe('Nhận thử thách:');
     expect(c.link).toBe(

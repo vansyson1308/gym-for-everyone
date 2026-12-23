@@ -24,8 +24,16 @@ export type CoverageContent = {
     person: Localized;
     side: Localized;
     front: Localized;
+    stopped: Localized;
+    /** Before the set: when the clock of a hold runs. */
+    clock: Localized;
     settling: Localized;
   };
+  /**
+   * Holds, by exercise id (`default` for the others): why the clock stands
+   * still although the person is seen (R23).
+   */
+  stopped: Record<string, Localized>;
   summary: {
     counted: Localized;
     enough: Localized;
@@ -36,6 +44,7 @@ export type CoverageContent = {
     none: Localized;
     ungraded: Localized;
     hold: Localized;
+    stopped: Localized;
   };
 };
 
@@ -53,18 +62,20 @@ export const HINT_MIN_MS = 3000;
 
 export type CoverageHint = {
   /** What is wrong: a body part, or the kind of trouble. */
-  kind: BodyArea | 'person' | 'view' | 'settling';
+  kind: BodyArea | 'person' | 'view' | 'settling' | 'stopped';
   text: string;
   t: number;
 };
 
 export function hintKind(
   snap: Pick<EngineSnapshot, 'pose' | 'viewMismatch'>,
-  live: RepObservation | null
+  live: RepObservation | null,
+  /** A hold whose clock should run and does not. */
+  stopped = false
 ): CoverageHint['kind'] | null {
   if (snap.pose === 'lost') return 'person';
   if (snap.viewMismatch !== null) return 'view';
-  if (!live || live.assessable) return null;
+  if (!live || live.assessable) return stopped ? 'stopped' : null;
   switch (live.reason) {
     case 'trackingLost':
       return 'person';
@@ -81,14 +92,62 @@ export function hintText(
   kind: CoverageHint['kind'],
   view: CameraView,
   c: CoverageContent,
-  locale: Locale
+  locale: Locale,
+  exercise = ''
 ): string {
+  if (kind === 'stopped')
+    return fillSlots(c.hint.stopped[locale], {
+      how: holdPose(exercise, c, locale),
+    });
   if (kind === 'person') return c.hint.person[locale];
   if (kind === 'settling') return c.hint.settling[locale];
   if (kind === 'view')
     return c.hint[view === 'front' ? 'front' : 'side'][locale];
   return fillSlots(c.hint.part[locale], { part: c.parts[kind][locale] });
 }
+
+/** Before a hold: when its clock runs. */
+export const clockText = (
+  exercise: string,
+  c: CoverageContent,
+  locale: Locale
+): string =>
+  fillSlots(c.hint.clock[locale], { how: holdPose(exercise, c, locale) });
+
+/** Shorter than this is getting up at the end, or a wobble, ms. */
+export const STOPPED_NOTE_MS = 5000;
+
+/**
+ * After one or more sets of a hold: how long the clock stood still, and why;
+ * null when no set has a stop worth a word.
+ */
+export function stoppedText(
+  sets: ReadonlyArray<{
+    heldMs: number | null;
+    hold: { stoppedMs: number } | null;
+  }>,
+  exercise: string,
+  c: CoverageContent,
+  locale: Locale
+): string | null {
+  let ms = 0;
+  for (const { heldMs, hold } of sets) {
+    const least = (heldMs ?? 0) < 1000 ? 1000 : STOPPED_NOTE_MS;
+    if (hold && hold.stoppedMs >= least) ms += hold.stoppedMs;
+  }
+  if (ms === 0) return null;
+  return fillSlots(c.summary.stopped[locale], {
+    n: String(Math.round(ms / 1000)),
+    how: holdPose(exercise, c, locale),
+  });
+}
+
+/** The position in which the clock of a hold runs, in words. */
+export const holdPose = (
+  exercise: string,
+  c: CoverageContent,
+  locale: Locale
+): string => (c.stopped[exercise] ?? c.stopped.default!)[locale];
 
 /** Groups the reps that could not be judged, the largest group first. */
 export function groupMissed(
@@ -196,8 +255,13 @@ export function checkCoverageContent(c: CoverageContent): string[] {
     ...Object.entries(c.parts),
     ...Object.entries(c.aspects),
     ...Object.entries(c.hint),
+    ...Object.entries(c.stopped),
     ...Object.entries(c.summary),
   ];
+  if (!c.stopped.default) e.push('coverage stopped: needs default');
+  for (const l of [c.hint.stopped, c.hint.clock, c.summary.stopped])
+    for (const text of [l.vi, l.en])
+      if (!text.includes('{how}')) e.push('coverage stopped: needs {how}');
   for (const [k, v] of all)
     if (!v?.vi || !v.en) e.push(`coverage ${k}: needs vi and en`);
   for (const [k, v] of Object.entries(c.summary)) {

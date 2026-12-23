@@ -5,6 +5,7 @@ export {
   LOW_FPS_MS,
   CORRECTION_MIN_MS,
   FAULT_FRESH_MS,
+  HOLD_FAULT_FRESH_MS,
   SIGNAL_WINDOW_MS,
   HELD_PATIENCE_MS,
   WITHDRAW_NOTE_MS,
@@ -43,6 +44,7 @@ export {
   type WorkoutStep,
   type WorkoutState,
   type WorkoutSummary,
+  type HoldFacts,
   type SetResult,
   type FlowCue,
 } from './workout';
@@ -104,6 +106,7 @@ export {
 } from './precheck';
 export {
   checkCoverageContent,
+  clockText,
   commentScope,
   goodFormOfAll,
   coverageLines,
@@ -113,8 +116,10 @@ export {
   isGraded,
   mergeMissed,
   noCorrectionText,
+  stoppedText,
   HINT_AFTER_MS,
   HINT_MIN_MS,
+  STOPPED_NOTE_MS,
   type CommentScope,
   type CoverageContent,
   type CoverageHint,

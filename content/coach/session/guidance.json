@@ -7,7 +7,7 @@
       "en": "How did that set feel?"
     },
     "easy": { "vi": "Nhẹ, còn làm được nhiều", "en": "Easy, plenty left" },
-    "ok": { "vi": "Vừa sức, còn vài lần", "en": "About right, a few left" },
+    "ok": { "vi": "Vừa sức, còn làm thêm được chút", "en": "About right, a little left" },
     "hard": { "vi": "Nặng, gần hết sức", "en": "Hard, almost nothing left" },
     "unsure": { "vi": "Không chắc", "en": "Not sure" }
   },
@@ -123,6 +123,16 @@
       "atTop": {
         "vi": "Đây đã là mức cao nhất app đặt được. Bạn có thể xuống chậm hơn hoặc đổi bài.",
         "en": "This is the most the app plans. You can lower more slowly or change the exercise."
+      }
+    },
+    "holdReason": {
+      "form": {
+        "vi": "Trong lúc giữ còn điều cần sửa. Giữ cho vững ở mức này rồi hãy tăng.",
+        "en": "There was something to fix during the hold. Get steady at this time before adding more."
+      },
+      "atTop": {
+        "vi": "Đây đã là mức cao nhất app đặt được. Bạn có thể đổi bài.",
+        "en": "This is the most the app plans. You can change the exercise."
       }
     },
     "plan": {

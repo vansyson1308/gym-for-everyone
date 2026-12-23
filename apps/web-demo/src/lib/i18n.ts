@@ -74,6 +74,7 @@ const vi = {
   'card.good': 'đạt form',
   'card.tempo': 'nhịp xuống · lên',
   'card.held': 'giây giữ',
+  'card.heldSets': 'giây giữ, cộng {n} hiệp',
   'card.cta': 'Thử ngay, không cần cài:',
   'card.challenge': 'Nhận thử thách:',
   'home.try5': 'Thử ngay 5 squat',
@@ -155,7 +156,7 @@ const vi = {
   'privacy.p4':
     'Chính sách bảo mật nội dung (CSP) của trang chặn mọi kết nối tới nguồn khác. Một bài test tự động ghi lại mọi yêu cầu mạng ở cả ba chế độ và báo lỗi nếu có yêu cầu đi ra ngoài.',
   'privacy.p5':
-    'Thẻ kết quả và clip avatar được dựng ngay trên máy từ toạ độ khớp, không có hình camera. Tệp chỉ rời trang khi bạn bấm Chia sẻ hoặc Tải về, tới nơi bạn chọn. Trang chỉ ghi lâu dài vào máy khi bạn bấm: lịch sử buổi tập (nếu bạn chọn lưu), lựa chọn bật/tắt “Nhìn cơ”, ngôn ngữ bạn chọn và câu trả lời cho lời mời thêm vào màn hình chính.',
+    'Thẻ kết quả và clip avatar được dựng ngay trên máy từ toạ độ khớp, không có hình camera. Tệp chỉ rời trang khi bạn bấm Chia sẻ hoặc Tải về, tới nơi bạn chọn. Trang chỉ ghi lâu dài vào máy khi bạn bấm: lịch sử buổi tập (nếu bạn chọn lưu; từ đó các buổi sau cũng được lưu, tới khi bạn bỏ chọn), lựa chọn bật/tắt “Nhìn cơ”, ngôn ngữ bạn chọn và câu trả lời cho lời mời thêm vào màn hình chính.',
   'nav.home': 'Trang đầu',
   'nav.train': 'Tập',
   'home.lead':
@@ -257,10 +258,11 @@ const vi = {
   'workout.tooFew':
     'Màn hình đã hiện {n} rep nhưng chưa tính: phải thấy 2–3 rep liền nhau mới đủ chắc.',
   'workout.perSet': 'Số lần đạt form trong các lần nhìn rõ',
+  'workout.heldPerSet': 'Từng hiệp',
   'workout.correction': 'Điều nên sửa nhất',
   'workout.again': 'Tập lại',
   'workout.change': 'Đổi bài',
-  'history.keep': 'Lưu kết quả buổi này trong máy (không gửi đi đâu)',
+  'history.keep': 'Lưu trong máy buổi này và các buổi sau (không gửi đi đâu)',
   'history.title': 'Lịch sử trên máy này',
   'history.delete': 'Xoá lịch sử',
   'history.empty': 'Chưa có buổi nào được lưu.',
@@ -376,7 +378,8 @@ const vi = {
   'history.export': 'Tải về (JSON)',
   'history.deleteYes': 'Xoá hết',
   'history.deleteNo': 'Giữ lại',
-  'history.deleted': 'Đã xoá hết lịch sử tập khỏi máy này.',
+  'history.deleted':
+    'Đã xoá hết lịch sử tập khỏi máy này. Các buổi sau không tự lưu nữa.',
   'history.deleteFailed':
     'Trình duyệt không cho xoá. Hãy xoá dữ liệu trang trong cài đặt trình duyệt.',
   'history.saved': 'Đã lưu trên máy này.',
@@ -442,7 +445,7 @@ const vi = {
   'privacy.all': 'Xoá mọi thứ trang này đã lưu',
   'privacy.deleted': 'Đã xoá hết những gì trang này lưu trên máy.',
   'privacy.p6':
-    'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Buổi dừng vì đau cũng được nhớ ở đây, để gợi ý sau không nặng hơn. Tất cả mất khi bạn đóng thẻ, trừ buổi bạn chọn lưu. Nút dưới đây xoá hết, ở mọi thẻ đang mở trang này.',
+    'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Buổi dừng vì đau cũng được nhớ ở đây, để gợi ý sau không nặng hơn. Tất cả mất khi bạn đóng thẻ, trừ các buổi đã lưu vào lịch sử. Nút dưới đây xoá hết, ở mọi thẻ đang mở trang này.',
 } as const;
 
 export type MessageKey = keyof typeof vi;
@@ -520,6 +523,7 @@ const en: Record<MessageKey, string> = {
   'card.good': 'good form',
   'card.tempo': 'tempo down · up',
   'card.held': 's held',
+  'card.heldSets': 's held over {n} sets',
   'card.cta': 'Try it now, nothing to install:',
   'card.challenge': 'Take the challenge:',
   'home.try5': 'Try 5 squats now',
@@ -602,7 +606,7 @@ const en: Record<MessageKey, string> = {
   'privacy.p4':
     'The page’s Content Security Policy blocks connections to any other origin. An automated test logs every network request in all three modes and fails on any request that leaves the page’s origin.',
   'privacy.p5':
-    'The result card and the avatar clip are drawn on your device from joint coordinates, with no camera image. A file leaves the page only when you tap Share or Download, to the place you pick. The page keeps something on the device only when you tap: the workout history (if you choose to keep it), your “Muscle view” choice, the language you picked and your answer to the add-to-home-screen offer.',
+    'The result card and the avatar clip are drawn on your device from joint coordinates, with no camera image. A file leaves the page only when you tap Share or Download, to the place you pick. The page keeps something on the device only when you tap: the workout history (if you choose to keep it; later workouts are then kept too, until you untick it), your “Muscle view” choice, the language you picked and your answer to the add-to-home-screen offer.',
   'nav.home': 'Home',
   'nav.train': 'Train',
   'home.lead': 'Pick a way to start. Everything runs right in your browser.',
@@ -704,10 +708,12 @@ const en: Record<MessageKey, string> = {
   'workout.tooFew':
     'The screen showed {n}, but they are not counted: it takes 2–3 in a row to be sure.',
   'workout.perSet': 'Reps with good form, of those seen well enough',
+  'workout.heldPerSet': 'Set by set',
   'workout.correction': 'Main thing to fix',
   'workout.again': 'Again',
   'workout.change': 'Change exercise',
-  'history.keep': 'Keep this workout’s result on this device (never sent)',
+  'history.keep':
+    'Keep this workout and later ones on this device (never sent)',
   'history.title': 'History on this device',
   'history.delete': 'Delete history',
   'history.empty': 'No workout saved yet.',
@@ -824,7 +830,8 @@ const en: Record<MessageKey, string> = {
   'history.export': 'Export (JSON)',
   'history.deleteYes': 'Delete all',
   'history.deleteNo': 'Keep it',
-  'history.deleted': 'The whole workout history is gone from this device.',
+  'history.deleted':
+    'The whole workout history is gone from this device. Later workouts are not kept by themselves any more.',
   'history.deleteFailed':
     'The browser did not allow it. Clear this site’s data in the browser settings.',
   'history.saved': 'Kept on this device.',
@@ -890,7 +897,7 @@ const en: Record<MessageKey, string> = {
   'privacy.all': 'Delete everything this page has stored',
   'privacy.deleted': 'Everything this page kept on the device is deleted.',
   'privacy.p6':
-    'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. A workout stopped by pain is remembered here too, so that the next suggestion is no harder. All of it goes when you close the tab, except what you chose to keep. The button below deletes everything, in every tab that has this page open.',
+    'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. A workout stopped by pain is remembered here too, so that the next suggestion is no harder. All of it goes when you close the tab, except the workouts kept in the history. The button below deletes everything, in every tab that has this page open.',
 };
 
 export const STRINGS: Record<Locale, Record<MessageKey, string>> = { vi, en };
@@ -910,6 +917,10 @@ export function seconds(ms: number, locale: Locale, digits = 1): string {
   const s = (ms / 1000).toFixed(digits);
   return locale === 'vi' ? s.replace('.', ',') : s;
 }
+
+/** Time held, never rounded up: "30" is a full 30 seconds (R23). */
+export const heldSeconds = (ms: number, locale: Locale): string =>
+  seconds(Math.floor(ms / 100) * 100, locale);
 
 export function clock(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));

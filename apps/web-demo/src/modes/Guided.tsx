@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  clockText,
   commentScope,
   fillSlots,
   goodFormOfAll,
@@ -23,6 +24,7 @@ import {
   afterPain,
   painStands,
   startPlanFor,
+  stoppedText,
   suggestionFor,
   workoutId,
   type WorkoutEnd,
@@ -40,7 +42,7 @@ import {
   type ExerciseId,
 } from '../lib/content';
 import { GuidedRun, type GuidedSnapshot } from '../lib/guidedRun';
-import { seconds, useI18n } from '../lib/i18n';
+import { heldSeconds, seconds, useI18n } from '../lib/i18n';
 import { POSE_ASPECT, poseBox, startPose } from '../lib/poses';
 import { KneeReport } from '../components/KneeReport';
 import { loadFrames } from '../lib/preview';
@@ -80,7 +82,7 @@ import {
   DEMO_URL,
   parseChallenge,
 } from '../lib/share/link';
-import type { Reel, ShareInput } from '../lib/share/reel';
+import { heldOf, type Reel, type ShareInput } from '../lib/share/reel';
 import { writeDraft } from '../lib/draft';
 import { localData, useRecent } from '../lib/localData';
 import { settle } from '../lib/touch';
@@ -130,13 +132,26 @@ declare global {
   }
 }
 
-/** The reel with the most reps (the last one on a tie). */
+/** The reel with the most reps or the longest hold (the last one on a tie). */
 export function pickReel(reels: readonly Reel[]): Reel | null {
+  const size = (r: Reel) => (r.mode === 'hold' ? heldOf(r) : r.reps.length);
   let best: Reel | null = null;
   for (const r of reels)
-    if (r.frames.length && (!best || r.reps.length >= best.reps.length))
-      best = r;
+    if (r.frames.length && (!best || size(r) >= size(best))) best = r;
   return best;
+}
+
+/** Why the clock of a hold stood still while the person was there (R23). */
+function StoppedNote({
+  sets,
+  exercise,
+}: {
+  sets: Parameters<typeof stoppedText>[0];
+  exercise: string;
+}) {
+  const { locale } = useI18n();
+  const text = stoppedText(sets, exercise, SESSION_CONTENT.coverage, locale);
+  return text ? <p data-testid="hold-stopped">{text}</p> : null;
 }
 
 function SummaryShare({
@@ -165,7 +180,7 @@ function SummaryShare({
         counted: summary.counted,
         goodForm: mode === 'rep' ? goodFormOfAll(summary) : null,
         heldSec:
-          mode === 'hold' ? Math.round((summary.heldMs ?? 0) / 1000) : null,
+          mode === 'hold' ? Math.floor((summary.heldMs ?? 0) / 1000) : null,
         tempo: summary.avgTempo
           ? { downMs: summary.avgTempo.downMs, upMs: summary.avgTempo.upMs }
           : null,
@@ -237,7 +252,10 @@ export function Guided({ params }: { params: GuidedParams }) {
   const workouts = useRecent();
   // Pain heard of while a plan is already on the screen (another tab, a
   // workout left for this page) goes for that plan, too.
-  const pain = workouts.find((w) => w.end === 'discomfort')?.id;
+  const pain = workouts
+    .filter((w) => w.end === 'discomfort')
+    .map((w) => w.id)
+    .join();
   useEffect(() => {
     if (pain) setPlan((p) => lessAfterPain(exercise, p));
   }, [pain, exercise]);
@@ -816,6 +834,11 @@ export function Guided({ params }: { params: GuidedParams }) {
         <StartSafety id={exercise} />
         {afterPainNote}
         <SetupGuide def={def} id={exercise} />
+        {def.mode === 'hold' && (
+          <p data-testid="hold-clock">
+            {clockText(exercise, SESSION_CONTENT.coverage, locale)}
+          </p>
+        )}
         {replayId && <p className="note">{t('train.source.replay')}</p>}
         <p className="note">{t('setup.audio')}</p>
         {screen === 'starting' && !replayId && (
@@ -965,10 +988,13 @@ export function Guided({ params }: { params: GuidedParams }) {
                   graded={last.graded}
                 />
               ) : (
-                <p>
-                  {t('summary.held')}: {seconds(last.heldMs ?? 0, locale)}{' '}
-                  {t('unit.s')}
-                </p>
+                <>
+                  <p>
+                    {t('summary.held')}: {heldSeconds(last.heldMs ?? 0, locale)}{' '}
+                    {t('unit.s')}
+                  </p>
+                  <StoppedNote sets={[last]} exercise={exercise} />
+                </>
               )}
               {last.unconfirmedReps > 0 && (
                 <p className="muted small" data-testid="unconfirmed">
@@ -1051,8 +1077,21 @@ export function Guided({ params }: { params: GuidedParams }) {
                 <>
                   <dt>{t('summary.held')}</dt>
                   <dd>
-                    {seconds(s.heldMs ?? 0, locale)} {t('unit.s')}
+                    {heldSeconds(s.heldMs ?? 0, locale)} {t('unit.s')}
                   </dd>
+                  {s.sets.length > 1 && (
+                    <>
+                      <dt className="whole">{t('workout.heldPerSet')}</dt>
+                      <dd className="whole" data-testid="workout-per-set">
+                        {s.sets
+                          .map(
+                            (x, i) =>
+                              `${fillSlots(t('setOf'), { n: String(i + 1), m: String(w.plan.sets) })}: ${heldSeconds(x.heldMs ?? 0, locale)} ${t('unit.s')}`
+                          )
+                          .join(' · ')}
+                      </dd>
+                    </>
+                  )}
                 </>
               )}
               {s.avgTempo && (
@@ -1072,8 +1111,10 @@ export function Guided({ params }: { params: GuidedParams }) {
                 )}
               </p>
             )}
-            {def.mode === 'rep' && (
+            {def.mode === 'rep' ? (
               <Coverage s={s} graded={s.graded} skipCount />
+            ) : (
+              <StoppedNote sets={s.sets} exercise={exercise} />
             )}
           </>
         )}

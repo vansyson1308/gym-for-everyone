@@ -7,6 +7,7 @@
 import { describe, expect, it } from '@jest/globals';
 import {
   defaultPlan,
+  DRAFT_KEY,
   KEEP_KEY,
   manualResult,
   painStands,
@@ -101,6 +102,7 @@ function twoTabs() {
   return {
     a: a.own,
     b: b.own,
+    tabA: a.tab,
     tabB: b.tab,
     shared,
     clock,
@@ -109,6 +111,8 @@ function twoTabs() {
     pageA: a,
     /** The same tab after a reload: only its storage is left. */
     reload: (p: Page) => open(p.tab, p),
+    /** Another page of the same tab. */
+    sameTab: (p: Page) => open(p.tab),
     /** "Duplicate this tab": a copy of its storage as it is now. */
     duplicatePage,
     duplicate: (p: Page) => duplicatePage(p).own,
@@ -419,10 +423,14 @@ describe('one record per workout, over two tabs', () => {
 
   it('a duplicated tab does not harm what the first one kept', () => {
     for (const how of ['dropDrafts', 'keepDrafts'] as const) {
-      const { a, pageA, duplicate } = twoTabs();
+      const { a, pageA, duplicatePage, asleep } = twoTabs();
       a.record(workout(1, [3]));
-      const copy = duplicate(pageA);
+      const page = duplicatePage(pageA);
+      const copy = page.own;
       const done = workout(1, [3, 3, 3], { end: 'done' });
+      expect(ids(copy.drafts())).toEqual([done.id]);
+      // The copy has not heard yet that the first one kept it.
+      asleep.add(page);
       a.record(done, true);
       expect(ids(copy.drafts())).toEqual([done.id]);
       copy[how]();
@@ -430,6 +438,21 @@ describe('one record per workout, over two tabs', () => {
       expect(bare(copy.load().workouts)).toEqual([done]);
       expect(a.isGone(done.id)).toBe(false);
     }
+  });
+
+  it('kept in one tab: its duplicate does not ask about it any more', () => {
+    const { a, pageA, duplicate } = twoTabs();
+    const cut = workout(1, [3]);
+    a.record(cut);
+    const copy = duplicate(pageA);
+    a.keepDrafts();
+    expect(copy.drafts()).toEqual([]);
+    // Unticked and answered there, what the first one kept stays.
+    copy.record(cut, false);
+    expect(bare(a.load().workouts)).toEqual([cut]);
+    // More was done in the copy: that is something to ask about.
+    copy.record(workout(1, [3, 3]));
+    expect(ids(copy.drafts())).toEqual([cut.id]);
   });
 
   it('deleted: an unsaved newer copy goes too, also after a reload', () => {
@@ -443,6 +466,168 @@ describe('one record per workout, over two tabs', () => {
     asleep.add(pageA);
     b.remove(workout(1, []).id);
     expect(reload(pageA).own.drafts()).toEqual([]);
+  });
+});
+
+/** R23: the browser keeps a page as it was left, and "Back" shows it again. */
+describe('a page that "Back" brings back', () => {
+  /** An earlier page of the tab, and the one opened after it. */
+  const backAndForth = (before: (own: Page['own']) => void) => {
+    const tabs = twoTabs();
+    const early = tabs.pageA;
+    early.own.recent();
+    before(early.own);
+    tabs.asleep.add(early);
+    const late = tabs.sameTab(early).own;
+    return {
+      ...tabs,
+      early: early.own,
+      late,
+      /** "Back": the late page goes, the early one is there as it was. */
+      back() {
+        tabs.asleep.delete(early);
+        early.own.onReturn();
+      },
+    };
+  };
+  const EASY = { sets: 4, reps: 16, holdSec: null, restSec: 45 };
+  const easy = (day: number) => {
+    const w = workout(day, [16, 16, 16, 16], { end: 'done', plan: EASY });
+    for (const s of w.sets) s.effort = 'easy';
+    return w;
+  };
+
+  it('knows of the pain told on the later page, and never writes over it', () => {
+    const { early, late, clock, tabA, back } = backAndForth((own) => {
+      own.record(easy(1), true);
+      own.choose(false);
+    });
+    const kind = () =>
+      suggestionFor(early.recent(), SQUAT, dayMs(clock.day))?.advice.kind;
+    clock.day = 2;
+    expect(kind()).toBe('more');
+    const pain = workout(2, [], { end: 'discomfort' });
+    late.record(pain);
+    late.close(pain.id);
+    // Leaving the early page writes: before anybody told it that it is back.
+    const going = workout(3, [5]);
+    early.record(going);
+    back();
+    expect(ids(early.recent())).toContain(pain.id);
+    expect(kind()).not.toBe('more');
+    expect(painStands(early.recent(), 'squat', dayMs(4))).toBe(true);
+    early.record(workout(4, [5]));
+    expect(tabA.getItem(DRAFT_KEY)).toContain(pain.id);
+  });
+
+  it('offers what was cut off on the later page', () => {
+    const { early, late, back } = backAndForth(() => {});
+    const cut = workout(1, [5]);
+    late.record(cut);
+    back();
+    expect(bare(early.drafts())).toEqual([cut]);
+    // And the choice and the history of the later page.
+    late.choose(true);
+    late.keepDrafts();
+    back();
+    expect(early.drafts()).toEqual([]);
+    expect(bare(early.load().workouts)).toEqual([cut]);
+    expect(early.keep).toBe(true);
+  });
+
+  it('does not write again what the later page deleted', () => {
+    for (const kept of [true, false])
+      for (const how of ['clearAll', 'remove'] as const) {
+        if (!kept && how === 'remove') continue;
+        const done = workout(1, [5, 5], { end: 'done' });
+        const { early, late, back } = backAndForth((own) => {
+          own.record(done, kept);
+        });
+        late[how](done.id);
+        back();
+        expect(early.isGone(done.id)).toBe(true);
+        expect(early.record(done)).toBe('gone');
+        expect(early.load().workouts).toEqual([]);
+        expect(early.drafts()).toEqual([]);
+      }
+  });
+});
+
+/**
+ * R23: a workout that waits in one tab gets its number there, and the other
+ * tab counts on without it. Kept later on, it is not the last one done.
+ */
+describe('a workout that joins the history late', () => {
+  const FULL = { sets: 2, reps: 8, holdSec: null, restSec: 60 };
+  const with_ = (day: number, reps: number, effort: 'easy' | 'hard') => {
+    const w = workout(day, [reps, reps], { end: 'done', plan: FULL });
+    for (const s of w.sets) s.effort = effort;
+    return w;
+  };
+
+  it('stands where the clock puts it among those of another tab', () => {
+    for (const waiting of [1, 2, 3])
+      for (const after of ['now', 'after a reload'] as const) {
+        const { a, b, clock, pageA, reload } = twoTabs();
+        for (let d = 1; d <= waiting; d++) a.record(with_(d, 8, 'easy'));
+        b.record(with_(4, 3, 'hard'), true);
+        b.record(with_(5, 3, 'hard'), true);
+        clock.day = 6;
+        const own = after === 'now' ? a : reload(pageA).own;
+        own.keepDrafts();
+        const days = own
+          .load()
+          .workouts.map((w) => (Date.parse(w.date) - dayMs(0)) / 86_400_000);
+        expect(days).toEqual([...days].sort((x, y) => y - x));
+        expect(days[0]).toBe(5);
+        const s = suggestionFor(own.recent(), SQUAT, dayMs(6))!;
+        expect(s.from.date).toBe(new Date(dayMs(5)).toISOString());
+        expect(s.advice.kind).not.toBe('more');
+      }
+  });
+
+  it('begun after those of another tab, it is the last one', () => {
+    const { a, b } = twoTabs();
+    a.record(with_(1, 8, 'easy'));
+    for (const d of [2, 3, 4]) b.record(with_(d, 8, 'easy'), true);
+    a.record(with_(5, 3, 'hard'), true);
+    expect(ids(a.load().workouts)[0]).toBe(workout(5, []).id);
+  });
+
+  it('begun before one of the other tab, kept from its first set', () => {
+    const { a, b } = twoTabs();
+    a.choose(true);
+    a.begin(with_(1, 8, 'easy').id);
+    b.record(with_(2, 3, 'hard'));
+    b.record(with_(3, 3, 'hard'));
+    a.record(with_(1, 8, 'easy'));
+    expect(ids(a.load().workouts)).toEqual(
+      [3, 2, 1].map((d) => workout(d, []).id)
+    );
+  });
+
+  it('in one tab, a clock set back changes nothing', () => {
+    const { a, b } = twoTabs();
+    b.record(with_(3, 8, 'easy'), true);
+    a.record(with_(9, 8, 'easy'));
+    a.record(with_(1, 3, 'hard'));
+    a.keepDrafts();
+    expect(ids(a.load().workouts)[0]).toBe(workout(1, []).id);
+  });
+});
+
+describe('"keep" on the choose screen', () => {
+  it('keeps what it shows, and is no word about later workouts', () => {
+    for (const choice of [null, false, true]) {
+      const { a } = twoTabs();
+      if (choice !== null) a.choose(choice);
+      a.begin(workout(1, []).id);
+      a.record(workout(1, [5]), false);
+      expect(a.keepDrafts()).toBe('saved');
+      expect(ids(a.load().workouts)).toEqual([workout(1, []).id]);
+      expect(a.wants(workout(2, []).id)).toBe(choice === true);
+      expect(a.isGone(workout(1, []).id)).toBe(false);
+    }
   });
 });
 

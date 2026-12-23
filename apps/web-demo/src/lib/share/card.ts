@@ -11,7 +11,7 @@
  */
 import { bodyExtent, placementBox, placeOnFloor, postureOf } from '@gfe/avatar';
 import { colors } from '@gfe/tokens';
-import type { Locale } from '@gfe/session';
+import { fillSlots, type Locale } from '@gfe/session';
 import { STRINGS, seconds, type MessageKey } from '../i18n';
 import { drawFloor, paintAvatar } from './paint';
 import {
@@ -64,8 +64,13 @@ export function cardText(stats: ShareStats, locale: Locale): CardText {
     brand: BRAND,
     title: stats.name,
     challenge: stats.challenge,
-    big: String(hold ? Math.round(stats.heldSec!) : stats.counted),
-    bigLabel: hold ? t('card.held') : t('card.reps'),
+    big: String(hold ? Math.floor(stats.heldSec!) : stats.counted),
+    // Several sets are not one long hold (R23).
+    bigLabel: !hold
+      ? t('card.reps')
+      : stats.sets > 1
+        ? fillSlots(t('card.heldSets'), { n: String(stats.sets) })
+        : t('card.held'),
     facts,
     cta: stats.challenge ? t('card.challenge') : t('card.cta'),
     link: stats.link.replace(/^https?:\/\//, ''),

@@ -169,6 +169,8 @@ export type EngineSnapshot = {
   lastRep: RepRecord | null;
   hold: { holding: boolean; heldMs: number; breaks: number };
   activeFaults: string[];
+  /** Latest measured value of each active fault, by rule id. */
+  faultValues?: Readonly<Record<string, number>>;
   /** Counting allowed (ADR-0009). */
   armed: boolean;
 };
@@ -1149,6 +1151,9 @@ export class ExerciseEngine {
   arm(t: number = this.lastT): void {
     this.armedAt = t;
     this.counter?.arm(t);
+    // R23: a fault of a hold that was there before the "go" is news to the
+    // set: without this it was never reported, a dangerous one never spoken.
+    if (this.def.mode === 'hold') this.faults.reset();
     // Held cycles from before the "go" are dropped; the screen starts anew.
     this.drainPending(null, t);
   }
@@ -1186,6 +1191,7 @@ export class ExerciseEngine {
         breaks: this.hold.breaks,
       },
       activeFaults: [...this.faults.activeIds],
+      faultValues: Object.fromEntries(this.faults.activeValues),
       armed: this.armedAt !== null,
     };
   }

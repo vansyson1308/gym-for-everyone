@@ -17,7 +17,7 @@ function useSetText() {
   return (w: SavedWorkout, i: number): string => {
     const x = w.sets[i]!;
     if (x.heldMs !== null)
-      return `${Math.round(x.heldMs / 1000)} ${t('unit.s')}`;
+      return `${Math.floor(x.heldMs / 1000)} ${t('unit.s')}`;
     // Records before R21 have no time of a hold: not "0 times".
     if (EXERCISES[w.exercise]?.mode === 'hold') return t('history.noTime');
     const n = `${x.counted} ${t('unit.times')}`;
@@ -322,7 +322,6 @@ export function DraftCard() {
   if (drafts.length === 0) return null;
   const save = () => {
     settle();
-    localData.choose(true);
     const r = localData.keepDrafts();
     if (r !== 'saved') setFailed(r);
   };

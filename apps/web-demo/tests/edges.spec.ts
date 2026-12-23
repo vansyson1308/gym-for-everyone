@@ -761,7 +761,7 @@ test('a duplicated tab does not undo what the first one kept', async ({
   await d.to('summary');
   await page.getByTestId('history-keep').check();
   await saved(page, 'saved');
-  await copy.getByTestId('draft-save').click();
+  // Nothing to ask about there any more (R23).
   await expect(copy.getByTestId('draft')).toHaveCount(0);
   await copy.goto('./#/history');
   await expect(copy.getByTestId('history-row')).toHaveCount(1);
