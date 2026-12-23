@@ -118,6 +118,12 @@ export function smokeReport(dir: string, commit = ''): string {
   lines.push(
     `- Crash (FATAL EXCEPTION của app): ${scan.fatal.length}; ANR: ${scan.anr.length}`
   );
+  // maestro-flow.sh: Maestro's own driver did not start and was started again.
+  const restarts = (read(dir, 'maestro-restarts.txt') ?? '').trim();
+  if (restarts)
+    lines.push(
+      `- Bộ điều khiển Maestro không khởi động, đã chạy lại (không phải lỗi app): ${restarts.split('\n').length} lần`
+    );
   lines.push('');
   lines.push('## Lỗi');
   lines.push('');

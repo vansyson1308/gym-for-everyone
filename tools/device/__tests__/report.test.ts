@@ -201,6 +201,12 @@ describe('smoke report', () => {
     expect(shared).toContain('Override size: 1080x2400; Physical density: 160');
     expect(shared).toContain('bảng chia sẻ của hệ thống đã mở');
 
+    // R23: a restart of Maestro's own driver is reported, not hidden.
+    expect(shared).not.toContain('Maestro');
+    writeFileSync(path.join(dir, 'maestro-restarts.txt'), 'again\n');
+    expect(smokeReport(dir)).toContain('không phải lỗi app): 1 lần');
+    expect(smokeReport(dir)).toContain('— ĐẠT');
+
     writeFileSync(path.join(dir, 'part.txt'), 'measure\n');
     const measured = smokeReport(dir);
     expect(measured).toContain('# device-smoke (phần đo 5 phút) — ĐẠT');
