@@ -114,9 +114,12 @@ describe('downloads of the CI jobs (R23)', () => {
     );
     expect(uses.sort()).toEqual([
       "bash -c '",
+      'bundle exec pod install --project-directory=ios',
+      'bundle install',
       "sh -c 'sudo apt-get update && sudo apt-get install -y ffmpeg bc jq'",
       "sh -c 'sudo apt-get update && sudo apt-get install -y ffmpeg'",
       "sh -c 'sudo apt-get update && sudo apt-get install -y ffmpeg'",
+      'xcodebuild -downloadComponent MetalToolchain',
       'yarn workspace @gfe/web-demo playwright install --with-deps chromium',
       'yarn workspace @gfe/web-demo playwright install --with-deps chromium webkit firefox',
       'yarn workspace @gfe/web-demo playwright install --with-deps webkit',

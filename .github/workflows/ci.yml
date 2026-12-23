@@ -391,7 +391,7 @@ jobs:
         if: env.turbo_cache_hit != 1
         run: |
           xcodebuild -version
-          xcodebuild -downloadComponent MetalToolchain
+          tools/device/retry.sh xcodebuild -downloadComponent MetalToolchain
 
       # A restore that times out part-way leaves a half-filled Pods folder
       # (ff0b01f: "Failed to restore ... timeout" at 80%, then pod install could
@@ -417,8 +417,8 @@ jobs:
             rm -rf example/ios/Pods
           fi
           cd example
-          bundle install
-          bundle exec pod install --project-directory=ios
+          ../tools/device/retry.sh bundle install
+          ../tools/device/retry.sh bundle exec pod install --project-directory=ios
 
       - name: Build iOS Simulator app (release, JS bundled)
         run: |

@@ -67,3 +67,19 @@ describe('react-native-vision-camera callbacks into JS', () => {
     );
   });
 });
+
+/**
+ * R23: the macos-26 machines come with Ruby 3.4, the Intel ones with 3.3.
+ * Ruby 3.4 no longer ships base64, which CocoaPods' activesupport needs:
+ * `pod install` ended in a LoadError (CI run 51431760153).
+ */
+describe('CocoaPods on Ruby 3.4', () => {
+  it('the Gemfile names every library that Ruby 3.4 left out', () => {
+    const gemfile = readFileSync(path.join(ROOT, 'example/Gemfile'), 'utf8');
+    const lock = readFileSync(path.join(ROOT, 'example/Gemfile.lock'), 'utf8');
+    for (const gem of ['base64', 'bigdecimal', 'mutex_m', 'nkf']) {
+      expect(gemfile).toMatch(new RegExp(`^gem '${gem}'$`, 'm'));
+      expect(lock).toMatch(new RegExp(`^ {4}${gem} \\(`, 'm'));
+    }
+  });
+});
