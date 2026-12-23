@@ -157,7 +157,9 @@ jobs:
 
       - name: Install Maestro
         run: |
-          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          RETRY_NAME=Maestro tools/device/retry.sh bash -c '
+            set -o pipefail
+            curl -fsSL "https://get.maestro.mobile.dev" | bash && test -x "$HOME/.maestro/bin/maestro"'
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       # Phone-size screen (QC-R05): 1080x2400 at 420 dpi. `wm size` alone
@@ -800,10 +802,10 @@ jobs:
           key: pose-model-full-5134a3aad27a58b9
 
       - name: Install Chromium for Playwright
-        run: yarn workspace @gfe/web-demo playwright install --with-deps chromium
+        run: tools/device/retry.sh yarn workspace @gfe/web-demo playwright install --with-deps chromium
 
       - name: ffprobe
-        run: command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+        run: command -v ffprobe || RETRY_NAME=ffmpeg tools/device/retry.sh sh -c 'sudo apt-get update && sudo apt-get install -y ffmpeg'
 
       - name: Build web demo
         run: yarn workspace @gfe/web-demo build

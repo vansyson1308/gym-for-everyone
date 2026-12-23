@@ -45,6 +45,13 @@ runs:
           ~/.android/adb*
         key: avd-${{ inputs.api-level }}-x86_64-google_apis-base-v2
 
+    # The action below downloads the Android image too, but gives up at the
+    # first broken connection (R23, run 51419761477).
+    - name: Android image and emulator
+      if: inputs.base-only != 'true' || steps.avd.outputs.cache-hit != 'true'
+      shell: bash
+      run: tools/device/sdk-packages.sh ${{ inputs.api-level }}
+
     # First boot: Android sets up its data. Saved without a snapshot and
     # before any test has run in it.
     - name: Create the AVD (cache miss only)

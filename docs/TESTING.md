@@ -115,6 +115,12 @@ chuyển adb sang root ở cuối lượt chạy. Log của job luôn có một 
   jobs*: chỉ job `replay-clips` cắt lại được bộ clip.
 - `cache-cleanup.yml` xoá cache của PR khi PR đóng. Từ máy của builder không gọi được API cache; xem bảng trong job summary.
 
+## Tải về trong job (R23)
+
+- Mọi thứ job phải tải (ảnh Android 1,5 GB, Maestro, trình duyệt của Playwright, `ffmpeg`) đi qua `tools/device/retry.sh`: hỏng thì thử lại tối đa 3 lần,
+  cách nhau 10, 30, 60 giây, lần nào cũng có dòng cảnh báo trong log. Lý do: run 51419761477 đỏ chỉ vì một kết nối tới Google bị đứt ("Premature EOF").
+- **Chỉ dùng cho việc tải.** Test, build và phép đo không bao giờ được chạy lại tự động; `downloads.test.ts` giữ danh sách này.
+
 ## replay-decoder (R23)
 
 Test chạy trên emulator (`android/src/androidTest/.../ReplayDecoderTest.kt`): 300 lần mở, đọc, đóng ở một luồng khác trong lúc `next()` đang chạy
