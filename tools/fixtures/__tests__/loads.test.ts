@@ -1,7 +1,7 @@
 /** Published range and direction of the posture load (R20 MV-3a, 3d). */
 import { describe, expect, it } from '@jest/globals';
 import { handLoad, squatLoad } from '@gfe/core';
-import { pushupPose, squatPose } from '../loads';
+import { pushupPose, squatPose, withNumber, type RepLoad } from '../loads';
 
 describe('posture load on built poses', () => {
   it('MV-3a: hands carry 60–74 % at the top, 66–80 % at the bottom', () => {
@@ -26,4 +26,25 @@ describe('posture load on built poses', () => {
         }
     }
   );
+});
+
+describe('reps with a number (QC-R21 §7.2)', () => {
+  const rep = (top: number, bottom: number, kneels = false): RepLoad => ({
+    clip: 'a',
+    rep: 1,
+    top,
+    bottom,
+    kneels,
+  });
+
+  it('needs the top and the bottom, and tells push-ups on the knees apart', () => {
+    expect(
+      withNumber([
+        rep(0.68, 0.72),
+        rep(NaN, 0.75),
+        rep(NaN, NaN),
+        rep(NaN, NaN, true),
+      ])
+    ).toEqual({ read: 1, of: 3, onKnees: 1 });
+  });
 });

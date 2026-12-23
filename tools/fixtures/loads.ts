@@ -12,15 +12,18 @@ import {
   handLoad,
   LoadMeter,
   MuscleTracker,
+  sidePose,
   sourceSupport,
   squatLoad,
   type ExerciseDef,
+  type JointRef,
   type PostureLoad,
   type PoseFrame,
   type RepRecord,
   type SidePose,
 } from '@gfe/core';
 import { sideBody } from '../../packages/core/src/synth';
+import { SideSelector } from '../../packages/core/src/measures';
 import { loadMuscles } from '../content/validateContent';
 import {
   APP_DETECTOR,
@@ -29,6 +32,7 @@ import {
   readManifestViews,
 } from './evalLib';
 
+const BODY: JointRef[] = ['shoulder', 'hip', 'knee', 'ankle'];
 const ROOT = path.resolve(__dirname, '../..');
 
 type Sample = {
@@ -38,6 +42,8 @@ type Sample = {
   mismatch: boolean;
   load: PostureLoad | null;
   shown: boolean;
+  /** Every joint read, and the knees on the floor (push-up); null: unread. */
+  kneels: boolean | null;
 };
 
 export function traceLoad(def: ExerciseDef, frames: readonly PoseFrame[]) {
@@ -46,6 +52,7 @@ export function traceLoad(def: ExerciseDef, frames: readonly PoseFrame[]) {
   const engine = new ExerciseEngine(d, { source, armed: true });
   const tracker = new MuscleTracker(d, loadMuscles().exercises[def.id]!);
   const meter = new LoadMeter(def.id);
+  const sides = new SideSelector('best');
   const samples: Sample[] = [];
   const reps: RepRecord[] = [];
   for (const f of frames) {
@@ -55,6 +62,10 @@ export function traceLoad(def: ExerciseDef, frames: readonly PoseFrame[]) {
     const aspect = f.width / f.height;
     tracker.update(snap, { events, landmarks: f.lm, aspect });
     meter.update(snap, f.lm, aspect);
+    const pose =
+      f.lm && def.id === 'pushup'
+        ? sidePose(f.lm, sides.select(f.lm, BODY), aspect)
+        : null;
     samples.push({
       t: f.t,
       progress: tracker.progress ?? NaN,
@@ -62,6 +73,7 @@ export function traceLoad(def: ExerciseDef, frames: readonly PoseFrame[]) {
       mismatch: snap.viewMismatch !== null,
       load: meter.load,
       shown: meter.shown !== null,
+      kneels: pose && handLoad(pose) === null,
     });
   }
   return { samples, reps };
@@ -78,6 +90,8 @@ export type RepLoad = {
   rep: number;
   top: number;
   bottom: number;
+  /** Push-up with the knees on the floor in most of its frames. */
+  kneels: boolean;
 };
 
 /** Median load in the top fifth and the bottom fifth of each rep's range. */
@@ -100,8 +114,27 @@ export function repLoads(
       rep: k + 1,
       top: load((s) => s.progress <= highest + fifth),
       bottom: load((s) => s.progress >= deepest - fifth),
+      kneels:
+        2 * at.filter((s) => s.kneels).length >
+        at.filter((s) => s.kneels !== null).length,
     };
   });
+}
+
+const hasNumber = (r: RepLoad) =>
+  Number.isFinite(r.top) && Number.isFinite(r.bottom);
+
+/**
+ * How many counted reps got a number at all (QC-R21 §7.2, reported only).
+ * Push-ups on the knees get none on purpose and are told apart.
+ */
+export function withNumber(all: readonly RepLoad[]) {
+  const meant = all.filter((r) => !r.kneels);
+  return {
+    read: meant.filter(hasNumber).length,
+    of: meant.length,
+    onKnees: all.length - meant.length,
+  };
 }
 
 const named = (b: ReturnType<typeof sideBody>): SidePose => ({
@@ -185,7 +218,8 @@ const pct = (x: number) => (100 * x).toFixed(1);
 
 function main(): void {
   const args = process.argv.slice(2);
-  const rows: Array<[string, string, string, string, boolean]> = [];
+  // Last: passed or not, null when there is no limit to pass.
+  const rows: Array<[string, string, string, string, boolean | null]> = [];
 
   const top = handLoad(pushupPose('top')) ?? NaN;
   const bottom = handLoad(pushupPose('bottom')) ?? NaN;
@@ -254,9 +288,7 @@ function main(): void {
       );
     }
   const rising = (all: readonly RepLoad[]) => {
-    const read = all.filter(
-      (r) => Number.isFinite(r.top) && Number.isFinite(r.bottom)
-    );
+    const read = all.filter(hasNumber);
     return { read, up: read.filter((r) => r.bottom > r.top).length };
   };
   const push = rising(reps.pushup!);
@@ -293,19 +325,33 @@ function main(): void {
     '0',
     wrong === 0,
   ]);
+  const numbered = (what: string, all: readonly RepLoad[]) => {
+    const n = withNumber(all);
+    rows.push([
+      '–',
+      `${what}: reps with a number`,
+      `${n.read}/${n.of} (${pct(n.read / n.of)} %)` +
+        (n.onKnees ? `, and ${n.onKnees} on the knees, none on purpose` : ''),
+      'reported only',
+      null,
+    ]);
+  };
+  numbered('side-view push-ups on the toes', reps.pushup!);
+  numbered('side-view squats', reps.squat!);
 
   console.log(`${sideClips} side-view dev clips with counted reps`);
   console.log('| # | What | Measured | Limit | |\n|---|---|---|---|---|');
   for (const [id, what, value, limit, ok] of rows)
     console.log(
-      `| ${id} | ${what} | ${value} | ${limit} | ${ok ? 'pass' : 'FAIL'} |`
+      `| ${id} | ${what} | ${value} | ${limit} | ${ok === null ? '–' : ok ? 'pass' : 'FAIL'} |`
     );
   if (args.includes('--reps'))
     for (const r of [...reps.pushup!, ...reps.squat!])
       console.log(
         `${r.clip} #${r.rep} ${r.top.toFixed(3)} ${r.bottom.toFixed(3)}`
       );
-  if (args.includes('--check') && rows.some((r) => !r[4])) process.exit(1);
+  if (args.includes('--check') && rows.some((r) => r[4] === false))
+    process.exit(1);
 }
 
 if (require.main === module) main();
