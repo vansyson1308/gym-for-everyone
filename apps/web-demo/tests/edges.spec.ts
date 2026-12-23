@@ -656,6 +656,8 @@ async function byHand(page: Page, exercise = 'squat') {
     timeout: 10_000,
   });
   await page.getByTestId('finish-set').click();
+  // A plank finished at once is 0 seconds long, and nothing to keep.
+  await page.getByTestId('manual-value').getByRole('button').last().click();
   await page.getByTestId('manual-save').click();
   await expect(page.getByTestId('history-keep')).toBeVisible();
 }
