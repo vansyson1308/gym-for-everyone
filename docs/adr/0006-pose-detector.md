@@ -771,3 +771,24 @@ commit; G1 = 46 nên ngưỡng lõi ≥ 44):
   `gcloud firebase test android run`: https://cloud.google.com/sdk/gcloud/reference/firebase/test/android/run
 - QC-R08 (`docs/qc/QC-R08.md`), nhất là mục "Bổ sung sau phản biện"; MILESTONES MT-7, MT-10, MT-11 (sửa ở QC-R08).
 - MediaPipe Pose Landmarker — chế độ LIVE_STREAM bỏ khung khi bận: trang Android và iOS ở trên.
+
+## Sửa ở R23: hai cách app và bộ phát lại có thể chết
+
+**1. Bế tắc của bộ dọn rác với luồng khung hình của camera (ANR ở `device-smoke`, lần chạy đầu của `9cea582`).** Trace của hệ thống
+(artifact 17632103030) cho thấy từ 05:58:00.945 ART báo mỗi 10 giây "Thread not suspended … com.margelo.camera.frame", kéo dài 160 giây, CPU
+của app 0,1 %, rồi mới tới ANR. Vision Camera 5.1.0 gắn `@FastNative` cho 14 hàm JNI gọi ngược vào JS. Hàm loại này không cho ART dừng luồng, nên khi nó
+chờ thì bộ dọn rác chờ theo và mọi luồng Java đứng lại. Bản 5.2.0 của Vision Camera đã bỏ `@FastNative`. App vá bản 5.1.0 đúng như vậy
+(`.yarn/patches`, `9c796b8`), có test giữ bản vá. Còn một khả năng chưa loại: nếu luồng khung hình tự chờ mãi vì lý do khác thì hình camera
+vẫn đứng, nhưng cả app không đứng theo nữa.
+
+**2. Bộ giải mã phát lại (`ReplayDecoder`).** Có hai lỗi khác nhau:
+
+- *Tranh chấp trong code của app:* `next()` chạy sau `close()` thì ném `IllegalStateException`. Nay hai hàm dùng chung một khoá, và `next()`
+  sau khi đóng trả về "hết". Chỉ ảnh hưởng bản dựng phòng thử; app người dùng không phát lại video.
+- *Dịch vụ giải mã của emulator chết:* SIGSEGV trong `C2GoldfishAvcDec::removePts`. Bộ giải mã của app báo lỗi vì dịch vụ kia đã mất. Nay nó mở
+  lại, giải mã từ đầu tới khung cuối đã trả, kiểm thời điểm của khung đó rồi đọc tiếp (tối đa 3 lần mỗi clip); số lần mở lại in ở mỗi shard (`replay decoder restarts: N`).
+
+Job `replay-decoder` chạy test lặp trên emulator ở mọi PR: 300 lần mở, đọc, và đóng trong lúc `next()` đang chạy.
+
+**3. Chưa sửa, chờ PM:** `react-native-worklets` 0.9.1 đôi khi làm app sập trên luồng JS (SIGABRT/SIGSEGV, khoảng 3 trong 50 lần chạy từ R10).
+Bản 0.9.3 sửa đúng chỗ trong vết sập. Đổi thư viện nằm ngoài R23.

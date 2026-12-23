@@ -203,6 +203,15 @@ chính máy Oppo: cần Test Lab (MT-5, chờ secrets) và lần thử MT-7 củ
   một synchronizable chuỗi ("hộp thư kết quả mới nhất"); JS đọc mỗi khung hình hiển thị. Thêm tối đa ~16 ms trễ;
   skeleton vẽ từ JS nên giật theo khi JS bận. Quyết định "TS core trên JS thread" của ADR-0003 giữ nguyên.
 
+## Sửa ở R23
+
+- **Cache:** ADR-0036 thay phần cache ở trên: một AVD dùng chung không kèm ảnh chụp RAM (thay cho AVD riêng của từng phần), một cache
+  Gradle, dọn cache của PR đã đóng, và bảng cache trong job summary. Bộ lệnh phát lại nay chia **16** shard, không phải 8.
+- **Maestro không khởi động được** (cổng của bộ điều khiển đã có chương trình khác dùng, artifact 17636360529): `maestro-flow.sh` chạy lại
+  **một lần**, và chỉ khi chưa bước nào của kịch bản chạy. Báo cáo ghi số lần chạy lại. Có bước nào đã chạy thì lỗi vẫn là lỗi.
+- **Luồng JS "đứng quá 2 giây"** mà `device-smoke` báo ở mọi lần chạy là do bộ đo, không phải app: mở bảng chia sẻ nhật ký thì Android tạm
+  dừng màn hình, React Native ngừng đồng hồ hẹn giờ, và bộ đo tính quãng đó là đứng. Nay bộ đo nghỉ khi app ở nền (`9168643`).
+
 ## Nguồn (tài liệu chính thức)
 
 - Android: tăng tốc emulator (KVM) — https://developer.android.com/studio/run/emulator-acceleration

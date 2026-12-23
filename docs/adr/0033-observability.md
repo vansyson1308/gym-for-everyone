@@ -27,6 +27,10 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
 9. **Rep hiện mà chưa xác nhận** (ADR-0020) khi dừng sớm: tổng kết nói số đó và vì sao chưa tính, không thoát im lặng.
 10. Thẻ chia sẻ chỉ in tỉ lệ đạt form khi **mọi** rep đều quan sát đủ.
 
+11. **Bài giữ (plank), thêm ở R23.** Đồng hồ chỉ chạy khi người tập ở đúng tư thế giữ. Lúc nó đứng mà camera vẫn thấy người, thẻ trên màn nói
+    vì sao: "Đồng hồ đang dừng: cần gối rời sàn và thân thẳng". Tổng kết nói số giây đồng hồ không chạy khi từ 5 giây trở lên. Màn chuẩn bị nói
+    trước điều này. Lỗi kéo dài thì lời sửa trên màn ở lại tới khi hết lỗi, và tổng kết nói số giây của lỗi đó.
+
 ## Ngưỡng (chọn trước khi đo, không chỉnh theo dữ liệu)
 
 | Hằng số | Giá trị | Lý do |

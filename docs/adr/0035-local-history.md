@@ -7,10 +7,12 @@
 
 ## Quyết định
 
-1. **Chỉ lưu khi được chọn, và chọn cho từng buổi.** Ô "Lưu kết quả buổi này" tắt sẵn và chỉ nói về buổi đang xem. Đã chọn thì các buổi
+1. **Chỉ lưu khi được chọn.** Ô "Lưu trong máy buổi này và các buổi sau" tắt sẵn. Đã chọn thì các buổi
    **sau** tự lưu, **từng hiệp một**, nên cuộc gọi hay lần tải lại không làm mất phần đã tập. Bỏ chọn thì chỉ buổi đang xem rời lịch sử.
    Có lưu hay không được chốt **lúc buổi bắt đầu**; tích hay bỏ tích ở thẻ khác, hay bấm "đau", không đổi gì ở đây. Chỉ ô lưu ở tổng kết
    của chính buổi đó, hoặc việc xoá, mới đổi được.
+   *Sửa ở R23:* trước đó ô ghi "Lưu kết quả buổi này" mà vẫn bật lưu cho mọi buổi sau, và nút "Lưu vào lịch sử" của thẻ "chưa lưu" cũng bật
+   theo, kể cả khi người tập đã chọn không. Nay chữ ở ô nói đúng phạm vi, và nút kia chỉ lưu những buổi thẻ đang hiện.
 2. **Chỉ có con số:** ngày, bài, kế hoạch, số đếm, số quan sát đủ, số đạt form, cảm nhận, giờ nghỉ, cách kết thúc. Không khung hình, không
    toạ độ khớp, không cân nặng.
 3. **Mỗi buổi một khoá.**
@@ -33,7 +35,8 @@
 5. **Không nhân đôi, không lùi:** mã buổi = giờ bắt đầu + tên bài; lưu lại là ghi đè. Bản cũ hơn (ít hiệp hơn, chưa kết thúc, chưa trả lời
    cảm nhận) không bao giờ đè bản đầy đủ hơn; việc này xảy ra khi nhân đôi thẻ trình duyệt. **Bản có báo đau thắng mọi bản không có.**
    Mỗi buổi có số thứ tự (`order`): buổi nào trước, buổi nào sau không dựa vào một mình đồng hồ, vì đồng hồ máy có thể sai. Lúc chưa đọc
-   được lịch sử thì chưa đánh số. Buổi có báo đau ghi thêm **lúc báo** (`hurtAt`), vì có thể báo ở tổng kết, sau khi đã tập buổi khác.
+   được lịch sử thì chưa đánh số. Hai thẻ đếm riêng, nên (R23) buổi nào vào lịch sử muộn thì so với các buổi của **thẻ khác** bằng đồng hồ:
+   số của chúng không nói gì về nhau. Trong một thẻ thì vẫn theo số thứ tự. Buổi có báo đau ghi thêm **lúc báo** (`hurtAt`), vì có thể báo ở tổng kết, sau khi đã tập buổi khác.
    Khi đọc cũng vậy: thẻ nhân đôi còn giữ bản cũ thì bản đầy đủ hơn trong lịch sử thắng.
 6. **Chuyển đổi:** đọc mảng `gfe.history.v1` của R13 (bản đang chạy trên `main`), cho mỗi buổi một khoá rồi bỏ khoá cũ. Chuyển hết hoặc không
    chuyển gì: máy hết chỗ thì đọc tại chỗ, vẫn xoá được từng buổi. Plank của R13 không có số giây thì ghi "không ghi số giây".
@@ -50,6 +53,11 @@
 9. **Một buổi, một bản ghi, ở một chỗ.** `apps/web-demo/src/lib/localData.ts` là nơi duy nhất ghi buổi tập: vào lịch sử nếu buổi đó cần
    lưu, không thì vào bộ nhớ của thẻ. Test của nó chạy 400 chuỗi, mỗi chuỗi 40 thao tác ngẫu nhiên trên hai thẻ, so với một mô hình sau
    từng thao tác; thêm 300 chuỗi có thẻ nhân đôi và buổi tập chồng nhau, kiểm rằng không ai được gợi ý tăng khi lời báo đau còn hiệu lực.
+
+10. **Bấm Back có thể mở lại một trang cũ y như lúc rời đi** (R23). Trình duyệt giữ trang đó trong bộ nhớ, từ trước khi trang sau của cùng thẻ
+    ghi lời báo đau. Trước R23, trang cũ không biết lời báo đó: nó gợi ý tăng, rồi buổi sau ghi đè mất lời báo (7/7 lần thử). Nay bộ nhớ của thẻ
+    được đọc lại mỗi khi nội dung đổi, và trang được báo khi nó hiện lại. `tests/back.spec.ts` chạy với bộ nhớ trang của Chromium **bật**
+    (Playwright mặc định tắt). Chưa thử trên Safari và Firefox.
 
 ## Phương án đã loại
 

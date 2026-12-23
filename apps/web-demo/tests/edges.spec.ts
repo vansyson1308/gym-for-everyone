@@ -415,15 +415,20 @@ test('the next workout does not push out the one that was cut off', async ({
   await expect(draft.getByTestId('history-row')).toHaveCount(2);
   await page.getByTestId('draft-save').click();
   await expect(draft).toHaveCount(0);
-  // From here on the person keeps their workouts: nothing left to ask.
+  // Those two were kept, and nothing was said about later ones (R23): the
+  // next one asks again.
   await d.open('reps=3&sets=2&rest=15');
   await d.to('rest');
+  await page.goto('./#/train?exercise=squat');
+  await expect(draft).toContainText('Có một buổi tập chưa lưu');
   await page.goto('./#/history');
-  await expect(draft).toHaveCount(0);
-  await expect(page.getByTestId('history-row')).toHaveCount(3);
+  await expect(page.getByTestId('history-row')).toHaveCount(2);
   await expect(page.getByTestId('history-row').first()).toContainText(
     'dừng sớm'
   );
+  expect(
+    await page.evaluate(() => localStorage.getItem('gfe.history.keep'))
+  ).not.toBe('yes');
 });
 
 test('pain that could not be kept still counts after a reload', async ({

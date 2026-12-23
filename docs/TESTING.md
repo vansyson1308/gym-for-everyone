@@ -89,7 +89,7 @@ chuyển adb sang root ở cuối lượt chạy. Log của job luôn có một 
   public domain.
 - Job `replay-clips`: tải mỗi nguồn một lần (cách nhau ≥ 30 s), kiểm tra sha256, cắt bằng ffmpeg (vừa 640×640),
   cache clip đã cắt theo khoá băm, xoá nguồn. Video không bao giờ thành artifact.
-- Job `device-replay-shard` (8 shard): đẩy clip của shard vào bộ nhớ riêng của app
+- Job `device-replay-shard` (16 shard): đẩy clip của shard vào bộ nhớ riêng của app
   (`/sdcard/Android/data/com.gymforeveryone.app/files/device-lab/`), mở app với extra `gfeReplay=manifest.json`
   (chỉ bản test đọc extra này), chờ `replay-done.json`, kéo `replay-<id>.json` về `run-<n>/`; lặp 3 lần; xoá clip.
 - Job `device-replay`: gom báo cáo, chấm bằng cùng `scoreClip` với eval, in bảng M1-6/M1-7 của MediaPipe và ML Kit
@@ -106,6 +106,20 @@ chuyển adb sang root ở cuối lượt chạy. Log của job luôn có một 
   lượt mỗi mức 15/10/7,5 khung/s; app giải mã mọi khung nhưng chỉ đưa cho bộ nhận dạng các khung `pipelineFrames` chọn
   (`example/src/replay/frameSkip.ts`). Fixture `<clip>.mp-full-g6-<mức>.landmarks.json.gz` chỉ dùng cho bảng G6
   (`eval:fixtures --g6`), kèm sha256 landmark từng lần chạy để chứng minh tất định.
+
+## Cache của Device (R23, ADR-0036)
+
+- Job `avd` tạo **một AVD dùng chung**; mỗi job emulator lấy nó từ cache rồi tự chụp nhanh với màn hình và camera của mình (khoảng 80 giây).
+- Job `caches` in bảng cache của repo vào job summary: khoá, ref, dung lượng, lần truy cập cuối, tổng so với đích 8 GB.
+- Shard báo **"Bộ clip … đã bị xoá khỏi cache của GitHub, cần chạy lại toàn bộ workflow"** thì bấm *Re-run all jobs*, không bấm *Re-run failed
+  jobs*: chỉ job `replay-clips` cắt lại được bộ clip.
+- `cache-cleanup.yml` xoá cache của PR khi PR đóng. Từ máy của builder không gọi được API cache; xem bảng trong job summary.
+
+## replay-decoder (R23)
+
+Test chạy trên emulator (`android/src/androidTest/.../ReplayDecoderTest.kt`): 300 lần mở, đọc, đóng ở một luồng khác trong lúc `next()` đang chạy
+(lần chạy 51381862736: 300/300 lần đóng đúng lúc đang đọc). Trên code cũ cả 3 test trượt (run 51381862736, job 158753452166). Log có dòng `decoder restarts in the log: N`: số lần dịch vụ
+giải mã của emulator chết và được mở lại; đó là lỗi của emulator, không làm job đỏ.
 
 ## camera-pipeline (R10)
 
@@ -205,8 +219,8 @@ vấn đề trên máy anh Sơn, gửi tệp này kèm mô tả.
 - Báo cáo mỗi máy `device-report.md` (artifact `test-lab-<sha>-<lần>`): camera (khung phát hiện/giây, suy luận
   p50/p95, JS p95, khung đứng, khoảng trống lớn nhất, delegate, rơi về CPU), thời gian từng bước, phát lại từng clip,
   độ lệch landmark GPU so với CPU, kết luận C3, rồi bảng đếm theo nhãn như `device-replay`.
-- Clip được cache trên Actions; cache có thể bị GitHub xoá khi repo vượt giới hạn dung lượng cache, khi đó workflow tải
-  lại nguồn. Nguồn nào vẫn lỗi sau 6 lần thử cách nhau 60 s thì **bỏ qua**: clip của nguồn đó không phát, danh sách
+- Clip được cache trên Actions. Từ R23 (ADR-0036) repo giữ dưới 8 GB cache để GitHub không xoá bộ clip. Nếu bộ clip vẫn mất thì
+  workflow tải lại nguồn. Nguồn nào vẫn lỗi sau 6 lần thử cách nhau 60 s thì **bỏ qua**: clip của nguồn đó không phát, danh sách
   nằm ở `missing-sources.txt`; bộ clip thiếu không được cache.
 
 **Từ QC-R08 (luật 13): máy thật chỉ chạy một lần, ở bước cuối trước M6-6**, khi app đã hoàn chỉnh. Không có lịch
