@@ -772,7 +772,7 @@ commit; G1 = 46 nên ngưỡng lõi ≥ 44):
 - QC-R08 (`docs/qc/QC-R08.md`), nhất là mục "Bổ sung sau phản biện"; MILESTONES MT-7, MT-10, MT-11 (sửa ở QC-R08).
 - MediaPipe Pose Landmarker — chế độ LIVE_STREAM bỏ khung khi bận: trang Android và iOS ở trên.
 
-## Sửa ở R23: hai cách app và bộ phát lại có thể chết
+## Sửa ở R23: app và bộ phát lại có thể chết, và chế độ hẹn giờ
 
 **1. Bế tắc của bộ dọn rác với luồng khung hình của camera (ANR ở `device-smoke`, lần chạy đầu của `9cea582`).** Trace của hệ thống
 (artifact 17632103030) cho thấy từ 05:58:00.945 ART báo mỗi 10 giây "Thread not suspended … com.margelo.camera.frame", kéo dài 160 giây, CPU
@@ -792,3 +792,8 @@ Job `replay-decoder` chạy test lặp trên emulator ở mọi PR: 300 lần m�
 
 **3. Chưa sửa, chờ PM:** `react-native-worklets` 0.9.1 đôi khi làm app sập trên luồng JS (SIGABRT/SIGSEGV, khoảng 3 trong 50 lần chạy từ R10).
 Bản 0.9.3 sửa đúng chỗ trong vết sập. Đổi thư viện nằm ngoài R23.
+
+**4. Chế độ hẹn giờ vì máy chậm nay tự thoát.** Trước R23, máy chậm dưới `F_MIN` quá 2 giây thì cả phần còn lại của hiệp chạy bằng hẹn giờ, dù
+máy đã nhanh lại. Nay máy nhanh lại đủ 2 giây (`LOW_FPS_MS`, cùng độ dài với lúc vào) thì app đếm tiếp. Trong lúc hẹn giờ, app không kết hiệp hay đọc số
+theo số đếm, và thông báo nêu tốc độ thấp đã gây ra nó. Khoảng thời gian không đếm được cộng vào "camera bỏ lỡ" ở phần tổng kết (ADR-0033).
+Chế độ hẹn giờ vì khớp rung quá nhiều (`noisy`) vẫn giữ tới hết hiệp như cũ. Các ngưỡng không đổi.
