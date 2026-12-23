@@ -151,7 +151,7 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 kill "$LOGCAT_PID" 2>/dev/null || true
 adb shell dumpsys activity anr > "$OUT/dumpsys-anr.txt" 2>&1 || true
-adb pull /data/anr "$OUT/anr" > /dev/null 2>&1 || true
+bash "$HERE/anr-traces.sh" "$OUT"
 
 # Only crashes of our process count (other emulator apps may crash too).
 grep -n -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" > "$OUT/fatal.txt"

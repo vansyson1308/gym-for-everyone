@@ -75,6 +75,10 @@ tư của `smoke.sh` chọn phần.
 Đạt khi (cả hai phần): không có `FATAL EXCEPTION` của app, không `ANR in com.gymforeveryone.app`, tiến trình còn sống mỗi phút và
 không bị khởi động lại, bước Maestro cuối chạy được (UI còn phản hồi).
 
+Khi có ANR (của app hay của tiến trình khác), tệp trace của hệ thống trong `/data/anr` nằm ở thư mục `anr/` của artifact; mở tệp, tìm
+`com.gymforeveryone.app`, rồi đọc luồng `main` để biết nó đang đứng ở đâu. Shell thường không đọc được các tệp này nên `tools/device/anr-traces.sh`
+chuyển adb sang root ở cuối lượt chạy. Log của job luôn có một dòng `ANR traces: …` cho biết máy có mấy tệp và đã lưu mấy tệp.
+
 Ảnh chụp tên ổn định để so giữa các round: `01-home`, `02-experiments`, `03-permission`, `04-camera-setup`,
 `05-camera-active`, `minute-01` … `minute-05`, `10-camera-after-run`, `11-results`, `12-back-to-experiments`.
 
