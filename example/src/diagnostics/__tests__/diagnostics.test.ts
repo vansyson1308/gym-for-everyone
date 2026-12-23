@@ -13,6 +13,32 @@ describe('JS watchdog', () => {
     w.reset();
     expect(w.tick(99999)).toBeNull();
   });
+
+  // R23: device-smoke logged one "stall" per run, 4.4 to 7.0 s long, at the
+  // moment the system share sheet closed. Timers stop behind it; the JS
+  // thread does not.
+  it('does not call time behind another app a stall', () => {
+    const w = new JsWatchdog(250, 2000);
+    w.tick(0);
+    w.tick(250);
+    expect(w.appState('background', 300)).toBeNull();
+    // One more timer may run before they all stop.
+    expect(w.tick(500)).toBeNull();
+    // Coming back, the late timer may run before or after the message.
+    expect(w.tick(5377)).toBeNull();
+    expect(w.appState('active', 5380)).toBeNull();
+    expect(w.tick(5400)).toBeNull();
+    expect(w.tick(5650)).toBeNull();
+    expect(w.tick(8650)).toBe(3000); // watching again
+  });
+
+  it('still reports a stall that runs when the app leaves the front', () => {
+    const w = new JsWatchdog(250, 2000);
+    w.tick(0);
+    expect(w.appState('background', 3000)).toBe(3000);
+    expect(w.appState('active', 9000)).toBeNull();
+    expect(w.tick(9250)).toBeNull();
+  });
 });
 
 describe('perf sampler', () => {
