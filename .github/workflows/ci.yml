@@ -55,6 +55,11 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
 
+      # Two tests of tools/device/prepare-clips.sh cut real clips; without
+      # ffmpeg they are skipped (QC-R22 4.3).
+      - name: ffmpeg (tests that cut clips)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg bc jq
+
       - name: Run unit tests (Node)
         run: yarn test --ci
 

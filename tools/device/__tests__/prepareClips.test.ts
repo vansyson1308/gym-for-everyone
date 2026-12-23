@@ -15,6 +15,24 @@ import { CUT_SPEC, DEGRADE_PROFILES } from '../replayLib';
 const ROOT = path.resolve(__dirname, '../../..');
 const SCRIPT = path.join(ROOT, 'tools/device/prepare-clips.sh');
 
+const hasFfmpeg = (() => {
+  try {
+    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+/**
+ * Two tests cut real clips. CI installs ffmpeg for them (ci.yml, job test);
+ * where it is missing they are skipped and their name says why (QC-R22 4.3).
+ */
+const itWithFfmpeg = (name: string, fn: () => void) =>
+  (hasFfmpeg ? it : it.skip)(
+    hasFfmpeg ? name : `${name} [skipped: no ffmpeg on this machine]`,
+    fn
+  );
+
 describe('prepare-clips.sh incremental cache (R08)', () => {
   it('uses the same cut spec as replayLib', () => {
     expect(readFileSync(SCRIPT, 'utf8')).toContain(`SPEC="${CUT_SPEC}"`);
@@ -172,15 +190,7 @@ describe('prepare-clips.sh digest table (R14)', () => {
 });
 
 describe('prepare-clips.sh bootstrap from a cache without cuts.txt', () => {
-  const hasFfmpeg = (() => {
-    try {
-      execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  })();
-  (hasFfmpeg ? it : it.skip)(
+  itWithFfmpeg(
     'adopts a clip of the planned length and cuts a changed one again',
     () => {
       const dir = mkdtempSync(path.join(tmpdir(), 'gfe-clips-'));
@@ -254,15 +264,7 @@ describe('prepare-clips.sh bootstrap from a cache without cuts.txt', () => {
 });
 
 describe('prepare-clips.sh generation B (R14 holdout meter)', () => {
-  const hasFfmpeg = (() => {
-    try {
-      execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  })();
-  (hasFfmpeg ? it : it.skip)(
+  itWithFfmpeg(
     'cuts every clip twice from one download, degraded B from clean B',
     () => {
       const dir = mkdtempSync(path.join(tmpdir(), 'gfe-clips-'));
