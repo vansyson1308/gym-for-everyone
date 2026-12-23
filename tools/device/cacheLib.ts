@@ -41,15 +41,19 @@ const newestFirst = (a: CacheEntry, b: CacheEntry) =>
   b.created_at.localeCompare(a.created_at) || b.id - a.id;
 
 /**
- * The three kinds of entry that only take room (R23 mục 6b), and nothing
+ * The four kinds of entry that only take room (R23 mục 6b), and nothing
  * else:
  *  1. every cache of a closed pull request;
  *  2. partial clip sets: all of a ref that can read the whole set, otherwise
  *     all but the ref's newest one (each holds what the one before held);
  *  3. a second copy of a whole clip set: main's copy serves every ref; when
- *     main has none, the newest stays.
- * A ref with a run in progress keeps its clip sets (its jobs may be about to
- * read them).
+ *     main has none, the newest stays;
+ *  4. what a run started by hand left under its branch, when main or a pull
+ *     request holds the same key: a pull request reads its own caches and
+ *     those of its base, never those of its branch (one manual CI run on
+ *     23/12/2026 took 2.8 GB that way).
+ * A ref with a run in progress keeps its clip sets and its branch copies (its
+ * jobs may be about to read them).
  */
 export function removable(
   caches: readonly CacheEntry[],
@@ -63,6 +67,18 @@ export function removable(
       out.push({ entry: c, why: `PR ${pr} đã đóng` });
     } else left.push(c);
   }
+  const isBranch = (ref: string) => ref !== MAIN && prOf(ref) === null;
+  const elsewhere = new Set(
+    left.filter((c) => !isBranch(c.ref)).map((c) => c.key)
+  );
+  for (const c of left) {
+    // Clip sets have rules of their own below.
+    if (CLIPS.test(c.key) || PARTIAL.test(c.key)) continue;
+    if (!isBranch(c.ref) || refs.busyRefs.has(c.ref)) continue;
+    if (elsewhere.has(c.key))
+      out.push({ entry: c, why: 'bản trùng của một lượt chạy tay trên nhánh' });
+  }
+
   const whole = left.filter((c) => CLIPS.test(c.key)).sort(newestFirst);
   const partial = left.filter((c) => PARTIAL.test(c.key)).sort(newestFirst);
 

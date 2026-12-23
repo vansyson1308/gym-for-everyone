@@ -94,6 +94,29 @@ describe('removable caches (R23 mục 6b)', () => {
     expect(gone(caches, refs([], [MAIN]))).toEqual([]);
   });
 
+  it('removes the copy that a manual run left under its branch', () => {
+    const branch = 'refs/heads/m4-r23-stability';
+    const caches = [
+      entry('Linux-gradle-1', pr(25), 1514e6),
+      entry('Linux-gradle-1', branch, 1510e6),
+      entry('Linux-yarn-1', MAIN, 634e6),
+      entry('Linux-yarn-1', branch, 633e6),
+      // Nobody else holds these: the next manual run may still want them.
+      entry('macOS-pods-1', branch, 265e6),
+      entry('Linux-turborepo-android-1', branch, 34e6),
+    ];
+    expect(gone(caches)).toEqual([
+      `Linux-gradle-1 ${branch}`,
+      `Linux-yarn-1 ${branch}`,
+    ]);
+    expect(gone(caches, refs([], [branch]))).toEqual([]);
+    // The copy of a pull request that is closed does not count as one.
+    expect(gone(caches, refs([25]))).toEqual([
+      `Linux-gradle-1 ${pr(25)}`,
+      `Linux-yarn-1 ${branch}`,
+    ]);
+  });
+
   it('touches no other cache, however old or doubled', () => {
     const caches = [
       entry('Linux-yarn-1', MAIN),

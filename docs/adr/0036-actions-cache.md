@@ -28,8 +28,9 @@ Cache lại chia theo ref: cache của một PR chỉ PR đó đọc được, n
 1. **Một AVD dùng chung** cho mọi job emulator, lưu sau lần khởi động đầu, **không** kèm ảnh chụp RAM: khoảng 1,1 GB thay cho 9,2 GB.
    Mỗi job tự chụp lại với màn hình và camera của mình, thêm khoảng 2 phút (gồm 40 giây chờ màn hình chính của Android lắng xuống rồi mới chụp). Job `avd` tạo nó trước để ba job không cùng tạo một lúc.
 2. **Một cache Gradle**, do một job lưu; job kia chỉ đọc.
-3. **Dọn theo ba loại, và chỉ ba loại đó:** cache của PR đã đóng; bộ clip dở khi đã có bộ đủ hoặc bản dở mới hơn; bản trùng của cùng một bộ
-   clip ở ref khác (`main` được giữ). Không đụng bộ clip của ref đang có workflow chạy. Dọn khi PR đóng và ở đầu mỗi lần chạy Device.
+3. **Dọn theo bốn loại, và chỉ bốn loại đó:** cache của PR đã đóng; bộ clip dở khi đã có bộ đủ hoặc bản dở mới hơn; bản trùng của cùng một bộ
+   clip ở ref khác (`main` được giữ); bản trùng mà một lượt chạy tay để lại dưới tên nhánh khi `main` hoặc một PR đã có cùng khoá. PR không đọc được
+   cache của nhánh mình, nên bản đó chỉ chiếm chỗ: một lượt CI chạy tay ngày 23/12/2026 thêm 2,8 GB. Không đụng bộ clip và bản của nhánh ở ref đang có workflow chạy. Dọn khi PR đóng và ở đầu mỗi lần chạy Device.
 4. **In bảng cache** vào job summary của mỗi lần chạy Device (job `caches`): khoá, ref, dung lượng, lần truy cập cuối, tổng, so với đích 8 GB.
 5. **Shard không thấy bộ clip thì nói đúng việc cần làm:** "Bộ clip … đã bị xoá khỏi cache của GitHub, cần chạy lại toàn bộ workflow".
    Shard **không** tự cắt lại: 16 shard sẽ cùng tải một nguồn, trái luật "một nguồn một lần, cách nhau ≥ 30 giây". Chạy lại toàn bộ thì job
