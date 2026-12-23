@@ -304,10 +304,11 @@ jobs:
     # Nothing in this build needs an Intel machine: the destination is
     # "generic/platform=iOS Simulator" and the script prints the architectures
     # it built. macos-15-intel was taken on 04/12/2026 because macos-latest got
-    # no machine; on 23/12/2026 the Intel label got none in 5 runs. Of five
-    # labels probed that day (R23, run 51380614731) only macos-26 (Apple
-    # silicon) was given one. A label that gets no machine is a shortage at
-    # GitHub, not a fault of the build.
+    # no machine; on 23/12/2026 the Intel label got none in 5 runs. It is a
+    # shortage at GitHub by the hour, not a fault of the build or of one label:
+    # of the last 100 runs, 8 of the 12 started between 10:00 and 18:00 UTC got
+    # no machine, and none of the other 88 (R23). Start a run that matters
+    # outside those hours.
     runs-on: macos-26
     env:
       TURBO_CACHE_DIR: .turbo/ios

@@ -17,7 +17,7 @@ Mọi thứ đưa vào repo hoặc dùng để tạo dữ liệu trong repo ph�
 | Google ML Kit Pose Detection | https://developers.google.com/ml-kit | Điều khoản Google APIs | Phát hiện tư thế trên Android (R01–R09); từ R10 ra khỏi chuỗi, **chỉ trong bản `-PgfeDetectors=all`** (ADR-0006 vòng 4, ADR-0007 mục "R10") |
 | Apple Vision | iOS SDK | Điều khoản Apple | Phát hiện tư thế trên iOS |
 | React Native 0.85 | https://github.com/facebook/react-native | MIT | Nền tảng app |
-| react-native-vision-camera (+ -resizer, -worklets) | https://github.com/mrousavy/react-native-vision-camera | MIT | Camera, frame processor |
+| react-native-vision-camera (+ -resizer, -worklets) | https://github.com/mrousavy/react-native-vision-camera | MIT | Camera, frame processor. R23 vá 14 tệp Android (bỏ `@FastNative`, đúng như bản gốc làm ở 5.2.0; `.yarn/patches/`), xem ADR-0006 |
 | react-native-nitro-modules, react-native-nitro-image | https://github.com/mrousavy/nitro | MIT | Cầu nối native (Nitro) |
 | @shopify/react-native-skia | https://github.com/Shopify/react-native-skia | MIT | Vẽ khung xương, logo, avatar (M4) |
 | react-native-reanimated, react-native-worklets | https://github.com/software-mansion/react-native-reanimated | MIT | Animation, worklet |
