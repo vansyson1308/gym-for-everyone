@@ -1,0 +1,84 @@
+# TEMPORARY (R23, "On dinh"): reads evidence this round needs from inside
+# Actions; removed before the round's last commit. Reads only: the cache
+# list, logs in artifacts of earlier Device runs, and which macOS labels get
+# a machine. Numbers and logcat lines only, no video, no picture.
+name: R23 diagnosis
+on:
+  push:
+    branches:
+      - m4-r23-stability
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: r23-diag
+  cancel-in-progress: true
+
+jobs:
+  caches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cache table
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$REPO/actions/cache/usage"
+          for p in 1 2 3; do
+            gh api "repos/$REPO/actions/caches?per_page=100&page=$p&sort=size_in_bytes&direction=desc" \
+              --jq '.actions_caches[] | [(.size_in_bytes/1048576|floor), .ref, .key[0:90], .created_at, .last_accessed_at] | @tsv'
+          done
+
+  artifacts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Replay error of shard 10 (main, 5c332c5, try 1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p shard10 && cd shard10
+          gh api "repos/$REPO/actions/artifacts/17668337666/zip" > a.zip && unzip -q a.zip
+          find . -maxdepth 3 | head -40
+          f=$(find . -path '*run-1/replay-done.json'); cat "$f"; echo
+          log=$(find . -name logcat.txt)
+          n=$(grep -n 'Released state' "$log" | head -1 | cut -d: -f1); echo "logcat line $n of $(wc -l < "$log")"
+          grep -n -i 'released state\|reclaim\|omx\|died\|dead_object\|signalError\|onError\|err 0x\|FATAL\|Fatal signal' "$log" | cut -c1-260 | head -60
+          echo "=== 260 lines before, 60 after"
+          sed -n "$((n - 260)),$((n + 60))p" "$log" | cut -c1-260
+
+      - name: JS stalls in device-smoke
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for id in 17659387597 17660630347 17657107686 17655799066 17641939038 17640326136; do
+            mkdir -p "s$id" && (cd "s$id" && gh api "repos/$REPO/actions/artifacts/$id/zip" > a.zip && unzip -q a.zip)
+            log=$(find "s$id" -name logcat.txt)
+            echo "=== $id $log"
+            grep -n 'GFE_DIAG' "$log" | cut -c1-240 | tail -25
+            n=$(grep -n 'js-stall' "$log" | head -1 | cut -d: -f1)
+            [ -n "$n" ] || { echo "no stall"; continue; }
+            echo "--- activity and app lines around the stall (line $n)"
+            sed -n "$((n > 1200 ? n - 1200 : 1)),$((n + 40))p" "$log" |
+              grep -i 'gymforeveryone\|ReactNative\|chooser\|intentresolver\|wm_\|Choreographer\|ANR\|js-stall\|topResumed\|START u0' |
+              cut -c1-230 | tail -45
+          done
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [macos-15, macos-26, macos-latest, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 5
+    steps:
+      - name: Machine
+        run: |
+          uname -m; sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          xcodebuild -version
+          ls -d /Applications/Xcode*.app
