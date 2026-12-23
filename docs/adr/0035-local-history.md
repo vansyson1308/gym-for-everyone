@@ -14,7 +14,7 @@
    *Sửa ở R23:* trước đó ô ghi "Lưu kết quả buổi này" mà vẫn bật lưu cho mọi buổi sau, và nút "Lưu vào lịch sử" của thẻ "chưa lưu" cũng bật
    theo, kể cả khi người tập đã chọn không. Nay chữ ở ô nói đúng phạm vi, và nút kia chỉ lưu những buổi thẻ đang hiện.
 2. **Chỉ có con số:** ngày, bài, kế hoạch, số đếm, số quan sát đủ, số đạt form, cảm nhận, giờ nghỉ, cách kết thúc. Không khung hình, không
-   toạ độ khớp, không cân nặng. R23 thêm cho bài giữ: phần thời gian thấy rõ, số giây có lỗi, số giây ra khỏi tư thế, có lỗi nguy hiểm hay không (`hold`); và ở bản nháp:
+   toạ độ khớp, không cân nặng. R23 thêm cho bài giữ: phần thời gian thấy rõ, số giây có lỗi, số giây ra khỏi tư thế, có lỗi nguy hiểm hay không (`hold`); cho mọi bài: số giây camera bỏ lỡ (`blindMs`) và số rep có lỗi đang đo thử (`unjudged`); và ở bản nháp:
    số thứ tự lớn nhất đã thấy lúc buổi bắt đầu (`base`).
 3. **Mỗi buổi một khoá.**
 
@@ -37,7 +37,7 @@
    cảm nhận) không bao giờ đè bản đầy đủ hơn; việc này xảy ra khi nhân đôi thẻ trình duyệt. **Bản có báo đau thắng mọi bản không có.**
    Mỗi buổi có số thứ tự (`order`): buổi nào trước, buổi nào sau không dựa vào một mình đồng hồ, vì đồng hồ máy có thể sai. Lúc chưa đọc
    được lịch sử thì chưa đánh số. Hai thẻ đếm riêng, nên (R23) buổi nào vào lịch sử muộn thì so với các buổi của **thẻ khác** bằng đồng hồ:
-   số của chúng không nói gì về nhau. Trong một thẻ thì vẫn theo số thứ tự. Buổi có báo đau ghi thêm **lúc báo** (`hurtAt`), vì có thể báo ở tổng kết, sau khi đã tập buổi khác.
+   số của chúng không nói gì về nhau. Trong một thẻ, tới lần tải lại, thì vẫn theo số thứ tự. Buổi có báo đau ghi thêm **lúc báo** (`hurtAt`), vì có thể báo ở tổng kết, sau khi đã tập buổi khác.
    Khi đọc cũng vậy: thẻ nhân đôi còn giữ bản cũ thì bản đầy đủ hơn trong lịch sử thắng.
 6. **Chuyển đổi:** đọc mảng `gfe.history.v1` của R13 (bản đang chạy trên `main`), cho mỗi buổi một khoá rồi bỏ khoá cũ. Chuyển hết hoặc không
    chuyển gì: máy hết chỗ thì đọc tại chỗ, vẫn xoá được từng buổi. Plank của R13 không có số giây thì ghi "không ghi số giây".
@@ -67,6 +67,12 @@
     Xoá lịch sử rồi chọn "không lưu" ở nơi khác cũng được nghe là **đã xoá**: buổi bắt đầu từ trước không tự lưu nữa mà chờ trả lời.
 12. **Buổi đau báo ở thẻ khác trong lúc đang tập** (R23): tổng kết và màn chọn cùng nói một điều. Buổi bắt đầu trước lời báo thì tập xong cũng
     không chứng tỏ gì.
+13. **Thẻ nào đã cho thấy một lời báo đau thì còn nhớ nó** (R23, sau lượt phản biện 3). Bỏ tích ô lưu ở thẻ khác đưa buổi đó ra khỏi lịch sử, nhưng
+    thẻ này giữ lời báo trong bộ nhớ thẻ của nó, không hỏi lại, và vẫn không gợi ý quá mức khởi đầu. **Xoá** buổi đó thì khác: mọi thẻ đang mở quên
+    luôn, thẻ xoá báo bằng một `BroadcastChannel` riêng (`gfe.removed`, chỉ có mã buổi).
+14. **Không lưu thì thẻ chỉ nhớ buổi đau và các buổi sau đó** (R23). Trước đó "Bỏ đi" vẫn để lại buổi tập xong **trước** lời báo, trái với câu ở trang
+    Riêng tư; còn buổi dừng sớm **sau** lời báo thì không được nhớ, nên màn chọn nói khác tổng kết. Trang `voice.html` cũng nghe lệnh "Xoá mọi dữ
+    liệu": thẻ đang ở đó có thể còn giữ buổi chưa lưu.
 
 ## Phương án đã loại
 
@@ -80,7 +86,11 @@ chủ: trái luật riêng tư.
 - **Giới hạn đã biết:** thẻ đang ở trang web khác lúc bấm "Xoá mọi thứ" thì không nghe được. Khi quay lại, nó vẫn mời lưu buổi chưa lưu
   của chính nó. Buổi này mất khi đóng thẻ. Trang Riêng tư viết đúng phạm vi: "ở mọi thẻ đang mở trang này".
 - **Giới hạn đã biết:** đồng hồ máy bị đổi nhiều giờ giữa chừng, trong khi hai thẻ cùng tập, có thể làm app coi một buổi tập trước lời báo
-  đau là tập sau. Bộ dò ngẫu nhiên của người phản biện gặp 52 lần trong 477.588 lần kiểm. Một thẻ, hoặc đồng hồ đúng và máy còn chỗ lưu: 0 lần.
+  đau là tập sau. Bộ dò ngẫu nhiên của người phản biện gặp 52 lần trong 477.588 lần kiểm. Đồng hồ đúng và máy còn chỗ lưu: 0 lần.
+  *Sửa ở R23:* câu cũ nói một thẻ thì 0 lần, và điều đó sai: đồng hồ bị lùi rồi tải lại trang thì một thẻ cũng gặp. Bộ dò của lượt 3 (60 bước mỗi
+  chuỗi, đồng hồ nhảy tới vài giờ) gặp ở 10 trên 5.000 chuỗi; nhảy tới vài ngày: 16 trên 5.000. Với đồng hồ đúng, bảy cấu hình một đến ba thẻ, kể
+  cả máy hết chỗ lưu: 0 trên 35.000 chuỗi (trước khi sửa: 11 trên 15.000 ở ba cấu hình có thẻ nhân đôi). Các con số này xét khi tin giữa các thẻ đã
+  tới nơi; trong khoảnh khắc tin chưa tới, thẻ kia vẫn nói theo điều nó biết.
 - **Giới hạn của R21, sửa ở R23:** máy hết chỗ lưu và đang mở hai thẻ thì lời báo đau bấm ở thẻ này không ghi được vào lịch sử, nên thẻ kia có thể
   gợi ý buổi sau như chưa ai báo đau. Bộ dò của R21 gặp 52 lần trong 477.396 lần kiểm, dù đồng hồ đúng; chỉ mở một thẻ thì 0 lần. Nay thẻ này báo
   thẳng cho các thẻ đang mở (mục 11). Thẻ mở **sau** đó, lúc máy vẫn hết chỗ, thì vẫn không biết.

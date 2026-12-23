@@ -40,10 +40,24 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
 
     Tổng kết nói số giây đồng hồ không chạy theo từng lý do, khi từ 5 giây trở lên. Màn chuẩn bị nói trước điều kiện của đồng hồ. Lỗi kéo dài thì
     lời sửa trên màn ở lại tới khi hết lỗi, và tổng kết nói số giây của lỗi đó. Lời an toàn đã đọc xong thì rời màn khi hết nguy hiểm.
+
+    Ba điều sửa sau lượt phản biện 3 của R23:
+    - **Luật võng, nhô hông chỉ xét khi gối rời sàn** (`when` trong `plank.json`, cùng góc và cùng ngưỡng với điều kiện của đồng hồ). Trước đó người
+      hạ gối xuống giữa hiệp, thân vẫn thẳng, bị báo "hông võng nhiều" kèm lời an toàn. Luật võng nhiều không còn chờ đồng hồ chạy: người vào hiệp
+      với hông đã võng nhiều vẫn nghe lời an toàn.
+    - **Không thấy khác với thấy sai.** Vài khung hình thiếu một khớp thì đồng hồ không đứng và lỗi đang có không bị xoá: khoảng thiếu ngắn hơn
+      `graceMs` được trả lại khi khớp hiện lại. Plank hoàn hảo mà mũi chân chập chờn 30 % số khung: trước giữ được 19–20 trong 40 giây, nay 40.
+    - **Vào tư thế muộn không phải là đứt hiệp.** Thời gian trước lần giữ đầu tiên không tính là "đồng hồ không chạy".
 12. **Chống đẩy bằng gối (R23).** Hai luật về hông của chống đẩy đo đường vai, hông, cổ chân. Người chống bằng gối thì cẳng chân gập lại, nên trước
     R23 rep nào cũng bị báo "võng hông" (27/27 rep của ba clip dev). Nay gối gập quá 30° thì đường đó tính tới **gối** (`bentAt` trong
     `lineDeviation`). Góc đo vẫn là thân so với đùi. 30° không phải số chỉnh cho vừa: trên clip dev, người chống bằng mũi chân gập gối dưới 24°
     và người chống bằng gối gập trên 102° (90 % số khung), nên 30, 60 hay 90 cho cùng kết quả (có test). Số rep không đổi.
+13. **Phần camera bỏ lỡ được nói ra, và không tính cho người tập (R23).** Trong hiệp đếm rep, bài cũng cần thấy vài khớp để đếm. Khi các khớp đó mất
+    từ 5 giây trở lên, lúc nghỉ và ở tổng kết có một câu nói bao nhiêu giây, vì bộ phận nào (`countUnseen`, `BlindClock`). Rời khung hình sau
+    rep cuối thì không tính. Gợi ý buổi sau dùng cùng con số (ADR-0034).
+14. **Rep có lỗi đang thử nghiệm thì không được chứng nhận (R23).** Ba luật (`pushup.hipPike`, `squat.heelsLifting`, `squat.kneesCaving`) mới đo thử,
+    HLV không nhắc (ADR-0024). Trước đó rep mắc đúng lỗi đó vẫn được tính "đạt form". Nay rep đó không đạt cũng không trượt: tổng kết ghi "có điều
+    app mới đo thử, chưa đủ chắc để nhận xét". Trên clip dev: 10/205 rep chống đẩy, 7/290 rep squat.
 
 ## Ngưỡng (chọn trước khi đo, không chỉnh theo dữ liệu)
 

@@ -25,9 +25,9 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 |---|---|---|
 | 1 | báo đau, chóng mặt | không đặt mục tiêu |
 | 2 | nặng và chưa đủ số (có hiệp chưa đủ, hoặc bớt hiệp; lý do nói rõ là cái nào) | bớt 2 rep (hoặc 5 giây) |
-| 3 | nặng nhưng đủ số | giữ số, nghỉ thêm 30 giây |
+| 3 | nặng nhưng đủ số, hoặc chỉ thiếu vì camera (R23) | giữ số, nghỉ thêm 30 giây |
 | 4 | dừng sớm hoặc chưa đủ số | giữ nguyên |
-| 5 | không trả lời sau hiệp cuối, có "Không chắc", hoặc camera quan sát đủ dưới một nửa | giữ nguyên |
+| 5 | không trả lời sau hiệp cuối, có "Không chắc", hoặc số rep có nhận xét dưới một nửa (camera không thấy đủ, hoặc lỗi còn đang đo thử; lý do nói rõ là cái nào) | giữ nguyên |
 | 6 | dưới một nửa số rep quan sát đủ là đạt form | giữ nguyên |
 | 7 | đây là buổi đầu của bài này được tập xong sau một lần báo đau (đau ở bài nào cũng tính) | giữ nguyên |
 | 8 | nhẹ | thêm 2 rep (hoặc 5 giây) |
@@ -37,13 +37,19 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
    hơn một nửa thời gian giữ, thì giữ nguyên. Có lỗi mức `danger` (plank võng lưng) một lần cũng giữ nguyên. Trước đó một plank võng lưng suốt vẫn
    được gợi ý "thêm một chút". Giữ thành từng đoạn (ra khỏi tư thế từ 5 giây trở lên trong một hiệp) cũng giữ nguyên, với lý do riêng; đứng đồng
    hồ vì máy quay thì không tính.
+   **Thiếu vì camera không phải là thiếu** (R23, sau lượt phản biện 3): hiệp mà camera bỏ lỡ từ 5 giây trở lên, và với bài giữ thì cộng phần bỏ lỡ
+   vào là đủ số, có lý do riêng ("Có lúc camera chưa thấy rõ bạn…") và không bao giờ bị bớt. Trước đó người giữ 45 giây cho mục tiêu 30, bàn chân
+   khuất 22 giây, bị gợi ý "bớt một chút".
+   **Giữ thành từng đoạn bằng nút tạm dừng** cũng là giữ từng đoạn: đoạn liền mạch dài nhất phải đạt mục tiêu thì mới được gợi ý tăng, kể cả khi
+   tập không cần camera.
    Đang ở mức thấp nhất mà cần bớt thì bớt hiệp, rồi nghỉ thêm, rồi giữ. Hơn 14 ngày chưa tập thì giữ mức cũ. Mỗi gợi ý kèm lý do và câu "Đây chỉ là gợi ý. Bạn quyết định." App không tự đổi kế hoạch.
 7. **Không dùng** cân nặng, tuổi, giới tính, ngoại hình. Không yêu cầu thử sức tối đa.
 8. **Tập không cần camera** dùng chung máy trạng thái. Người tập tự nhập số; mọi nơi ghi "Tự ghi, camera không đo"; không có thẻ chia sẻ.
 
 9. **Báo đau trước rep đầu tiên cũng được nhớ**, kể cả khi không lưu lịch sử. Báo đau ở một bài thì **mọi bài** lần sau bắt đầu không
-   quá mức mặc định của bài đó, cho tới khi tập **xong** một buổi của chính bài đó mà không đau. Dừng sớm sau một rep không tính là xong.
-   Mức này áp cả cho kế hoạch còn trên màn (kể cả khi báo đau ở thẻ khác) và kế hoạch trong đường dẫn; buổi **đang tập** thì không đổi kế
+   quá mức mặc định của bài đó, cho tới khi tập **xong** một buổi của chính bài đó mà không đau. Dừng sớm sau một rep không tính là xong;
+   từ R23, một rep rồi bấm "Xong hiệp" ở mọi hiệp cũng không: xong là **đủ số ở mọi hiệp** của kế hoạch buổi đó.
+   Mức này áp cả cho kế hoạch còn trên màn (kể cả khi báo đau ở thẻ khác), nút "Tập lại" (R23) và kế hoạch trong đường dẫn; buổi **đang tập** thì không đổi kế
    hoạch. Bài vừa báo đau thì không có mục tiêu nào. Tổng kết và màn chọn bài nói như nhau. Lời báo đau còn nhớ khi bỏ bản nháp và khi tải
    lại trang, tới khi đóng thẻ hoặc xoá dữ liệu.
    "Tập xong sau khi báo đau" nghĩa là buổi đó **bắt đầu sau lúc báo**, đúng cả theo số thứ tự buổi lẫn theo đồng hồ. Báo đau muộn ở tổng
