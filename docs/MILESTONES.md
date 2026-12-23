@@ -110,6 +110,7 @@ Không thay cho M2–M6 và không thay cho lần cài APK ở M6-6.
 
 Từ phản hồi người dùng ngày 22/12/2026: lúc tập phải thấy nhóm cơ nào đang làm việc. Kéo phần "tô cơ" (M4-3) và "bản đồ cơ" (M4-4)
 lên làm trước cho bản web và các gói dùng chung; phần còn lại của M4 giữ nguyên. Ngưỡng chi tiết: `docs/qc/QC-R20.md` mục 5.
+**Trạng thái (QC-R21, 23/12/2026): nhận.** MV-3 nhận ở dạng "ước tính", xem QC-R21 mục 4.
 
 | # | Tiêu chí |
 |---|---|
@@ -120,10 +121,10 @@ lên làm trước cho bản web và các gói dùng chung; phần còn lại c�
 | MV-5 | Sau mỗi hiệp: "Cơ đã làm việc" (tỉ lệ theo nhóm cơ, 3 nhóm đứng đầu) |
 | MV-6 | Engine đếm rep không đổi: G1–G7, `scan-count-ux`, `device-smoke`, `device-replay` bằng `main` |
 
-## SQ — Bài squat trọn vẹn (builder đề xuất ở R21, **chờ PM chốt**, branch `m4-squat-experience`)
+## SQ — Bài squat trọn vẹn (builder đề xuất ở R21, PM chốt ở QC-R21, branch `m4-squat-experience`)
 
 Từ yêu cầu của anh Sơn ngày 22/12/2026 (bản hướng dẫn nâng cấp app): làm **một** bài thật tử tế từ lúc học tới buổi sau, rồi mới mở rộng.
-Các tiêu chí dưới đây do builder đề xuất, chưa phải tiêu chí nghiệm thu cho tới khi PM chốt.
+PM chốt SQ-1…SQ-8 và thêm SQ-9 ở `docs/qc/QC-R21.md`. Trạng thái: SQ-1, 3, 4, 6, 7, 8 đạt; SQ-2, SQ-5 đạt phần máy kiểm được; SQ-9 chưa có, nên milestone chưa đóng.
 
 | # | Tiêu chí |
 |---|---|
@@ -135,6 +136,7 @@ Các tiêu chí dưới đây do builder đề xuất, chưa phải tiêu chí n
 | SQ-6 | Lịch sử trên máy: chỉ lưu khi chọn, cứu buổi dở, không nhân đôi, báo khi hỏng hoặc đầy, tải về, xoá hết và kiểm lại |
 | SQ-7 | Engine đếm rep không đổi: như MV-6 |
 | SQ-8 | Cả hành trình chạy bằng test trình duyệt ở Chromium, WebKit, Firefox; test riêng tư xanh; không tràn ngang ở 320 px |
+| SQ-9 🎓 | (Thêm ở QC-R21) Một huấn luyện viên có chứng chỉ duyệt động tác mẫu, bài học và luật gợi ý squat; một nhân viên y tế duyệt lời an toàn và màn báo đau. Tên và ngày duyệt ghi vào sổ bằng chứng; dòng "chưa được huấn luyện viên duyệt" chỉ gỡ khi có mục này |
 
 ## M2 — Trình tập MVP (branch `m2-workout-player`)
 
