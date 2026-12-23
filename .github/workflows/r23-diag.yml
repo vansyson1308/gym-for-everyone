@@ -13,72 +13,157 @@ permissions:
   actions: read
 
 concurrency:
-  group: r23-diag
-  cancel-in-progress: true
+  group: r23-diag-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
-  caches:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Cache table
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          gh api "repos/$REPO/actions/cache/usage"
-          for p in 1 2 3; do
-            gh api "repos/$REPO/actions/caches?per_page=100&page=$p&sort=size_in_bytes&direction=desc" \
-              --jq '.actions_caches[] | [(.size_in_bytes/1048576|floor), .ref, .key[0:90], .created_at, .last_accessed_at] | @tsv'
-          done
-
-  artifacts:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Replay error of shard 10 (main, 5c332c5, try 1)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          mkdir -p shard10 && cd shard10
-          gh api "repos/$REPO/actions/artifacts/17668337666/zip" > a.zip && unzip -q a.zip
-          find . -maxdepth 3 | head -40
-          f=$(find . -path '*run-1/replay-done.json'); cat "$f"; echo
-          log=$(find . -name logcat.txt)
-          n=$(grep -n 'Released state' "$log" | head -1 | cut -d: -f1); echo "logcat line $n of $(wc -l < "$log")"
-          grep -n -i 'released state\|reclaim\|omx\|died\|dead_object\|signalError\|onError\|err 0x\|FATAL\|Fatal signal' "$log" | cut -c1-260 | head -60
-          echo "=== 260 lines before, 60 after"
-          sed -n "$((n - 260)),$((n + 60))p" "$log" | cut -c1-260
-
-      - name: JS stalls in device-smoke
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          for id in 17659387597 17660630347 17657107686 17655799066 17641939038 17640326136; do
-            mkdir -p "s$id" && (cd "s$id" && gh api "repos/$REPO/actions/artifacts/$id/zip" > a.zip && unzip -q a.zip)
-            log=$(find "s$id" -name logcat.txt)
-            echo "=== $id $log"
-            grep -n 'GFE_DIAG' "$log" | cut -c1-240 | tail -25
-            n=$(grep -n 'js-stall' "$log" | head -1 | cut -d: -f1)
-            [ -n "$n" ] || { echo "no stall"; continue; }
-            echo "--- activity and app lines around the stall (line $n)"
-            sed -n "$((n > 1200 ? n - 1200 : 1)),$((n + 40))p" "$log" |
-              grep -i 'gymforeveryone\|ReactNative\|chooser\|intentresolver\|wm_\|Choreographer\|ANR\|js-stall\|topResumed\|START u0' |
-              cut -c1-230 | tail -45
-          done
-
-  macos:
+  # Mục 5: the new on-device tests against main's ReplayDecoder and the new one.
+  decoder:
     strategy:
       fail-fast: false
       matrix:
-        label: [macos-15, macos-26, macos-latest, macos-15-intel, macos-26-intel]
-    runs-on: ${{ matrix.label }}
-    timeout-minutes: 5
+        code: [old, new]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - name: Machine
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - name: Old ReplayDecoder (main 5c332c5)
+        if: matrix.code == 'old'
         run: |
-          uname -m; sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
-          xcodebuild -version
-          ls -d /Applications/Xcode*.app
+          d=android/src/main/java/com/margelo/nitro/nitroposeexercises
+          git show 5c332c5:$d/ReplayDecoder.kt > $d/ReplayDecoder.kt
+          git show 5c332c5:$d/NitroPoseExercises.kt > $d/NitroPoseExercises.kt
+          git diff --stat
+      - name: Build the test APK
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          cd example/android
+          ./gradlew projects --console=plain -q | grep -i pose
+          ./gradlew :react-native-nitro-pose-exercises:assembleReleaseAndroidTest --no-daemon --console=plain \
+            -PreactNativeArchitectures=x86_64 -PgfeTestBuild=true -PgfeDetectors=mpfull | tail -n 60
+          cd ../..
+          ls -l android/build/outputs/apk/androidTest/release/
+          du -sh ~/.gradle/caches/* | sort -h | tail
+          du -sh ~/.gradle/caches/*/* 2>/dev/null | sort -h | tail -20
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          script: bash tools/device/replay-decoder-test.sh android/build/outputs/apk/androidTest/release/*.apk .cache/replay-decoder
+
+  # Mục 6: what makes an AVD cache 3 GB, and how long a boot takes without it.
+  avd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-x86_64-google_apis-v1
+      - name: What is in it
+        run: |
+          cd ~/.android/avd
+          find . -type f -printf '%b %s %p\n' | awk '{printf "%7.1f MB on disk %8.1f MB long  %s\n", $1/2048, $2/1048576, $3}' | sort -rn | head -30
+          cat ./*/hardware-qemu.ini 2>/dev/null | grep -i 'ram\|disk\|snapshot\|sdcard' | head -20
+          for f in $(find . -type f -size +20M); do printf '%s zstd ' "$f"; zstd -3 -T0 -c --sparse "$f" 2>/dev/null | wc -c | awk '{printf "%.0f MB\n", $1/1048576}'; done
+      - name: Without the snapshot
+        run: |
+          cd ~/.android/avd
+          rm -rf ./*/snapshots ./*/*.lock ./*/cache.img* ./*/tmpAdbCmds
+          tar -S -I 'zstd -T0 -3' -cf /tmp/small.tzst . && ls -l /tmp/small.tzst
+          date +%s > /tmp/t0
+      - name: Boot it cold and save a snapshot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: false
+          script: echo "BOOTED after $(( $(date +%s) - $(cat /tmp/t0) )) s (from the trimmed AVD)"
+      - name: Time
+        run: |
+          echo "trimmed AVD: boot + snapshot + stop $(( $(date +%s) - $(cat /tmp/t0) )) s"; date +%s > /tmp/t0
+          du -sh ~/.android/avd/*/snapshots 2>/dev/null
+      - name: Boot from the snapshot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          script: echo "BOOTED after $(( $(date +%s) - $(cat /tmp/t0) )) s (from the snapshot)"
+      - name: First boot of a new AVD, for comparison
+        run: |
+          rm -rf ~/.android/avd/*; date +%s > /tmp/t0
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: false
+          script: echo "BOOTED after $(( $(date +%s) - $(cat /tmp/t0) )) s (new AVD)"
+      - name: Time
+        run: |
+          echo "new AVD: boot + snapshot + stop $(( $(date +%s) - $(cat /tmp/t0) )) s"
+
+  # Mục 4: when the share sheet opened and closed, against the js-stall line;
+  # and what surrounded the ANR of 9cea582 (try 1).
+  stalls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for id in 17659387597 17660630347 17657107686 17655799066 17641939038 17640326136 17633415191; do
+            mkdir -p "s$id" && (cd "s$id" && gh api "repos/$REPO/actions/artifacts/$id/zip" > a.zip && unzip -q a.zip)
+            log=$(find "s$id" -name logcat.txt)
+            echo "=== $id"
+            grep -E 'START u0 .*(CHOOSER|ChooserActivity)|js-stall|t=CLOSE.*intentresolver|topResumedActivity' "$log" | cut -c1-170 | tail -6
+          done
+          id=17632103030
+          mkdir -p "s$id" && (cd "s$id" && gh api "repos/$REPO/actions/artifacts/$id/zip" > a.zip && unzip -q a.zip)
+          log=$(find "s$id" -name logcat.txt)
+          echo "=== ANR run $id"
+          grep -n 'GFE_DIAG' "$log" | cut -c1-200 | tail -6
+          n=$(grep -n 'ANR in com.gymforeveryone.app' "$log" | head -1 | cut -d: -f1)
+          sed -n "$((n - 6)),$((n + 45))p" "$log" | cut -c1-200
+          grep -n 'GFE_PERF' "$log" | tail -8 | cut -c1-140
+          grep -n -i 'Input dispatching\|not responding\|Skipped [0-9]* frames\|Davey' "$log" | cut -c1-200 | tail -15
+          find "s$id" -name 'maestro-*.log' | while read -r f; do echo "--- $f"; tail -25 "$f" | cut -c1-200; done

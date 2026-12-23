@@ -232,6 +232,8 @@ class NitroPoseExercises : HybridNitroPoseExercisesSpec() {
     return Promise.async {
       synchronized(replayLock) {
         replay?.close()
+        // Not the closed clip when opening the new one fails.
+        replay = null
         replayMediaPipe?.close()
         replayMediaPipe = null
         colourBench?.close()
