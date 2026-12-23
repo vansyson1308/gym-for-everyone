@@ -1,5 +1,5 @@
 /**
- * What three independent reviews broke in the squat journey (R21): pain before
+ * What five independent reviews broke in the squat journey (R21): pain before
  * the first repetition, a second tap too fast, leaving at the wrong moment,
  * another tab, a storage somebody else wrote. Each test failed before its
  * fix. The script clock stands in for the camera (see drive.ts).
@@ -7,7 +7,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { Drive, shown, step, stored } from './drive';
 
-const HISTORY = 'gfe.history.v2';
 type Row = Record<string, unknown>;
 const PLAN = { sets: 2, reps: 10, holdSec: null, restSec: 60 };
 /** One kept workout, as the page itself writes it. */
@@ -36,14 +35,21 @@ const kept = (daysAgo: number, over: Row = {}): Row => {
 };
 async function put(page: Page, workouts: Row[], version = 2) {
   await page.evaluate(
-    ([k, v]) => {
+    (rows) => {
       localStorage.setItem('gfe.history.keep', 'yes');
-      localStorage.setItem(k!, v!);
+      for (const w of rows)
+        localStorage.setItem(`gfe.workout.${w.id}`, JSON.stringify(w));
     },
-    [HISTORY, JSON.stringify({ version, workouts })]
+    workouts.map((w): Row => ({ version, ...w }))
   );
   await page.reload();
 }
+const oneKept = (page: Page) =>
+  page.evaluate(() => {
+    const keys = Object.keys(localStorage);
+    const k = keys.find((x) => x.startsWith('gfe.workout.'));
+    return k ? localStorage.getItem(k) : null;
+  });
 /** Two real taps with no time between them, on a screen that has settled. */
 async function doubleTap(page: Page, id: string) {
   await page.getByTestId(id).scrollIntoViewIfNeeded();
@@ -235,9 +241,7 @@ test('deleted in one tab, gone in the other', async ({ page, context }) => {
   await expect(page.getByTestId('advice')).toHaveCount(0);
   // Nothing the first tab does afterwards brings it back.
   await page.goto('./#/history');
-  expect(await page.evaluate((k) => localStorage.getItem(k), HISTORY)).toBe(
-    null
-  );
+  expect(await oneKept(page)).toBeNull();
 });
 
 test('a history this version did not write', async ({ page }) => {
@@ -245,10 +249,9 @@ test('a history this version did not write', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('./#/history');
   await put(page, [{ ...kept(1), mood: 'good' }], 3);
-  await expect(page.getByTestId('history-newer')).toBeVisible();
   await expect(page.getByTestId('history-row')).toHaveCount(1);
-  await expect(page.getByTestId('history-remove')).toHaveCount(0);
-  const raw = await page.evaluate((k) => localStorage.getItem(k), HISTORY);
+  await expect(page.getByTestId('history-damaged')).toHaveCount(0);
+  const raw = await oneKept(page);
   expect(raw).toContain('"version":3');
   expect(raw).toContain('mood');
   // Names that every object has are not exercises.
@@ -258,7 +261,7 @@ test('a history this version did not write', async ({ page }) => {
       kept(i + 1, { id: `x${i}`, exercise })
     )
   );
-  await expect(page.getByTestId('history-row')).toHaveCount(3);
+  await expect(page.getByTestId('history-row')).toHaveCount(4);
   await page.goto('./#/train?exercise=constructor');
   await expect(page.getByTestId('pick-squat')).toHaveAttribute(
     'aria-pressed',
@@ -382,7 +385,7 @@ test('a double tap deletes nothing and opens nothing', async ({ page }) => {
   await page.goto('./#/privacy');
   await doubleTap(page, 'delete-all');
   await expect(page.getByTestId('delete-all-yes')).toBeVisible();
-  expect(await stored(page)).toContain(HISTORY);
+  expect(await oneKept(page)).not.toBeNull();
   // Leaving the summary: the tap must not open the lesson behind it.
   const d = new Drive(page);
   await d.open('reps=3&sets=1');
@@ -452,21 +455,28 @@ test('pain that could not be kept still counts after a reload', async ({
   await expect(page.getByTestId('advice-use')).toHaveCount(0);
 });
 
-test('"keep it" that cannot be written says so', async ({ page }) => {
+test('"keep it" that cannot be written says so, and waits', async ({
+  page,
+}) => {
   await page.addInitScript(() => {
-    Storage.prototype.setItem = () => {
-      throw new DOMException('no', 'QuotaExceededError');
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (this === window.localStorage)
+        throw new DOMException('no', 'QuotaExceededError');
+      write.call(this, k, v);
     };
   });
   const d = new Drive(page);
   await d.open('reps=3&sets=1');
   await d.to('summary');
   await page.getByTestId('history-keep').click();
-  await expect(page.getByTestId('history-keep')).not.toBeChecked();
   await expect(page.getByTestId('keep-result')).toHaveAttribute(
     'data-result',
     'full'
   );
+  // Closing the summary does not lose what the person asked to keep.
+  await page.getByTestId('change').click();
+  await expect(page.getByTestId('draft')).toContainText('3 lần');
 });
 
 test('the drawer takes the focus, and makes way for the next step', async ({
@@ -637,13 +647,27 @@ test('a plank cut off keeps the seconds held so far', async ({ page }) => {
   expect(Number(held[1])).toBeGreaterThanOrEqual(3);
 });
 
-test('two tabs: a choice there is no deletion here, a deletion is one', async ({
+/** One set by hand to its summary, in a tab of its own. */
+async function byHand(page: Page, exercise = 'squat') {
+  await page.goto(
+    `./#/train?exercise=${exercise}&mode=manual&sets=1&go=1&at=${Date.now()}`
+  );
+  await expect(page.getByTestId('manual')).toHaveAttribute('data-step', 'set', {
+    timeout: 10_000,
+  });
+  await page.getByTestId('finish-set').click();
+  await page.getByTestId('manual-save').click();
+  await expect(page.getByTestId('history-keep')).toBeVisible();
+}
+const saved = (page: Page, how: string) =>
+  expect(page.getByTestId('keep-result')).toHaveAttribute('data-result', how);
+
+test('two tabs: a deletion there is one here, until asked for again', async ({
   page,
   context,
 }) => {
   await page.goto('./#/history');
   await put(page, [kept(3)]);
-  // This tab: one set done, then cut off by leaving.
   const d = new Drive(page);
   await d.open('reps=3&sets=2&rest=15');
   await d.to('rest');
@@ -656,39 +680,153 @@ test('two tabs: a choice there is no deletion here, a deletion is one', async ({
   await expect(other.getByTestId('history-row')).toHaveCount(1);
   await page.getByTestId('effort-ok').click();
   await page.getByTestId('stop').click();
-  await expect(page.getByTestId('keep-result')).toHaveAttribute(
-    'data-result',
-    'gone'
-  );
+  await saved(page, 'gone');
   await expect(page.getByTestId('history-keep')).not.toBeChecked();
   await expect(other.getByTestId('history-row')).toHaveCount(1);
-  // Asked for again, it is kept again.
   await page.getByTestId('history-keep').check();
+  await saved(page, 'saved');
   await expect(other.getByTestId('history-row')).toHaveCount(2);
-  // "No" from the other tab: this one still has its workout, once.
-  await other.goto(
-    './#/train?exercise=squat&mode=manual&sets=1&reps=5&rest=15&go=1'
-  );
-  await expect(other.getByTestId('manual')).toHaveAttribute(
-    'data-step',
-    'set',
-    { timeout: 10_000 }
-  );
-  await other.getByTestId('finish-set').click();
-  await other.getByTestId('manual-save').click();
-  await other.getByTestId('history-keep').uncheck();
+});
+
+test('two tabs: "keep it" speaks of one workout, not of the other', async ({
+  page,
+  context,
+}) => {
+  // This tab: done, not to be kept, its summary still open.
+  await byHand(page);
   await expect(page.getByTestId('history-keep')).not.toBeChecked();
-  await page.goto('./#/history');
-  await expect(page.getByTestId('history-row')).toHaveCount(1);
+  const other = await context.newPage();
+  await byHand(other, 'plank');
+  await other.getByTestId('history-keep').check();
+  await saved(other, 'saved');
+  await expect(page.getByTestId('history-keep')).not.toBeChecked();
+  const names = () =>
+    page.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('gfe.workout.'))
+        .map((k) => k.split('#')[1])
+        .sort()
+    );
+  expect(await names()).toEqual(['plank']);
+  // Now both kept; unticked there, only that one goes.
+  await page.getByTestId('history-keep').check();
+  await saved(page, 'saved');
+  expect(await names()).toEqual(['plank', 'squat']);
+  await other.getByTestId('history-keep').uncheck();
+  await expect(page.getByTestId('history-keep')).toBeChecked();
+  await page.getByTestId('effort-hard').click();
+  await expect.poll(() => oneKept(page)).toContain('"effort":"hard"');
+  expect(await names()).toEqual(['squat']);
+  await page.getByTestId('change').click();
+  expect(await names()).toEqual(['squat']);
+});
+
+test('two tabs: everything deleted there, nothing is left here', async ({
+  page,
+  context,
+}) => {
+  const d = new Drive(page);
+  await d.open('reps=3&sets=2&rest=15');
+  await d.to('rest');
   await page.goto('./#/train?exercise=squat');
   await expect(page.getByTestId('draft')).toBeVisible();
-  // Everything deleted there: nothing is left here.
+  const other = await context.newPage();
   await other.goto('./#/privacy');
   await other.getByTestId('delete-all').click();
   await other.getByTestId('delete-all-yes').click();
   await expect(page.getByTestId('draft')).toHaveCount(0);
   await expect(page.getByTestId('advice')).toHaveCount(0);
   expect(await stored(page)).toEqual([]);
+});
+
+test('a duplicated tab does not undo what the first one kept', async ({
+  page,
+  context,
+}) => {
+  const d = new Drive(page);
+  await d.open('reps=3&sets=2&rest=15');
+  await d.to('rest');
+  const [copy] = await Promise.all([
+    context.waitForEvent('page'),
+    page.evaluate(() => {
+      window.open('./#/train?exercise=squat');
+    }),
+  ]);
+  await expect(copy.getByTestId('draft')).toBeVisible();
+  await d.to('summary');
+  await page.getByTestId('history-keep').check();
+  await saved(page, 'saved');
+  await copy.getByTestId('draft-save').click();
+  await expect(copy.getByTestId('draft')).toHaveCount(0);
+  await copy.goto('./#/history');
+  await expect(copy.getByTestId('history-row')).toHaveCount(1);
+  await expect(copy.getByTestId('history-row')).not.toContainText('dừng sớm');
+  await saved(page, 'saved');
+});
+
+test('pain stays known when its draft is let go', async ({ page }) => {
+  await page.goto('./#/train?exercise=squat');
+  await put(page, [kept(1, { plan: { ...PLAN, sets: 5, reps: 18 } })]);
+  await page.evaluate(() => localStorage.setItem('gfe.history.keep', 'no'));
+  const d = new Drive(page);
+  await d.open('reps=3&sets=2&rest=15');
+  await d.to('rest');
+  await page.getByTestId('discomfort').click();
+  await expect(page.getByTestId('discomfort-card')).toBeVisible();
+  await page.goto('./#/train?exercise=squat');
+  await page.reload();
+  await page.getByTestId('draft-drop').click();
+  await expect(page.getByTestId('draft')).toHaveCount(0);
+  for (let i = 0; i < 2; i++) {
+    await expect(page.getByTestId('advice')).toHaveAttribute(
+      'data-kind',
+      'rest'
+    );
+    await expect(page.getByTestId('advice-use')).toHaveCount(0);
+    await page.reload();
+  }
+});
+
+test('by hand: it hurts, and nothing starts again by itself', async ({
+  page,
+}) => {
+  for (const at of ['countdown', 'set']) {
+    await page.goto(
+      `./#/train?exercise=squat&mode=manual&sets=5&reps=20&go=1&at=${at}`
+    );
+    const m = page.getByTestId('manual');
+    await expect(m).toHaveAttribute('data-step', at, { timeout: 10_000 });
+    await page.getByTestId('pause-button').click();
+    await page.getByTestId('discomfort').click();
+    await expect(page.getByTestId('discomfort-card')).toBeVisible();
+    await page.waitForTimeout(1_500);
+    await expect(page.getByTestId('discomfort-card')).toBeVisible();
+    await expect(m).toHaveAttribute('data-step', 'summary');
+    await page.getByTestId('change').click();
+    await expect(page.getByTestId('plan-reps')).toContainText('10');
+  }
+});
+
+test('pain in another tab goes for the plan already on the screen', async ({
+  page,
+  context,
+}) => {
+  const reps = page.getByTestId('plan-reps').locator('output');
+  await page.goto('./#/train?exercise=squat');
+  await put(page, [kept(1, { plan: { ...PLAN, sets: 5, reps: 18 } })]);
+  await expect(reps).toHaveText('18');
+  // This plan was raised by hand; a workout in progress there changes it
+  // no sooner than it hurts.
+  await page.getByTestId('plan-reps').getByRole('button').last().click();
+  await expect(reps).toHaveText('19');
+  const other = await context.newPage();
+  await other.goto('./#/train?exercise=squat&mode=manual&sets=1&go=1');
+  await other.getByTestId('pause-button').click();
+  await expect(reps).toHaveText('19');
+  await other.getByTestId('discomfort').click();
+  await expect(other.getByTestId('discomfort-card')).toBeVisible();
+  await expect(reps).toHaveText('10');
+  await expect(page.getByTestId('advice')).toHaveAttribute('data-kind', 'rest');
 });
 
 test('by hand: a set of nothing leaves no line in the history', async ({

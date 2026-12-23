@@ -17,20 +17,13 @@ import {
   type Effort,
   type Missed,
   type SavedWorkout,
-  type SaveResult,
   type WorkoutPlan,
   type WorkoutState,
   type WorkoutSummary,
 } from '@gfe/session';
-import { GUIDANCE, SESSION_CONTENT } from '../lib/content';
+import { EXERCISES, GUIDANCE, SESSION_CONTENT } from '../lib/content';
 import { clock, useI18n, type MessageKey } from '../lib/i18n';
-import {
-  localData,
-  useGone,
-  useKeepChoice,
-  useRecent,
-  type Kept,
-} from '../lib/localData';
+import { localData, useGone, useRecent, type Kept } from '../lib/localData';
 import { Sheet } from './Sheet';
 import { StatusIcon, type Tone } from './StatusIcon';
 
@@ -339,48 +332,41 @@ export function AdviceCard({
 
 export const SAVE_TEXT: Record<Kept, MessageKey> = {
   saved: 'history.saved',
-  updated: 'history.saved',
   full: 'history.full',
   unavailable: 'history.unavailable',
-  newer: 'history.newer',
   off: 'history.unavailable',
   gone: 'history.gone',
 };
 
 /**
  * Keeping this workout on the device. Off until asked for; the choice is
- * remembered, so the next workout is kept without asking again.
+ * remembered, so the next workout is kept without asking again. The box
+ * speaks of this workout alone: one ticked in another tab changes nothing
+ * here, a deletion does.
  */
-export function useKeep(record: SavedWorkout | null) {
-  // Both read from the store: another tab can take the choice back, or
-  // delete this very workout.
-  const wanted = useKeepChoice() === true;
-  const gone = useGone(record?.id);
-  const on = wanted && !gone;
+export function useKeep(record: SavedWorkout) {
+  const { id } = record;
+  const gone = useGone(id);
+  const [wanted, setWanted] = useState(() => localData.wants(id));
   const [result, setResult] = useState<Kept | null>(null);
+  const write = useRef(() => {});
+  write.current = () => setResult(localData.record(record, wanted));
   // Written again whenever the record changes (an answer given later).
-  const key = record ? JSON.stringify(record) : null;
-  const latest = useRef(record);
-  latest.current = record;
-  useEffect(() => {
-    if (key && latest.current) setResult(localData.record(latest.current));
-  }, [on, key]);
-  /** Why "yes" could not be written down: said, not just unticked. */
-  const [refused, setRefused] = useState<SaveResult | null>(null);
+  const key = JSON.stringify(record);
+  useEffect(() => write.current(), [key]);
   const toggle = (next: boolean) => {
-    if (!record) return;
-    if (next) localData.again(record.id);
-    const r = localData.choose(next);
-    setRefused(next && r !== 'saved' ? r : null);
-    if (!next) localData.unkeep(record.id);
+    if (next) localData.again(id);
+    localData.choose(next);
+    setWanted(next);
+    setResult(localData.record(record, next));
   };
-  return { on, result: gone ? 'gone' : on ? result : refused, toggle };
+  const on = wanted && !gone;
+  return { on, result: gone ? 'gone' : on ? result : null, toggle } as const;
 }
 
-export function KeepToggle({ record }: { record: SavedWorkout | null }) {
+export function KeepToggle({ record }: { record: SavedWorkout }) {
   const { t } = useI18n();
   const k = useKeep(record);
-  const failed = k.result !== 'saved' && k.result !== 'updated';
   return (
     <>
       <label className="check">
@@ -394,7 +380,7 @@ export function KeepToggle({ record }: { record: SavedWorkout | null }) {
       </label>
       {k.result && (
         <p
-          className={failed ? 'attentionText' : 'mHint'}
+          className={k.result === 'saved' ? 'mHint' : 'attentionText'}
           role="status"
           data-testid="keep-result"
           data-result={k.result}
@@ -415,7 +401,7 @@ export function useAdvice(
 ): Advice | null {
   const workouts = useRecent();
   return useMemo(
-    () => s && adviceAfter(plan, s, workouts, exercise, id),
+    () => s && adviceAfter(plan, s, workouts, EXERCISES[exercise]!, id),
     [plan, s, workouts, exercise, id]
   );
 }
@@ -454,9 +440,6 @@ export function AfterWorkout({
         : null,
     [s, id, exercise, worked, hurt, w.plan]
   );
-  useEffect(() => {
-    if (record) localData.noteEnd(record);
-  }, [record]);
   const advice = useAdvice(w.plan, s, exercise, id);
   return (
     <>

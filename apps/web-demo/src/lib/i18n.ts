@@ -379,8 +379,6 @@ const vi = {
     'Bộ nhớ của trình duyệt đã đầy nên chưa lưu được. Kết quả vẫn ở màn hình này.',
   'history.unavailable':
     'Trình duyệt này không cho lưu (có thể đang ở chế độ ẩn danh).',
-  'history.newer':
-    'Lịch sử trên máy này do bản app mới hơn ghi. Bản này chỉ đọc, không ghi thêm. Hãy tải lại trang để lấy bản mới.',
   'history.gone': 'Buổi này đã bị xoá khỏi máy.',
   'draft.title': 'Có một buổi tập chưa lưu',
   'draft.titleMany': 'Có {n} buổi tập chưa lưu',
@@ -439,7 +437,7 @@ const vi = {
   'privacy.all': 'Xoá mọi thứ trang này đã lưu',
   'privacy.deleted': 'Đã xoá hết những gì trang này lưu trên máy.',
   'privacy.p6':
-    'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Nó mất khi bạn đóng thẻ, trừ khi bạn chọn lưu lịch sử.',
+    'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Buổi dừng vì đau cũng được nhớ ở đây, để gợi ý sau không nặng hơn. Tất cả mất khi bạn đóng thẻ, trừ buổi bạn chọn lưu. Nút dưới đây xoá hết, ở mọi thẻ đang mở trang này.',
 } as const;
 
 export type MessageKey = keyof typeof vi;
@@ -824,8 +822,6 @@ const en: Record<MessageKey, string> = {
     'The browser’s storage is full, so this was not kept. The result is still on this screen.',
   'history.unavailable':
     'This browser does not allow saving (a private window, perhaps).',
-  'history.newer':
-    'The history on this device was written by a newer version of the app. This version only reads it. Reload the page to get the new one.',
   'history.gone': 'This workout was deleted from this device.',
   'draft.title': 'There is a workout you have not kept',
   'draft.titleMany': 'There are {n} workouts you have not kept',
@@ -884,7 +880,7 @@ const en: Record<MessageKey, string> = {
   'privacy.all': 'Delete everything this page has stored',
   'privacy.deleted': 'Everything this page kept on the device is deleted.',
   'privacy.p6':
-    'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. They go when you close the tab, unless you keep a history.',
+    'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. A workout stopped by pain is remembered here too, so that the next suggestion is no harder. All of it goes when you close the tab, except what you chose to keep. The button below deletes everything, in every tab that has this page open.',
 };
 
 export const STRINGS: Record<Locale, Record<MessageKey, string>> = { vi, en };

@@ -132,13 +132,10 @@ export {
   type PastWorkout,
 } from './advice';
 export {
-  DAMAGED_KEY,
   DRAFT_KEY,
-  DraftStore,
-  HISTORY_KEY,
   HistoryStore,
+  isFurther,
   KEEP_KEY,
-  MAX_DRAFTS,
   MAX_WORKOUTS,
   OLD_HISTORY_KEY,
   LONG_AGO_MS,
@@ -147,14 +144,17 @@ export {
   afterPain,
   startPlanFor,
   suggestionFor,
+  TabStore,
   tidy,
   toSaved,
   workoutId,
   worthKeeping,
+  WORKOUT_PREFIX,
   type KeyValueStore,
   type LoadResult,
   type SavedSet,
   type SavedWorkout,
   type SaveResult,
+  type TabWorkout,
 } from './history';
 export { checkGuidance, type GuidanceContent } from './guidance';

@@ -225,9 +225,9 @@ const PAGE = 20;
 /** Everything kept, with export and delete within reach above the list. */
 export function HistoryPage() {
   const { t } = useI18n();
-  const { workouts, damaged, newer } = useHistory();
+  const { workouts, damaged } = useHistory();
   const [shown, setShown] = useState(PAGE);
-  const [removed, setRemoved] = useState(false);
+  const [removed, setRemoved] = useState<boolean | null>(null);
   return (
     <article className="page" data-testid="history">
       <h1>{t('history.title')}</h1>
@@ -235,11 +235,6 @@ export function HistoryPage() {
         {t('history.where')}{' '}
         {fillSlots(t('history.limit'), { n: String(MAX_WORKOUTS) })}
       </p>
-      {newer && (
-        <p className="attentionText" data-testid="history-newer">
-          {t('history.newer')}
-        </p>
-      )}
       {damaged && (
         <p className="attentionText" data-testid="history-damaged">
           {t('history.damaged')}
@@ -249,7 +244,7 @@ export function HistoryPage() {
         <a className="button primary" href="#/train">
           {t('nav.train')}
         </a>
-        {(workouts.length > 0 || damaged || newer) && (
+        {(workouts.length > 0 || damaged) && (
           <button
             type="button"
             onClick={() =>
@@ -271,9 +266,13 @@ export function HistoryPage() {
         run={() => localData.clearHistory()}
         testId="history-delete"
       />
-      {removed && (
-        <p role="status" data-testid="history-removed">
-          {t('history.removed')}
+      {removed !== null && (
+        <p
+          role="status"
+          data-testid="history-removed"
+          data-result={removed ? 'gone' : 'failed'}
+        >
+          {t(removed ? 'history.removed' : 'history.deleteFailed')}
         </p>
       )}
       {workouts.length === 0 ? (
@@ -287,14 +286,7 @@ export function HistoryPage() {
               key={w.id}
               w={w}
               full
-              onRemove={
-                newer
-                  ? undefined
-                  : () => {
-                      localData.remove(w.id);
-                      setRemoved(true);
-                    }
-              }
+              onRemove={() => setRemoved(localData.remove(w.id))}
             />
           ))}
         </ul>
@@ -323,12 +315,9 @@ export function DraftCard() {
   if (drafts.length === 0) return null;
   const save = () => {
     settle();
-    const chosen = localData.choose(true);
-    if (chosen !== 'saved') return setFailed(chosen);
-    for (const w of drafts) {
-      const r = localData.record(w);
-      if (r !== 'saved' && r !== 'updated') return setFailed(r);
-    }
+    localData.choose(true);
+    const r = localData.keepDrafts();
+    if (r !== 'saved') setFailed(r);
   };
   return (
     <section className="advice" data-testid="draft">

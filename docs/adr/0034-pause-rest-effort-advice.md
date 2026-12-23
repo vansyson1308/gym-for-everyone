@@ -39,7 +39,9 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 
 9. **Báo đau trước rep đầu tiên cũng được nhớ**, kể cả khi không lưu lịch sử. Báo đau ở một bài thì **mọi bài** lần sau bắt đầu không
    quá mức mặc định của bài đó, cho tới khi tập **xong** một buổi của chính bài đó mà không đau. Dừng sớm sau một rep không tính là xong.
-   Mức này áp cả cho kế hoạch còn trên màn và kế hoạch trong đường dẫn. Bài vừa báo đau thì không có mục tiêu nào.
+   Mức này áp cả cho kế hoạch còn trên màn (kể cả khi báo đau ở thẻ khác) và kế hoạch trong đường dẫn; buổi **đang tập** thì không đổi kế
+   hoạch. Bài vừa báo đau thì không có mục tiêu nào. Tổng kết và màn chọn bài nói như nhau. Lời báo đau còn nhớ khi bỏ bản nháp và khi tải
+   lại trang, tới khi đóng thẻ hoặc xoá dữ liệu.
 10. **Chạm đúp không bấm nhầm.** Mỗi khi màn đổi (sang bước khác, tấm mới, câu hỏi "Xoá hết?"), trang bỏ qua mọi chạm trong 500 ms. Phần
     nằm dưới một tấm phủ hoặc dưới ngăn chi tiết không chạm, không Tab tới được.
 11. **Không khen khi chưa làm gì.** Buổi kết thúc với 0 lần, 0 giây thì không có câu "Làm tốt lắm".

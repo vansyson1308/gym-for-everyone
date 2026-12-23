@@ -225,6 +225,12 @@ export function Guided({ params }: { params: GuidedParams }) {
   /** A new hand-logged workout each time it starts. */
   const [manualRun, setManualRun] = useState(0);
   const workouts = useRecent();
+  // Pain heard of while a plan is already on the screen (another tab, a
+  // workout left for this page) goes for that plan, too.
+  const pain = workouts.find((w) => w.end === 'discomfort')?.id;
+  useEffect(() => {
+    if (pain) setPlan((p) => lessAfterPain(exercise, p));
+  }, [pain, exercise]);
   const [snap, setSnap] = useState<GuidedSnapshot | null>(null);
   const [processor, setProcessor] = useState<ProcessorInfo | null>(null);
   const [showVideo, setShowVideo] = useState(true);

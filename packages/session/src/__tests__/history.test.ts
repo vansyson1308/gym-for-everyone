@@ -2,20 +2,19 @@ import { describe, expect, it } from '@jest/globals';
 import {
   adviceAfter,
   afterPain,
-  DAMAGED_KEY,
   DRAFT_KEY,
-  DraftStore,
-  HISTORY_KEY,
   HistoryStore,
+  isFurther,
   KEEP_KEY,
-  MAX_DRAFTS,
   MAX_WORKOUTS,
   OLD_HISTORY_KEY,
   LONG_AGO_MS,
   pastOf,
   startPlanFor,
   suggestionFor,
+  TabStore,
   toSaved,
+  WORKOUT_PREFIX,
   workoutId,
   type KeyValueStore,
   type SavedWorkout,
@@ -26,6 +25,12 @@ import { def } from './helpers';
 class Memory implements KeyValueStore {
   readonly data = new Map<string, string>();
   room = Infinity;
+  get length() {
+    return this.data.size;
+  }
+  key(i: number) {
+    return [...this.data.keys()][i] ?? null;
+  }
   getItem(k: string) {
     return this.data.get(k) ?? null;
   }
@@ -80,7 +85,7 @@ describe('history on the device (SQ-6)', () => {
     h.save(workout(1));
     const w = workout(1);
     w.sets[0]!.effort = 'easy';
-    expect(h.save(w)).toBe('updated');
+    expect(h.save(w)).toBe('saved');
     expect(h.load().workouts).toEqual([w]);
   });
 
@@ -109,29 +114,41 @@ describe('history on the device (SQ-6)', () => {
     expect(h.load().workouts).toEqual(workouts);
   });
 
-  it('damaged data: what can be read stays, the rest is set aside', () => {
+  it('an old list there is no room to move is read where it is', () => {
     const { m, h } = store();
-    const good = workout(1);
-    m.setItem(
-      HISTORY_KEY,
-      JSON.stringify({
-        version: 2,
-        workouts: [good, { exercise: 'squat' }, 7],
-      })
-    );
-    expect(h.load()).toEqual({
-      workouts: [good],
-      damaged: true,
-      newer: false,
+    const row = (day: number) => ({
+      date: `2026-12-${day}T10:00:00.000Z`,
+      exercise: 'squat',
+      sets: [{ counted: day, goodForm: 6 }],
     });
-    expect(m.getItem(DAMAGED_KEY)).toBe('[{"exercise":"squat"},7]');
-    m.setItem(HISTORY_KEY, '{"version":2,"workouts":[{"da');
-    expect(h.load()).toEqual({ workouts: [], damaged: true, newer: false });
-    expect(JSON.parse(m.getItem(DAMAGED_KEY)!)).toHaveLength(3);
-    // And saving works again.
+    m.setItem(OLD_HISTORY_KEY, JSON.stringify([row(10), row(11), 7]));
+    m.room = 0;
+    expect(h.load().workouts.map((w) => w.sets[0]!.counted)).toEqual([11, 10]);
+    m.room = m.getItem(OLD_HISTORY_KEY)!.length - 1;
+    // Deleting needs no room: the row goes for good.
+    expect(h.remove(h.load().workouts[0]!.id)).toBe(true);
+    m.room = Infinity;
+    expect(h.load()).toMatchObject({ workouts: [{ sets: [{ counted: 10 }] }] });
+    expect(h.load().damaged).toBe(true);
+    expect(m.getItem(OLD_HISTORY_KEY)).toBe('[7]');
+  });
+
+  it('damaged data: what can be read stays, the rest is not touched', () => {
+    const { m, h } = store();
+    const torn = '{"version":2,"da';
+    h.save(workout(1));
+    m.setItem(WORKOUT_PREFIX + 'x', torn);
+    m.setItem(OLD_HISTORY_KEY, '[{"exercise":"squ');
+    for (let i = 0; i < 2; i++)
+      expect(h.load()).toEqual({ workouts: [workout(1)], damaged: true });
+    // Saving and deleting go on as ever.
     expect(h.save(workout(2))).toBe('saved');
-    expect(h.load().workouts).toHaveLength(1);
-    expect(h.export()).toContain('damaged');
+    expect(h.remove(workout(1).id)).toBe(true);
+    expect(h.load().workouts).toEqual([workout(2)]);
+    expect(m.getItem(WORKOUT_PREFIX + 'x')).toBe(torn);
+    expect(JSON.parse(h.export()).damaged).toEqual([torn, '[{"exercise":"squ']);
+    expect(h.clear()).toBe(true);
+    expect(h.load()).toEqual({ workouts: [], damaged: false });
   });
 
   it('a full or missing store says so and loses nothing', () => {
@@ -142,91 +159,83 @@ describe('history on the device (SQ-6)', () => {
     expect(h.load().workouts).toHaveLength(1);
     const none = new HistoryStore(() => null);
     expect(none.save(workout(1))).toBe('unavailable');
-    expect(none.load()).toEqual({
-      workouts: [],
-      damaged: false,
-      newer: false,
-    });
+    expect(none.load()).toEqual({ workouts: [], damaged: false });
+    expect(none.has('x')).toBeNull();
     const blocked = new HistoryStore(() => {
       throw new Error('blocked');
     });
     expect(blocked.save(workout(1))).toBe('unavailable');
     expect(blocked.keep).toBeNull();
     expect(blocked.clear()).toBe(false);
+    expect(blocked.remove(workout(1).id)).toBe(false);
+    // Nobody can tell: that is not "it was deleted".
+    expect(blocked.has(workout(1).id)).toBeNull();
+    expect(h.has(workout(1).id)).toBe(true);
+    expect(h.has(workout(2).id)).toBe(false);
   });
 
-  it('no room to set damaged data aside: it stays where it is', () => {
+  it('two tabs that write at the same moment lose nothing', () => {
+    // Each tab read the store before the other wrote.
     const { m, h } = store();
-    // One row that cannot be read, between two that can.
-    const rows = [workout(2), { exercise: 'squat', note: 'x' }, workout(1)];
-    const raw = JSON.stringify({ version: 2, workouts: rows });
-    m.setItem(HISTORY_KEY, raw);
+    const other = new HistoryStore(() => m);
+    h.save(workout(1));
     const set = m.setItem.bind(m);
     m.setItem = (k, v) => {
-      if (k === DAMAGED_KEY)
-        throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+      m.setItem = set;
+      other.save(workout(3));
+      other.remove(workout(1).id);
       set(k, v);
     };
-    expect(h.load()).toMatchObject({ damaged: true });
-    expect(m.getItem(HISTORY_KEY)).toBe(raw);
-    // Saving and deleting work, and carry the unreadable row along.
-    expect(h.save(workout(3))).toBe('saved');
-    h.remove(workout(1).id);
-    expect(h.load().workouts.map((w) => w.id)).toEqual([
-      workout(3).id,
-      workout(2).id,
-    ]);
-    expect(m.getItem(HISTORY_KEY)).toContain('"note":"x"');
-    // Unreadable as a whole: nothing may take its place.
-    const torn = '{"version":2,"workouts":[{"da';
-    m.setItem(HISTORY_KEY, torn);
-    expect(h.save(workout(4))).toBe('full');
-    h.remove(workout(3).id);
-    expect(m.getItem(HISTORY_KEY)).toBe(torn);
+    h.save(workout(2));
+    expect(h.load().workouts).toEqual([workout(3), workout(2)]);
   });
 
-  it('damaged parts are set aside once, not once for every visit', () => {
-    const { m, h } = store();
-    const file = JSON.stringify({ version: 2, workouts: [workout(1), 7] });
-    for (let i = 0; i < 3; i++) {
-      m.setItem(HISTORY_KEY, file);
-      h.load();
-    }
-    expect(JSON.parse(m.getItem(DAMAGED_KEY)!)).toEqual([7]);
-    h.remove(workout(1).id);
-    expect(h.load()).toMatchObject({ workouts: [], damaged: true });
+  it('an older copy never replaces the record', () => {
+    const { h } = store();
+    const set = workout(1).sets[0]!;
+    const early = workout(1, { end: 'early' });
+    const done = workout(1, { sets: [set, set] });
+    expect(h.save(done)).toBe('saved');
+    expect(h.save(early)).toBe('saved');
+    expect(h.load().workouts).toEqual([done]);
+    expect(isFurther(done, early)).toBe(true);
+    expect(isFurther(early, done)).toBe(false);
+    expect(isFurther(done, done)).toBe(false);
+    // Ended, or answered: further. A later answer still replaces it.
+    expect(isFurther(workout(1), early)).toBe(true);
+    const silent = workout(1, { sets: [{ ...set, effort: null }] });
+    expect(isFurther(workout(1), silent)).toBe(true);
+    const hard = workout(1, { sets: [set, { ...set, effort: 'hard' }] });
+    h.save(hard);
+    expect(h.load().workouts).toEqual([hard]);
+    // Pain said after the end is the last word.
+    h.save({ ...hard, end: 'discomfort' });
+    expect(h.load().workouts[0]!.end).toBe('discomfort');
   });
 
-  it('a history from a newer version is read, never rewritten', () => {
+  it('a record from a newer version is shown and kept as it is', () => {
     const { m, h } = store();
-    const raw = JSON.stringify({
-      version: 3,
-      workouts: [{ ...workout(1), mood: 'good' }],
-      added: true,
-    });
-    m.setItem(HISTORY_KEY, raw);
-    expect(h.load()).toMatchObject({ newer: true, damaged: false });
-    expect(h.load().workouts).toHaveLength(1);
-    expect(h.save(workout(2))).toBe('newer');
-    h.remove(workout(1).id);
-    expect(m.getItem(HISTORY_KEY)).toBe(raw);
+    const key = WORKOUT_PREFIX + workout(1).id;
+    const raw = JSON.stringify({ version: 3, ...workout(1), mood: 'good' });
+    m.setItem(key, raw);
+    expect(h.load()).toEqual({ workouts: [workout(1)], damaged: false });
+    expect(h.save(workout(2))).toBe('saved');
+    expect(m.getItem(key)).toBe(raw);
     // Still the person's own data: it can be taken out and deleted.
     expect(h.export()).toContain('mood');
     expect(h.clear()).toBe(true);
-    expect(h.load()).toMatchObject({ workouts: [], newer: false });
+    expect(h.load().workouts).toEqual([]);
   });
 
   it('a value this version does not know is not guessed', () => {
     const { m, h } = store();
+    h.save(workout(2));
     m.setItem(
-      HISTORY_KEY,
-      JSON.stringify({
-        version: 2,
-        workouts: [{ ...workout(1), end: 'injured' }, workout(2)],
-      })
+      WORKOUT_PREFIX + workout(1).id,
+      JSON.stringify({ ...workout(1), end: 'injured' })
     );
-    expect(h.load().workouts.map((w) => w.id)).toEqual([workout(2).id]);
-    expect(m.getItem(DAMAGED_KEY)).toContain('injured');
+    expect(h.load()).toEqual({ workouts: [workout(2)], damaged: true });
+    expect(h.export()).toContain('injured');
   });
 
   it('scenario 18: deleting removes every key, and it stays usable', () => {
@@ -234,8 +243,7 @@ describe('history on the device (SQ-6)', () => {
     h.keep = true;
     h.save(workout(1));
     m.setItem(OLD_HISTORY_KEY, '[]');
-    m.setItem(DAMAGED_KEY, '[]');
-    new DraftStore(() => m).write(workout(1));
+    m.setItem(WORKOUT_PREFIX + 'torn', '{');
     m.setItem('gfe.muscleView.v1', 'off'); // a setting, not training data
     expect(h.clear()).toBe(true);
     expect([...m.data.keys()]).toEqual(['gfe.muscleView.v1']);
@@ -269,10 +277,13 @@ describe('history on the device (SQ-6)', () => {
 
   it('never grows without end', () => {
     const { h } = store();
-    for (let i = 0; i < MAX_WORKOUTS + 5; i++) h.save(workout(1 + i));
+    for (let i = 0; i < MAX_WORKOUTS + 5; i++) h.save(workout(10 + i));
     const { workouts } = h.load();
     expect(workouts).toHaveLength(MAX_WORKOUTS);
-    expect(workouts[0]!.id).toBe(workout(MAX_WORKOUTS + 5).id);
+    expect(workouts[0]!.id).toBe(workout(MAX_WORKOUTS + 14).id);
+    // The clock was wrong once: what was just saved is not the one to go.
+    expect(h.save(workout(1))).toBe('saved');
+    expect(h.has(workout(1).id)).toBe(true);
   });
 
   it('holds no body data and no joints', () => {
@@ -332,11 +343,26 @@ describe('the suggestion on coming back (SQ-5)', () => {
       efforts: ['easy'],
     });
     expect(
-      adviceAfter(PLAN, today, [plank, easy(2)], 'squat', 'today')
+      adviceAfter(PLAN, today, [plank, easy(2)], def('squat'), 'today')
     ).toMatchObject({ kind: 'same', reasons: ['painBefore'] });
-    expect(adviceAfter(PLAN, today, [easy(2)], 'squat', 'today').kind).toBe(
-      'more'
-    );
+    expect(
+      adviceAfter(PLAN, today, [easy(2)], def('squat'), 'today').kind
+    ).toBe('more');
+  });
+
+  it('the summary says what the choose screen will say', () => {
+    // Pain in plank, then a squat raised by hand and stopped early.
+    const SQUAT = def('squat');
+    const now = Date.parse(workout(3).date) + 1;
+    const plan = { sets: 5, reps: 18, holdSec: null, restSec: 60 };
+    const hurt = workout(1, { exercise: 'plank', end: 'discomfort' });
+    const s = summarizeWorkout([manualResult('rep', 4, 1000)], 'rep', {
+      end: 'early',
+    });
+    const w = toSaved(workout(3).id, workout(3).date, 'squat', plan, s);
+    const after = adviceAfter(plan, s, [hurt], SQUAT, w.id);
+    expect(after).toMatchObject({ kind: 'less', reasons: ['painRestart'] });
+    expect(suggestionFor([w, hurt], SQUAT, now)!.advice).toEqual(after);
   });
 
   it('the plan to start from never grows after pain', () => {
@@ -431,42 +457,54 @@ describe('the suggestion on coming back (SQ-5)', () => {
 });
 
 describe('workouts cut off (SQ-6, scenario 14)', () => {
+  const entry = (w: SavedWorkout, waits = true, older = false) => ({
+    w,
+    waits,
+    older,
+  });
   it('come back after a reload; empty or broken ones do not', () => {
     const m = new Memory();
-    const d = new DraftStore(() => m);
-    expect(d.read()).toEqual([]);
-    d.write(workout(1, { end: 'early' }));
-    expect(new DraftStore(() => m).read()).toMatchObject([{ end: 'early' }]);
-    d.write(workout(1, { sets: [] }));
-    expect(d.read()).toEqual([]);
+    const again = () => new TabStore(() => m).read();
+    const t = new TabStore(() => m);
+    expect(t.read()).toEqual([]);
+    const cut = entry(workout(1, { end: 'early' }), false, true);
+    expect(t.put(cut)).toBe(true);
+    expect(again()).toEqual([cut]);
+    t.put(entry(workout(1, { sets: [] })));
+    expect(again()).toEqual([]);
     // Pain before the first repetition is not nothing.
-    d.write(workout(1, { sets: [], end: 'discomfort' }));
-    expect(d.read()).toMatchObject([{ end: 'discomfort' }]);
-    m.setItem(DRAFT_KEY, '{');
-    expect(d.read()).toEqual([]);
-    d.clear();
+    t.put(entry(workout(1, { sets: [], end: 'discomfort' })));
+    expect(again()).toMatchObject([{ w: { end: 'discomfort' }, waits: true }]);
+    for (const text of ['{', '7', '[7,null]', '{"w":1}']) {
+      m.setItem(DRAFT_KEY, text);
+      expect(again()).toEqual([]);
+    }
+    t.drop(workout(1).id);
     expect(m.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it('are known as long as the page is open, also without room', () => {
+    const m = new Memory();
     m.room = 1;
-    expect(d.write(workout(1))).toBe(false);
+    for (const get of [() => m, () => null]) {
+      const t = new TabStore(get);
+      expect(t.put(entry(workout(1)))).toBe(false);
+      expect(t.read()).toEqual([entry(workout(1))]);
+    }
   });
 
   it('the next workout does not push the one before out', () => {
     const m = new Memory();
-    const d = new DraftStore(() => m);
-    d.write(workout(1, { end: 'early' }));
-    d.write(workout(2, { end: 'early' }));
+    const t = new TabStore(() => m);
+    t.put(entry(workout(2, { end: 'early' })));
+    t.put(entry(workout(1, { end: 'early' })));
     // Written again after another set: still one record each.
-    d.write(workout(2, { end: 'discomfort' }));
-    expect(d.read().map((w) => [w.id, w.end])).toEqual([
+    t.put(entry(workout(2, { end: 'discomfort' })));
+    expect(t.read().map((e) => [e.w.id, e.w.end])).toEqual([
       [workout(2).id, 'discomfort'],
       [workout(1).id, 'early'],
     ]);
-    d.drop(workout(2).id);
-    expect(d.read().map((w) => w.id)).toEqual([workout(1).id]);
-    d.drop(workout(1).id);
-    expect(m.getItem(DRAFT_KEY)).toBeNull();
-    for (let i = 1; i <= MAX_DRAFTS + 3; i++) d.write(workout(i));
-    expect(d.read()).toHaveLength(MAX_DRAFTS);
-    expect(d.read()[0]!.id).toBe(workout(MAX_DRAFTS + 3).id);
+    t.drop(workout(2).id);
+    expect(t.read().map((e) => e.w.id)).toEqual([workout(1).id]);
   });
 });

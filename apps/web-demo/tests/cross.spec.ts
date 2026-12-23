@@ -124,9 +124,10 @@ test('guided session on the fake camera: 2 sets, rest, summary', async ({
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   await page.getByTestId('history-keep').check();
   // The workout, and the choice to keep the next ones (R21, ADR-0035).
-  expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual([
+  const keys = await page.evaluate(() => Object.keys(localStorage).sort());
+  expect(keys).toEqual([
     'gfe.history.keep',
-    'gfe.history.v2',
+    expect.stringMatching(/^gfe\.workout\.\d{4}-.*Z#squat$/),
   ]);
   await page.getByTestId('change').click();
   await expect(page.getByTestId('train-choose')).toBeVisible();

@@ -7,38 +7,42 @@
 
 ## Quyết định
 
-1. **Chỉ lưu khi được chọn.** Ô "Lưu kết quả buổi này" tắt sẵn. Đã chọn thì các buổi sau lưu luôn, **từng hiệp một**, nên cuộc gọi hay
-   lần tải lại không làm mất phần đã tập. Bỏ chọn thì xoá buổi đang xem. Không ghi được lựa chọn thì ô trở về như cũ và nói lý do.
+1. **Chỉ lưu khi được chọn, và chọn cho từng buổi.** Ô "Lưu kết quả buổi này" tắt sẵn và chỉ nói về buổi đang xem. Đã chọn thì các buổi
+   **sau** tự lưu, **từng hiệp một**, nên cuộc gọi hay lần tải lại không làm mất phần đã tập. Bỏ chọn thì chỉ buổi đang xem rời lịch sử.
+   Tích hay bỏ tích ở thẻ khác không đổi gì ở đây. Buổi đã bắt đầu lưu thì lưu tiếp tới hết, trừ khi bỏ chọn ngay ở tổng kết của nó.
 2. **Chỉ có con số:** ngày, bài, kế hoạch, số đếm, số quan sát đủ, số đạt form, cảm nhận, giờ nghỉ, cách kết thúc. Không khung hình, không
    toạ độ khớp, không cân nặng.
-3. **Khoá trong bộ nhớ trình duyệt:**
+3. **Mỗi buổi một khoá.**
 
 | Khoá | Nội dung |
 |---|---|
-| `gfe.history.v2` | `{version: 2, workouts: […]}`, tối đa 200 buổi |
-| `gfe.history.keep` | lựa chọn lưu |
-| `gfe.history.damaged` | phần không đọc được, giữ để tải về |
-| `gfe.draft.v1` | các buổi bị ngắt mà chưa lưu, tối đa 20, chỉ trong thẻ này (`sessionStorage`). Đã chọn lưu thì chỉ dùng khi máy hết chỗ |
+| `gfe.workout.<mã buổi>` | một buổi, `version: 2`; giữ 200 buổi gần nhất |
+| `gfe.history.keep` | lựa chọn lưu cho các buổi sau |
+| `gfe.draft.v1` | buổi chưa quyết định lưu hay bỏ, và buổi có báo đau, chỉ trong thẻ này (`sessionStorage`) |
 | `gfe.lang.v1` | ngôn ngữ, chỉ khi người dùng bấm đổi |
 
+   Bản đầu của R21 để cả lịch sử trong một danh sách. Muốn ghi một buổi thì phải đọc và ghi lại cả danh sách, nên hai thẻ ghi gần nhau là
+   mất buổi của nhau. Lượt phản biện 4 vá bằng cách lấy ra lần nữa trong 500 ms; lượt 5 làm mất buổi vừa tích **12/12 lần**. Mỗi buổi một
+   khoá thì trình duyệt ghi từng buổi trọn vẹn, không còn gì để giẫm lên nhau. Định dạng danh sách chưa từng lên `main` nên không cần
+   chuyển đổi.
 4. **Bản nháp là một danh sách.** Bắt đầu buổi mới không đè buổi bị ngắt trước đó; thẻ "chưa lưu" hiện đủ các buổi, lưu hoặc bỏ cùng lúc.
+   "Bỏ đi" chỉ bỏ những gì thẻ đang hiện; lịch sử không đổi.
    **Đây là ngoại lệ có chủ ý** của luật "không ghi gì khi chưa hỏi". Nó cần để một cuộc gọi hay lần tải lại không làm mất hiệp đã
    tập; nó chết cùng thẻ trình duyệt, chỉ có con số, và được nói rõ ở trang Riêng tư. Test riêng tư liệt kê từng trường được phép.
-5. **Không nhân đôi:** mã buổi = giờ bắt đầu + tên bài; lưu lại là ghi đè.
-6. **Chuyển đổi:** đọc mảng `gfe.history.v1` của R13, ghi sang v2 rồi bỏ khoá cũ.
-7. **Hỏng thì nói.** JSON hỏng: phần đọc được vẫn hiện, phần hỏng để riêng và nằm trong file tải về. Không đủ chỗ để riêng thì để nguyên
-   tại chỗ, không ghi đè. Bộ nhớ đầy hoặc bị chặn: báo rõ là chưa lưu, kết quả vẫn ở trên màn.
-   **Lịch sử của phiên bản mới hơn** (`version` > 2): chỉ đọc, tải về và xoá hết; không ghi đè để khỏi mất trường lạ. Giá trị lạ (vd. cách
-   kết thúc không biết) thì để riêng, không đoán.
+5. **Không nhân đôi, không lùi:** mã buổi = giờ bắt đầu + tên bài; lưu lại là ghi đè. Bản cũ hơn (ít hiệp hơn, chưa kết thúc, chưa trả lời
+   cảm nhận) không bao giờ đè bản đầy đủ hơn; việc này xảy ra khi nhân đôi thẻ trình duyệt.
+6. **Chuyển đổi:** đọc mảng `gfe.history.v1` của R13 (bản đang chạy trên `main`), cho mỗi buổi một khoá rồi bỏ khoá cũ. Máy hết chỗ thì đọc
+   tại chỗ, vẫn xoá được từng buổi.
+7. **Hỏng thì nói.** Phần đọc được vẫn hiện; phần hỏng để nguyên tại chỗ, có trong file tải về, mất khi xoá lịch sử. Bộ nhớ đầy hoặc bị
+   chặn: báo rõ là chưa lưu, và buổi đó chờ ở thẻ "chưa lưu". Không đọc được bộ nhớ trong chốc lát **không** phải là buổi đã bị xoá.
+   Buổi do phiên bản mới hơn ghi thì hiện nếu đọc được và không ghi lại. Giá trị lạ (vd. cách kết thúc không biết) thì không đoán.
 8. **Xoá thật.** Xoá từng buổi, xoá lịch sử (hai bước), và ở trang Riêng tư "Xoá mọi thứ trang này đã lưu": xoá mọi khoá `gfe.` ở cả hai bộ
-   nhớ rồi kiểm lại, còn sót thì báo chưa xoá được. Xoá ở một thẻ thì thẻ khác cũng quên ngay (sự kiện `storage`; khoá `gfe.deleted` được
-   ghi rồi xoá liền để báo cả khi không có gì khác để xoá).
-9. **Một buổi, một bản ghi, ở một chỗ.** `apps/web-demo/src/lib/localData.ts` là nơi duy nhất ghi buổi tập: vào lịch sử nếu đang chọn lưu,
-   không thì vào bản nháp của thẻ. Thẻ khác bỏ chọn lưu thì phần đã ghi của buổi đang tập rời lịch sử về bản nháp. Bản ghi đã bị xoá thì
-   thẻ còn mở buổi đó không ghi lại, trừ khi người tập tích ô lưu lần nữa. Bộ nhớ đầy giữa buổi thì bản mới nhất chờ ở thẻ "chưa lưu".
-10. **Hai thẻ ghi cùng lúc:** `localStorage` không có khoá, nên thẻ này có thể ghi đè việc xoá của thẻ kia. Bản ghi vừa lấy ra mà hiện lại
-    trong 500 ms thì được lấy ra lần nữa. Hai thẻ cùng **lưu** hai buổi khác nhau đúng một lúc thì vẫn có thể mất một buổi: coi là rất hiếm
-    vì một người tập một buổi mỗi lúc.
+   nhớ rồi kiểm lại, còn sót thì báo chưa xoá được. Các thẻ đang mở trang quên ngay: nghe sự kiện `storage`, và một `BroadcastChannel` báo
+   "đã xoá hết" kể cả khi không có gì để xoá hay bộ nhớ đầy. Buổi đã bị xoá thì thẻ còn mở buổi đó không ghi lại, trừ khi người tập tích ô
+   lưu lần nữa.
+9. **Một buổi, một bản ghi, ở một chỗ.** `apps/web-demo/src/lib/localData.ts` là nơi duy nhất ghi buổi tập: vào lịch sử nếu buổi đó cần
+   lưu, không thì vào bộ nhớ của thẻ. Test của nó chạy 400 chuỗi, mỗi chuỗi 40 thao tác ngẫu nhiên trên hai thẻ, so với một mô hình sau
+   từng thao tác.
 
 ## Phương án đã loại
 
@@ -48,4 +52,6 @@ chủ: trái luật riêng tư.
 ## Hệ quả
 
 - Xoá dữ liệu trình duyệt là mất lịch sử. Giao diện nói rõ và có nút tải về JSON. Chưa có nút nạp lại file đó.
+- **Giới hạn đã biết:** thẻ đang ở trang web khác lúc bấm "Xoá mọi thứ" thì không nghe được. Khi quay lại, nó vẫn mời lưu buổi chưa lưu
+  của chính nó. Buổi này mất khi đóng thẻ. Trang Riêng tư viết đúng phạm vi: "ở mọi thẻ đang mở trang này".
 - iOS có thể tự xoá bộ nhớ trang ít dùng; thêm vào màn hình chính thì bền hơn. Chưa kiểm trên iPhone thật.

@@ -2,11 +2,10 @@
  * Workouts kept on the device (R21, ADR-0035). Pure logic over any
  * key-value store, so that the page, the app and the tests share it.
  *
- * Rules: numbers only (no frames, no joints, no body data); nothing is
- * written unless the person asked to keep it; a damaged or full store never
- * breaks a workout and never loses what is there, readable or not; a file
- * from a newer version of the app is read, never rewritten; deleting removes
- * every key this module ever wrote.
+ * Rules: numbers only (no frames, no joints, no body data); one key for each
+ * workout, so that two tabs never write over each other's; a damaged or full
+ * store never breaks a workout and never loses what is there, readable or
+ * not; deleting removes every key this module ever wrote.
  */
 import type { ExerciseDef } from '@gfe/core';
 import {
@@ -26,11 +25,13 @@ import {
   type PastWorkout,
 } from './advice';
 
-export const HISTORY_KEY = 'gfe.history.v2';
-/** R13: `[{ date, exercise, sets: [{ counted, goodForm }] }]`. */
+/** Each workout has its own key: this, then its id. */
+export const WORKOUT_PREFIX = 'gfe.workout.';
+/**
+ * R13: `[{ date, exercise, sets: [{ counted, goodForm }] }]`. Taken over
+ * once; rows that cannot be read stay here.
+ */
 export const OLD_HISTORY_KEY = 'gfe.history.v1';
-/** What could not be read, kept aside until the person deletes it. */
-export const DAMAGED_KEY = 'gfe.history.damaged';
 /** The person's choice to keep workouts on this device. */
 export const KEEP_KEY = 'gfe.history.keep';
 export const DRAFT_KEY = 'gfe.draft.v1';
@@ -38,6 +39,8 @@ export const MAX_WORKOUTS = 200;
 
 /** The part of the browser's storage this module uses. */
 export type KeyValueStore = {
+  readonly length: number;
+  key(index: number): string | null;
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
@@ -67,23 +70,13 @@ export type SavedWorkout = {
 };
 
 const VERSION = 2;
-type HistoryFile = { version: typeof VERSION; workouts: unknown[] };
 
 export type LoadResult = {
   workouts: SavedWorkout[];
-  /** Records that could not be read were put aside (DAMAGED_KEY). */
+  /** Some of what is stored cannot be read. It stays where it is. */
   damaged: boolean;
-  /** Written by a newer version of the app: read only. */
-  newer: boolean;
 };
-export type SaveResult =
-  | 'saved'
-  | 'updated'
-  | 'full'
-  | 'unavailable'
-  | 'newer'
-  /** The person does not (or no longer) keep workouts on this device. */
-  | 'off';
+export type SaveResult = 'saved' | 'full' | 'unavailable';
 
 export function workoutId(startedAt: number, exercise: string): string {
   return `${new Date(startedAt).toISOString()}#${exercise}`;
@@ -173,24 +166,26 @@ export function readWorkout(x: unknown): SavedWorkout | null {
   };
 }
 
-/** Parts set aside by earlier loads. */
-function damagedParts(raw: string | null): unknown[] {
-  if (raw === null) return [];
-  try {
-    const x: unknown = JSON.parse(raw);
-    return Array.isArray(x) ? x : [raw];
-  } catch {
-    return [raw];
-  }
-}
-
 /** Newest first, one record per id. */
 export function tidy(list: readonly SavedWorkout[]): SavedWorkout[] {
   const by = new Map<string, SavedWorkout>();
   for (const w of list) if (!by.has(w.id)) by.set(w.id, w);
-  return [...by.values()]
-    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
-    .slice(0, MAX_WORKOUTS);
+  return [...by.values()].sort(
+    (a, b) => Date.parse(b.date) - Date.parse(a.date)
+  );
+}
+
+/** How far a record is: its sets, whether it ended, the answers given. */
+const progress = (w: SavedWorkout) => [
+  w.sets.length,
+  w.end === 'early' ? 0 : 1,
+  w.sets.filter((x) => x.effort !== null).length,
+];
+/** Two copies of one workout: whether `a` tells more of it than `b`. */
+export function isFurther(a: SavedWorkout, b: SavedWorkout): boolean {
+  const [x, y] = [progress(a), progress(b)];
+  const i = x.findIndex((n, k) => n !== y[k]);
+  return i >= 0 && x[i]! > y[i]!;
 }
 
 /** Something was done, or something hurt: worth a line in the history. */
@@ -202,20 +197,23 @@ const whyNot = (e: unknown): 'full' | 'unavailable' =>
     ? 'full'
     : 'unavailable';
 
-type Parsed = {
-  list: SavedWorkout[];
-  /** Rows that make no sense to this version. */
-  rows: unknown[];
-  /** The whole text cannot be read. */
-  broken: boolean;
-  newer: boolean;
-};
-type Opened = LoadResult & {
-  /** Unreadable rows there was no room to set aside: written back as is. */
-  rows: unknown[];
-  /** Unreadable as a whole and not set aside: nothing may replace it. */
-  blocked: boolean;
-};
+const workoutKey = (id: string) => WORKOUT_PREFIX + id;
+
+function parse(raw: string | null): unknown {
+  try {
+    return raw === null ? null : JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The R13 list, row by row; `null` when there is none. */
+function oldRows(s: KeyValueStore): unknown[] | null {
+  const raw = s.getItem(OLD_HISTORY_KEY);
+  if (raw === null) return null;
+  const x = parse(raw);
+  return Array.isArray(x) ? x : [raw];
+}
 
 export class HistoryStore {
   constructor(private readonly store: () => KeyValueStore | null) {}
@@ -230,151 +228,143 @@ export class HistoryStore {
     }
   }
 
-  private parse(raw: string | null): Parsed {
-    const out: Parsed = { list: [], rows: [], broken: false, newer: false };
-    if (raw === null) return out;
-    let data: unknown;
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      return { ...out, broken: true };
-    }
-    const file = data as Partial<HistoryFile> | null;
-    out.newer = !Array.isArray(data) && Number(file?.version) > VERSION;
-    const rows = Array.isArray(data) ? data : file?.workouts;
-    if (!Array.isArray(rows)) return { ...out, broken: true };
-    for (const x of rows) {
-      const w = readWorkout(x);
-      if (w) out.list.push(w);
-      else out.rows.push(x);
-    }
-    return out;
+  /** Every stored workout: its id, its text, and what can be read of it. */
+  private all(s: KeyValueStore) {
+    return Array.from({ length: s.length }, (_, i) => s.key(i))
+      .filter((k): k is string => k !== null && k.startsWith(WORKOUT_PREFIX))
+      .map((k) => {
+        const id = k.slice(WORKOUT_PREFIX.length);
+        const raw = s.getItem(k);
+        const w = readWorkout(parse(raw));
+        return { id, raw, w: w && { ...w, id } };
+      });
   }
 
-  /**
-   * Reads what is there. The old format is taken over once; anything that
-   * cannot be read is set aside, never silently dropped. While there is no
-   * room to set it aside it stays where it is (`rows`, `blocked`).
-   */
-  private open(s: KeyValueStore): Opened {
-    const raw = s.getItem(HISTORY_KEY);
-    const oldRaw = s.getItem(OLD_HISTORY_KEY);
-    const now = this.parse(raw);
-    const old = this.parse(oldRaw);
-    const workouts = tidy([...now.list, ...old.list]);
-    const aside = s.getItem(DAMAGED_KEY);
-    const out: Opened = {
-      workouts,
-      damaged: aside !== null,
-      newer: now.newer,
-      rows: [],
-      blocked: false,
-    };
-    if (now.newer) return out;
-    const lost = [
-      ...now.rows,
-      ...(now.broken ? [raw] : []),
-      ...old.rows,
-      ...(old.broken ? [oldRaw] : []),
-    ];
-    if (lost.length === 0 && oldRaw === null) return out;
-    if (lost.length > 0) {
-      out.damaged = true;
-      try {
-        const parts = new Map(
-          [...damagedParts(aside), ...lost].map((x) => [JSON.stringify(x), x])
-        );
-        s.setItem(DAMAGED_KEY, JSON.stringify([...parts.values()]));
-      } catch {
-        out.rows = now.rows;
-        out.blocked = now.broken;
-        return out;
-      }
-    }
+  private put(s: KeyValueStore, w: SavedWorkout): void {
+    s.setItem(workoutKey(w.id), JSON.stringify({ version: VERSION, ...w }));
+  }
+  private putOld(s: KeyValueStore, rows: unknown[]): void {
+    if (rows.length === 0) s.removeItem(OLD_HISTORY_KEY);
+    else s.setItem(OLD_HISTORY_KEY, JSON.stringify(rows));
+  }
+
+  /** Gives each readable row of the R13 list its own key; else it waits. */
+  private takeOver(s: KeyValueStore): SavedWorkout[] {
+    const rows = oldRows(s);
+    const list = (rows ?? [])
+      .map(readWorkout)
+      .filter((w): w is SavedWorkout => w !== null);
+    if (!rows || list.length === 0) return [];
     try {
-      this.write(s, workouts);
-      s.removeItem(OLD_HISTORY_KEY);
+      for (const w of list)
+        if (s.getItem(workoutKey(w.id)) === null) this.put(s, w);
+      this.putOld(
+        s,
+        rows.filter((x) => readWorkout(x) === null)
+      );
     } catch {
-      // No room to tidy up now: the old data stays where it is.
+      // No room to move it now: it is read from where it is.
     }
-    return out;
+    return list;
   }
 
   load(): LoadResult {
     return this.use<LoadResult>(
       (s) => {
-        const { workouts, damaged, newer } = this.open(s);
-        return { workouts, damaged, newer };
+        const old = this.takeOver(s);
+        const all = this.all(s);
+        const own = all.flatMap((x) => (x.w ? [x.w] : []));
+        return {
+          workouts: tidy([...own, ...old]),
+          damaged:
+            own.length < all.length ||
+            (oldRows(s) ?? []).some((x) => readWorkout(x) === null),
+        };
       },
-      { workouts: [], damaged: false, newer: false }
+      { workouts: [], damaged: false }
     );
   }
 
-  private write(
-    s: KeyValueStore,
-    workouts: SavedWorkout[],
-    rows: unknown[] = []
-  ): void {
-    const file: HistoryFile = {
-      version: VERSION,
-      workouts: [...workouts, ...rows],
-    };
-    s.setItem(HISTORY_KEY, JSON.stringify(file));
+  /** Whether a workout has its record; null when nobody can tell now. */
+  has(id: string): boolean | null {
+    return this.use<boolean | null>(
+      (s) => s.getItem(workoutKey(id)) !== null,
+      null
+    );
   }
 
-  /** Saves a workout, or replaces the record with the same id. */
+  /**
+   * Saves a workout, or replaces its record: never with an older copy of it
+   * (a tab opened twice, a workout cut off and found again).
+   */
   save(w: SavedWorkout): SaveResult {
     try {
       const s = this.store();
       if (!s) return 'unavailable';
-      const now = this.open(s);
-      if (now.newer) return 'newer';
-      // The only copy of something unreadable is never written over.
-      if (now.blocked) return 'full';
-      const had = now.workouts.some((x) => x.id === w.id);
-      this.write(s, tidy([w, ...now.workouts]), now.rows);
-      return had ? 'updated' : 'saved';
+      const there = readWorkout(parse(s.getItem(workoutKey(w.id))));
+      if (there && isFurther(there, w)) return 'saved';
+      this.put(s, w);
     } catch (e) {
       return whyNot(e);
     }
+    this.trim(w.id);
+    return 'saved';
   }
 
-  remove(id: string): void {
+  /** The oldest go when there are too many; never the one just saved. */
+  private trim(saved: string): void {
     this.use((s) => {
-      const now = this.open(s);
-      if (now.newer || now.blocked) return;
-      const left = now.workouts.filter((w) => w.id !== id);
-      if (left.length < now.workouts.length) this.write(s, left, now.rows);
+      const own = this.all(s).flatMap((x) => (x.w ? [x.w] : []));
+      for (const w of tidy(own).slice(MAX_WORKOUTS))
+        if (w.id !== saved) s.removeItem(workoutKey(w.id));
     }, undefined);
+  }
+
+  /** Deletes one workout; true when it is gone. */
+  remove(id: string): boolean {
+    return this.use((s) => {
+      s.removeItem(workoutKey(id));
+      const rows = oldRows(s) ?? [];
+      const left = rows.filter((x) => readWorkout(x)?.id !== id);
+      if (left.length < rows.length) this.putOld(s, left);
+      return s.getItem(workoutKey(id)) === null;
+    }, false);
   }
 
   /** Every key this module ever wrote, the choice to keep included. */
   clear(): boolean {
     return this.use((s) => {
-      const keys = [
-        HISTORY_KEY,
-        OLD_HISTORY_KEY,
-        DAMAGED_KEY,
-        KEEP_KEY,
-        DRAFT_KEY,
+      const keys = () => [
+        ...this.all(s).map((x) => workoutKey(x.id)),
+        ...[OLD_HISTORY_KEY, KEEP_KEY].filter((k) => s.getItem(k) !== null),
       ];
-      for (const k of keys) s.removeItem(k);
-      return keys.every((k) => s.getItem(k) === null);
+      for (const k of keys()) s.removeItem(k);
+      return keys().length === 0;
     }, false);
   }
 
-  /** Everything stored, for the person's own copy (damaged parts too). */
+  /** Everything stored, as it is, for the person's own copy. */
   export(): string {
-    const { workouts, newer } = this.load();
-    const damaged = this.use((s) => s.getItem(DAMAGED_KEY), null);
-    const raw = newer ? this.use((s) => s.getItem(HISTORY_KEY), null) : null;
+    const { workouts } = this.load();
+    const { rows, unread } = this.use(
+      (s) => {
+        const all = this.all(s);
+        return {
+          rows: new Map(all.map((x) => [x.id, parse(x.raw)])),
+          unread: [
+            ...all.filter((x) => !x.w).map((x) => x.raw),
+            ...(oldRows(s) ?? []).filter((x) => readWorkout(x) === null),
+          ],
+        };
+      },
+      { rows: new Map<string, unknown>(), unread: [] }
+    );
     return JSON.stringify(
       {
         app: 'gym-for-everyone',
         version: VERSION,
-        workouts,
-        ...(damaged ? { damaged } : {}),
-        ...(raw ? { newer: raw } : {}),
+        workouts: workouts.map((w) => rows.get(w.id) ?? w),
+        ...(unread.length > 0 ? { damaged: unread } : {}),
       },
       null,
       2
@@ -447,19 +437,37 @@ function painStands(
 }
 
 /**
+ * What pain leaves of a suggestion: nothing is added, and a plan above the
+ * exercise's own start goes back to it.
+ */
+function cautious(def: ExerciseDef, plan: WorkoutPlan, a: Advice): Advice {
+  if (!a.plan) return a;
+  const asked = a.kind === 'more' ? plan : a.plan;
+  const start = noMoreThan(asked, defaultPlan(def));
+  if (!equalPlans(start, asked))
+    return { kind: 'less', plan: start, reasons: ['painRestart'] };
+  return a.kind === 'more'
+    ? { kind: 'same', plan, reasons: ['painBefore'] }
+    : a;
+}
+
+/**
  * The suggestion right after a workout. Nothing is added on the first one
- * of an exercise that was done to the end after something hurt.
+ * of an exercise that was done to the end after something hurt; one stopped
+ * early before that starts again lower.
  */
 export function adviceAfter(
   plan: WorkoutPlan,
   s: DoneWorkout,
   others: readonly SavedWorkout[],
-  exercise: string,
+  def: ExerciseDef,
   id: string
 ): Advice {
   const rest = others.filter((w) => w.id !== id);
-  const a = nextWorkout(plan, s, pastOf(rest, exercise, id));
-  return a.kind === 'more' && painStands(rest, exercise)
+  const a = nextWorkout(plan, s, pastOf(rest, def.id, id));
+  if (!painStands(rest, def.id)) return a;
+  if (s.end !== 'done') return cautious(def, plan, a);
+  return a.kind === 'more'
     ? { kind: 'same', plan, reasons: ['painBefore'] }
     : a;
 }
@@ -492,7 +500,7 @@ export function suggestionFor(
   const plan = clampPlan(from.plan!);
   const sum = (f: (x: SavedSet) => number) =>
     from.sets.reduce((a, x) => a + f(x), 0);
-  const advice = adviceAfter(
+  let advice = adviceAfter(
     plan,
     {
       end: from.end,
@@ -504,24 +512,11 @@ export function suggestionFor(
       sets: from.sets,
     },
     seen.slice(i + 1),
-    exercise,
+    def,
     from.id
   );
-  // It hurt in this very exercise: no target, whatever came after.
-  if (!advice.plan) return { from, advice };
-  // It hurt, and this exercise was not done to the end since: nothing is
-  // added, and a plan above the exercise's own start goes back to it.
-  if (painStands(seen, exercise)) {
-    const asked = advice.kind === 'more' ? plan : advice.plan;
-    const start = noMoreThan(asked, defaultPlan(def));
-    if (!equalPlans(start, asked))
-      return {
-        from,
-        advice: { kind: 'less', plan: start, reasons: ['painRestart'] },
-      };
-    if (advice.kind === 'more')
-      return { from, advice: { kind: 'same', plan, reasons: ['painBefore'] } };
-  }
+  // It hurt since, in any exercise. (In this very one: no target at all.)
+  if (painStands(seen, exercise)) advice = cautious(def, plan, advice);
   // Nor is anything added after a long time away.
   if (advice.kind === 'more' && now - Date.parse(from.date) > LONG_AGO_MS)
     return { from, advice: { kind: 'same', plan, reasons: ['longAgo'] } };
@@ -572,40 +567,53 @@ export function startPlanFor(
   return afterPain(def, last, workouts, now);
 }
 
-/** Interrupted workouts that wait for a decision; the oldest goes first. */
-export const MAX_DRAFTS = 20;
+/** A workout one tab knows of, besides the history. */
+export type TabWorkout = {
+  w: SavedWorkout;
+  /** Not decided on: offered on the choose screen. Else only remembered. */
+  waits: boolean;
+  /** The history holds an earlier copy: deleted there, it goes here too. */
+  older: boolean;
+};
 
 /**
  * Workouts cut off before the person said whether to keep them: a call, a
- * reload or the next workout must not lose one silently. `store` is session
- * storage, so nothing outlives the tab unasked.
+ * reload or the next workout must not lose one silently. And those that hurt,
+ * kept or not. `store` is session storage: nothing outlives the tab unasked,
+ * and no other tab writes there, so it is read once.
  */
-export class DraftStore {
+export class TabStore {
+  private list: TabWorkout[] | null = null;
   constructor(private readonly store: () => KeyValueStore | null) {}
 
   /** Newest first. */
-  read(): SavedWorkout[] {
+  read(): readonly TabWorkout[] {
+    return (this.list ??= this.stored());
+  }
+
+  private stored(): TabWorkout[] {
     try {
-      const raw = this.store()?.getItem(DRAFT_KEY) ?? null;
-      const x: unknown = raw === null ? [] : JSON.parse(raw);
-      return tidy(
-        (Array.isArray(x) ? x : [x])
-          .map(readWorkout)
-          .filter((w): w is SavedWorkout => w !== null)
-          // Nothing done is nothing to decide on, unless it hurt.
-          .filter(worthKeeping)
-      );
+      const x = parse(this.store()?.getItem(DRAFT_KEY) ?? null);
+      if (!Array.isArray(x)) return [];
+      return x.flatMap((row) => {
+        const w = readWorkout(row?.w);
+        // Nothing done is nothing to decide on, unless it hurt.
+        return w && worthKeeping(w)
+          ? [{ w, waits: row.waits !== false, older: row.older === true }]
+          : [];
+      });
     } catch {
       return [];
     }
   }
 
-  private put(list: readonly SavedWorkout[]): boolean {
+  private write(list: TabWorkout[]): boolean {
+    this.list = list;
     try {
       const s = this.store();
       if (!s) return false;
       if (list.length === 0) s.removeItem(DRAFT_KEY);
-      else s.setItem(DRAFT_KEY, JSON.stringify(list.slice(0, MAX_DRAFTS)));
+      else s.setItem(DRAFT_KEY, JSON.stringify(list));
       return true;
     } catch {
       return false;
@@ -614,18 +622,15 @@ export class DraftStore {
 
   /**
    * Adds a workout, or replaces the one with the same id. False when it
-   * could not be written: the workout itself goes on.
+   * would not survive a reload: this page still knows it.
    */
-  write(w: SavedWorkout): boolean {
-    return this.put(tidy([w, ...this.read()]));
+  put(e: TabWorkout): boolean {
+    const others = this.read().filter((x) => x.w.id !== e.w.id);
+    return this.write(
+      [e, ...others].sort((a, b) => Date.parse(b.w.date) - Date.parse(a.w.date))
+    );
   }
-
-  /** One of them is decided. */
   drop(id: string): void {
-    this.put(this.read().filter((w) => w.id !== id));
-  }
-
-  clear(): void {
-    this.put([]);
+    this.write(this.read().filter((x) => x.w.id !== id));
   }
 }

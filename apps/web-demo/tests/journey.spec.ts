@@ -248,7 +248,7 @@ test('damaged history and a full storage are said, not hidden', async ({
 }) => {
   await page.goto('./');
   await page.evaluate(() =>
-    localStorage.setItem('gfe.history.v2', '{"version":2,"workouts":[')
+    localStorage.setItem('gfe.workout.x', '{"version":2,"sets":[')
   );
   await page.goto('./#/history');
   await page.reload();
@@ -257,7 +257,7 @@ test('damaged history and a full storage are said, not hidden', async ({
   await page.addInitScript(() => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k: string, v: string) {
-      if (k.startsWith('gfe.history.v2'))
+      if (k.startsWith('gfe.workout.'))
         throw new DOMException('full', 'QuotaExceededError');
       set.call(this, k, v);
     };

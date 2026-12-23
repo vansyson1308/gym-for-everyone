@@ -38,7 +38,7 @@ import { keepAwake } from '../lib/wakeLock';
 
 export function Manual({
   def,
-  plan,
+  plan: asked,
   onExit,
   onAgain,
 }: {
@@ -48,6 +48,9 @@ export function Manual({
   onAgain: () => void;
 }) {
   const { t, locale } = useI18n();
+  // The plan it started with: what changes for the next workout (pain
+  // reported here, too) does not begin this one again.
+  const [plan] = useState(asked);
   const run = useRef<Workout | null>(null);
   const id = useRef(workoutId(Date.now(), def.id));
   const [w, setW] = useState<WorkoutState | null>(null);
