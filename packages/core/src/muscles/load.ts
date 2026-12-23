@@ -233,6 +233,14 @@ const SIDE_JOINTS: JointRef[] = ['shoulder', 'hip', 'knee', 'ankle'];
 export class LoadMeter {
   private readonly sides = new SideSelector('best');
   private readonly view = new ViewMonitor('side');
+  /**
+   * The first answer comes from half the window (QC-R21 §7.2). Every later
+   * one rests on the full window, so a second of noise hides nothing.
+   */
+  private readonly early = new ViewMonitor('side', {
+    windowMs: 1000,
+    minFrames: 5,
+  });
 
   private value: PostureLoad | null = null;
   private counted = false;
@@ -269,10 +277,12 @@ export class LoadMeter {
     if (this.exerciseId !== 'pushup' && this.exerciseId !== 'squat')
       return null;
     this.view.update(snap.t, snap.view);
+    if (!this.view.confirmed) this.early.update(snap.t, snap.view);
+    const view = this.view.confirmed ? this.view : this.early;
     if (
       !lm ||
-      !this.view.confirmed ||
-      this.view.current !== 'side' ||
+      !view.confirmed ||
+      view.current !== 'side' ||
       snap.view !== 'side' ||
       snap.viewMismatch !== null ||
       snap.pose !== 'ok' ||

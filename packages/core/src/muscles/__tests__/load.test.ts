@@ -195,6 +195,32 @@ describe('LoadMeter (MV-3f)', () => {
     expect(first.load).toBeNull();
   });
 
+  it('settles on the side within a second, and never on another view', () => {
+    const lm = landmarks(squat);
+    const loadAt = (view: (t: number) => EngineSnapshot['view']) => {
+      const m = new LoadMeter('squat');
+      return (from: number, to: number) => {
+        for (let t = from; t <= to; t += 50)
+          m.update(snap(t, { view: view(t) }), lm, 1);
+        return m.load;
+      };
+    };
+    const side = loadAt(() => 'side');
+    expect(side(0, 700)).toBeNull();
+    expect(side(750, 1000)).not.toBeNull();
+    // Filmed from the front, with one side-looking frame at the end.
+    expect(loadAt((t) => (t < 1000 ? 'front' : 'side'))(0, 1000)).toBeNull();
+  });
+
+  it('keeps the number through a second of noise once it has settled', () => {
+    const m = last('squat', landmarks(squat));
+    for (let t = 3050; t <= 4000; t += 50)
+      m.update(snap(t, { view: 'front' }), landmarks(squat), 1);
+    expect(m.load).toBeNull();
+    m.update(snap(4050), landmarks(squat), 1);
+    expect(m.load).not.toBeNull();
+  });
+
   it('shows nothing without a person, a posture or one sure joint', () => {
     expect(last('pushup', null).shown).toBeNull();
     expect(last('pushup', landmarks(plank), { pose: 'lost' }).load).toBeNull();
