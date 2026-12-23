@@ -24,6 +24,7 @@ import {
   afterPain,
   painStands,
   startPlanFor,
+  blindText,
   stoppedText,
   suggestionFor,
   withTime,
@@ -154,6 +155,13 @@ function StoppedNote({
   const { locale } = useI18n();
   const text = stoppedText(sets, exercise, SESSION_CONTENT.coverage, locale);
   return text ? <p data-testid="hold-stopped">{text}</p> : null;
+}
+
+/** For how long the count could not be relied on, and why (R23). */
+function BlindNote({ sets }: { sets: Parameters<typeof blindText>[0] }) {
+  const { locale } = useI18n();
+  const text = blindText(sets, SESSION_CONTENT.coverage, locale);
+  return text ? <p data-testid="count-blind">{text}</p> : null;
 }
 
 function SummaryShare({
@@ -574,7 +582,10 @@ export function Guided({ params }: { params: GuidedParams }) {
           voice.stopAll();
           toChoose();
         }}
-        onAgain={() => setManualRun((n) => n + 1)}
+        onAgain={() => {
+          setPlan((p) => lessAfterPain(exercise, p));
+          setManualRun((n) => n + 1);
+        }}
       />
     );
 
@@ -981,14 +992,19 @@ export function Guided({ params }: { params: GuidedParams }) {
             <div className="lastSet" data-testid="last-set">
               <p className="mLabel">{t('rest.last')}</p>
               {def.mode === 'rep' ? (
-                <Coverage
-                  s={{
-                    counted: last.confirmedReps,
-                    assessed: last.assessedReps,
-                    missed: last.missed,
-                  }}
-                  graded={last.graded}
-                />
+                <>
+                  <Coverage
+                    s={{
+                      counted: last.confirmedReps,
+                      assessed: last.assessedReps,
+                      missed: last.missed,
+                    }}
+                    graded={last.graded}
+                  />
+                  <BlindNote
+                    sets={[{ counted: last.confirmedReps, blind: last.blind }]}
+                  />
+                </>
               ) : (
                 <>
                   <p>
@@ -1115,7 +1131,10 @@ export function Guided({ params }: { params: GuidedParams }) {
               </p>
             )}
             {def.mode === 'rep' ? (
-              <Coverage s={s} graded={s.graded} skipCount />
+              <>
+                <Coverage s={s} graded={s.graded} skipCount />
+                {s.source === 'camera' && <BlindNote sets={s.sets} />}
+              </>
             ) : (
               <StoppedNote sets={s.sets} exercise={exercise} />
             )}
@@ -1185,6 +1204,7 @@ export function Guided({ params }: { params: GuidedParams }) {
               className="primary"
               onClick={() => {
                 localData.close(idRef.current);
+                setPlan((p) => lessAfterPain(exercise, p));
                 teardown();
                 setSnap(null);
                 setScreen('setup');

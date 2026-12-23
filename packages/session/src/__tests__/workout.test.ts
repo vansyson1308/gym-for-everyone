@@ -84,14 +84,24 @@ describe('rep score lines and good form (DESIGN §6.4)', () => {
 
   it('counted and good form are two numbers', () => {
     expect(st.summary!.confirmedReps).toBe(4);
-    // Rep 2 sags, rep 3 is shallow (70 % < 75 %); 1 and 4 pass every check.
+    // Rep 2 sags, rep 3 is shallow (70 % < 75 %); 1 passes every check. The
+    // hips of rep 4 were high by a rule on trial: no verdict (R23).
     expect(st.repHistory.map((r) => r.goodForm)).toEqual([
       true,
       false,
       false,
-      true,
+      false,
     ]);
-    expect(st.summary!.goodFormReps).toBe(2);
+    expect(st.repHistory.map((r) => r.assessed)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect(st.summary!.goodFormReps).toBe(1);
+    expect(st.summary!.missed).toEqual([
+      { n: 1, reason: 'unjudged', part: null, aspect: 'pushup.hipPike' },
+    ]);
   });
 
   it('a fault the coach does not voice still shows in the score lines', () => {
@@ -107,8 +117,12 @@ describe('rep score lines and good form (DESIGN §6.4)', () => {
     expect(v.deductions).toEqual([
       expect.objectContaining({ id: 'squat.torsoLean', shown: false }),
     ]);
-    // Not shown → not in the checklist → the rep still has good form.
-    expect(v.goodForm).toBe(true);
+    // Not shown → not in the checklist; and no praise for it either (R23).
+    expect(v).toMatchObject({
+      goodForm: false,
+      assessed: false,
+      unjudged: 'squat.torsoLean',
+    });
   });
 
   it('names what the main correction is about', () => {
@@ -148,6 +162,7 @@ describe('plan', () => {
 });
 
 const result = (over: Partial<SetResult> = {}): SetResult => ({
+  blind: {},
   counted: 8,
   unconfirmed: 0,
   assessed: 8,
@@ -515,5 +530,61 @@ describe('pause, rest and ending (SQ-4, ADR-0034)', () => {
       goodForm: 0,
       avgTempo: null,
     });
+  });
+});
+
+describe('a hold over several sets (R23, third review)', () => {
+  const sag = (value: number, count: number): SetResult['correction'] => ({
+    id: 'plank.hipSag',
+    severity: 'warn',
+    count,
+    text: `${value}°`,
+    mean: { value, text: (v) => `${Math.round(v)}°` },
+  });
+
+  it('the degrees belong to the seconds said with them', () => {
+    const s = summarizeWorkout(
+      [
+        result({ correction: sag(26, 20), heldMs: 20_000 }),
+        result({ correction: sag(14, 5), heldMs: 20_000 }),
+      ],
+      'hold'
+    );
+    // (26 × 20 + 14 × 5) / 25, not the 14° of the last set.
+    expect(s.correction).toBe('24°');
+    expect(s.correctionSec).toBe(25);
+  });
+
+  it('a typed hold longer than any stretch without a pause is in pieces', () => {
+    const paused = { ms: 8000, stretchMs: 12_000 };
+    expect(manualResult('hold', 20, 20_000, paused).hold).toMatchObject({
+      outMs: 8000,
+      stops: {},
+    });
+    expect(manualResult('hold', 12, 20_000, paused).hold).toBeNull();
+    expect(manualResult('hold', 20, 20_000).hold).toBeNull();
+    expect(manualResult('rep', 20, 20_000, paused).hold).toBeNull();
+  });
+
+  it('knows the longest stretch without a pause', () => {
+    const w = new Workout(PLANK, { sets: 1, holdSec: 20, restSec: 15 });
+    let t = 0;
+    for (; w.state().step !== 'set'; t += 100)
+      if (w.state().step === 'countdown') w.tick(t);
+      else w.next(t);
+    const go = w.stepStart();
+    // Longer without a tick is a page that slept: a pause of its own.
+    const until = (end: number) => {
+      for (; t < end; t += 100) w.tick(t);
+    };
+    until(go + 5000);
+    w.pause(go + 5000);
+    until(go + 9000);
+    w.resume(go + 9000);
+    while (w.isPaused) until(t + 100);
+    expect(w.longestStretch(t)).toBe(5000);
+    until(t + 9000);
+    expect(w.longestStretch(t)).toBeGreaterThanOrEqual(9000);
+    expect(w.longestStretch(t)).toBeLessThan(9200);
   });
 });

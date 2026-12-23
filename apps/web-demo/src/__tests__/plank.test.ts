@@ -68,6 +68,19 @@ const kneel: Bend = (lm) => {
   ] as const)
     lm[k]!.y = Math.max(lm[toe]!.y, lm[13]!.y);
 };
+/** Down on the knees, straight from the shoulders to them, shins back. */
+const onKnees: Bend = (lm) => {
+  const floor = Math.max(lm[13]!.y, lm[31]!.y);
+  for (const [s, h, k, a] of [
+    [11, 23, 25, 27],
+    [12, 24, 26, 28],
+  ] as const) {
+    const [S, H, K, A] = [lm[s]!, lm[h]!, lm[k]!, lm[a]!];
+    K.y = floor - 0.01;
+    H.y = S.y + ((K.y - S.y) * (H.x - S.x)) / (K.x - S.x);
+    A.y = floor - 0.02;
+  }
+};
 /** Every point near the floor. */
 const lie: Bend = (lm) => {
   const floor = Math.max(lm[13]!.y, lm[31]!.y);
@@ -441,5 +454,144 @@ describe('card and clip of a hold (M4)', () => {
     expect(cardText({ ...STATS, sets: 3 }, 'vi').bigLabel).toBe(
       'giây giữ, cộng 3 hiệp'
     );
+  });
+});
+
+/** Third independent review of R23: `b` in 3 of 10 frames, singly. */
+const nowAndThen = (b: Bend): Bend => {
+  let n = 0;
+  return (lm) => {
+    if ([0, 3, 7].includes(n++ % 10)) b(lm);
+  };
+};
+const cards = (r: ReturnType<typeof hold>) =>
+  r.seen.flatMap((x) => (x.card ? [x.card] : []));
+
+describe('a plank that is not one for a while (third review)', () => {
+  it('knees on the floor are not sagging hips', () => {
+    const r = hold([[6000], [12_000, onKnees], [40_000]], 12);
+    expect(cards(r)).toEqual([]);
+    expect(r.said.filter((l) => l.priority === 'safety')).toEqual([]);
+    expect(r.summary.correction).toBeNull();
+    // What it does say: the knees.
+    expect(r.seen.filter((x) => x.hint === 'stopped').length).toBeGreaterThan(
+      200
+    );
+    expect(why(r)).toMatch(/cần gối rời sàn và thân thẳng\.$/);
+  });
+
+  it('hips on the way to the floor before the clock ever ran', () => {
+    const r = hold([[30_000, sag(40)]], 10);
+    expect(r.last.heldMs).toBe(0);
+    expect(r.said.filter((l) => l.priority === 'safety')).toHaveLength(1);
+    expect(r.seen.at(-1)!.card).toMatch(/^Hông võng nhiều/);
+  });
+
+  it('feet missing in single frames cost no time', () => {
+    const took = (b?: Bend) => hold([[3000], [60_000, b]], 15).seen.at(-1)!.t;
+    const clean = took();
+    expect(took(nowAndThen(below(FEET)))).toBeLessThan(clean + 500);
+    expect(took(nowAndThen(nobody))).toBeLessThan(clean + 500);
+    // Short stretches that show a wrong posture are not given back.
+    let n = 0;
+    const down: Bend = (lm) => {
+      if (n++ % 30 < 12) onKnees(lm);
+    };
+    expect(took(down)).toBeGreaterThan(clean * 1.3);
+  });
+
+  it('nor a fault its time, nor a long gap its reason', () => {
+    const r = hold([[3000], [60_000, nowAndThen(below(FEET))]], 15);
+    expect(r.summary.correction).toBeNull();
+    const low = hold(
+      [
+        [3000],
+        [
+          60_000,
+          (() => {
+            const gap = nowAndThen(below(FEET));
+            return (lm) => {
+              sag(18)(lm);
+              gap(lm);
+            };
+          })(),
+        ],
+      ],
+      15
+    );
+    expect(low.last.mainCorrection).toMatch(/^Siết bụng.*: 1\d°/);
+    expect(low.last.mainCorrectionKey!.count).toBeGreaterThanOrEqual(11);
+    // Longer than the hold forgives: nobody knows, so it does not count.
+    const gap = hold([[6000], [3000, below(FEET)], [40_000]], 12);
+    expect(gap.seen.at(-1)!.t).toBeGreaterThan(12_000 + 2800);
+  });
+
+  it('getting down on the floor is no break of the hold', () => {
+    const r = hold([[9000, lie], [40_000]], 14);
+    expect(why(r)).toBeNull();
+    expect(r.summary.sets[0]!.hold!.outMs).toBe(0);
+    expect(nextAfter(r, 14).kind).toBe('more');
+  });
+
+  it('no old number once the hips are up', () => {
+    const r = hold([[6000], [5000, sag(30)], [40_000]], 25);
+    const over = r.seen.findLast((x) => x.card?.startsWith('Hông võng nhiều'))!;
+    const after = r.seen.filter((x) => x.t > over.t);
+    expect(after.length).toBeGreaterThan(300);
+    expect(after.filter((x) => x.card !== null)).toEqual([]);
+  });
+
+  it('time the camera lost is not held against the person', () => {
+    // Up before the clock says 20, because the feet were out of the picture.
+    const run = new GuidedRun({
+      def: PLANK,
+      plan: { sets: 1, holdSec: 20, restSec: 15 },
+      locale: 'vi',
+      source: new ReplaySource(bent([[5000], [9000, below(FEET)], [7000]], {})),
+    });
+    run.begin(0);
+    let t = 0;
+    for (; run.snapshot().workout.step !== 'summary'; t += 33) run.tick(t);
+    run.rate(0, 'hard');
+    const s = run.snapshot().workout.summary!;
+    expect(s.heldMs).toBeLessThan(13_000);
+    expect(s.sets[0]!.blindMs).toBeGreaterThan(8000);
+    const a = adviceAfter(plan(20), s, [], PLANK, 'x', 0);
+    expect(a.reasons).toEqual(['hard', 'cameraShort']);
+    expect(a.plan!.holdSec).toBe(20);
+    const saved = toSaved('x', new Date(0).toISOString(), 'plank', plan(20), s);
+    expect(saved.sets[0]!.blindMs).toBe(s.sets[0]!.blindMs);
+    expect(suggestionFor([saved], PLANK, 1000)!.advice).toEqual(a);
+  });
+
+  it('a hold put together with the pause button is in pieces', () => {
+    const paused = (at: number | null) => {
+      const run = new GuidedRun({
+        def: PLANK,
+        plan: { sets: 1, holdSec: 12, restSec: 15 },
+        locale: 'vi',
+        source: new ReplaySource(bent([[60_000]], {})),
+      });
+      run.begin(0);
+      let go: number | null = null;
+      for (let t = 0; run.snapshot().workout.step !== 'summary'; t += 33) {
+        run.tick(t);
+        const w = run.snapshot().workout;
+        if (w.step !== 'set') continue;
+        go ??= t;
+        if (at === null) continue;
+        if (!w.pause && t - go >= at && t - go < at + 33) run.pause(t);
+        if (w.pause?.resuming === null && t - go > at + 20_000) run.resume(t);
+      }
+      run.rate(0, 'easy');
+      const s = run.snapshot().workout.summary!;
+      return { s, a: adviceAfter(plan(12), s, [], PLANK, 'x', 0) };
+    };
+    expect(paused(null).a.kind).toBe('more');
+    const broken = paused(6000);
+    expect(broken.s.sets[0]!.hold!.outMs).toBeGreaterThan(19_000);
+    expect(broken.a).toMatchObject({ kind: 'same', reasons: ['pieces'] });
+    // Before the hold had begun it breaks nothing.
+    expect(paused(0).a.kind).toBe('more');
   });
 });

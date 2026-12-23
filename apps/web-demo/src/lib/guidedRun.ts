@@ -81,6 +81,8 @@ export class GuidedRun {
   private heldMs = 0;
   private finishAt: number | null = null;
   private spoken = 0;
+  /** Pauses of this set: how long the hold's clock had run, and the time. */
+  private pauses: Array<{ heldMs: number; before: number }> = [];
   /** Last time somebody was in the picture. */
   private seenAt = -Infinity;
   /** Joint numbers of the current set, for the result card and clip. */
@@ -109,6 +111,7 @@ export class GuidedRun {
     });
     this.session = null;
     this.spoken = 0;
+    this.pauses = [];
     this.finishAt = null;
     this.recorder = new ReelRecorder(this.o.def.id, this.o.def.mode);
   }
@@ -195,8 +198,9 @@ export class GuidedRun {
         this.endSet(now, false);
         return;
       }
+      const broken = this.brokenMs();
       const final = this.closeSet(now);
-      const own = setResult(final, true);
+      const own = setResult(final, true, broken);
       if (didSomething(own) || own.unconfirmed > 0) current = own;
     }
     // Two reps on the screen that were never confirmed are not "nothing":
@@ -218,7 +222,7 @@ export class GuidedRun {
     const st = this.workout.state();
     if (st.summary) return didSomething(st.summary) ? st.summary : null;
     const cur = st.step === 'set' ? this.session : null;
-    const own = cur && setResult(cur, true);
+    const own = cur && setResult(cur, true, this.brokenMs());
     // A set that has only just begun is not a set of nothing.
     const s = this.sumUp(own && didSomething(own) ? own : undefined);
     return didSomething(s) ? s : null;
@@ -256,9 +260,34 @@ export class GuidedRun {
 
   private endSet(now: number, skipped: boolean): void {
     if (!this.runner) return;
+    const broken = this.brokenMs();
     const final = this.closeSet(now);
     this.speak(final, now);
-    this.apply(this.workout.finishSet(now, setResult(final, skipped)), now);
+    const result = setResult(final, skipped, broken);
+    this.apply(this.workout.finishSet(now, result), now);
+  }
+
+  /** Notes a pause that has begun, by a tap or because the page slept. */
+  private notePause(): void {
+    const w = this.workout;
+    const before = w.pausedMs;
+    if (!w.isPaused || w.state().step !== 'set') return;
+    if (this.pauses.some((p) => p.before === before)) return;
+    this.pauses.push({ heldMs: this.session?.hold?.heldMs ?? 0, before });
+  }
+
+  /**
+   * Time of the pauses in the middle of the hold (R23): the clock had run
+   * before and went on after. A hold in pieces is not one hold, whoever
+   * stopped the clock.
+   */
+  private brokenMs(): number {
+    const held = this.session?.hold?.heldMs ?? 0;
+    const total = this.workout.pausedMs;
+    return this.pauses.reduce((sum, p, i) => {
+      const ms = (this.pauses[i + 1]?.before ?? total) - p.before;
+      return p.heldMs > 0 && held > p.heldMs ? sum + ms : sum;
+    }, 0);
   }
 
   /** Samples on the set's own clock (the camera stamps them with real time). */
@@ -287,6 +316,7 @@ export class GuidedRun {
     if (w.state().step === 'stopped') return;
     this.apply(w.tick(now, { attended: now - this.seenAt < ABSENT_MS }), now);
     if (w.isPaused) {
+      this.notePause();
       // Nothing is counted; the camera picture stays live to get back in place.
       if (this.o.source.kind === 'camera')
         for (const s of this.o.source.poll(now))
@@ -313,7 +343,10 @@ export class GuidedRun {
         this.speak(res.state, s.t);
         const st = res.state;
         const reached =
-          (st.reps.target !== null && st.reps.left === 0) ||
+          // A count that cannot be relied on does not end the set (R23).
+          (st.reps.target !== null &&
+            st.reps.left === 0 &&
+            !st.support.timerMode) ||
           res.events.some((e) => e.type === 'HOLD_TARGET');
         if (reached && this.finishAt === null)
           this.finishAt = s.t + FINISH_DELAY_MS;

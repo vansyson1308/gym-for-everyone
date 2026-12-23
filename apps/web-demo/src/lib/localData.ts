@@ -15,6 +15,7 @@ import {
   HistoryStore,
   isFurther,
   KEEP_KEY,
+  later,
   TabStore,
   tidy,
   worthKeeping,
@@ -49,14 +50,16 @@ type Seen = {
 
 /**
  * `tellOthers`: says to the other open tabs that everything was deleted;
- * `tellPain`: that something hurt in a workout one of them may show as well.
+ * `tellPain`: that something hurt in a workout one of them may show as well;
+ * `tellRemoved`: that one workout was deleted for good.
  */
 export function createLocalData(
   local: Where,
   tab: Where,
   tellOthers: () => void = () => {},
   now: () => number = Date.now,
-  tellPain: (w: SavedWorkout) => void = () => {}
+  tellPain: (w: SavedWorkout) => void = () => {},
+  tellRemoved: (id: string) => void = () => {}
 ) {
   const store = new HistoryStore(local);
   const mine = new TabStore(tab);
@@ -84,6 +87,12 @@ export function createLocalData(
     bases.get(id) ?? mine.read().find((e) => e.w.id === id)?.base;
   /** `SavedWorkout.hurtAt` by id. */
   const pains = new Map<string, string>();
+  /**
+   * Workouts in the history in which something hurt. This tab has shown what
+   * they mean, so one that leaves the history (its box unticked in another
+   * tab) stays known here (R23); one deleted does not.
+   */
+  const hurtSeen = new Map<string, SavedWorkout>();
   /** Ids to be kept that the history could not take: they go on waiting. */
   const refused = new Set<string>();
 
@@ -93,6 +102,7 @@ export function createLocalData(
   }
   function letGo(id: string): void {
     placed.delete(id);
+    hurtSeen.delete(id);
     refused.delete(id);
     decided.set(id, false);
     gone.set(id, written.get(id));
@@ -141,15 +151,24 @@ export function createLocalData(
         decided.set(id, false);
         mine.put({ ...e, older: false });
       } else {
+        const pain = hurtSeen.get(id);
         letGo(id);
-        // Unticked or deleted in another tab; this one still knows of pain.
+        // Unticked in another tab; this one still knows of pain.
         if (e && hurt(e.w)) mine.put({ ...e, waits: false, older: false });
+        else if (pain && !all) hurtSeen.set(id, pain);
       }
+    }
+    for (const [id, w] of [...hurtSeen]) {
+      if (store.has(id) !== false) continue;
+      hurtSeen.delete(id);
+      if (!all && !mine.read().some((x) => x.w.id === id))
+        mine.put({ w, waits: false, older: false });
     }
     if (all) unchoose();
   }
   /** Everything was deleted: this tab forgets its workouts as well. */
   function forget(): void {
+    hurtSeen.clear();
     for (const id of [...placed, ...mine.read().map((e) => e.w.id)]) letGo(id);
     unchoose();
   }
@@ -158,6 +177,7 @@ export function createLocalData(
     if (seen && seen.tab === mine.read()) return seen;
     checkGone();
     const history = store.load();
+    for (const w of history.workouts) if (hurt(w)) hurtSeen.set(w.id, w);
     const own = mine.read().map((e) => e.w);
     const all = [...own, ...history.workouts];
     for (const { id, order = 0, hurtAt } of all) {
@@ -165,11 +185,14 @@ export function createLocalData(
       if (order > 0) orders.set(id, order);
       if (hurtAt) pains.set(id, hurtAt);
     }
-    const pain = all.some(hurt);
-    // Not kept, so not used: but pain counts, kept or not, and so does what
-    // was done to the end since. Which copy is newer: `tidy` finds out (this
-    // tab may be a duplicate that has not heard of the pain).
-    const known = own.filter((w) => hurt(w) || (pain && w.end === 'done'));
+    const hurting = all.filter(hurt);
+    // Not kept, so not used: but pain counts, kept or not, and so does every
+    // workout since: what the summary said of it is said here too (R23).
+    // Which copy is newer: `tidy` finds out (this tab may be a duplicate that
+    // has not heard of the pain).
+    const known = own.filter(
+      (w) => hurt(w) || hurting.some((p) => later(w, p) > 0)
+    );
     // Nothing to ask about: a duplicate of this tab has kept it already.
     const isKept = (w: SavedWorkout) =>
       history.workouts.some((h) => h.id === w.id && !isFurther(w, h));
@@ -281,6 +304,12 @@ export function createLocalData(
       mine.put({ waits: false, older: placed.has(w.id), ...e, w });
       changed();
     },
+    /** Another tab deleted this workout: not even its pain is kept here. */
+    onRemoved(id: string): void {
+      hurtSeen.delete(id);
+      if (mine.read().some((x) => x.w.id === id && !x.waits)) mine.drop(id);
+      changed();
+    },
     /** Another tab deleted everything. */
     onDeleted(): void {
       forget();
@@ -370,7 +399,10 @@ export function createLocalData(
     /** Deletes one workout for good; true when it is gone. */
     remove(id: string): boolean {
       const ok = store.remove(id);
-      if (ok) letGo(id);
+      if (ok) {
+        letGo(id);
+        tellRemoved(id);
+      }
       changed();
       return ok;
     },
@@ -457,13 +489,15 @@ const open = (name: string) =>
     : null;
 const channel = open('gfe.deleted');
 const pains = open('gfe.pain');
+const removed = open('gfe.removed');
 
 export const localData = createLocalData(
   () => (typeof localStorage === 'undefined' ? null : localStorage),
   () => (typeof sessionStorage === 'undefined' ? null : sessionStorage),
   () => channel?.postMessage(null),
   Date.now,
-  (w) => pains?.postMessage(w)
+  (w) => pains?.postMessage(w),
+  (id) => removed?.postMessage(id)
 );
 
 // Listened to all the time: what was read before must not come back on a
@@ -477,6 +511,9 @@ if (typeof window !== 'undefined') {
   });
 }
 channel?.addEventListener('message', () => localData.onDeleted());
+removed?.addEventListener('message', (e: MessageEvent<string>) =>
+  localData.onRemoved(e.data)
+);
 pains?.addEventListener('message', (e: MessageEvent<SavedWorkout>) =>
   localData.onPain(e.data)
 );

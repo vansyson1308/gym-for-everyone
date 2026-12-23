@@ -244,7 +244,7 @@ export {
   type ObservationState,
   type RepObservation,
 } from './observe';
-export { clockUnseen, holdStop, type HoldStop } from './holdStop';
+export { clockUnseen, countUnseen, holdStop, type HoldStop } from './holdStop';
 export {
   checkEvidence,
   type EvidenceClaim,

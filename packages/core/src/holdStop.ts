@@ -57,6 +57,36 @@ export function clockUnseen(
 }
 
 /**
+ * A body part that counting repetitions needs and this frame does not show:
+ * one of the posture, or of every signal the counter could read from here.
+ * Null as well for a body that, as far as it can be told, is not in the
+ * posture of the exercise at all: getting up, walking to the phone.
+ */
+export function countUnseen(
+  def: ExerciseDef,
+  lm: readonly Landmark[],
+  snap: Pick<EngineSnapshot, 'angles' | 'view'>,
+  aspect = 1
+): BodyArea | null {
+  if (def.mode !== 'rep') return null;
+  // Hidden joints are still placed by the model: well enough for this.
+  if (!isPostureFamily(lm, def.postureGate.family, -1, aspect)) return null;
+  const min = def.postureGate.minVisibility;
+  const unseen = missingAreas(
+    { points: def.postureGate.required ?? [], bothSides: false },
+    lm,
+    min
+  );
+  const view = snap.view ?? def.camera.view;
+  const ids = def.counter?.signals[view]?.map((s) => s.measure) ?? [];
+  if (ids.length > 0 && ids.every((id) => !Number.isFinite(snap.angles[id]))) {
+    const angle = def.angles.find((a) => a.id === ids[0]);
+    if (angle) unseen.push(...unseenOf(angle, lm, min));
+  }
+  return pick(unseen);
+}
+
+/**
  * Asked for a frame in which the clock does not run; null when nothing in
  * it speaks against the hold (the engine is about to go on). `lm`: null when
  * nobody was found.

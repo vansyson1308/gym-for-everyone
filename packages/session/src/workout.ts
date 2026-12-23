@@ -7,7 +7,14 @@
  * up their results.
  */
 import type { ExerciseDef, Severity } from '@gfe/core';
-import { isGraded, mergeMissed, type HoldStops, type Missed } from './coverage';
+import {
+  isGraded,
+  mergeMissed,
+  totalMs,
+  type BlindTime,
+  type HoldStops,
+  type Missed,
+} from './coverage';
 import type { SessionState, SetSummaryView } from './session';
 
 export type WorkoutStep =
@@ -109,7 +116,10 @@ export type HoldFacts = {
   faultMs: number;
   /** …one of them dangerous. */
   danger: boolean;
-  /** Time seen out of the position the clock runs in, ms. */
+  /**
+   * Time out of the position once the hold had begun, the pauses in the
+   * middle of it included, ms.
+   */
   outMs: number;
   /** Time the clock stood still, by reason (that one included), ms. */
   stops: HoldStops;
@@ -132,8 +142,10 @@ export type SetResult = {
   source: 'camera' | 'manual';
   durationMs: number;
   heldMs: number | null;
-  /** Null for reps and for a set the person typed in. */
+  /** Null for reps, and for a set typed in that was held in one go. */
   hold: HoldFacts | null;
+  /** Time the camera could not count or time, by reason, ms (R23). */
+  blind: BlindTime;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
   /** Tempo of every rep, to average over the whole workout. */
   tempos: Array<{ downMs: number; holdMs: number; upMs: number }>;
@@ -142,6 +154,8 @@ export type SetResult = {
     id: string;
     severity: Severity | 'rom';
     count: number;
+    /** Holds: the mean over the fault, and the text for another one. */
+    mean?: { value: number; text: (value: number) => string };
   } | null;
   skipped: boolean;
 };
@@ -152,8 +166,15 @@ export const didSomething = (r: {
   heldMs: number | null;
 }): boolean => r.counted > 0 || (r.heldMs ?? 0) >= 1000;
 
-/** A SetSession's final state → the set's result. */
-export function setResult(state: SessionState, skipped = false): SetResult {
+/**
+ * A SetSession's final state → the set's result. `brokenMs`: time of the
+ * pauses in the middle of a hold, which its own clock does not know of.
+ */
+export function setResult(
+  state: SessionState,
+  skipped = false,
+  brokenMs = 0
+): SetResult {
   const s: SetSummaryView | null = state.summary;
   const key = s?.mainCorrectionKey ?? null;
   return {
@@ -168,7 +189,10 @@ export function setResult(state: SessionState, skipped = false): SetResult {
     durationMs: s?.durationMs ?? 0,
     // A hold cut off has no summary yet: the clock on the screen counts.
     heldMs: s?.heldMs ?? state.hold?.heldMs ?? null,
-    hold: s?.hold ? { seen: s.heldSeen, ...s.hold } : null,
+    hold: s?.hold
+      ? { seen: s.heldSeen, ...s.hold, outMs: s.hold.outMs + brokenMs }
+      : null,
+    blind: s?.blind ?? {},
     avgTempo: s?.avgTempo ?? null,
     tempos: state.repHistory
       .map((r) => r.tempo)
@@ -179,12 +203,18 @@ export function setResult(state: SessionState, skipped = false): SetResult {
   };
 }
 
-/** A set typed in by the person (no camera). */
+/**
+ * A set typed in by the person (no camera). A hold longer than the longest
+ * stretch without a pause (`stretchMs`) was not held in one go.
+ */
 export function manualResult(
   mode: 'rep' | 'hold',
   value: number,
-  durationMs: number
+  durationMs: number,
+  paused: { ms: number; stretchMs: number } = { ms: 0, stretchMs: Infinity }
 ): SetResult {
+  const broken =
+    mode === 'hold' && value * 1000 >= paused.stretchMs + 1000 ? paused.ms : 0;
   return {
     counted: mode === 'rep' ? value : 0,
     unconfirmed: 0,
@@ -194,7 +224,10 @@ export function manualResult(
     source: 'manual',
     durationMs,
     heldMs: mode === 'hold' ? value * 1000 : null,
-    hold: null,
+    hold: broken
+      ? { seen: null, faultMs: 0, danger: false, outMs: broken, stops: {} }
+      : null,
+    blind: {},
     avgTempo: null,
     tempos: [],
     correction: null,
@@ -208,6 +241,11 @@ export type SummarySet = {
   goodForm: number;
   heldMs: number | null;
   hold: HoldFacts | null;
+  blind: BlindTime;
+  /** …all of it, ms. */
+  blindMs: number;
+  /** Reps with a fault the app only measures on trial. */
+  unjudged: number;
   source: SetResult['source'];
   effort: Effort | null;
   /** Rest after this set: asked for and taken, ms (null: none followed). */
@@ -299,23 +337,36 @@ export function summarizeWorkout(
     efforts?: ReadonlyArray<Effort | null>;
     rests?: ReadonlyArray<{ plannedMs: number; ms: number }>;
     pausedMs?: readonly number[];
+    /** Nothing done yet, e.g. pain before the first set: with a camera? */
+    source?: SetResult['source'];
   } = {}
 ): WorkoutSummary {
   const tempos = results.flatMap((r) => r.tempos);
   const byId = new Map<
     string,
-    { severity: Severity | 'rom'; count: number; sets: number; text: string }
+    {
+      severity: Severity | 'rom';
+      count: number;
+      sets: number;
+      text: string;
+      /** Holds: value × time, to join the sets as their times are (R23). */
+      sum: number;
+    }
   >();
   for (const r of results) {
     const c = r.correction;
     if (!c) continue;
     const cur = byId.get(c.id);
+    const count = (cur?.count ?? 0) + c.count;
+    const sum = (cur?.sum ?? 0) + (c.mean?.value ?? 0) * c.count;
     byId.set(c.id, {
       severity: c.severity,
-      count: (cur?.count ?? 0) + c.count,
+      count,
       sets: (cur?.sets ?? 0) + 1,
-      // The latest set's text carries the latest measured number.
-      text: c.text,
+      // The latest set's text carries the latest measured number; a hold's
+      // number is the mean over the seconds that are said with it.
+      text: c.mean && count > 0 ? c.mean.text(sum / count) : c.text,
+      sum,
     });
   }
   let best: { key: number; text: string; count: number } | null = null;
@@ -333,6 +384,9 @@ export function summarizeWorkout(
       goodForm: r.goodForm,
       heldMs: r.heldMs,
       hold: r.hold,
+      blind: r.blind,
+      blindMs: totalMs(r.blind),
+      unjudged: r.missed.reduce((a, m) => a + (m.aspect ? m.n : 0), 0),
       source: r.source,
       effort: extra.efforts?.[i] ?? null,
       restPlannedMs: extra.rests?.[i]?.plannedMs ?? null,
@@ -344,7 +398,11 @@ export function summarizeWorkout(
     assessed: results.reduce((a, r) => a + r.assessed, 0),
     missed: mergeMissed(results.map((r) => r.missed)),
     graded: extra.graded ?? true,
-    source: results.some((r) => r.source === 'manual') ? 'manual' : 'camera',
+    source: results.some((r) => r.source === 'manual')
+      ? 'manual'
+      : results.length > 0
+        ? 'camera'
+        : (extra.source ?? 'camera'),
     goodForm: results.reduce((a, r) => a + r.goodForm, 0),
     heldMs:
       mode === 'hold' ? results.reduce((a, r) => a + (r.heldMs ?? 0), 0) : null,
@@ -381,6 +439,8 @@ export class Workout {
   private efforts: Array<Effort | null> = [];
   private rests: Array<{ plannedMs: number; ms: number }> = [];
   private paused: number[] = [];
+  /** Set clock at the start of each pause of this set, ms. */
+  private cuts: number[] = [];
   /** Rest added by the person, ms. */
   private extraRest = 0;
   private waiting = false;
@@ -390,7 +450,12 @@ export class Workout {
   /** Built once per change, so that a screen can compare it by identity. */
   private summed: WorkoutSummary | null = null;
 
-  constructor(def: ExerciseDef, plan?: Partial<WorkoutPlan>) {
+  constructor(
+    def: ExerciseDef,
+    plan?: Partial<WorkoutPlan>,
+    /** `manual`: no camera, the person types the numbers. */
+    private readonly source: SetResult['source'] = 'camera'
+  ) {
     this.mode = def.mode === 'hold' ? 'hold' : 'rep';
     this.graded = isGraded(def);
     this.plan = plan ? normalizePlan(def, plan) : defaultPlan(def);
@@ -408,6 +473,7 @@ export class Workout {
     this.lastTick = t;
     this.waiting = false;
     this.extraRest = 0;
+    this.cuts = [];
     this.pauseAt = null;
     this.resumeAt = null;
     if (step === 'countdown') {
@@ -523,6 +589,7 @@ export class Workout {
     if (this.step !== 'set' && this.step !== 'countdown') return;
     this.t = Math.max(this.t, t);
     this.pauseAt = { t: this.t, reason };
+    this.cuts.push(this.setElapsed(this.t));
     this.resumeAt = null;
   }
 
@@ -666,6 +733,12 @@ export class Workout {
     return Math.min(t, at) - this.pausedMs;
   }
 
+  /** The longest stretch of the current set without a pause, ms. */
+  longestStretch(t: number): number {
+    const at = [0, ...this.cuts, this.setElapsed(t)];
+    return Math.max(...at.slice(1).map((x, i) => x - at[i]!));
+  }
+
   get isPaused(): boolean {
     return this.pauseAt !== null;
   }
@@ -717,6 +790,7 @@ export class Workout {
       efforts: this.efforts,
       rests: this.rests,
       pausedMs: this.paused,
+      source: this.source,
     }));
   }
 }

@@ -238,7 +238,7 @@ test('no request leaves the page origin in any mode', async ({
   // R23: `base` (the highest order number seen when the workout began) and,
   // for a hold, `hold` with a share, a time and a yes/no.
   const allowed =
-    'assessed base counted danger date effort end exercise faultMs goodForm heldMs hold holdSec hurtAt id older order outMs plan reps restMs restSec seen sets source w waits'.split(
+    'assessed base blindMs counted danger date effort end exercise faultMs goodForm heldMs hold holdSec hurtAt id older order outMs plan reps restMs restSec seen sets source unjudged w waits'.split(
       ' '
     );
   expect(draft.fields.filter((f) => !allowed.includes(f))).toEqual([]);

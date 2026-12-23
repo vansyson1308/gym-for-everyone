@@ -20,6 +20,7 @@ import {
   SideSelector,
   type AngleValues,
 } from './measures';
+import { breaks } from './phases';
 import type { Landmark } from './pose';
 
 export type RuleContext = {
@@ -172,6 +173,11 @@ export class RuleEvaluator {
         continue;
       }
       if (rule.view && ctx.view !== rule.view) continue;
+      // Measured to be outside: the fault is over, not merely unseen.
+      if (rule.when?.some((c) => breaks(c, ctx.angles))) {
+        out.set(rule.id, { violating: false, value: Number.NaN });
+        continue;
+      }
       out.set(
         rule.id,
         rule.type === 'velocity' ? reading : this.read(rule, ctx)
@@ -363,11 +369,19 @@ export class FaultTracker {
   private readonly lastAnnounced = new Map<string, number>();
   private readonly byId: Map<string, FormRule>;
   private readonly minMs = new Map<string, number>();
+  /** When each fault was last measured to be there. */
+  private readonly seenAt = new Map<string, number>();
 
   constructor(
     rules: readonly FormRule[],
     angleDefs: ReadonlyMap<string, AngleDef> = new Map(),
-    sideMinMs: number = SIDE_FAULT_MIN_MS
+    sideMinMs: number = SIDE_FAULT_MIN_MS,
+    /**
+     * A fault that was there before frames nobody could measure is still
+     * there for this long (holds, R23): else a foot that flickers in single
+     * pictures starts its time anew again and again.
+     */
+    private readonly unseenMs = 0
   ) {
     this.byId = new Map(rules.map((r) => [r.id, r]));
     for (const r of rules) {
@@ -387,11 +401,15 @@ export class FaultTracker {
     const onsets: FaultOnset[] = [];
     for (const [id, rule] of this.byId) {
       const r = readings.get(id);
+      const seen = this.seenAt.get(id);
+      if (!r && seen !== undefined && t - seen < this.unseenMs) continue;
       if (!r || !r.violating) {
+        this.seenAt.delete(id);
         this.since.delete(id);
         this.active.delete(id);
         continue;
       }
+      this.seenAt.set(id, t);
       if (!this.since.has(id)) this.since.set(id, t);
       if (this.active.has(id)) {
         this.active.set(id, r.value);
@@ -418,6 +436,7 @@ export class FaultTracker {
   /** Clears active faults (posture lost); keeps cooldowns. */
   clearActive(): void {
     this.since.clear();
+    this.seenAt.clear();
     this.active.clear();
   }
 

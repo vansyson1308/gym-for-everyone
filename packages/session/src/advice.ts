@@ -31,6 +31,8 @@ export type AdviceReason =
   | 'missedTarget'
   | 'unsure'
   | 'notSeen'
+  | 'cameraShort'
+  | 'unjudged'
   | 'form'
   | 'pieces'
   | 'firstTime'
@@ -75,16 +77,38 @@ export function reachedTarget(
   );
 }
 
+type SetDone = { counted: number; heldMs: number | null; blindMs?: number };
+
+const isShort = (plan: WorkoutPlan, x: SetDone): boolean =>
+  plan.reps !== null
+    ? x.counted < plan.reps
+    : (x.heldMs ?? 0) < (plan.holdSec ?? 0) * 1000;
+
 /** Some set that was done is short of its own target. */
-function shortSet(
-  plan: WorkoutPlan,
-  sets: ReadonlyArray<{ counted: number; heldMs: number | null }>
-): boolean {
-  return sets.some((x) =>
-    plan.reps !== null
-      ? x.counted < plan.reps
-      : (x.heldMs ?? 0) < (plan.holdSec ?? 0) * 1000
+const shortSet = (plan: WorkoutPlan, sets: readonly SetDone[]): boolean =>
+  sets.some((x) => isShort(plan, x));
+
+/**
+ * …and the camera may well be the reason (R23): the time it lost is long
+ * enough to be told of, and for a hold also makes up for what is missing.
+ * What the camera missed is never held against the person.
+ */
+function camerasFault(plan: WorkoutPlan, x: SetDone): boolean {
+  const blind = x.blindMs ?? 0;
+  if (blind < STOPPED_NOTE_MS) return false;
+  return (
+    plan.holdSec === null || (x.heldMs ?? 0) + blind >= plan.holdSec * 1000
   );
+}
+
+/** What was short: a set, the number of sets, or only what was seen of it. */
+function whatWasShort(
+  plan: WorkoutPlan,
+  sets: readonly SetDone[]
+): 'missedTarget' | 'fewerSets' | 'cameraShort' {
+  if (sets.some((x) => isShort(plan, x) && !camerasFault(plan, x)))
+    return 'missedTarget';
+  return sets.length < plan.sets ? 'fewerSets' : 'cameraShort';
 }
 
 /** What is kept of how a hold went: what the advice needs, no more. */
@@ -102,6 +126,10 @@ export type DoneWorkout = {
     counted: number;
     heldMs: number | null;
     effort: Effort | null;
+    /** Time the camera could not count or time; absent before R23. */
+    blindMs?: number;
+    /** Reps with a fault the app only measures on trial (R23). */
+    unjudged?: number;
     /** Holds counted by the camera; absent in records before R23. */
     hold?: HoldRecord | null;
   }>;
@@ -169,7 +197,8 @@ const known = (efforts: ReadonlyArray<Effort | null>): boolean =>
 /**
  * The rules, in this order (chosen before any use, ADR-0034):
  * 1. something hurt → no plan;
- * 2. hard and short of the target → a little less;
+ * 2. hard and short of the target → a little less, unless it is the camera
+ *    that lost the time or the reps (R23);
  * 3. hard but done → the same, with more rest;
  * 4. short of the target or ended early → the same;
  * 5. no answer after the last set, any "không chắc", or too little seen →
@@ -200,10 +229,9 @@ export function nextWorkout(
   });
   if (answered.includes('hard')) {
     // Say what was short: a set, or the number of sets.
-    const reasons: AdviceReason[] = reached
-      ? ['hard']
-      : ['hard', shortSet(plan, s.sets) ? 'missedTarget' : 'fewerSets'];
-    const down = reached ? null : stepDown(plan);
+    const short = reached ? null : whatWasShort(plan, s.sets);
+    const reasons: AdviceReason[] = short ? ['hard', short] : ['hard'];
+    const down = short && short !== 'cameraShort' ? stepDown(plan) : null;
     if (down) return { kind: 'less', plan: down, reasons };
     const max = PLAN_LIMITS.restSec.max;
     if (plan.restSec >= max) return same(reasons);
@@ -211,15 +239,19 @@ export function nextWorkout(
     return { kind: 'moreRest', plan: { ...plan, restSec }, reasons };
   }
   if (s.end === 'early') return same(['early']);
-  if (!reached) return same(['missedTarget']);
+  if (!reached) return same([whatWasShort(plan, s.sets)]);
   // The last set says most about what is left in the tank.
   if (!known(efforts)) return same(['unsure']);
-  if (s.source === 'camera' && s.graded && s.assessed * 2 < s.counted)
-    return same(['notSeen']);
+  if (s.source === 'camera' && s.graded && s.assessed * 2 < s.counted) {
+    const trial = s.sets.reduce((a, x) => a + (x.unjudged ?? 0), 0);
+    const enough = (s.assessed + trial) * 2 >= s.counted;
+    return same([enough ? 'unjudged' : 'notSeen']);
+  }
   if (s.source === 'camera' && s.graded && s.goodForm * 2 < s.assessed)
     return same(['form']);
+  // Without a camera only the pauses in the middle of a hold are known.
   const trouble =
-    s.source === 'camera' && s.graded ? holdTrouble(s.sets) : null;
+    s.graded || s.source === 'manual' ? holdTrouble(s.sets) : null;
   if (trouble) return same([trouble]);
   const before = past[0];
   if (before?.end === 'discomfort') return same(['painBefore']);

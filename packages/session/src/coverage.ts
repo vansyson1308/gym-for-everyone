@@ -54,16 +54,32 @@ export type CoverageContent = {
     stoppedPerson: Localized;
     stoppedView: Localized;
     stoppedSlow: Localized;
+    /** Reps with a fault the app does not speak about, {aspect} its name. */
+    unjudged: Localized;
+    /** Reps: for how long the count could not be relied on, and why. */
+    blindPart: Localized;
+    blindPerson: Localized;
+    blindView: Localized;
+    blindSlow: Localized;
+    blindNoisy: Localized;
     /** Added to the correction of a hold: for how long. */
     forTime: Localized;
   };
 };
 
+/**
+ * Why a rep has no verdict: how it was seen, or a fault that the app only
+ * measures on trial and does not speak about (`unjudged`, R23).
+ */
+export type MissedReason = ObservationState | 'unjudged';
+
 /** Reps that could not be judged, grouped by why. */
 export type Missed = {
   n: number;
-  reason: ObservationState;
+  reason: MissedReason;
   part: BodyArea | null;
+  /** `unjudged`: the rule. */
+  aspect?: string;
 };
 
 /** A hint shows once the reason has lasted this long, ms. */
@@ -139,6 +155,96 @@ export const STOPPED_NOTE_MS = 5000;
 /** Time the clock of a hold stood still, by reason, ms. */
 export type HoldStops = Partial<Record<HoldStop | 'slow', number>>;
 
+/** Time the camera could not count or time, by reason, ms (R23). */
+export type BlindTime = Partial<
+  Record<Exclude<HoldStop, 'posture'> | 'slow' | 'noisy', number>
+>;
+
+export const totalMs = (x: HoldStops | BlindTime): number =>
+  Object.values(x).reduce((sum, ms) => sum + ms, 0);
+
+/**
+ * Adds up the time the camera could not follow. A stretch still open when
+ * the set ends is most often the person on the way to the phone, so a short
+ * one does not count.
+ */
+export class BlindClock {
+  private sure: BlindTime = {};
+  private open: BlindTime = {};
+
+  add(why: keyof BlindTime, ms: number): void {
+    if (ms > 0) this.open[why] = (this.open[why] ?? 0) + ms;
+  }
+
+  /** The person is followed again. */
+  seen(): void {
+    this.sure = this.withOpen();
+    this.open = {};
+  }
+
+  private withOpen(): BlindTime {
+    const out = { ...this.sure };
+    for (const [k, ms] of Object.entries(this.open) as Array<
+      [keyof BlindTime, number]
+    >)
+      out[k] = (out[k] ?? 0) + ms;
+    return out;
+  }
+
+  total(): BlindTime {
+    return totalMs(this.open) >= STOPPED_NOTE_MS ? this.withOpen() : this.sure;
+  }
+}
+
+/** Adds up the reasons of the sets that have enough to be worth a word. */
+function worthAWord<K extends string>(
+  sets: ReadonlyArray<{ nothing: boolean; by: Partial<Record<K, number>> }>
+): Array<[K, string]> {
+  const sum = new Map<K, number>();
+  for (const { nothing, by } of sets) {
+    const all = Object.entries(by) as Array<[K, number]>;
+    const least = nothing ? 1000 : STOPPED_NOTE_MS;
+    if (all.reduce((a, [, ms]) => a + ms, 0) < least) continue;
+    for (const [why, ms] of all) sum.set(why, (sum.get(why) ?? 0) + ms);
+  }
+  return [...sum]
+    .sort((a, b) => b[1] - a[1])
+    .filter(([, ms], i) => i === 0 || ms >= 1000)
+    .map(([why, ms]) => [why, String(Math.max(1, Math.round(ms / 1000)))]);
+}
+
+/**
+ * After one or more sets of reps: how long the count could not be relied on,
+ * and why; null when there is nothing worth a word (R23).
+ */
+export function blindText(
+  sets: ReadonlyArray<{ counted: number; blind: BlindTime }>,
+  c: CoverageContent,
+  locale: Locale
+): string | null {
+  const x = c.summary;
+  const said = worthAWord(
+    sets.map((s) => ({ nothing: s.counted === 0, by: s.blind }))
+  ).map(([why, n]) => {
+    switch (why) {
+      case 'person':
+        return fillSlots(x.blindPerson[locale], { n });
+      case 'view':
+        return fillSlots(x.blindView[locale], { n });
+      case 'slow':
+        return fillSlots(x.blindSlow[locale], { n });
+      case 'noisy':
+        return fillSlots(x.blindNoisy[locale], { n });
+      default:
+        return fillSlots(x.blindPart[locale], {
+          n,
+          part: c.parts[why][locale],
+        });
+    }
+  });
+  return said.length ? said.join(' ') : null;
+}
+
 /**
  * After one or more sets of a hold: how long the clock stood still, and why;
  * null when no set has a stop worth a word.
@@ -152,40 +258,32 @@ export function stoppedText(
   c: CoverageContent,
   locale: Locale
 ): string | null {
-  const by = new Map<HoldStop | 'slow', number>();
-  for (const { heldMs, hold } of sets) {
-    const all = Object.entries(hold?.stops ?? {}) as Array<
-      [HoldStop | 'slow', number]
-    >;
-    const least = (heldMs ?? 0) < 1000 ? 1000 : STOPPED_NOTE_MS;
-    if (all.reduce((sum, [, ms]) => sum + ms, 0) < least) continue;
-    for (const [why, ms] of all) by.set(why, (by.get(why) ?? 0) + ms);
-  }
   const x = c.summary;
-  const said = [...by]
-    .sort((a, b) => b[1] - a[1])
-    .filter(([, ms], i) => i === 0 || ms >= 1000)
-    .map(([why, ms]) => {
-      const n = String(Math.max(1, Math.round(ms / 1000)));
-      switch (why) {
-        case 'posture':
-          return fillSlots(x.stopped[locale], {
-            n,
-            how: holdPose(exercise, c, locale),
-          });
-        case 'person':
-          return fillSlots(x.stoppedPerson[locale], { n });
-        case 'view':
-          return fillSlots(x.stoppedView[locale], { n });
-        case 'slow':
-          return fillSlots(x.stoppedSlow[locale], { n });
-        default:
-          return fillSlots(x.stoppedPart[locale], {
-            n,
-            part: c.parts[why][locale],
-          });
-      }
-    });
+  const said = worthAWord(
+    sets.map((s) => ({
+      nothing: (s.heldMs ?? 0) < 1000,
+      by: s.hold?.stops ?? {},
+    }))
+  ).map(([why, n]) => {
+    switch (why) {
+      case 'posture':
+        return fillSlots(x.stopped[locale], {
+          n,
+          how: holdPose(exercise, c, locale),
+        });
+      case 'person':
+        return fillSlots(x.stoppedPerson[locale], { n });
+      case 'view':
+        return fillSlots(x.stoppedView[locale], { n });
+      case 'slow':
+        return fillSlots(x.stoppedSlow[locale], { n });
+      default:
+        return fillSlots(x.stoppedPart[locale], {
+          n,
+          part: c.parts[why][locale],
+        });
+    }
+  });
   return said.length ? said.join(' ') : null;
 }
 
@@ -211,17 +309,20 @@ export const holdPose = (
 export function groupMissed(
   reps: ReadonlyArray<{
     assessed: boolean;
-    reason: ObservationState;
+    reason: MissedReason;
     missing: BodyArea | null;
+    unjudged?: string | null;
   }>
 ): Missed[] {
   const by = new Map<string, Missed>();
   for (const r of reps) {
     if (r.assessed) continue;
-    const reason = r.missing ? 'partial' : r.reason;
-    const key = r.missing ?? reason;
-    const cur = by.get(key);
-    by.set(key, { n: (cur?.n ?? 0) + 1, reason, part: r.missing });
+    const rule = r.reason === 'unjudged' ? r.unjudged : null;
+    const part = rule ? null : r.missing;
+    const reason = part ? 'partial' : r.reason;
+    const key = rule ?? part ?? reason;
+    const n = (by.get(key)?.n ?? 0) + 1;
+    by.set(key, { n, reason, part, ...(rule ? { aspect: rule } : {}) });
   }
   return [...by.values()].sort((a, b) => b.n - a.n);
 }
@@ -230,7 +331,7 @@ export function groupMissed(
 export function mergeMissed(sets: ReadonlyArray<readonly Missed[]>): Missed[] {
   const by = new Map<string, Missed>();
   for (const m of sets.flat()) {
-    const key = m.part ?? m.reason;
+    const key = m.aspect ?? m.part ?? m.reason;
     by.set(key, { ...m, n: m.n + (by.get(key)?.n ?? 0) });
   }
   return [...by.values()].sort((a, b) => b.n - a.n);
@@ -261,16 +362,21 @@ export function coverageLines(
   out.push(n(x.enough, s.assessed));
   for (const m of s.missed)
     out.push(
-      m.part
-        ? n(x.part, m.n, m.part)
-        : n(
-            m.reason === 'unsupportedView'
-              ? x.view
-              : m.reason === 'tooSlow'
-                ? x.slow
-                : x.lost,
-            m.n
-          )
+      m.aspect
+        ? fillSlots(x.unjudged[locale], {
+            n: String(m.n),
+            aspect: c.aspects[m.aspect]?.[locale] ?? m.aspect,
+          })
+        : m.part
+          ? n(x.part, m.n, m.part)
+          : n(
+              m.reason === 'unsupportedView'
+                ? x.view
+                : m.reason === 'tooSlow'
+                  ? x.slow
+                  : x.lost,
+              m.n
+            )
     );
   return out;
 }

@@ -6,6 +6,9 @@ import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import { CUES, SESSION_CONTENT } from './lib/content';
+// This tab may hold an unsaved workout: it hears here, too, that everything
+// was deleted in another one (R23, ADR-0035).
+import './lib/localData';
 import { registerServiceWorker } from './lib/pwa';
 import { applyTokens } from './lib/tokensCss';
 import {

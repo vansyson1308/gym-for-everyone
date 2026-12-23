@@ -1,5 +1,23 @@
-import type { PhaseDef } from './exercise';
+import type { AngleCondition, PhaseDef } from './exercise';
 import type { AngleValues } from './measures';
+
+/** Whether a measured value breaks a condition; null: not measured. */
+export function breaks(c: AngleCondition, angles: AngleValues): boolean | null {
+  const v = angles[c.angle];
+  if (v === undefined || Number.isNaN(v)) return null;
+  return (
+    (c.min !== undefined && v < c.min) || (c.max !== undefined && v > c.max)
+  );
+}
+
+/**
+ * Nothing measured in this frame speaks against the phase, and something it
+ * needs was not measured: nobody can tell.
+ */
+export function phaseUnknown(phase: PhaseDef, angles: AngleValues): boolean {
+  const all = phase.when.map((c) => breaks(c, angles));
+  return all.includes(null) && !all.includes(true);
+}
 
 /** First phase whose conditions all hold, or null (between phases). */
 export function classifyPhase(

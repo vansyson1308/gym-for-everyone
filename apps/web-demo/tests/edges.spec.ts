@@ -1130,3 +1130,67 @@ test('leaving while the camera is starting turns it off', async ({ page }) => {
     .poll(async () => (await states()).every((s) => s === 'ended'))
     .toBe(true);
 });
+
+test('two tabs: everything deleted there, the voice page here hears it', async ({
+  page,
+  context,
+}) => {
+  const d = new Drive(page);
+  await d.open('reps=3&sets=2&rest=15');
+  await d.to('rest');
+  const held = () =>
+    page.evaluate(() =>
+      Object.keys(sessionStorage).filter((k) => k.startsWith('gfe.'))
+    );
+  await page.goto('./voice.html');
+  await expect(page.getByRole('button').first()).toBeVisible();
+  expect(await held()).toEqual(['gfe.draft.v1']);
+  const other = await context.newPage();
+  await other.goto('./#/privacy');
+  await other.getByTestId('delete-all').click();
+  await other.getByTestId('delete-all-yes').click();
+  await expect.poll(held).toEqual([]);
+});
+
+test('two tabs: pain unticked there is still known here', async ({
+  page,
+  context,
+}) => {
+  await page.goto('./#/train?exercise=squat');
+  await put(page, [kept(1, { plan: { ...PLAN, sets: 4, reps: 18 } })]);
+  const reps = page.getByTestId('plan-reps').locator('output');
+  await expect(reps).toHaveText('18');
+  const other = await context.newPage();
+  await other.goto('./#/train?exercise=squat&mode=manual&sets=1&go=1');
+  await other.getByTestId('pause-button').click();
+  await other.getByTestId('discomfort').click();
+  await expect(reps).toHaveText('10');
+  await other.getByTestId('history-keep').uncheck();
+  await expect
+    .poll(async () =>
+      (await stored(page)).filter((k) => k.startsWith('gfe.workout.'))
+    )
+    .toHaveLength(1);
+  // Opened anew, the choose screen would take up the plan of the day before.
+  await page.reload();
+  await expect(reps).toHaveText('10');
+  await expect(page.getByTestId('draft')).toHaveCount(0);
+});
+
+test('after pain, "once more" does not go above the start', async ({
+  page,
+  context,
+}) => {
+  await page.goto('./#/train?exercise=squat&mode=manual&sets=1&reps=20&go=1');
+  const m = page.getByTestId('manual');
+  await expect(m).toHaveAttribute('data-step', 'set', { timeout: 10_000 });
+  await expect(page.getByTestId('manual-target')).toContainText('20');
+  const other = await context.newPage();
+  await other.goto('./');
+  await put(other, [kept(0, { end: 'discomfort', exercise: 'plank' })]);
+  await page.getByTestId('finish-set').click();
+  await page.getByTestId('manual-save').click();
+  await page.getByTestId('again').click();
+  await expect(m).toHaveAttribute('data-step', 'set', { timeout: 10_000 });
+  await expect(page.getByTestId('manual-target')).toContainText('10');
+});

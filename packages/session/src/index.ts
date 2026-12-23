@@ -105,6 +105,8 @@ export {
   type PrecheckItem,
 } from './precheck';
 export {
+  blindText,
+  BlindClock,
   checkCoverageContent,
   clockText,
   commentScope,
@@ -121,11 +123,13 @@ export {
   HINT_AFTER_MS,
   HINT_MIN_MS,
   STOPPED_NOTE_MS,
+  type BlindTime,
   type CommentScope,
   type HoldStops,
   type CoverageContent,
   type CoverageHint,
   type Missed,
+  type MissedReason,
 } from './coverage';
 export {
   adviceText,
@@ -144,6 +148,7 @@ export {
   HistoryStore,
   didMore,
   isFurther,
+  later,
   KEEP_KEY,
   MAX_WORKOUTS,
   OLD_HISTORY_KEY,

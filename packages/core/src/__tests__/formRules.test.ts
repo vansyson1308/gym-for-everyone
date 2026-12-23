@@ -66,6 +66,22 @@ describe('form rule types', () => {
     ).toBeNull();
   });
 
+  it('a rule with `when` is over once that is measured to be broken (R23)', () => {
+    const rule: FormRule = {
+      ...base,
+      id: 'p.sag',
+      type: 'lineDeviation',
+      points: ['shoulder', 'hip', 'ankle'],
+      maxDeg: 10,
+      when: [{ angle: 'up', min: 0.05 }],
+    };
+    const at = (up: number) => ({ ...ctx(plank(30)), angles: { up } });
+    expect(read(rule, at(0.1))?.violating).toBe(true);
+    // Not measured speaks for the rule: the joints it needs are still seen.
+    expect(read(rule, at(Number.NaN))?.violating).toBe(true);
+    expect(read(rule, at(0.01))).toMatchObject({ violating: false });
+  });
+
   it('lineDeviation ends at the knee of a leg that is folded (R23)', () => {
     const line: FormRule = {
       ...base,
@@ -336,6 +352,24 @@ describe('FaultTracker', () => {
     ft.update(off, 2000);
     ft.update(on, 3000);
     expect(ft.update(on, 3300)[0]!.announce).toBe(false);
+  });
+
+  it('keeps a fault over frames nobody could measure, for holds (R23)', () => {
+    const unseen = new Map([['a.b', null]]);
+    const ft = new FaultTracker([rule], undefined, undefined, 500);
+    ft.update(on, 0);
+    ft.update(unseen, 100);
+    expect(ft.update(on, 250)).toHaveLength(1);
+    ft.update(unseen, 600);
+    expect(ft.activeIds.has('a.b')).toBe(true);
+    ft.update(new Map(), 700); // nobody found
+    expect(ft.activeIds.has('a.b')).toBe(true);
+    ft.update(unseen, 750); // 500 ms since it was seen
+    expect(ft.activeIds.has('a.b')).toBe(false);
+    ft.update(on, 800);
+    ft.update(off, 850); // seen to be over: at once
+    ft.update(on, 900);
+    expect(ft.update(on, 1050)).toHaveLength(0);
   });
 
   it('treats unmeasurable readings as clear', () => {

@@ -56,6 +56,10 @@ export type SavedSet = {
   heldMs: number | null;
   /** A hold the camera judged (R23): what the next suggestion needs. */
   hold?: HoldRecord;
+  /** Time the camera could not count or time, ms (R23). */
+  blindMs?: number;
+  /** Reps with a fault the app only measures on trial (R23). */
+  unjudged?: number;
   effort: Effort | null;
   restMs: number | null;
 };
@@ -126,7 +130,11 @@ export function toSaved(
       assessed: x.source === 'camera' ? x.assessed : null,
       goodForm: judged ? x.goodForm : null,
       heldMs: x.heldMs,
-      ...(x.hold && judged ? { hold: holdOf(x.hold) } : {}),
+      ...(x.hold && (judged || s.source === 'manual')
+        ? { hold: holdOf(x.hold) }
+        : {}),
+      ...(x.blindMs > 0 ? { blindMs: x.blindMs } : {}),
+      ...(x.unjudged > 0 ? { unjudged: x.unjudged } : {}),
       effort: x.effort,
       restMs: x.restMs,
     })),
@@ -155,6 +163,10 @@ function readHold(x: unknown): Pick<SavedSet, 'hold'> {
     : {};
 }
 
+/** Left out of a record when there is none. */
+const readCount = <K extends 'blindMs' | 'unjudged'>(k: K, x: unknown) =>
+  (isNum(x) && x > 0 ? { [k]: x } : {}) as Partial<Record<K, number>>;
+
 function readSet(x: unknown): SavedSet | null {
   if (typeof x !== 'object' || x === null) return null;
   const o = x as Record<string, unknown>;
@@ -165,6 +177,8 @@ function readSet(x: unknown): SavedSet | null {
     goodForm: numOrNull(o.goodForm),
     heldMs: numOrNull(o.heldMs),
     ...readHold(o.hold),
+    ...readCount('blindMs', o.blindMs),
+    ...readCount('unjudged', o.unjudged),
     effort: EFFORT_SET.has(o.effort as string) ? (o.effort as Effort) : null,
     restMs: numOrNull(o.restMs),
   };
@@ -213,7 +227,8 @@ export function readWorkout(x: unknown): SavedWorkout | null {
 }
 
 const at = (w: SavedWorkout) => Date.parse(w.date);
-const later = (a: SavedWorkout, b: SavedWorkout) =>
+/** Above 0: `a` came after `b`. */
+export const later = (a: SavedWorkout, b: SavedWorkout) =>
   (a.order ?? 0) - (b.order ?? 0) || at(a) - at(b);
 
 /** Newest first, one record per id: the copy that tells most of it. */
@@ -537,18 +552,21 @@ function surelyAfter(a: SavedWorkout, b: SavedWorkout, now: number): boolean {
   );
 }
 
+/** Every set of its plan, each with its full target: "xong một buổi". */
+const wholeDone = (w: SavedWorkout): boolean =>
+  w.plan !== null && reachedTarget(clampPlan(w.plan), w);
+
 /**
  * Something hurt, in any exercise, and this one has not been done to the end
- * since: a workout stopped early proves nothing.
+ * since: a workout stopped early proves nothing, nor does one repetition and
+ * "Xong hiệp" (R23).
  */
 function standingPain(
   workouts: readonly SavedWorkout[],
   exercise: string,
   now: number
 ): SavedWorkout | undefined {
-  const done = workouts.filter(
-    (w) => w.exercise === exercise && w.end === 'done'
-  );
+  const done = workouts.filter((w) => w.exercise === exercise && wholeDone(w));
   return workouts.find(
     (w) => w.end === 'discomfort' && !done.some((d) => surelyAfter(d, w, now))
   );
@@ -593,7 +611,7 @@ export function adviceAfter(
   if (!pain) return a;
   // Told while this one was going on (in another tab): it proves nothing.
   const before = startOf(id) <= toldAt(pain) && !toCome(toldAt(pain), now);
-  if (s.end !== 'done' || before) return cautious(def, plan, a);
+  if (before || !reachedTarget(plan, s)) return cautious(def, plan, a);
   return a.kind === 'more'
     ? { kind: 'same', plan, reasons: ['painBefore'] }
     : a;

@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from '@jest/globals';
 import {
+  adviceAfter,
   defaultPlan,
   DRAFT_KEY,
   KEEP_KEY,
@@ -16,6 +17,7 @@ import {
   summarizeWorkout,
   toSaved,
   WORKOUT_PREFIX,
+  type Effort,
   type SavedWorkout,
 } from '@gfe/session';
 import { EXERCISES } from '../lib/content';
@@ -87,7 +89,8 @@ function twoTabs() {
         () => tab,
         () => others(page).forEach((p) => p.own.onDeleted()),
         () => dayMs(clock.day),
-        (w) => others(page).forEach((p) => p.own.onPain(w))
+        (w) => others(page).forEach((p) => p.own.onPain(w)),
+        (id) => others(page).forEach((p) => p.own.onRemoved(id))
       ),
     };
     if (instead) pages.splice(pages.indexOf(instead), 1);
@@ -111,6 +114,7 @@ function twoTabs() {
     asleep,
     pages: [a, b],
     pageA: a,
+    pageB: b,
     /** The same tab after a reload: only its storage is left. */
     reload: (p: Page) => open(p.tab, p),
     /** Another page of the same tab. */
@@ -515,6 +519,42 @@ describe('one record per workout, over two tabs', () => {
     expect([a, copy].map(stands)).toEqual([false, false]);
   });
 
+  it('unticked: a tab that only read of the pain goes on knowing it', () => {
+    const { a, b, pageB, duplicate, pageA, reload } = twoTabs();
+    a.choose(true);
+    const big = { sets: 3, reps: 15, holdSec: null, restSec: 60 };
+    a.record(workout(1, [15, 15, 15], { end: 'done', plan: big }));
+    const pain = workout(2, [5], { end: 'discomfort', plan: big });
+    a.record(pain);
+    const copy = duplicate(pageA);
+    const now = dayMs(3);
+    const plans = () =>
+      [a, b, copy].map((x) => startPlanFor(SQUAT, x.recent(), now));
+    const start = defaultPlan(SQUAT);
+    expect(plans()).toEqual([start, start, start]);
+    a.record(pain, false);
+    a.close(pain.id);
+    expect(plans()).toEqual([start, start, start]);
+    expect(startPlanFor(SQUAT, reload(pageB).own.recent(), now)).toEqual(start);
+    // Nobody is asked about it, and nothing of it is in the history.
+    expect([b, copy].flatMap((x) => x.drafts())).toEqual([]);
+    expect(b.load().workouts).toHaveLength(1);
+  });
+
+  it('deleted: a tab that only read of the pain forgets it, too', () => {
+    const { a, b, pageA, tabB, duplicatePage } = twoTabs();
+    a.choose(true);
+    const pain = workout(2, [5], { end: 'discomfort' });
+    a.record(pain);
+    const copy = duplicatePage(pageA);
+    expect(b.recent()).toHaveLength(1);
+    expect(copy.own.recent()).toHaveLength(1);
+    a.remove(pain.id);
+    for (const x of [a, b, copy.own]) expect(x.recent()).toEqual([]);
+    for (const tab of [tabB, copy.tab])
+      expect(tab.getItem(DRAFT_KEY) ?? '').not.toContain(pain.id);
+  });
+
   it('a duplicate that keeps its older copy keeps the pain with it', () => {
     const { a, b, pageA, duplicatePage, pages, shared } = twoTabs();
     a.record(workout(1, [5]));
@@ -881,10 +921,58 @@ describe('one record per workout, in one tab', () => {
     does(workout(2, [], { end: 'discomfort' }));
     does(workout(3, [1]));
     does(done(4));
-    expect(a.recent().map((w) => w.end)).toEqual(['done', 'discomfort']);
+    // All since the pain, the one stopped early as well: the summary went by
+    // it, so the choose screen does too (R23).
+    expect(a.recent().map((w) => w.end)).toEqual([
+      'done',
+      'early',
+      'discomfort',
+    ]);
     expect(a.drafts()).toEqual([]);
     // As long as the tab is open: a reload is not its end.
     expect(reload(pageA).own.recent()).toEqual(a.recent());
+  });
+
+  it('let go: a workout from before the pain is not remembered', () => {
+    const { a, pageA, reload } = twoTabs();
+    a.record(workout(1, [10, 10], { end: 'done', exercise: 'pushup' }));
+    a.record(workout(2, [], { end: 'discomfort' }));
+    const later = reload(pageA).own;
+    expect(later.drafts()).toHaveLength(2);
+    later.dropDrafts();
+    expect(later.recent().map((w) => w.end)).toEqual(['discomfort']);
+    expect(pageA.tab.getItem(DRAFT_KEY)).not.toMatch(/pushup/);
+  });
+
+  it('after pain, both screens say the same with nothing kept', () => {
+    const { a } = twoTabs();
+    a.record(workout(1, [3], { end: 'discomfort' }));
+    a.close(workout(1, []).id);
+    const say = (w: SavedWorkout) => {
+      a.record(w);
+      const now = dayMs(10);
+      const read = () => suggestionFor(a.recent(), SQUAT, now)!.advice;
+      const summary = adviceAfter(
+        w.plan!,
+        { ...w, graded: false, counted: 0, assessed: 0, goodForm: 0 },
+        a.recent(),
+        SQUAT,
+        w.id,
+        now
+      );
+      a.close(w.id);
+      expect(read()).toEqual(summary);
+      return summary;
+    };
+    const felt = (w: SavedWorkout, effort: Effort): SavedWorkout => ({
+      ...w,
+      sets: w.sets.map((x) => ({ ...x, effort })),
+    });
+    say(felt(workout(2, [10, 10], { end: 'done' }), 'easy'));
+    expect(say(felt(workout(3, [10, 10], { end: 'done' }), 'easy')).kind).toBe(
+      'more'
+    );
+    expect(say(felt(workout(4, [4]), 'hard')).kind).toBe('less');
   });
 
   it('pain is remembered when its draft is let go, or its record gone', () => {
@@ -987,6 +1075,10 @@ describe('any order of things, over two tabs', () => {
     const put = (t: Tab, w: SavedWorkout, keep: boolean) => {
       if (w.sets.length > (gone.get(w.id) ?? Infinity)) gone.delete(w.id);
       t.pain.delete(w.id);
+      // Out of the history by its box: every tab had read of the pain there.
+      const was = kept.get(w.id);
+      if (!keep && was?.end === 'discomfort')
+        for (const o of tabs) if (o !== t) o.pain.set(w.id, was);
       if (gone.has(w.id)) {
         if (w.end === 'discomfort') t.pain.set(w.id, w);
         return;
@@ -1000,6 +1092,7 @@ describe('any order of things, over two tabs', () => {
       kept.delete(w.id);
       for (const t of tabs) {
         t.waits.delete(w.id);
+        t.pain.delete(w.id);
         if (t.now?.id === w.id) t.keep = false;
       }
     };
@@ -1108,6 +1201,8 @@ describe('any order of things, over two tabs', () => {
       const what = all[dice(all.length)]!;
       log.push(`${'AB'[k]} ${what}`);
       things[what]!(tabs[k]!);
+      // Kept (again): the history has it, for every tab.
+      for (const t of tabs) for (const id of kept.keys()) t.pain.delete(id);
       for (const [j, t] of tabs.entries()) {
         const own = t.page.own;
         const at = `seed ${seed}, tab ${'AB'[j]}: ${log.join(', ')}`;

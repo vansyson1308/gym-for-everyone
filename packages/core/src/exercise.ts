@@ -205,6 +205,13 @@ type RuleBase = {
    * zones). For checks that only make sense at a held position.
    */
   inZone?: boolean;
+  /**
+   * Only judged while these conditions hold; a measure that is not known
+   * speaks for the rule. For a fault that means something only in part of
+   * the position, e.g. a plank's hips while the knees are off the floor
+   * (R23): a phase cannot say so, as its bounds also end a hold.
+   */
+  when?: AngleCondition[];
   /** Only evaluated when the detected camera view matches. */
   view?: CameraView;
   /** Violation must last this long before it counts (default 200 ms). */

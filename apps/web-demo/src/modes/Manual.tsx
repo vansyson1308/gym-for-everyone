@@ -82,7 +82,7 @@ export function Manual({
   };
 
   useEffect(() => {
-    const r = new Workout(def, plan);
+    const r = new Workout(def, plan, 'manual');
     run.current = r;
     localData.begin(id.current);
     keepAwake(true);
@@ -201,7 +201,11 @@ export function Manual({
             type="button"
             className="primary big"
             onClick={() => {
-              const done = manualResult(mode, asking.value, asking.ms);
+              const r = run.current;
+              const done = manualResult(mode, asking.value, asking.ms, {
+                ms: r?.pausedMs ?? 0,
+                stretchMs: r?.longestStretch(performance.now()) ?? Infinity,
+              });
               setAsking(null);
               if (asking.end) endWith(done);
               else act((r, at) => r.finishSet(at, done))();

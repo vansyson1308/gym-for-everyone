@@ -252,7 +252,7 @@ export function HistoryPage() {
       </p>
       {damaged && (
         <p className="attentionText" data-testid="history-damaged">
-          {t('history.damaged')}
+          {t(workouts.length > 0 ? 'history.damaged' : 'history.damaged.short')}
         </p>
       )}
       <div className="row">
@@ -291,12 +291,14 @@ export function HistoryPage() {
         </p>
       )}
       {workouts.length === 0 ? (
-        <p
-          className={unavailable ? 'attentionText' : 'muted'}
-          data-testid={unavailable ? 'history-unreadable' : 'history-empty'}
-        >
-          {t(unavailable ? 'history.unreadable' : 'history.empty')}
-        </p>
+        !damaged && (
+          <p
+            className={unavailable ? 'attentionText' : 'muted'}
+            data-testid={unavailable ? 'history-unreadable' : 'history-empty'}
+          >
+            {t(unavailable ? 'history.unreadable' : 'history.empty')}
+          </p>
+        )
       ) : (
         <ul className="workoutRows">
           {workouts.slice(0, shown).map((w) => (

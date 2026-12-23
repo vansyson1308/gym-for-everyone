@@ -74,7 +74,9 @@
       "pushup.hipPike": { "vi": "hông nhô cao", "en": "piked hips" },
       "plank.hipSag": { "vi": "hông võng xuống", "en": "sagging hips" },
       "plank.hipSagSevere": { "vi": "hông võng nhiều", "en": "hips sagging a lot" },
-      "plank.hipPike": { "vi": "hông nhô cao", "en": "piked hips" }
+      "plank.hipPike": { "vi": "hông nhô cao", "en": "piked hips" },
+      "lunge.torsoLean": { "vi": "độ ngả của thân", "en": "trunk lean" },
+      "situp.jerking": { "vi": "bật người quá nhanh", "en": "jerking up" }
     },
     "hint": {
       "part": { "vi": "Chưa thấy rõ {part}: lùi xa thêm, chỉnh máy cho thấy {part}", "en": "Can't see your {part} well: step back, tilt the phone to show your {part}" },
@@ -107,6 +109,12 @@
       "stoppedPerson": { "vi": "Có {n} giây đồng hồ không chạy vì camera không thấy bạn.", "en": "The clock stood still for {n} s because the camera could not see you." },
       "stoppedView": { "vi": "Có {n} giây đồng hồ không chạy vì góc máy này chưa đo được.", "en": "The clock stood still for {n} s because this camera angle can't be measured." },
       "stoppedSlow": { "vi": "Có {n} giây đồng hồ không chạy vì máy đọc quá ít hình.", "en": "The clock stood still for {n} s because the device read too few pictures." },
+      "unjudged": { "vi": "{n} lần có điều app mới đo thử, chưa đủ chắc để nhận xét: {aspect}.", "en": "{n} with something the app only measures on trial, not surely enough to judge: {aspect}." },
+      "blindPart": { "vi": "Có {n} giây camera chưa thấy rõ {part}, số đếm có thể thiếu.", "en": "For {n} s the camera could not see your {part} well, so the count may be short." },
+      "blindPerson": { "vi": "Có {n} giây camera không thấy bạn, số đếm có thể thiếu.", "en": "For {n} s the camera could not see you, so the count may be short." },
+      "blindView": { "vi": "Có {n} giây góc máy này chưa đo được, số đếm có thể thiếu.", "en": "For {n} s this camera angle could not be measured, so the count may be short." },
+      "blindSlow": { "vi": "Có {n} giây máy đọc quá ít hình, số đếm có thể thiếu.", "en": "For {n} s the device read too few pictures, so the count may be short." },
+      "blindNoisy": { "vi": "Có {n} giây hình rung quá mạnh, số đếm có thể sai.", "en": "For {n} s the picture was too shaky, so the count may be wrong." },
       "forTime": { "vi": ", trong {n} giây", "en": ", for {n} s" }
     }
   }

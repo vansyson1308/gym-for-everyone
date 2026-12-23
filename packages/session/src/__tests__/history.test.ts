@@ -69,6 +69,14 @@ const workout = (day: number, over: Partial<SavedWorkout> = {}) => {
     ...over,
   };
 };
+/** The same with every set of its plan done in full: "xong một buổi". */
+const full = (w: SavedWorkout): SavedWorkout => ({
+  ...w,
+  sets: Array.from({ length: w.plan!.sets }, () => ({
+    ...w.sets[0]!,
+    counted: w.plan!.reps!,
+  })),
+});
 
 describe('history on the device (SQ-6)', () => {
   it('keeps workouts, newest first, and finds them again', () => {
@@ -469,7 +477,7 @@ describe('the suggestion on coming back (SQ-5)', () => {
       reasons: ['painRestart'],
     });
     // A squat done since then speaks for itself.
-    const since = workout(3, { plan: big });
+    const since = full(workout(3, { plan: big }));
     expect(startPlanFor(SQUAT, [since, hurt, before], now)).toEqual(big);
   });
 
@@ -483,6 +491,20 @@ describe('the suggestion on coming back (SQ-5)', () => {
     // One repetition and gone is no proof that it is well again.
     const early = workout(2, { plan: big, end: 'early' });
     expect(startPlanFor(SQUAT, [early, hurt], now)).toEqual(start);
+    // Nor is one repetition and "Xong hiệp" in every set (R23).
+    const token = full(workout(3, { plan: big }));
+    token.sets[4]!.counted = 1;
+    expect(startPlanFor(SQUAT, [token, hurt], now)).toEqual(start);
+    expect(suggestionFor([token, hurt], SQUAT, now)!.advice).toEqual({
+      kind: 'less',
+      plan: start,
+      reasons: ['painRestart'],
+    });
+    const after = full(workout(4, { plan: { ...own } }));
+    after.sets.forEach((x) => (x.effort = 'easy'));
+    expect(
+      suggestionFor([after, token, hurt], SQUAT, now)!.advice
+    ).toMatchObject({ kind: 'same', reasons: ['painBefore'] });
     expect(suggestionFor([early, hurt], SQUAT, now)!.advice).toEqual({
       kind: 'less',
       plan: start,
@@ -493,7 +515,7 @@ describe('the suggestion on coming back (SQ-5)', () => {
     const plank = workout(3, { id: 'p', exercise: 'plank', end: 'discomfort' });
     expect(suggestionFor([plank, hurt], SQUAT, now)!.advice.kind).toBe('rest');
     // Done to the end: its plan counts again, and nothing is added yet.
-    const well = { ...easy(4), plan: big };
+    const well = full({ ...easy(4), plan: big });
     expect(startPlanFor(SQUAT, [well, early, hurt], now)).toEqual(big);
     expect(afterPain(SQUAT, big, [well, early, hurt], now)).toEqual(big);
     const small = suggestionFor([easy(4), early, hurt], SQUAT, now)!.advice;
@@ -518,11 +540,8 @@ describe('the suggestion on coming back (SQ-5)', () => {
     const big = { sets: 5, reps: 18, holdSec: null, restSec: 60 };
     const now = Date.parse(workout(10).date) + 1;
     /** `order`: what came after what; `day`: what the clock said. */
-    const done = (order: number, day: number) => ({
-      ...easy(day),
-      plan: big,
-      order,
-    });
+    const done = (order: number, day: number) =>
+      full({ ...easy(day), plan: big, order });
     const hurt = (order: number, day: number, exercise = 'squat') =>
       workout(day, {
         id: `hurt ${order}`,
@@ -556,9 +575,11 @@ describe('the suggestion on coming back (SQ-5)', () => {
         kind: 'same',
         sets: 5,
       });
-      const s = summarizeWorkout([manualResult('rep', 10, 1000)], 'rep', {
-        efforts: ['easy'],
-      });
+      const s = summarizeWorkout(
+        Array.from({ length: big.sets }, () => manualResult('rep', 18, 1000)),
+        'rep',
+        { efforts: ['ok', 'ok', 'ok', 'ok', 'easy'] }
+      );
       const others = [before, hurt(2, day)];
       expect(adviceAfter(big, s, others, SQUAT, since.id, now).kind).toBe(
         'same'

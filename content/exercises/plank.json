@@ -92,6 +92,12 @@
       ],
       "maxDeg": 12,
       "direction": "below",
+      "when": [
+        {
+          "angle": "kneeClearance",
+          "min": 0.055
+        }
+      ],
       "severity": "warn",
       "cueConcept": "hips-up",
       "phases": [
@@ -108,12 +114,15 @@
       ],
       "maxDeg": 25,
       "direction": "below",
+      "when": [
+        {
+          "angle": "kneeClearance",
+          "min": 0.055
+        }
+      ],
       "severity": "danger",
       "cueConcept": "hips-up-now",
-      "minDurationMs": 2000,
-      "phases": [
-        "hold"
-      ]
+      "minDurationMs": 2000
     },
     {
       "id": "plank.hipPike",
@@ -125,6 +134,12 @@
       ],
       "maxDeg": 20,
       "direction": "above",
+      "when": [
+        {
+          "angle": "kneeClearance",
+          "min": 0.055
+        }
+      ],
       "severity": "info",
       "cueConcept": "hips-down",
       "phases": [
@@ -159,7 +174,7 @@
   "source": {
     "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/plank.ts",
     "license": "MIT",
-    "notes": "Upstream hipSag and hipPike had identical ranges (could not tell them apart); now signed line deviation; a long, deep sag is a danger fault (catalog)."
+    "notes": "Upstream hipSag and hipPike had identical ranges (could not tell them apart); now signed line deviation; a long, deep sag is a danger fault (catalog). R23: with a knee on the floor nobody is planking, so the hips are not judged; the deep sag is judged also before the clock has run once."
   },
   "hold": {
     "graceMs": 700

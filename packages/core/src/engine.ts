@@ -39,7 +39,7 @@ import {
   type RepRecord,
   type SetSummary,
 } from './metrics';
-import { classifyPhase, PhaseDebouncer } from './phases';
+import { classifyPhase, PhaseDebouncer, phaseUnknown } from './phases';
 import type { Landmark, PoseFrame, PoseSource } from './pose';
 import {
   ExerciseBlockedError,
@@ -484,13 +484,17 @@ class RepTracker {
   }
 }
 
+/** A hold is broken after this long out of position, ms. */
+const holdGraceMs = (def: ExerciseDef) => def.hold?.graceMs ?? 700;
+
 class HoldTracker {
   holding = false;
   heldMs = 0;
   breaks = 0;
   private outSince: number | null = null;
   private lastT: number | null = null;
-  private prevCounted = false;
+  /** Time since the last counted frame that nobody could measure, ms. */
+  private unseenMs: number | null = null;
   private targetHit = false;
   private readonly hipStd = new RunningStd();
   private readonly shoulderStd = new RunningStd();
@@ -500,9 +504,15 @@ class HoldTracker {
     private readonly targetMs: number | undefined
   ) {}
 
+  /**
+   * `inPosition`: null when this frame does not tell. Such a gap counts once
+   * the person is seen in position again before the hold would have broken
+   * (R23): a foot that flickers in single pictures used to cost half of the
+   * time. Frames in which the position was seen to be wrong never count.
+   */
   update(
     t: number,
-    inPosition: boolean,
+    inPosition: boolean | null,
     lm: readonly Landmark[],
     aspect: number
   ): EngineEvent[] {
@@ -515,8 +525,8 @@ class HoldTracker {
         this.holding = true;
         events.push({ type: 'HOLD_START', t });
       }
-      if (this.prevCounted) this.heldMs += dt;
-      this.prevCounted = true;
+      if (this.unseenMs !== null) this.heldMs += this.unseenMs + dt;
+      this.unseenMs = 0;
       this.trackStability(lm, aspect);
       if (
         this.targetMs !== undefined &&
@@ -527,11 +537,15 @@ class HoldTracker {
         events.push({ type: 'HOLD_TARGET', t, heldMs: this.heldMs });
       }
     } else {
-      this.prevCounted = false;
+      this.unseenMs =
+        inPosition === null && this.unseenMs !== null
+          ? this.unseenMs + dt
+          : null;
       if (this.holding) {
         if (this.outSince === null) this.outSince = t;
         if (t - this.outSince >= this.graceMs) {
           this.holding = false;
+          this.unseenMs = null;
           this.breaks += 1;
           events.push({ type: 'HOLD_BREAK', t, heldMs: this.heldMs });
         }
@@ -573,7 +587,7 @@ class HoldTracker {
     this.breaks = 0;
     this.outSince = null;
     this.lastT = null;
-    this.prevCounted = false;
+    this.unseenMs = null;
     this.targetHit = false;
     this.hipStd.reset();
     this.shoulderStd.reset();
@@ -652,7 +666,12 @@ export class ExerciseEngine {
     this.debouncer = new PhaseDebouncer(def.tempo.minPhaseMs ?? 100);
     this.rules = new RuleEvaluator(def.formRules);
     this.angleDefs = new Map(def.angles.map((a) => [a.id, a]));
-    this.faults = new FaultTracker(def.formRules, this.angleDefs);
+    this.faults = new FaultTracker(
+      def.formRules,
+      this.angleDefs,
+      undefined,
+      def.mode === 'hold' ? holdGraceMs(def) : 0
+    );
     this.reps = new RepTracker(
       def.repSequence,
       def.tempo.minRepMs,
@@ -667,7 +686,7 @@ export class ExerciseEngine {
       (def.defaults.holdSec !== undefined
         ? def.defaults.holdSec * 1000
         : undefined);
-    this.hold = new HoldTracker(def.hold?.graceMs ?? 700, target);
+    this.hold = new HoldTracker(holdGraceMs(def), target);
     this.viewMonitor = new ViewMonitor(def.camera.view, {
       altViews: def.camera.altViews,
     });
@@ -731,7 +750,7 @@ export class ExerciseEngine {
       if (this.gate.update(false, t) === 'lost') {
         events.push({ type: 'POSTURE_LOST', t });
       }
-      this.onPostureFail(t, events);
+      this.onPostureFail(t, events, true);
       return events;
     }
     this.missingSince = null;
@@ -879,8 +898,15 @@ export class ExerciseEngine {
       // Raw phase, not the debounced one: "between phases" must count as out
       // of position for holds; the hold grace period absorbs flicker.
       // ADR-0009: the hold is timed only once armed.
+      const hold = this.def.phases.find((p) => p.id === 'hold');
       const inPosition =
-        observed === 'hold' && !danger && this.armedAt !== null;
+        danger || this.armedAt === null
+          ? false
+          : observed === 'hold'
+            ? true
+            : hold && phaseUnknown(hold, this.angles)
+              ? null
+              : false;
       events.push(...this.hold.update(t, inPosition, lm, aspect));
     }
     return events;
@@ -1132,10 +1158,17 @@ export class ExerciseEngine {
     this.debouncer.reset();
   }
 
-  private onPostureFail(t: number, events: EngineEvent[]): void {
-    this.faults.clearActive();
+  /** `unseen`: nobody was found in this frame, which says nothing else. */
+  private onPostureFail(
+    t: number,
+    events: EngineEvent[],
+    unseen = false
+  ): void {
+    if (this.def.mode === 'hold' && unseen) this.faults.update(new Map(), t);
+    else this.faults.clearActive();
     if (this.def.mode === 'hold') {
-      events.push(...this.hold.update(t, false, [], 1));
+      const unknown = unseen && this.armedAt !== null;
+      events.push(...this.hold.update(t, unknown ? null : false, [], 1));
     } else if (this.gate.failingFor(t) >= this.abandonRepAfterMs) {
       this.reps.abandon();
       this.abandonCounter(events);

@@ -13,12 +13,12 @@ import type {
   ExerciseDef,
   FormRule,
   Landmark,
-  ObservationState,
   RepObservation,
   RepRecord,
   Severity,
 } from '@gfe/core';
 import {
+  countUnseen,
   holdStop,
   MAX_FRAME_GAP_MS,
   ObservationTracker,
@@ -37,15 +37,18 @@ import {
   type SessionContent,
 } from './coach';
 import {
+  BlindClock,
   groupMissed,
   HINT_AFTER_MS,
   HINT_MIN_MS,
   hintKind,
   hintText,
   isGraded,
+  type BlindTime,
   type CoverageHint,
   type HoldStops,
   type Missed,
+  type MissedReason,
 } from './coverage';
 import { fillSlots, formatNumber, formatSeconds, type Locale } from './format';
 import { liftMs, slowdown, type Slowdown } from './slowdown';
@@ -144,9 +147,14 @@ export type RepView = {
    * that was counted but not seen well enough is neither good nor bad.
    */
   assessed: boolean;
-  /** Why not: the body part not seen, or the state of the picture. */
+  /**
+   * Why not: the body part not seen, the state of the picture, or a fault
+   * the app measures but is not sure enough of to speak about (`unjudged`,
+   * its rule): such a rep is not told to be wrong, nor called good (R23).
+   */
   missing: BodyArea | null;
-  reason: ObservationState;
+  reason: MissedReason;
+  unjudged: string | null;
   /** Assessed, and every check passed (DESIGN §6.4). */
   goodForm: boolean;
   deductions: Deduction[];
@@ -168,7 +176,7 @@ export type Correction = {
 export type SupportState = {
   /** Frames per second fed into the core, null until measurable. */
   fps: number | null;
-  /** Counting replaced by a timer for the rest of the set. */
+  /** The count cannot be relied on now: a timer takes its place. */
   timerMode: boolean;
   reason: 'lowFps' | 'noisy' | null;
   /** Localized explanation when in timer mode. */
@@ -189,13 +197,15 @@ export type SetSummaryView = {
   goodFormReps: number;
   /** Holds: share of the hold seen well enough, 0..1 (null: not known). */
   heldSeen: number | null;
+  /** Time the camera could not count or time, by reason, ms. */
+  blind: BlindTime;
   /** Holds: how the time went besides `heldMs` (null for reps). */
   hold: {
     /** Time with a correction to make, ms. */
     faultMs: number;
     /** …one of them dangerous. */
     danger: boolean;
-    /** Time seen out of the position the clock runs in, ms. */
+    /** Time out of the position once the hold had begun, ms. */
     outMs: number;
     /** Time the clock stood still, by reason (that one included), ms. */
     stops: HoldStops;
@@ -212,6 +222,8 @@ export type SetSummaryView = {
     id: string;
     severity: Severity | 'rom';
     count: number;
+    /** Holds: the mean over the fault, and the text for another one. */
+    mean?: { value: number; text: (value: number) => string };
   } | null;
   slowdown: Slowdown | null;
   timerMode: boolean;
@@ -385,7 +397,15 @@ export class SetSession {
   private correction: Correction | null = null;
   private recentFaults = new Map<
     string,
-    { t: number; value: number; valueT: number; severity: Severity }
+    {
+      t: number;
+      /** What the screen shows, and since when. */
+      value: number;
+      valueT: number;
+      /** What was measured last. */
+      now: number;
+      severity: Severity;
+    }
   >();
   private faultCounts = new Map<string, number>();
   /** Holds: time of each fault and its value summed over it (R23). */
@@ -395,6 +415,11 @@ export class SetSession {
   private lastHeldMs = 0;
   private forgivenMs = 0;
   private stops: HoldStops = {};
+  /** The same before the hold first began: getting into position. */
+  private entry: HoldStops = {};
+  private outMs = 0;
+  /** Time in which nothing could be counted or timed (R23). */
+  private blind = new BlindClock();
   private stop: HoldStop | null = null;
   private lastFrameT: number | null = null;
   /** The depth of the last rep was in view, so it may be commented on. */
@@ -403,6 +428,9 @@ export class SetSession {
   private slow: Slowdown | null = null;
   private frameTimes: number[] = [];
   private lowSince: number | null = null;
+  private okSince: number | null = null;
+  /** The last rate that was too low: what the message speaks of. */
+  private lowFps = 0;
   private timerReason: SupportState['reason'] = null;
   private holdHalfSaid = false;
   private restStart: number | null = null;
@@ -545,7 +573,7 @@ export class SetSession {
     }
     this.afterEvents(u.t, newReps, raised, effort, safetySaid);
     this.trackStop(u.snapshot, u.landmarks, u.aspect ?? 9 / 16);
-    this.trackActiveFaults(u.t, u.snapshot);
+    this.trackActiveFaults(u);
     if (this.def.mode === 'hold') this.checkHoldHalf(u.t, u.snapshot);
     this.updateCorrection(u.t);
     this.updateHint(u.t, u.snapshot);
@@ -607,7 +635,8 @@ export class SetSession {
    * for as long as it lasts (it used to go after FAULT_FRESH_MS), and a hold
    * adds up how long that was: it has no reps to count faults on.
    */
-  private trackActiveFaults(t: number, snap: EngineSnapshot): void {
+  private trackActiveFaults(u: FrameUpdate): void {
+    const { t, snapshot: snap } = u;
     const step = this.lastFrameT === null ? 0 : t - this.lastFrameT;
     const dt = Math.min(step, MAX_FRAME_GAP_MS);
     this.lastFrameT = t;
@@ -629,15 +658,30 @@ export class SetSession {
           t,
           value: stale ? value : known.value,
           valueT: stale ? t : known.valueT,
+          now: value,
           severity: rule.severity,
         });
       } else if (known) known.t = t;
     }
-    if (!hold) return;
+    if (!hold) {
+      if (this.def.mode === 'rep' && snap.armed) this.trackBlind(step, dt, u);
+      return;
+    }
     if (any) this.faultMs += dt;
     if (this.dangerActive(snap)) this.holdDanger = true;
+    // Until the hold has begun, nobody has left it (R23): the time to get
+    // down on the floor is no break, unless nothing ever followed it.
+    const begun = snap.hold.heldMs > 0;
     const stood = (why: keyof HoldStops, ms: number) => {
-      if (ms > 0) this.stops[why] = (this.stops[why] ?? 0) + ms;
+      const to =
+        begun || (why !== 'posture' && why !== 'person')
+          ? this.stops
+          : this.entry;
+      if (ms > 0) to[why] = (to[why] ?? 0) + ms;
+      if (why === 'posture') {
+        if (begun) this.outMs += ms;
+        this.blind.seen();
+      } else if (to === this.stops) this.blind.add(why, ms);
     };
     // The engine forgives a short break; one that lasts began with it.
     const still = snap.hold.heldMs === this.lastHeldMs;
@@ -650,6 +694,26 @@ export class SetSession {
     // The clock takes no more than this from one frame to the next. Longer
     // than ASLEEP_MS is a page that slept, not a slow one.
     if (this.stop !== 'person' && step < ASLEEP_MS) stood('slow', step - dt);
+    if (this.stop === null) this.blind.seen();
+  }
+
+  /**
+   * R23: time of a set of reps in which the count could not be relied on,
+   * by reason. A count that falls short because of the camera is not the
+   * person's, so the summary and the advice have to know.
+   */
+  private trackBlind(step: number, dt: number, u: FrameUpdate): void {
+    const { snapshot: snap, landmarks: lm } = u;
+    let why: keyof BlindTime | null = null;
+    if (this.timerReason === 'noisy') why = 'noisy';
+    // Also before the timer takes over: it waits to be sure.
+    else if (this.timerReason !== null || this.lowSince !== null) why = 'slow';
+    else if (snap.pose === 'lost') why = 'person';
+    else if (snap.viewMismatch !== null) why = 'view';
+    else if (lm) why = countUnseen(this.def, lm, snap, u.aspect ?? 9 / 16);
+    if (why !== 'person' && step < ASLEEP_MS) this.blind.add('slow', step - dt);
+    if (why !== null) this.blind.add(why, dt);
+    else this.blind.seen();
   }
 
   private trackFps(t: number): void {
@@ -662,10 +726,17 @@ export class SetSession {
     }
     const fps = this.fps();
     if (fps !== null && fps < F_MIN && this.status === 'counting') {
+      this.okSince = null;
+      this.lowFps = fps;
       this.lowSince ??= t;
       if (t - this.lowSince >= LOW_FPS_MS) this.enterTimer('lowFps');
     } else {
       this.lowSince = null;
+      // Fast enough again for as long as it took to give up counting: the
+      // count is back, and the summary says how long it was away (R23).
+      this.okSince ??= t;
+      if (this.timerReason === 'lowFps' && t - this.okSince >= LOW_FPS_MS)
+        this.timerReason = null;
     }
   }
 
@@ -678,7 +749,8 @@ export class SetSession {
   }
 
   private enterTimer(reason: 'lowFps' | 'noisy'): void {
-    if (this.def.mode !== 'rep' || this.timerReason !== null) return;
+    // Too shaky is for good, so it takes the place of too slow.
+    if (this.def.mode !== 'rep' || this.timerReason === 'noisy') return;
     this.timerReason = reason;
   }
 
@@ -703,7 +775,15 @@ export class SetSession {
     this.marks.push({ t: rep.countT, n });
     // Callers without landmarks (event-only) are taken at their word.
     const seen = this.seen?.observe(rep.startT, rep.endT) ?? null;
-    const assessed = this.graded && (seen?.assessable ?? true);
+    const seenWell = this.graded && (seen?.assessable ?? true);
+    // A fault that is recorded but never told: its rule is not proven, so
+    // the rep is neither corrected for it nor counted as good form.
+    const told = (id: string) => this.shownRules.some((r) => r.id === id);
+    const unjudged =
+      seenWell && !rep.faults.some((f) => told(f.ruleId))
+        ? (rep.faults[0]?.ruleId ?? null)
+        : null;
+    const assessed = seenWell && unjudged === null;
     this.romSeen =
       seen?.aspects.every((a) => a.id !== 'rom' || a.state === 'observable') ??
       true;
@@ -776,7 +856,8 @@ export class SetSession {
       checks,
       assessed,
       missing: seen?.missing ?? null,
-      reason: seen?.reason ?? 'observable',
+      reason: unjudged === null ? (seen?.reason ?? 'observable') : 'unjudged',
+      unjudged,
       goodForm: assessed && checks.every((c) => c.ok),
       deductions,
       travelCm: travel,
@@ -827,6 +908,8 @@ export class SetSession {
     // number only, never a number already spoken. A safety line of the same
     // frame takes its place.
     if (!increased || safetySaid || this.shown <= this.spokenUpTo) return;
+    // The screen has said that the count cannot be relied on now.
+    if (this.timerReason !== null) return;
     const d = this.shown;
     this.spokenUpTo = d;
     if (d > n) {
@@ -848,6 +931,7 @@ export class SetSession {
       t: e.t,
       value: e.value,
       valueT: e.t,
+      now: e.value,
       severity: e.severity,
     });
     if (e.severity === 'danger') {
@@ -869,12 +953,16 @@ export class SetSession {
   private candidate(t: number): Correction | null {
     let best: {
       id: string;
-      f: { t: number; value: number; severity: Severity };
+      f: { t: number; value: number; now: number; severity: Severity };
     } | null = null;
-    const fresh =
-      this.def.mode === 'hold' ? HOLD_FAULT_FRESH_MS : FAULT_FRESH_MS;
+    const hold = this.def.mode === 'hold';
+    const fresh = hold ? HOLD_FAULT_FRESH_MS : FAULT_FRESH_MS;
+    const onScreen = this.correction?.ruleId;
     for (const [id, f] of this.recentFaults) {
       if (t - f.t > fresh || f.severity === 'info') continue;
+      // A hold: a fault that is already over is not put up anew, when the
+      // card of a greater one makes room (R23).
+      if (hold && f.t !== t && id !== onScreen) continue;
       if (
         !best ||
         SEVERITY_RANK[f.severity] > SEVERITY_RANK[best.f.severity] ||
@@ -887,9 +975,13 @@ export class SetSession {
       const rule = this.rules.get(best.id)!;
       return {
         kind: best.f.severity === 'danger' ? 'safety' : 'form',
+        // A new card starts with what is measured now.
         ruleId: best.id,
         severity: best.f.severity,
-        text: this.faultText(rule, best.f.value),
+        text: this.faultText(
+          rule,
+          hold && best.id !== onScreen ? best.f.now : best.f.value
+        ),
         t,
       };
     }
@@ -1032,6 +1124,9 @@ export class SetSession {
           id: bestId,
           severity: rule.severity,
           count: counts.get(bestId) ?? 0,
+          ...(held && value !== undefined
+            ? { mean: { value, text: (v) => this.faultText(rule, v) } }
+            : {}),
         },
       };
     }
@@ -1067,6 +1162,16 @@ export class SetSession {
 
   private summary(): SetSummaryView {
     const reps = this.confirmed;
+    const rounded = <T extends HoldStops | BlindTime>(x: T) =>
+      Object.fromEntries(
+        Object.entries(x).map(([k, ms]) => [k, Math.round(ms)])
+      ) as T;
+    // Never held at all: then all that kept the clock from running counts.
+    const never = (this.lastSnapshot?.hold.heldMs ?? 0) === 0;
+    const stops = rounded(
+      never ? { ...this.stops, ...this.entry } : this.stops
+    );
+    const { posture, ...unseen } = stops;
     const tempos = this.views.map((v) => v.tempo).filter((x) => x !== null);
     const first = reps[0];
     const last = reps[reps.length - 1];
@@ -1084,15 +1189,17 @@ export class SetSession {
       missed: this.graded ? groupMissed(this.views) : [],
       goodFormReps: this.views.filter((v) => v.goodForm).length,
       heldSeen: this.heldSeen(),
+      blind:
+        this.def.mode === 'hold' && never
+          ? unseen
+          : rounded(this.blind.total()),
       hold:
         this.def.mode === 'hold'
           ? {
               faultMs: Math.round(this.faultMs),
               danger: this.holdDanger,
-              outMs: Math.round(this.stops.posture ?? 0),
-              stops: Object.fromEntries(
-                Object.entries(this.stops).map(([k, ms]) => [k, Math.round(ms)])
-              ),
+              outMs: never ? (posture ?? 0) : Math.round(this.outMs),
+              stops,
             }
           : null,
       durationMs,
@@ -1165,12 +1272,11 @@ export class SetSession {
     const snap = this.lastSnapshot;
     const n = this.confirmed.length;
     const target = this.targetReps;
-    const fps = this.fps();
     const timer = this.timerReason !== null;
     let message: string | null = null;
     if (this.timerReason === 'lowFps') {
       message = fillSlots(this.content.notices.lowFps[this.locale], {
-        fps: formatNumber(fps ?? 0, 1, this.locale),
+        fps: formatNumber(this.lowFps, 1, this.locale),
         min: formatNumber(F_MIN, 1, this.locale),
       });
     } else if (this.timerReason === 'noisy') {
@@ -1241,7 +1347,12 @@ export class SetSession {
       hint: ended ? null : this.hint,
       coach: this.currentLine(shown),
       transcript: [...this.transcript],
-      support: { fps, timerMode: timer, reason: this.timerReason, message },
+      support: {
+        fps: this.fps(),
+        timerMode: timer,
+        reason: this.timerReason,
+        message,
+      },
       elapsedMs: this.startT === null ? 0 : (this.endT ?? this.t) - this.startT,
       posture: snap?.posture ?? 'unknown',
       pose: snap?.pose ?? 'unknown',

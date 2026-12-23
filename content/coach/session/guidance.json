@@ -88,9 +88,17 @@
         "vi": "Hơn nửa số lần còn điều cần sửa. Tập cho vững ở mức này rồi hãy tăng.",
         "en": "More than half of the reps had something to fix. Get steady at this amount before adding more."
       },
+      "cameraShort": {
+        "vi": "Có lúc camera chưa thấy rõ bạn nên số đếm có thể thiếu. Đó không phải lỗi của bạn, mức này giữ nguyên.",
+        "en": "At times the camera did not see you well, so the count may be short. That is not on you: the amount stays."
+      },
+      "unjudged": {
+        "vi": "Có điều app mới đo thử, chưa đủ chắc để nhận xét, nên chưa tăng.",
+        "en": "The app measured something it is not sure enough to judge yet, so nothing is added."
+      },
       "pieces": {
-        "vi": "Đồng hồ đã dừng khá lâu vì chưa đúng tư thế. Giữ được liền mạch ở mức này rồi hãy tăng.",
-        "en": "The clock stood still for a while, out of position. Hold it in one go at this time before adding more."
+        "vi": "Bạn giữ chưa liền mạch. Giữ được liền mạch ở mức này rồi hãy tăng.",
+        "en": "You did not hold it in one go. Hold it in one go at this time before adding more."
       },
       "firstTime": {
         "vi": "Vừa sức là tốt. Làm được như vậy thêm một buổi nữa rồi hãy tăng.",
@@ -130,6 +138,10 @@
       }
     },
     "holdReason": {
+      "cameraShort": {
+        "vi": "Có lúc camera chưa thấy rõ bạn nên đồng hồ chạy thiếu. Đó không phải lỗi của bạn, mức này giữ nguyên.",
+        "en": "At times the camera did not see you well, so the clock ran short. That is not on you: the amount stays."
+      },
       "form": {
         "vi": "Trong lúc giữ còn điều cần sửa. Giữ cho vững ở mức này rồi hãy tăng.",
         "en": "There was something to fix during the hold. Get steady at this time before adding more."
