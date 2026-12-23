@@ -70,6 +70,21 @@ test('home: every way in, no sideways scroll', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a link followed right after the first paint is not lost', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen = new MutationObserver(() => {
+      if (!document.querySelector('#root')?.firstChild) return;
+      seen.disconnect();
+      window.location.hash = '#/history';
+    });
+    seen.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('./');
+  await expect(page.getByTestId('history')).toBeVisible();
+});
+
 test('preview: a whole set ends in two separate numbers', async ({ page }) => {
   await page.goto('./#/preview?set=pushup-hips&at=999999');
   await expect(page.getByTestId('summary')).toBeVisible();

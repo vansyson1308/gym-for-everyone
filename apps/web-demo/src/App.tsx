@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { Locale } from '@gfe/session';
 import { I18nContext, STRINGS, type MessageKey } from './lib/i18n';
 import { keepLocale, readLocale } from './lib/locale';
@@ -39,13 +45,28 @@ export function parseHash(hash: string): { route: Route; q: URLSearchParams } {
     : (ALIASES[path] ?? 'home');
   return { route, q: new URLSearchParams(query ?? '') };
 }
-const readHash = () => parseHash(window.location.hash);
+const readHash = () => window.location.hash;
+/**
+ * Read again after listening starts, which `useSyncExternalStore` does: with
+ * an effect of our own, a link followed right after the first paint changed
+ * the address and not the screen (seen on WebKit, R21).
+ */
+const onHash = (changed: () => void) => {
+  const on = () => {
+    settle();
+    window.scrollTo(0, 0);
+    changed();
+  };
+  window.addEventListener('hashchange', on);
+  return () => window.removeEventListener('hashchange', on);
+};
 
 const num = (q: URLSearchParams, k: string) =>
   q.has(k) ? Number(q.get(k)) : undefined;
 
 export function App() {
-  const [{ route, q }, setLoc] = useState(readHash);
+  const hash = useSyncExternalStore(onHash, readHash);
+  const { route, q } = useMemo(() => parseHash(hash), [hash]);
   // A challenge link (`?c=squat-20x1`, MS-17 b): read once; anything that
   // does not parse is ignored and the home page shows as usual.
   const [challenge] = useState(() =>
@@ -56,18 +77,9 @@ export function App() {
   );
   // A link's own language first, then the one picked here before.
   const [locale, setLocale] = useState<Locale>(() => {
-    const asked = readHash().q.get('lang');
+    const asked = q.get('lang');
     return asked === 'en' || asked === 'vi' ? asked : (readLocale() ?? 'vi');
   });
-  useEffect(() => {
-    const on = () => {
-      settle();
-      setLoc(readHash());
-      window.scrollTo(0, 0);
-    };
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
-  }, []);
   useEffect(() => {
     document.documentElement.lang = locale;
     voice.setLocale(locale);
