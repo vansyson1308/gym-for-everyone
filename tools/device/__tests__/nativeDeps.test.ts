@@ -4,7 +4,7 @@
  * and the library tests use different native code.
  */
 import { describe, expect, it } from '@jest/globals';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 
 const ROOT = path.resolve(__dirname, '../../..');
@@ -31,5 +31,39 @@ describe('native worklet packages', () => {
       ),
     ].map((m) => m[1]);
     expect(new Set(versions)).toEqual(new Set([root['react-native-worklets']]));
+  });
+});
+
+/**
+ * R23: react-native-vision-camera 5.1.0 marks the call from its frame thread
+ * into the JS frame callback `@FastNative`. Such a call never reaches a safe
+ * point for the garbage collector, so a callback that waits for anything that
+ * needs the collector freezes the whole app (the ANR of 22/12/2026). Upstream
+ * dropped the mark in 5.2.0; .yarn/patches does the same for 5.1.0.
+ */
+describe('react-native-vision-camera callbacks into JS', () => {
+  const KOTLIN =
+    'node_modules/react-native-vision-camera/nitrogen/generated/android/kotlin/com/margelo/nitro/camera';
+
+  it.each(['example', '.'])('are not @FastNative in %s', (workspace) => {
+    const dir = path.join(ROOT, workspace, KOTLIN);
+    const callbacks = readdirSync(dir).filter((f) => f.startsWith('Func_'));
+    expect(callbacks).toContain(
+      'Func_bool_std__shared_ptr_HybridFrameSpec_.kt'
+    );
+    const fast = callbacks.filter((f) =>
+      /^\s*@(FastNative|CriticalNative)/m.test(
+        readFileSync(path.join(dir, f), 'utf8')
+      )
+    );
+    expect(fast).toEqual([]);
+  });
+
+  it('use the same patched version in the library and the app', () => {
+    const root = pkg('package.json').devDependencies ?? {};
+    const app = pkg('example/package.json').dependencies ?? {};
+    expect(app['react-native-vision-camera']).toBe(
+      root['react-native-vision-camera']
+    );
   });
 });

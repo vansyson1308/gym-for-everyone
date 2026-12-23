@@ -1,0 +1,280 @@
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__shared_ptr_HybridDepthSpec_.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__shared_ptr_HybridDepthSpec_.kt
+index e4827c0f2a6683e776be51d16bc8a70661bb0fac..b8cd753ac1ef122353abacfd55680efc95fa7f4b 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__shared_ptr_HybridDepthSpec_.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__shared_ptr_HybridDepthSpec_.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_bool_std__shared_ptr_HybridDepthSpec__cxx: Func_bool_std__shared_ptr_
+   override fun invoke(depth: HybridDepthSpec): Boolean
+     = invoke_cxx(depth)
+ 
+-  @FastNative
+   private external fun invoke_cxx(depth: HybridDepthSpec): Boolean
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__shared_ptr_HybridFrameSpec_.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__shared_ptr_HybridFrameSpec_.kt
+index 711d3be6d57ad7cfd7c0304d93c5e83a0784ab17..0d7a513d96927eb61e4a4337a159361c87d78cc4 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__shared_ptr_HybridFrameSpec_.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__shared_ptr_HybridFrameSpec_.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_bool_std__shared_ptr_HybridFrameSpec__cxx: Func_bool_std__shared_ptr_
+   override fun invoke(frame: HybridFrameSpec): Boolean
+     = invoke_cxx(frame)
+ 
+-  @FastNative
+   private external fun invoke_cxx(frame: HybridFrameSpec): Boolean
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__vector_std__variant_std__shared_ptr_HybridFrameSpec___std__shared_ptr_HybridDepthSpec___.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__vector_std__variant_std__shared_ptr_HybridFrameSpec___std__shared_ptr_HybridDepthSpec___.kt
+index 1ab33695b534bfcbcd39747dcee81da2cc8a53fb..666108fe5eb0d3a1730f9c4eb67720fa3e0e0eb2 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__vector_std__variant_std__shared_ptr_HybridFrameSpec___std__shared_ptr_HybridDepthSpec___.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_bool_std__vector_std__variant_std__shared_ptr_HybridFrameSpec___std__shared_ptr_HybridDepthSpec___.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_bool_std__vector_std__variant_std__shared_ptr_HybridFrameSpec___std__
+   override fun invoke(frames: Array<Variant_HybridFrameSpec_HybridDepthSpec>): Boolean
+     = invoke_cxx(frames)
+ 
+-  @FastNative
+   private external fun invoke_cxx(frames: Array<Variant_HybridFrameSpec_HybridDepthSpec>): Boolean
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void.kt
+index 565272f6b03771ad1450679296555a0acbbd9db1..5d837bda4cb44390429aaa572de4bb485899eb74 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_cxx: Func_void {
+   override fun invoke(): Unit
+     = invoke_cxx()
+ 
+-  @FastNative
+   private external fun invoke_cxx(): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_CameraOrientation.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_CameraOrientation.kt
+index bc97c25553378a503cf75efe7b5435e5f08c6666..0eeb93d12d91d96199d8e29e0fe347742c2524c1 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_CameraOrientation.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_CameraOrientation.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_CameraOrientation_cxx: Func_void_CameraOrientation {
+   override fun invoke(orientation: CameraOrientation): Unit
+     = invoke_cxx(orientation)
+ 
+-  @FastNative
+   private external fun invoke_cxx(orientation: CameraOrientation): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_FrameDroppedReason.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_FrameDroppedReason.kt
+index 1a369eb4f3cbcd457a4ca390fc71ee6ab33a83dd..5b207f0edddc3bb1d4a8ee03f14132136f3d806e 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_FrameDroppedReason.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_FrameDroppedReason.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_FrameDroppedReason_cxx: Func_void_FrameDroppedReason {
+   override fun invoke(reason: FrameDroppedReason): Unit
+     = invoke_cxx(reason)
+ 
+-  @FastNative
+   private external fun invoke_cxx(reason: FrameDroppedReason): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_InterruptionReason.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_InterruptionReason.kt
+index bd3ff87bd5ea66ff8c70354dd946f4633493ad97..062e9a98b78ce583bf278e84ce19a812229a7024 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_InterruptionReason.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_InterruptionReason.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_InterruptionReason_cxx: Func_void_InterruptionReason {
+   override fun invoke(reason: InterruptionReason): Unit
+     = invoke_cxx(reason)
+ 
+-  @FastNative
+   private external fun invoke_cxx(reason: InterruptionReason): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_MediaType_FrameDroppedReason.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_MediaType_FrameDroppedReason.kt
+index f77d0b77924e5a0d0e21da7e87fefa755781113e..d4f8cdb4fdd9545805f9c40c6f02eb346068d31f 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_MediaType_FrameDroppedReason.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_MediaType_FrameDroppedReason.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_MediaType_FrameDroppedReason_cxx: Func_void_MediaType_FrameDropp
+   override fun invoke(frameType: MediaType, reason: FrameDroppedReason): Unit
+     = invoke_cxx(frameType,reason)
+ 
+-  @FastNative
+   private external fun invoke_cxx(frameType: MediaType, reason: FrameDroppedReason): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__exception_ptr.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__exception_ptr.kt
+index d4dab00dd010ab6eaf2701527e90049f0646906f..4254ed155f7ab59cf3a2e74fe77e52e69e1ec8b7 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__exception_ptr.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__exception_ptr.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_std__exception_ptr_cxx: Func_void_std__exception_ptr {
+   override fun invoke(error: Throwable): Unit
+     = invoke_cxx(error)
+ 
+-  @FastNative
+   private external fun invoke_cxx(error: Throwable): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__shared_ptr_HybridCameraSessionConfigSpec_.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__shared_ptr_HybridCameraSessionConfigSpec_.kt
+index 182f0cfc9a19898d3b66d4f4b3241fce042e2338..91be8325b6dfa1944524204a3c7a62f03fabdb3c 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__shared_ptr_HybridCameraSessionConfigSpec_.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__shared_ptr_HybridCameraSessionConfigSpec_.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_std__shared_ptr_HybridCameraSessionConfigSpec__cxx: Func_void_st
+   override fun invoke(config: HybridCameraSessionConfigSpec): Unit
+     = invoke_cxx(config)
+ 
+-  @FastNative
+   private external fun invoke_cxx(config: HybridCameraSessionConfigSpec): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__shared_ptr_margelo__nitro__image__HybridImageSpec_.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__shared_ptr_margelo__nitro__image__HybridImageSpec_.kt
+index b4ae17f082867cdb02e4c623f1102ba43b7cec71..0185d05557e3f9d081bac4df947366ba0ea39625 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__shared_ptr_margelo__nitro__image__HybridImageSpec_.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__shared_ptr_margelo__nitro__image__HybridImageSpec_.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ import com.margelo.nitro.image.HybridImageSpec
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_std__shared_ptr_margelo__nitro__image__HybridImageSpec__cxx: Fun
+   override fun invoke(previewImage: com.margelo.nitro.image.HybridImageSpec): Unit
+     = invoke_cxx(previewImage)
+ 
+-  @FastNative
+   private external fun invoke_cxx(previewImage: com.margelo.nitro.image.HybridImageSpec): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__string_RecordingFinishedReason.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__string_RecordingFinishedReason.kt
+index 31fece75e328fd4dfb6d29c8912194d480c89586..de67e3aa10dfd80fca8384b414058be19165dafd 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__string_RecordingFinishedReason.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__string_RecordingFinishedReason.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_std__string_RecordingFinishedReason_cxx: Func_void_std__string_R
+   override fun invoke(filePath: String, reason: RecordingFinishedReason): Unit
+     = invoke_cxx(filePath,reason)
+ 
+-  @FastNative
+   private external fun invoke_cxx(filePath: String, reason: RecordingFinishedReason): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__vector_std__shared_ptr_HybridCameraDeviceSpec__.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__vector_std__shared_ptr_HybridCameraDeviceSpec__.kt
+index 67cbd5cc5b1ffc61548b451c396f0a7493252c75..fe3c57c1b4eef03799e391c64077cc1ff28de0b2 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__vector_std__shared_ptr_HybridCameraDeviceSpec__.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__vector_std__shared_ptr_HybridCameraDeviceSpec__.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_std__vector_std__shared_ptr_HybridCameraDeviceSpec___cxx: Func_v
+   override fun invoke(newDevices: Array<HybridCameraDeviceSpec>): Unit
+     = invoke_cxx(newDevices)
+ 
+-  @FastNative
+   private external fun invoke_cxx(newDevices: Array<HybridCameraDeviceSpec>): Unit
+ }
+ 
+diff --git a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__vector_std__shared_ptr_HybridScannedObjectSpec__.kt b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__vector_std__shared_ptr_HybridScannedObjectSpec__.kt
+index d63a0c6c40051066098e5d63a8a3982fed131d26..f2f9a3eb24bf7b16fa61ec52d07f1368b12d8308 100644
+--- a/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__vector_std__shared_ptr_HybridScannedObjectSpec__.kt
++++ b/nitrogen/generated/android/kotlin/com/margelo/nitro/camera/Func_void_std__vector_std__shared_ptr_HybridScannedObjectSpec__.kt
+@@ -10,7 +10,6 @@ package com.margelo.nitro.camera
+ import androidx.annotation.Keep
+ import com.facebook.jni.HybridData
+ import com.facebook.proguard.annotations.DoNotStrip
+-import dalvik.annotation.optimization.FastNative
+ 
+ 
+ /**
+@@ -59,7 +58,6 @@ class Func_void_std__vector_std__shared_ptr_HybridScannedObjectSpec___cxx: Func_
+   override fun invoke(objects: Array<HybridScannedObjectSpec>): Unit
+     = invoke_cxx(objects)
+ 
+-  @FastNative
+   private external fun invoke_cxx(objects: Array<HybridScannedObjectSpec>): Unit
+ }
+ 
