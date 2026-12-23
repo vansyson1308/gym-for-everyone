@@ -17,30 +17,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Mục 4: the ANR of 9cea582 (try 1) began as silence of the camera run
-  # 2.5 minutes earlier. What happened then, and is it also what stopped the
-  # Maestro stop flow in the two other red smoke runs?
-  freeze:
+  # Mục 6: how small a once-booted AVD is without its RAM snapshot, before any
+  # test ran in it, with encrypted and with plain user data.
+  avd2:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: encrypted, feature: '' }
+          - { name: plain, feature: '-feature -EncryptUserData' }
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+      - name: Enable KVM
         run: |
-          for id in 17632103030 17636360529 17483436170; do
-            mkdir -p "s$id" && (cd "s$id" && gh api "repos/$REPO/actions/artifacts/$id/zip" > a.zip && unzip -q a.zip)
-            log=$(find "s$id" -name logcat.txt)
-            echo "=================== $id"
-            cat "s$id"/heartbeat.txt; tail -3 "s$id"/maestro-stop.log | cut -c1-200; cat "s$id"/dumpsys-anr.txt | head -5
-            pid=$(grep -m1 'GFE_DIAG.*session-start' "$log" | awk '{print $3}')
-            echo "pid $pid; app lines per minute:"
-            awk -v p="$pid" '$3 == p {print substr($2,1,5)}' "$log" | sort | uniq -c | tr '\n' ';'; echo
-            echo "GFE_PERF per minute:"; grep GFE_PERF "$log" | awk '{print substr($2,1,5)}' | sort | uniq -c | tr '\n' ';'; echo
-            last=$(grep -n GFE_PERF "$log" | tail -1 | cut -d: -f1)
-            echo "--- last GFE_PERF is line $last"; grep GFE_PERF "$log" | tail -3 | cut -c1-700
-            echo "--- 60 lines before and 130 after"
-            sed -n "$((last - 60)),$((last + 130))p" "$log" | cut -c1-210
-            echo "--- every later line of the app"
-            sed -n "$((last + 131)),\$p" "$log" | awk -v p="$pid" '$3 == p' | head -60 | cut -c1-210
-          done
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: First boot
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated ${{ matrix.feature }}
+          disable-animations: false
+          script: |
+            adb root; sleep 3; adb wait-for-device
+            echo "CRYPTO $(adb shell getprop ro.crypto.state) $(adb shell getprop ro.crypto.type)"
+            adb shell 'du -sm /data; du -sm /data/* 2>/dev/null | sort -rn | head -12'
+            adb shell uptime; sleep 30; adb shell uptime
+            adb shell 'du -sm /data'
+            adb shell sync
+      - name: Sizes
+        run: |
+          cd ~/.android/avd
+          find . -type f -size +1M -printf '%b %s %p\n' | awk '{printf "%7.1f MB on disk %8.1f MB long  %s\n", $1/2048, $2/1048576, $3}' | sort -rn | head -12
+          time tar -S -I 'zstd -T0 -3' -cf /tmp/avd.tzst . && ls -l /tmp/avd.tzst
+          rm -rf ./* && tar -I zstd -xf /tmp/avd.tzst
+      - name: Boot it again from the packed copy
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated ${{ matrix.feature }}
+          disable-animations: true
+          script: |
+            adb root; sleep 3; adb wait-for-device
+            echo "AGAIN CRYPTO $(adb shell getprop ro.crypto.state)"
+            adb shell uptime; sleep 30; adb shell uptime
+            adb shell 'du -sm /data'
