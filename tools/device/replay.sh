@@ -103,6 +103,11 @@ adb shell "rm -f $LAB/frame-stats.txt"
 grep -o 'GFE_FRAMESTATS: {.*}' "$OUT/logcat.txt" | sed 's/^GFE_FRAMESTATS: //' > "$OUT/framestats-android.jsonl" || true
 echo "frame stats lines: $(wc -l < "$OUT/framestats-android.jsonl")"
 
+# R23: the emulator's decoder service crashes now and then; ReplayDecoder then
+# starts a new decoder and goes on with the frame it had reached.
+echo "replay decoder restarts: $(grep -c 'replay decoder died, restart' "$OUT/logcat.txt")" |
+  tee "$OUT/decoder-restarts.txt"
+
 grep -n -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" > "$OUT/fatal.txt" || true
 if grep -q "Process: $PKG," "$OUT/fatal.txt"; then fail "app crashed (FATAL EXCEPTION)"; status=1; fi
 if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then fail "ANR"; status=1; fi

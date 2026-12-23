@@ -1,0 +1,49 @@
+name: Restore clips
+description: >-
+  Puts the clip set cut by the replay-clips job into .cache/replay-clips, or
+  says plainly that GitHub has deleted it (R23, docs/adr/0036-actions-cache.md)
+
+inputs:
+  key:
+    description: The clip set's cache key (output of replay-clips)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the clip set
+      id: first
+      uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: .cache/replay-clips
+        key: ${{ inputs.key }}
+
+    # A broken download is reported as a miss too: ask once more before
+    # calling the set gone.
+    - name: Wait before the second try
+      if: steps.first.outputs.cache-hit != 'true'
+      shell: bash
+      run: sleep 20
+
+    - name: Restore the clip set (second try)
+      id: second
+      if: steps.first.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      with:
+        path: .cache/replay-clips
+        key: ${{ inputs.key }}
+
+    # Not cut again here: 16 shards would download the same sources side by
+    # side, against one source once and 30 s apart (CLAUDE.md rule 3). Only
+    # replay-clips cuts, and it does so by itself when the whole run is
+    # started again.
+    - name: The clip set is gone
+      if: steps.first.outputs.cache-hit != 'true' && steps.second.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+      run: |
+        msg="Bộ clip $KEY đã bị xoá khỏi cache của GitHub, cần chạy lại toàn bộ workflow (Re-run all jobs): job replay-clips sẽ tự cắt lại bộ clip. Chỉ chạy lại job hỏng (Re-run failed jobs) thì vẫn trượt ở đây."
+        echo "::error title=Bộ clip đã bị xoá::$msg"
+        echo "**$msg**" >> "$GITHUB_STEP_SUMMARY"
+        exit 1
