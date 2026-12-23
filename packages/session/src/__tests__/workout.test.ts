@@ -521,6 +521,15 @@ describe('pause, rest and ending (SQ-4, ADR-0034)', () => {
     expect(done.state().summary!.end).toBe('discomfort');
   });
 
+  it('pain before the first set: "no camera" is remembered as such', () => {
+    for (const source of ['camera', 'manual'] as const) {
+      const w = new Workout(SQUAT, { sets: 2 }, source);
+      w.next(0);
+      w.endNow(100, 'discomfort');
+      expect(w.state().summary).toMatchObject({ source, end: 'discomfort' });
+    }
+  });
+
   it('scenario 16: a set typed in is never shown as measured', () => {
     const s = summarizeWorkout([manualResult('rep', 10, 30_000)], 'rep');
     expect(s).toMatchObject({

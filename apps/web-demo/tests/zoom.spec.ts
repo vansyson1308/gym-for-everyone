@@ -63,7 +63,8 @@ for (const size of [
   for (const [name, how, sel, stopped] of [
     ['hips low (about 20°)', sag(0.04), '[data-kind=form]', false],
     ['hips far too low (28°)', sag(0.06), '[data-kind=safety]', true],
-    ['hips on the way down (75°)', sag(0.2), '.wsCard.attention', true],
+    // The knees touch the floor there: no sag, only why the clock stands.
+    ['down on the knees', sag(0.2), '[data-testid=hint]', true],
     ['feet out of the picture', noFeet, '[data-testid=hint]', true],
   ] as const)
     test(`${size.width} x ${size.height}, ${name}: everything can be read`, async ({

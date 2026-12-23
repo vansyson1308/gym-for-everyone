@@ -253,6 +253,11 @@ test('damaged history and a full storage are said, not hidden', async ({
   await page.goto('./#/history');
   await page.reload();
   await expect(page.getByTestId('history-damaged')).toBeVisible();
+  // Nothing readable: neither "the rest is below" nor "nothing saved yet".
+  await expect(page.getByTestId('history-damaged')).not.toContainText(
+    'dưới đây'
+  );
+  await expect(page.getByTestId('history-empty')).toHaveCount(0);
   // The browser refuses to write: the result stays on the screen.
   await page.addInitScript(() => {
     const set = Storage.prototype.setItem;

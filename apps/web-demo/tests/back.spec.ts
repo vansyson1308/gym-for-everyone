@@ -117,7 +117,14 @@ for (const kept of [true, false])
       await page.getByTestId('finish-set').click();
       await page.getByTestId('manual-save').click();
       await go('#/train?exercise=squat');
-      await expect(advice).toHaveAttribute('data-kind', 'rest');
+      // Stopped after one of its two small sets: what the summary said of it,
+      // and not the four sets of 16 of the day before. The pain still stands.
+      await expect(advice).toHaveAttribute('data-kind', 'same');
+      await expect(advice).toContainText('5 lần');
+      await go('#/train?exercise=squat&sets=5&reps=20');
+      await expect(page.getByTestId('plan-reps').locator('output')).toHaveText(
+        '10'
+      );
       // And it is written down, not only remembered by this page.
       const draft = await page.evaluate(() =>
         sessionStorage.getItem('gfe.draft.v1')
