@@ -134,6 +134,7 @@ export {
 export {
   DRAFT_KEY,
   HistoryStore,
+  didMore,
   isFurther,
   KEEP_KEY,
   MAX_WORKOUTS,

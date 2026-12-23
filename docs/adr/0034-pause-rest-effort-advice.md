@@ -42,8 +42,9 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
    Mức này áp cả cho kế hoạch còn trên màn (kể cả khi báo đau ở thẻ khác) và kế hoạch trong đường dẫn; buổi **đang tập** thì không đổi kế
    hoạch. Bài vừa báo đau thì không có mục tiêu nào. Tổng kết và màn chọn bài nói như nhau. Lời báo đau còn nhớ khi bỏ bản nháp và khi tải
    lại trang, tới khi đóng thẻ hoặc xoá dữ liệu.
-   "Tập xong sau khi báo đau" phải đúng cả theo số thứ tự buổi lẫn theo đồng hồ; đồng hồ máy sai không làm mất lời báo đau. Kế hoạch bị hạ mà
-   màn không có thẻ gợi ý thì có một câu nói lý do.
+   "Tập xong sau khi báo đau" nghĩa là buổi đó **bắt đầu sau lúc báo**, đúng cả theo số thứ tự buổi lẫn theo đồng hồ. Báo đau muộn ở tổng
+   kết của buổi cũ thì buổi đã tập trước lúc báo không gỡ được. Buổi mang ngày ở tương lai (đồng hồ sai) không chứng minh được gì. Kế hoạch
+   bị hạ mà màn không có thẻ gợi ý thì có một câu nói lý do.
 10. **Chạm đúp không bấm nhầm.** Mỗi khi màn đổi (sang bước khác, tấm mới, câu hỏi "Xoá hết?"), trang bỏ qua mọi chạm trong 500 ms. Phần
     nằm dưới một tấm phủ hoặc dưới ngăn chi tiết không chạm, không Tab tới được.
     Tải lại trang hay bấm Back **không phải là một cú chạm**: không buổi nào tự bắt đầu, kể cả từ nút "Thử ngay" hay đường dẫn.
@@ -53,7 +54,7 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 ## Hệ quả
 
 - Tập không camera: báo đau giữa hiệp thì số rep của hiệp đó không được hỏi, nên không ghi.
-- Không lưu lịch sử thì lời báo đau chỉ sống trong thẻ đang mở, và mất nếu đóng màn tổng kết rồi tải lại trang.
+- Không lưu lịch sử thì lời báo đau chỉ sống trong thẻ đang mở: còn sau khi tải lại trang, mất khi đóng thẻ.
 - Bước tăng 2 rep, 5 giây, 30 giây nghỉ và mốc 14 ngày là **lựa chọn của dự án**, chưa có nguồn nào đã đọc chống lưng. Hai nguồn định đọc
   (ACSM 2026, PMC11349676) chưa mở được từ môi trường này.
 - Gợi ý chỉ nhớ buổi trước khi người tập chọn lưu lịch sử (ADR-0035).

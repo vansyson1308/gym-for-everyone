@@ -72,6 +72,11 @@ export type SavedWorkout = {
    * also where a clock was wrong. Absent in records before R21.
    */
   order?: number;
+  /**
+   * When the person said that something hurt: that can be long after the
+   * workout began, with another one done in between (in another tab).
+   */
+  hurtAt?: string;
 };
 
 const VERSION = 2;
@@ -171,6 +176,9 @@ export function readWorkout(x: unknown): SavedWorkout | null {
     plan: readPlan(o.plan),
     sets: sets as SavedSet[],
     ...(isNum(o.order) ? { order: o.order } : {}),
+    ...(typeof o.hurtAt === 'string' && !Number.isNaN(Date.parse(o.hurtAt))
+      ? { hurtAt: o.hurtAt }
+      : {}),
   };
 }
 
@@ -178,22 +186,41 @@ const at = (w: SavedWorkout) => Date.parse(w.date);
 const later = (a: SavedWorkout, b: SavedWorkout) =>
   (a.order ?? 0) - (b.order ?? 0) || at(a) - at(b);
 
-/** Newest first, one record per id. */
+/** Newest first, one record per id: the copy that tells most of it. */
 export function tidy(list: readonly SavedWorkout[]): SavedWorkout[] {
   const by = new Map<string, SavedWorkout>();
-  for (const w of list) if (!by.has(w.id)) by.set(w.id, w);
+  for (const w of list) {
+    const there = by.get(w.id);
+    if (!there || isFurther(w, there)) by.set(w.id, w);
+  }
   return [...by.values()].sort((a, b) => later(b, a));
+}
+
+const total = (w: SavedWorkout, of: (s: SavedSet) => number | null) =>
+  w.sets.reduce((a, s) => a + (of(s) ?? 0), 0);
+/** What was done: sets, repetitions, time held. */
+const work = (w: SavedWorkout) => [
+  w.sets.length,
+  total(w, (s) => s.counted),
+  total(w, (s) => s.heldMs),
+];
+/** Whether more was done in `a` than in `b`, an earlier copy of it. */
+export function didMore(a: SavedWorkout, b: SavedWorkout): boolean {
+  const y = work(b);
+  return work(a).some((n, i) => n > y[i]!);
 }
 
 /**
  * How far a record is: whether something hurt (never taken back by a copy
- * that does not know of it), its sets, whether it ended, the answers given.
+ * that does not know of it), its sets, whether it ended, the answers given,
+ * what was done in the sets.
  */
 const progress = (w: SavedWorkout) => [
   w.end === 'discomfort' ? 1 : 0,
   w.sets.length,
   w.end === 'early' ? 0 : 1,
   w.sets.filter((x) => x.effort !== null).length,
+  ...work(w),
 ];
 /** Two copies of one workout: whether `a` tells more of it than `b`. */
 export function isFurther(a: SavedWorkout, b: SavedWorkout): boolean {
@@ -361,12 +388,15 @@ export class HistoryStore {
     }, false);
   }
 
-  /** Every key this module ever wrote, the choice to keep included. */
+  /**
+   * Every key this module ever wrote. The choice to keep goes first: by that
+   * another tab tells this from one workout deleted, at any moment of it.
+   */
   clear(): boolean {
     return this.use((s) => {
       const keys = () => [
+        ...[KEEP_KEY, OLD_HISTORY_KEY].filter((k) => s.getItem(k) !== null),
         ...this.all(s).map((x) => workoutKey(x.id)),
-        ...[OLD_HISTORY_KEY, KEEP_KEY].filter((k) => s.getItem(k) !== null),
       ];
       for (const k of keys()) s.removeItem(k);
       return keys().length === 0;
@@ -399,6 +429,11 @@ export class HistoryStore {
       null,
       2
     );
+  }
+
+  /** Whether a choice is written down; null when nobody can tell now. */
+  chose(): boolean | null {
+    return this.use<boolean | null>((s) => s.getItem(KEEP_KEY) !== null, null);
   }
 
   /** null: never asked. */
@@ -454,12 +489,16 @@ const DAY_MS = 24 * 3600 * 1000;
 export const LONG_AGO_MS = 14 * DAY_MS;
 
 /**
- * Whether `a` was surely done after `b`: by the count, and by the clock as
- * well (two tabs count apart). A date still to come is a clock that was
- * wrong; then the count alone has to do.
+ * Whether `a` surely began after the pain in `b` was reported: by the count,
+ * and by the clock as well (two tabs count apart). A time still to come is a
+ * clock that was wrong. For the pain, the count alone has to do then; for
+ * `a`, it proves nothing. Nor is pain reported before its workout begins.
  */
-const surelyAfter = (a: SavedWorkout, b: SavedWorkout, now: number) =>
-  later(a, b) > 0 && (at(a) > at(b) || at(b) > now + DAY_MS);
+function surelyAfter(a: SavedWorkout, b: SavedWorkout, now: number): boolean {
+  const told = Math.max(at(b), Date.parse(b.hurtAt ?? b.date));
+  const toCome = (t: number) => t > now + DAY_MS;
+  return later(a, b) > 0 && !toCome(at(a)) && (at(a) > told || toCome(told));
+}
 
 /**
  * Something hurt, in any exercise, and this one has not been done to the end
@@ -615,7 +654,10 @@ export type TabWorkout = {
   w: SavedWorkout;
   /** Not decided on: offered on the choose screen. Else only remembered. */
   waits: boolean;
-  /** The history holds an earlier copy: deleted there, it goes here too. */
+  /**
+   * The history holds an earlier copy: that workout deleted there, it goes
+   * here too.
+   */
   older: boolean;
 };
 

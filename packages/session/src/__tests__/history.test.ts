@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   adviceAfter,
   afterPain,
+  didMore,
   DRAFT_KEY,
   HistoryStore,
   isFurther,
@@ -232,6 +233,14 @@ describe('history on the device (SQ-6)', () => {
     expect(isFurther(workout(1), early)).toBe(true);
     const silent = workout(1, { sets: [{ ...set, effort: null }] });
     expect(isFurther(workout(1), silent)).toBe(true);
+    // Half a set, written when the page was hidden, and the whole one.
+    const half = workout(1, { end: 'early', sets: [{ ...set, counted: 3 }] });
+    expect(isFurther(early, half)).toBe(true);
+    expect(isFurther(half, early)).toBe(false);
+    expect(didMore(early, half)).toBe(true);
+    // An answer is not more done.
+    expect(didMore(workout(1), silent)).toBe(false);
+    expect(tidy([half, early])).toEqual([early]);
     const hard = workout(1, { sets: [set, { ...set, effort: 'hard' }] });
     h.save(hard);
     expect(h.load().workouts).toEqual([hard]);
@@ -534,6 +543,23 @@ describe('the suggestion on coming back (SQ-5)', () => {
 
     it('a workout with the clock a year ahead does not hide pain since', () => {
       expect(said([done(1, 375), hurt(2, 10)]).kind).toBe('rest');
+    });
+
+    it('told on the summary, after another one was done: that is no answer', () => {
+      const at = (day: number) => workout(day).date;
+      const told = { ...hurt(1, 7), hurtAt: at(9) };
+      const before = said([told, done(2, 8)]);
+      expect(before).toEqual({ kind: 'rest', sets: own.sets });
+      expect(said([told, done(2, 8), done(3, 10)]).kind).toBe('same');
+      // Told with the clock a year behind: not before that workout began.
+      const behind = { ...hurt(1, 9), hurtAt: at(-350) };
+      expect(said([behind, done(2, 8)]).kind).toBe('rest');
+      // Done with the clock a year ahead: nobody knows when that was.
+      expect(said([told, done(2, 375)]).sets).toBe(own.sets);
+      // A clock three days ahead when it was told: the count has to do.
+      expect(said([{ ...told, hurtAt: at(13) }, done(3, 10)]).kind).toBe(
+        'same'
+      );
     });
 
     it('two tabs count apart: the higher number alone proves nothing', () => {

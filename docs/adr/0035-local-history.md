@@ -32,7 +32,9 @@
    tập; nó chết cùng thẻ trình duyệt, chỉ có con số, và được nói rõ ở trang Riêng tư. Test riêng tư liệt kê từng trường được phép.
 5. **Không nhân đôi, không lùi:** mã buổi = giờ bắt đầu + tên bài; lưu lại là ghi đè. Bản cũ hơn (ít hiệp hơn, chưa kết thúc, chưa trả lời
    cảm nhận) không bao giờ đè bản đầy đủ hơn; việc này xảy ra khi nhân đôi thẻ trình duyệt. **Bản có báo đau thắng mọi bản không có.**
-   Mỗi buổi có số thứ tự (`order`): buổi nào trước, buổi nào sau không dựa vào một mình đồng hồ, vì đồng hồ máy có thể sai.
+   Mỗi buổi có số thứ tự (`order`): buổi nào trước, buổi nào sau không dựa vào một mình đồng hồ, vì đồng hồ máy có thể sai. Lúc chưa đọc
+   được lịch sử thì chưa đánh số. Buổi có báo đau ghi thêm **lúc báo** (`hurtAt`), vì có thể báo ở tổng kết, sau khi đã tập buổi khác.
+   Khi đọc cũng vậy: thẻ nhân đôi còn giữ bản cũ thì bản đầy đủ hơn trong lịch sử thắng.
 6. **Chuyển đổi:** đọc mảng `gfe.history.v1` của R13 (bản đang chạy trên `main`), cho mỗi buổi một khoá rồi bỏ khoá cũ. Chuyển hết hoặc không
    chuyển gì: máy hết chỗ thì đọc tại chỗ, vẫn xoá được từng buổi. Plank của R13 không có số giây thì ghi "không ghi số giây".
 7. **Hỏng thì nói.** Phần đọc được vẫn hiện; phần hỏng để nguyên tại chỗ, có trong file tải về, mất khi xoá lịch sử. Bộ nhớ đầy hoặc bị
@@ -40,13 +42,14 @@
    cũng không phải lịch sử trống. Bỏ tích mà trình duyệt không cho xoá thì ô vẫn tích và nói rõ.
    Buổi do phiên bản mới hơn ghi thì hiện nếu đọc được và không ghi lại. Giá trị lạ (vd. cách kết thúc không biết) thì không đoán.
 8. **Xoá thật, đúng tên gọi.** Xoá từng buổi. "Xoá lịch sử" (hai bước) xoá các buổi **đã lưu** và lựa chọn lưu; buổi "chưa lưu" vẫn chờ trả
-   lời. "Xoá mọi thứ trang này đã lưu" ở trang Riêng tư xoá mọi khoá `gfe.` ở cả hai bộ nhớ rồi kiểm lại, còn sót thì báo chưa xoá được.
+   lời, kể cả bản mới hơn của một buổi mà lịch sử hết chỗ nên chưa nhận. "Xoá mọi thứ trang này đã lưu" ở trang Riêng tư xoá mọi khoá `gfe.` ở cả hai bộ nhớ rồi kiểm lại, còn sót thì báo chưa xoá được.
    Các thẻ đang mở trang quên ngay: nghe sự kiện `storage`, và một `BroadcastChannel` báo "đã xoá hết" kể cả khi không có gì để xoá hay bộ
    nhớ đầy. Buổi đã bị xoá thì thẻ còn mở buổi đó không ghi lại vào lịch sử, trừ khi người tập tích ô lưu lần nữa. Bị xoá giữa buổi mà còn
-   tập tiếp thì các hiệp sau được giữ như một buổi chưa lưu.
+   tập tiếp thì phần tập thêm (kể cả trong cùng một hiệp) được giữ như một buổi chưa lưu. Xoá lúc hiệp đầu chưa xong thì buổi đó cũng không
+   tự lưu nữa: lựa chọn lưu đã bị xoá cùng lịch sử, và bị xoá **trước tiên** để thẻ khác phân biệt được với xoá một buổi.
 9. **Một buổi, một bản ghi, ở một chỗ.** `apps/web-demo/src/lib/localData.ts` là nơi duy nhất ghi buổi tập: vào lịch sử nếu buổi đó cần
    lưu, không thì vào bộ nhớ của thẻ. Test của nó chạy 400 chuỗi, mỗi chuỗi 40 thao tác ngẫu nhiên trên hai thẻ, so với một mô hình sau
-   từng thao tác.
+   từng thao tác; thêm 300 chuỗi có thẻ nhân đôi và buổi tập chồng nhau, kiểm rằng không ai được gợi ý tăng khi lời báo đau còn hiệu lực.
 
 ## Phương án đã loại
 
@@ -59,4 +62,6 @@ chủ: trái luật riêng tư.
 - **Giới hạn đã biết:** trình duyệt chặn `sessionStorage` thì buổi chưa lưu và lời báo đau mất khi tải lại trang, và app không báo trước.
 - **Giới hạn đã biết:** thẻ đang ở trang web khác lúc bấm "Xoá mọi thứ" thì không nghe được. Khi quay lại, nó vẫn mời lưu buổi chưa lưu
   của chính nó. Buổi này mất khi đóng thẻ. Trang Riêng tư viết đúng phạm vi: "ở mọi thẻ đang mở trang này".
+- **Giới hạn đã biết:** đồng hồ máy bị đổi nhiều giờ giữa chừng, trong khi hai thẻ cùng tập, có thể làm app coi một buổi tập trước lời báo
+  đau là tập sau. Bộ dò ngẫu nhiên của người phản biện gặp 52 lần trong 477.588 lần kiểm. Một thẻ, hoặc đồng hồ đúng: 0 lần.
 - iOS có thể tự xoá bộ nhớ trang ít dùng; thêm vào màn hình chính thì bền hơn. Chưa kiểm trên iPhone thật.
