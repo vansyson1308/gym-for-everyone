@@ -31,11 +31,8 @@ jobs:
           id=17636360529
           mkdir -p a && cd a && gh api "repos/$REPO/actions/artifacts/$id/zip" > a.zip && unzip -q a.zip && cd ..
           log=$(find a -name logcat.txt)
-          find a -path '*maestro*' | head -40
-          cat a/maestro-stop.xml; echo; cat a/maestro-open.log | cut -c1-300; cat a/maestro-stop.log | cut -c1-300
-          echo "--- Maestro on the device, first and last lines of every process"
-          grep -n -i "dev.mobile.maestro\|maestro " "$log" | grep -v -i "hierarchy" | awk '{print}' | cut -c1-250 | grep -E "12-23 06:(43|44|45|46)" | head -150
-          echo "--- adbd, installd, package manager from 06:43 to 06:46:05"
-          awk '$2 >= "06:43:30" && $2 < "06:46:05"' "$log" | grep -E "adbd|installd|PackageManager|PackageInstaller|AndroidRuntime|app_process|Zygote|InstrumentationConn|UiAutomation" | cut -c1-230 | head -150
-          echo "--- maestro.log of the open and the share flow, start"
-          for f in $(find a -name maestro.log); do echo "== $f"; grep -v -i hierarchy "$f" | cut -c1-260 | head -40; done
+          sed -n '54035,54099p' "$log" | cut -c1-260
+          echo "--- every start of the driver"
+          grep -n "MaestroDriverService)\|BindException\|EADDRINUSE\|Address already" "$log" | cut -c1-240 | head -40
+          cat a/maestro-stop.xml
+          f=$(find a -name maestro.log | grep share); head -c 6000 "$f"; echo; grep -n -i "port\|forward\|7001\|driver" "$f" | cut -c1-240 | head -30
