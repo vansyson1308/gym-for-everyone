@@ -26,7 +26,7 @@ Cache lại chia theo ref: cache của một PR chỉ PR đó đọc được, n
 ## Quyết định
 
 1. **Một AVD dùng chung** cho mọi job emulator, lưu sau lần khởi động đầu, **không** kèm ảnh chụp RAM: khoảng 1,1 GB thay cho 9,2 GB.
-   Mỗi job tự chụp lại với màn hình và camera của mình, thêm khoảng 80 giây. Job `avd` tạo nó trước để ba job không cùng tạo một lúc.
+   Mỗi job tự chụp lại với màn hình và camera của mình, thêm khoảng 2 phút (gồm 40 giây chờ màn hình chính của Android lắng xuống rồi mới chụp). Job `avd` tạo nó trước để ba job không cùng tạo một lúc.
 2. **Một cache Gradle**, do một job lưu; job kia chỉ đọc.
 3. **Dọn theo ba loại, và chỉ ba loại đó:** cache của PR đã đóng; bộ clip dở khi đã có bộ đủ hoặc bản dở mới hơn; bản trùng của cùng một bộ
    clip ở ref khác (`main` được giữ). Không đụng bộ clip của ref đang có workflow chạy. Dọn khi PR đóng và ở đầu mỗi lần chạy Device.

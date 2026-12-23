@@ -235,8 +235,10 @@ test('no request leaves the page origin in any mode', async ({
     cookie: '',
   });
   expect(draft.bytes).toBeLessThan(1000);
+  // R23: `base` (the highest order number seen when the workout began) and,
+  // for a hold, `hold` with a share, a time and a yes/no.
   const allowed =
-    'assessed counted date effort end exercise goodForm heldMs holdSec hurtAt id older order plan reps restMs restSec sets source w waits'.split(
+    'assessed base counted danger date effort end exercise faultMs goodForm heldMs hold holdSec hurtAt id older order plan reps restMs restSec seen sets source w waits'.split(
       ' '
     );
   expect(draft.fields.filter((f) => !allowed.includes(f))).toEqual([]);

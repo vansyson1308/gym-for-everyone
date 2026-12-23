@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,6 +27,8 @@ case "$*" in
   wait-for-device) exit 0 ;;
   "shell id -u") rooted && echo 0 || echo 2000 ;;
   "shell ls /data/anr") ls anr ;;
+  "shell find /data/anr -type f -newer /data/local/tmp/gfe-run-start")
+    find anr -type f -newer start ;;
   "pull /data/anr "*)
     rooted || { echo "failed to copy: Permission denied"; exit 1; }
     cp -r anr "$3" ;;
@@ -42,6 +45,9 @@ describe('anr-traces.sh (QC-R22 4.4)', () => {
     out = path.join(dir, 'out');
     mkdirSync(out);
     mkdirSync(path.join(dir, 'anr'));
+    writeFileSync(path.join(dir, 'start'), '');
+    const boot = new Date(Date.now() - 60_000);
+    utimesSync(path.join(dir, 'start'), boot, boot);
     mkdirSync(path.join(dir, 'bin'));
     writeFileSync(path.join(dir, 'bin/adb'), FAKE_ADB);
     chmodSync(path.join(dir, 'bin/adb'), 0o755);
@@ -63,7 +69,9 @@ describe('anr-traces.sh (QC-R22 4.4)', () => {
   it('saves every trace of the device, which only root can read', () => {
     writeFileSync(path.join(dir, 'anr/anr_1'), '"main" prio=5 Blocked');
     writeFileSync(path.join(dir, 'anr/anr_2'), '"main" prio=5 Native');
-    expect(run()).toBe('ANR traces: 2 in /data/anr, 2 saved (adb is root)\n');
+    expect(run()).toBe(
+      'ANR traces: 2 from this run, 0 from before it, 2 saved (adb is root)\n'
+    );
     expect(readFileSync(path.join(out, 'anr/anr_1'), 'utf8')).toMatch(
       /Blocked/
     );
@@ -71,7 +79,22 @@ describe('anr-traces.sh (QC-R22 4.4)', () => {
   });
 
   it('says in the log that it could read them when there was no ANR', () => {
-    expect(run()).toBe('ANR traces: 0 in /data/anr, 0 saved (adb is root)\n');
+    expect(run()).toBe(
+      'ANR traces: 0 from this run, 0 from before it, 0 saved (adb is root)\n'
+    );
+  });
+
+  it('tells one of the start of the emulator from one of the run', () => {
+    const old = path.join(dir, 'anr/anr_0');
+    writeFileSync(old, 'com.google.android.apps.nexuslauncher');
+    const before = new Date(Date.now() - 120_000);
+    utimesSync(old, before, before);
+    expect(run()).toBe(
+      'ANR traces: 0 from this run, 1 from before it, 1 saved (adb is root)\n'
+    );
+    writeFileSync(path.join(dir, 'anr/anr_1'), 'com.gymforeveryone.app');
+    rmSync(path.join(out, 'anr'), { recursive: true });
+    expect(run()).toMatch(/^ANR traces: 1 from this run, 1 from before it, 2 /);
   });
 
   it('says so, and does not fail the job, when adb cannot be root', () => {
@@ -87,5 +110,9 @@ describe('anr-traces.sh (QC-R22 4.4)', () => {
     const at = smoke.indexOf('\nbash "$HERE/anr-traces.sh" "$OUT"\n');
     expect(at).toBeGreaterThan(smoke.indexOf('kill "$LOGCAT_PID"'));
     expect(at).toBeGreaterThan(smoke.indexOf('dumpsys activity anr'));
+    // The mark that separates the two comes before the app is opened.
+    const mark = smoke.indexOf('touch /data/local/tmp/gfe-run-start');
+    expect(mark).toBeGreaterThan(0);
+    expect(mark).toBeLessThan(smoke.indexOf('maestro_flow open-camera-demo'));
   });
 });

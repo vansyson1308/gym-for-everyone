@@ -185,6 +185,12 @@ describe('a plank with sagging hips (M1, M2)', () => {
       easy
     );
     expect(suggestionFor([saved], PLANK, at + 1000)!.advice).toEqual(a);
+    // What a kept hold tells about the person (ADR-0035 point 2).
+    expect(Object.keys(saved.sets[0]!.hold!).sort()).toEqual([
+      'danger',
+      'faultMs',
+      'seen',
+    ]);
   });
 
   it('one dangerous sag is said aloud, also when it began before the go', () => {

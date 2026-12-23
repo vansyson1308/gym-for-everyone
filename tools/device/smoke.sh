@@ -61,6 +61,8 @@ adb shell pm revoke "$PKG" android.permission.CAMERA || true
 # still fails this job (check at the end); others are listed in the report.
 adb shell settings put global hide_error_dialogs 1 || true
 
+# Splits the ANR traces into those from before and from this run.
+adb shell touch /data/local/tmp/gfe-run-start || true
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!

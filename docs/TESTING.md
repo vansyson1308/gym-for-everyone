@@ -77,7 +77,7 @@ không bị khởi động lại, bước Maestro cuối chạy được (UI cò
 
 Khi có ANR (của app hay của tiến trình khác), tệp trace của hệ thống trong `/data/anr` nằm ở thư mục `anr/` của artifact; mở tệp, tìm
 `com.gymforeveryone.app`, rồi đọc luồng `main` để biết nó đang đứng ở đâu. Shell thường không đọc được các tệp này nên `tools/device/anr-traces.sh`
-chuyển adb sang root ở cuối lượt chạy. Log của job luôn có một dòng `ANR traces: …` cho biết máy có mấy tệp và đã lưu mấy tệp.
+chuyển adb sang root ở cuối lượt chạy. Log của job luôn có một dòng `ANR traces: …`: mấy tệp sinh ra trong lượt chạy, mấy tệp có từ trước (lúc máy ảo khởi động, không phải của app), và đã lưu mấy tệp.
 
 Ảnh chụp tên ổn định để so giữa các round: `01-home`, `02-experiments`, `03-permission`, `04-camera-setup`,
 `05-camera-active`, `minute-01` … `minute-05`, `10-camera-after-run`, `11-results`, `12-back-to-experiments`.
@@ -109,7 +109,7 @@ chuyển adb sang root ở cuối lượt chạy. Log của job luôn có một 
 
 ## Cache của Device (R23, ADR-0036)
 
-- Job `avd` tạo **một AVD dùng chung**; mỗi job emulator lấy nó từ cache rồi tự chụp nhanh với màn hình và camera của mình (khoảng 80 giây).
+- Job `avd` tạo **một AVD dùng chung**; mỗi job emulator lấy nó từ cache rồi tự chụp nhanh với màn hình và camera của mình (khoảng 2 phút).
 - Job `caches` in bảng cache của repo vào job summary: khoá, ref, dung lượng, lần truy cập cuối, tổng so với đích 8 GB.
 - Shard báo **"Bộ clip … đã bị xoá khỏi cache của GitHub, cần chạy lại toàn bộ workflow"** thì bấm *Re-run all jobs*, không bấm *Re-run failed
   jobs*: chỉ job `replay-clips` cắt lại được bộ clip.

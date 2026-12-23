@@ -301,10 +301,14 @@ jobs:
           retention-days: 30
 
   build-ios:
-    # macos-latest (arm64) jobs were never picked up on 04/12/2026 ("not acquired by
-    # Runner ... capacity constraints"); the Intel image builds the same x86_64
-    # Simulator app. Switch back to an arm64 label once capacity recovers.
-    runs-on: macos-15-intel
+    # Nothing in this build needs an Intel machine: the destination is
+    # "generic/platform=iOS Simulator" and the script prints the architectures
+    # it built. macos-15-intel was taken on 04/12/2026 because macos-latest got
+    # no machine; on 23/12/2026 the Intel label got none in 5 runs. Of five
+    # labels probed that day (R23, run 51380614731) only macos-26 (Apple
+    # silicon) was given one. A label that gets no machine is a shortage at
+    # GitHub, not a fault of the build.
+    runs-on: macos-26
     env:
       TURBO_CACHE_DIR: .turbo/ios
       RCT_USE_RN_DEP: 1

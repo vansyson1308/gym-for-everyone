@@ -37,6 +37,10 @@ if [[ -z "$APP_PATH" ]]; then
   exit 1
 fi
 
+# The same app from an Intel and from an Apple silicon machine (R23).
+EXECUTABLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Info.plist")
+echo "Architectures: $(lipo -archs "$APP_PATH/$EXECUTABLE")"
+
 rm -f "$OUT_ZIP"
 (cd "$(dirname "$APP_PATH")" && ditto -c -k --sequesterRsrc --keepParent "$(basename "$APP_PATH")" "$OLDPWD/$OUT_ZIP")
 echo "Simulator app: $APP_PATH"

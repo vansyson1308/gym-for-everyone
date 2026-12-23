@@ -964,7 +964,8 @@ test('a copy of the tab hears of the pain told in the first one', async ({
   await saved(page, 'saved');
   const advice = copy.getByTestId('advice');
   await expect(advice).toHaveAttribute('data-kind', 'rest');
-  await copy.getByTestId('draft-drop').click();
+  // Kept there: nothing to ask here any more (R23).
+  await expect(copy.getByTestId('draft')).toHaveCount(0);
   await copy.reload();
   await expect(advice).toHaveAttribute('data-kind', 'rest');
 });

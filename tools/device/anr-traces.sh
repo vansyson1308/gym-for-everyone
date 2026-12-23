@@ -16,6 +16,7 @@
 set -uo pipefail
 
 OUT=$1
+START=/data/local/tmp/gfe-run-start
 
 # The emulator may be gone; no adb call may hang the job.
 adb_t() { timeout "${ADB_TIMEOUT:-15}" adb "$@"; }
@@ -34,6 +35,9 @@ if [ "$uid" != 0 ]; then
   exit 0
 fi
 on_device=$(adb_t shell ls /data/anr 2> /dev/null | tr -d '\r' | grep -c .)
+# Those from before the run belong to the emulator's own start (its launcher
+# can freeze at boot, R07); smoke.sh touches $START when it begins (R23).
+in_run=$(adb_t shell find /data/anr -type f -newer "$START" 2> /dev/null | tr -d '\r' | grep -c .)
 [ "$on_device" -gt 0 ] && timeout 60 adb pull /data/anr "$OUT/anr" > /dev/null 2>&1
 saved=$(find "$OUT/anr" -type f -size +0c 2> /dev/null | wc -l)
-echo "ANR traces: $on_device in /data/anr, $saved saved (adb is root)"
+echo "ANR traces: $in_run from this run, $((on_device - in_run)) from before it, $saved saved (adb is root)"
