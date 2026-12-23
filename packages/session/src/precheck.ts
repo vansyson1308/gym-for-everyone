@@ -5,6 +5,7 @@
  */
 import {
   aspectsOf,
+  clockUnseen,
   JOINT_INDEX,
   missingAreas,
   type BodyArea,
@@ -124,7 +125,8 @@ export function unseenPart(
     if (missing.length > 0)
       return missing.includes('feet') ? 'feet' : missing[0]!;
   }
-  return null;
+  // R23: nor must the clock of a hold wait for a joint nobody asked for.
+  return clockUnseen(def, lm);
 }
 
 export function precheck(

@@ -232,6 +232,7 @@ export {
   capabilities,
   JUMP_TORSOS,
   LIVE_WINDOW_MS,
+  MAX_FRAME_GAP_MS,
   missingAreas,
   ObservationTracker,
   SEEN_ENOUGH,
@@ -243,6 +244,7 @@ export {
   type ObservationState,
   type RepObservation,
 } from './observe';
+export { clockUnseen, holdStop, type HoldStop } from './holdStop';
 export {
   checkEvidence,
   type EvidenceClaim,

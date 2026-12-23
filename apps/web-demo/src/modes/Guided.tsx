@@ -26,6 +26,7 @@ import {
   startPlanFor,
   stoppedText,
   suggestionFor,
+  withTime,
   workoutId,
   type WorkoutEnd,
   type WorkoutPlan,
@@ -71,6 +72,7 @@ import { StatusIcon } from '../components/StatusIcon';
 import { Stepper } from '../components/Stepper';
 import {
   countedOf,
+  mainCorrectionText,
   WorkoutScreen,
   type ProcessorInfo,
 } from '../components/WorkoutScreen';
@@ -1005,7 +1007,8 @@ export function Guided({ params }: { params: GuidedParams }) {
               )}
               {last.mainCorrection && (
                 <p>
-                  <strong>{t('summary.main')}:</strong> {last.mainCorrection}
+                  <strong>{t('summary.main')}:</strong>{' '}
+                  {mainCorrectionText(last, locale)}
                 </p>
               )}
             </div>
@@ -1130,7 +1133,12 @@ export function Guided({ params }: { params: GuidedParams }) {
         )}
         {worked && !hurt && def.mode === 'hold' && s.correction && (
           <CorrectionCard
-            correction={s.correction}
+            correction={withTime(
+              s.correction,
+              s.correctionSec,
+              SESSION_CONTENT.coverage,
+              locale
+            )}
             counted={0}
             assessed={0}
             graded={s.graded}

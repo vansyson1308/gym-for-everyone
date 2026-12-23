@@ -527,6 +527,31 @@ body.wsOpen .updateBanner { display: none; }
 .ws.wsStaged .wsProv { position: absolute; left: 0; bottom: calc(100% + 6px); background: var(--scrim); }
 .wsTitle .wsNoForm { color: var(--c-attention); font-size: 0.875rem; font-weight: 700; }
 .ws.wsStaged { --ws-big: clamp(96px, 18dvh, 200px); }
+/* 200 % zoom again (R23): the card and the number both have to be read. The
+   number gives way, and the coach line, which tells the card's message. */
+@media (max-width: 300px) {
+  .ws, .ws.wsStaged { --ws-big: 48px; }
+  .wsCount { padding: 2px 8px; }
+  .wsUnit { margin-left: 4px; }
+  .wsMain > .wsCard { gap: 6px; padding: 6px 8px; }
+  .wsCardTitle { font-size: 1.0625rem; }
+  .wsCardDetail { font-size: 0.875rem; }
+  .wsMain > .wsCard ~ .wsUnder .wsCoach { display: none; }
+  .wsCoach { font-size: 1rem; min-height: 0; }
+  /* A sheet higher than the screen is scrolled, not cut off at its top. */
+  .wsOverlay:not(.center) { justify-content: flex-start; overflow-y: auto; }
+  .wsOverlay:not(.center) > :first-child { margin-top: auto; }
+}
+/* Too low for the title as well (360 x 640 at 200 %). */
+@media (max-width: 300px) and (max-height: 380px) {
+  :root { --ws-top: calc(56px + env(safe-area-inset-top)); }
+  .ws, .ws.wsStaged { --ws-big: 40px; }
+  .wsTitle, .wsMain > .wsCard .icon { display: none; }
+  .wsMain > .wsCard { top: calc(var(--ws-top) + 2px); padding: 4px 8px; }
+  .wsCardTitle { font-size: 0.9375rem; line-height: 1.15; }
+  .wsCardDetail { font-size: 0.8125rem; line-height: 1.2; }
+  .ws.wsStaged .wsProv { bottom: calc(100% + 2px); padding: 0 6px; }
+}
 
 /* R14-web, MS-16: result card and avatar clip. */
 .share {

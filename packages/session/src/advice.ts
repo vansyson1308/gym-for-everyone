@@ -5,6 +5,7 @@
  * changes the plan by itself: the person takes the suggestion or leaves it.
  */
 import type { Localized } from './coach';
+import { STOPPED_NOTE_MS } from './coverage';
 import { fillSlots, type Locale } from './format';
 import {
   PLAN_LIMITS,
@@ -31,6 +32,7 @@ export type AdviceReason =
   | 'unsure'
   | 'notSeen'
   | 'form'
+  | 'pieces'
   | 'firstTime'
   | 'okTwice'
   | 'ok'
@@ -85,6 +87,9 @@ function shortSet(
   );
 }
 
+/** What is kept of how a hold went: what the advice needs, no more. */
+export type HoldRecord = Omit<HoldFacts, 'stops'>;
+
 /** What the advice reads of a finished workout; nothing about the person. */
 export type DoneWorkout = {
   end: WorkoutSummary['end'];
@@ -98,26 +103,31 @@ export type DoneWorkout = {
     heldMs: number | null;
     effort: Effort | null;
     /** Holds counted by the camera; absent in records before R23. */
-    hold?: Pick<HoldFacts, 'seen' | 'faultMs' | 'danger'> | null;
+    hold?: HoldRecord | null;
   }>;
 };
 
 /**
  * Rules 5 and 6 for a hold, which has no reps to go by: too little of it
  * seen, or something to fix for over half of it. A dangerous fault is enough
- * by itself: the coach has asked for the hips up, or a rest.
+ * by itself: the coach has asked for the hips up, or a rest. So is a hold in
+ * pieces, once the time out of it is long enough for the summary to say so.
  */
-function holdTrouble(sets: DoneWorkout['sets']): 'notSeen' | 'form' | null {
-  let [held, seen, fault] = [0, 0, 0];
+function holdTrouble(
+  sets: DoneWorkout['sets']
+): 'notSeen' | 'form' | 'pieces' | null {
+  let [held, seen, fault, pieces] = [0, 0, 0, false];
   for (const { heldMs, hold } of sets) {
     if (!hold) continue;
     if (hold.danger) return 'form';
     held += heldMs ?? 0;
     seen += (heldMs ?? 0) * (hold.seen ?? 1);
     fault += hold.faultMs;
+    pieces ||= hold.outMs >= STOPPED_NOTE_MS;
   }
   if (seen * 2 < held) return 'notSeen';
-  return fault * 2 > held ? 'form' : null;
+  if (fault * 2 > held) return 'form';
+  return pieces ? 'pieces' : null;
 }
 
 const samePlan = (a: WorkoutPlan, b: WorkoutPlan) =>
@@ -165,7 +175,8 @@ const known = (efforts: ReadonlyArray<Effort | null>): boolean =>
  * 5. no answer after the last set, any "không chắc", or too little seen →
  *    the same;
  * 6. fewer than half of the reps seen had good form → the same (a hold:
- *    something to fix for over half of it, or something dangerous);
+ *    something to fix for over half of it, something dangerous, or long
+ *    breaks out of the position);
  * 7. the workout before ended because something hurt → the same;
  * 8. easy → one small step up;
  * 9. fine twice in a row on this plan (said both times) → one small step up;

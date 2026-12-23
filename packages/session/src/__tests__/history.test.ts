@@ -411,6 +411,30 @@ describe('the suggestion on coming back (SQ-5)', () => {
     expect(suggestionFor([w, hurt], SQUAT, now)!.advice).toEqual(after);
   });
 
+  it('they agree about pain told in another tab meanwhile', () => {
+    const SQUAT = def('squat');
+    const plan = { sets: 1, reps: 16, holdSec: null, restSec: 60 };
+    const s = summarizeWorkout([manualResult('rep', 16, 1000)], 'rep', {
+      efforts: ['easy'],
+    });
+    const w = toSaved(workout(3).id, workout(3).date, 'squat', plan, s);
+    const now = Date.parse(w.date) + 600_000;
+    const told = (ms: number) =>
+      workout(2, {
+        exercise: 'pushup',
+        end: 'discomfort',
+        hurtAt: new Date(Date.parse(w.date) + ms).toISOString(),
+      });
+    const during = adviceAfter(plan, s, [told(60_000)], SQUAT, w.id, now);
+    expect(during).toMatchObject({ kind: 'less', reasons: ['painRestart'] });
+    expect(suggestionFor([w, told(60_000)], SQUAT, now)!.advice).toEqual(
+      during
+    );
+    // Told before it began, one workout done to the end is an answer.
+    const before = adviceAfter(plan, s, [told(-60_000)], SQUAT, w.id, now);
+    expect(before).toMatchObject({ kind: 'same', reasons: ['painBefore'] });
+  });
+
   it('the plan to start from never grows after pain', () => {
     const now = Date.parse(workout(3).date) + 1;
     const SQUAT = def('squat');

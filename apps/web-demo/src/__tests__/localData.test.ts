@@ -68,7 +68,8 @@ function twoTabs() {
       const keys: string[] = [];
       shared.onWrite = (k) => keys.push(k);
       write();
-      for (const p of others(page)) for (const k of keys) p.own.onStorage(k);
+      for (const p of others(page))
+        for (const k of keys) p.own.onStorage(k, shared.getItem(k));
     };
     const proxy = {
       get length() {
@@ -85,7 +86,8 @@ function twoTabs() {
         () => proxy,
         () => tab,
         () => others(page).forEach((p) => p.own.onDeleted()),
-        () => dayMs(clock.day)
+        () => dayMs(clock.day),
+        (w) => others(page).forEach((p) => p.own.onPain(w))
       ),
     };
     if (instead) pages.splice(pages.indexOf(instead), 1);
@@ -447,12 +449,107 @@ describe('one record per workout, over two tabs', () => {
     const copy = duplicate(pageA);
     a.keepDrafts();
     expect(copy.drafts()).toEqual([]);
-    // Unticked and answered there, what the first one kept stays.
-    copy.record(cut, false);
+    // It shows that it is kept (R23), and answers given there go along.
+    expect(copy.wants(cut.id)).toBe(true);
+    copy.record(cut);
     expect(bare(a.load().workouts)).toEqual([cut]);
-    // More was done in the copy: that is something to ask about.
-    copy.record(workout(1, [3, 3]));
-    expect(ids(copy.drafts())).toEqual([cut.id]);
+    const more = workout(1, [3, 3]);
+    copy.record(more);
+    expect(bare(a.load().workouts)).toEqual([more]);
+    // Only a tick taken away there takes it out, for both.
+    copy.record(more, false);
+    expect(a.load().workouts).toEqual([]);
+    expect(a.isGone(cut.id)).toBe(true);
+    expect(bare(copy.drafts())).toEqual([more]);
+  });
+
+  // R23, second independent review.
+  it('pain told in the tab whose workout its duplicate has kept', () => {
+    const easy = workout(1, [14, 14], {
+      end: 'done',
+      plan: { sets: 2, reps: 14, holdSec: null, restSec: 60 },
+    });
+    for (const s of easy.sets) s.effort = 'easy';
+    const hurt: SavedWorkout = { ...easy, end: 'discomfort' };
+    for (const first of ['kept', 'pain'] as const)
+      for (const heard of [true, false]) {
+        const { a, b, pageA, duplicatePage, asleep, clock } = twoTabs();
+        clock.day = 1;
+        a.begin(easy.id);
+        a.record(easy);
+        const copy = duplicatePage(pageA);
+        if (!heard) asleep.add(pageA);
+        if (first === 'pain') a.record(hurt);
+        copy.own.keepDrafts();
+        if (heard) expect(a.wants(easy.id)).toBe(true);
+        asleep.delete(pageA);
+        if (!heard) a.onReturn();
+        if (first === 'kept') a.record(hurt);
+        // Any other tab, and this one, go by the pain.
+        const at = [first, heard].join();
+        expect([at, b.load().workouts[0]!.end]).toEqual([at, 'discomfort']);
+        for (const own of [a, b, copy.own])
+          expect(
+            suggestionFor(own.recent(), SQUAT, dayMs(2))!.advice.kind
+          ).toBe('rest');
+      }
+  });
+
+  it('pain stays known in both, wherever its workout is unticked', () => {
+    const hurt = workout(1, [5], { end: 'discomfort' });
+    const stands = (own: Page['own']) =>
+      painStands(own.recent(), 'squat', dayMs(2));
+    // A duplicate, which has its own copy.
+    const { a, pageA, duplicate } = twoTabs();
+    a.record(hurt);
+    const copy = duplicate(pageA);
+    for (const on of [true, false]) {
+      a.choose(on);
+      a.record(hurt, on);
+    }
+    expect([a, copy].map(stands)).toEqual([true, true]);
+    // But nobody is asked again about what was answered.
+    expect(copy.drafts()).toEqual([]);
+    // Deleting everything is for all of it.
+    a.clearAll();
+    expect([a, copy].map(stands)).toEqual([false, false]);
+  });
+
+  it('a duplicate that keeps its older copy keeps the pain with it', () => {
+    const { a, b, pageA, duplicatePage, pages, shared } = twoTabs();
+    a.record(workout(1, [5]));
+    const copy = duplicatePage(pageA).own;
+    // Not kept there, and that tab is closed.
+    a.record(workout(1, [5], { end: 'discomfort' }), false);
+    pages.splice(0, 1);
+    // An answer given in the duplicate does not take it back, either.
+    copy.record(workout(1, [5, 5], { end: 'done' }));
+    expect(copy.keepDrafts()).toBe('saved');
+    expect(b.load().workouts[0]).toMatchObject({ end: 'discomfort' });
+    // The device is full: the other tab hears what could not be written.
+    copy.record(workout(3, [5, 5]), true);
+    shared.room = 1;
+    copy.record(workout(3, [5, 5], { end: 'discomfort' }), true);
+    expect(b.recent()[0]).toMatchObject({ end: 'discomfort' });
+    // Of a workout it does not know it takes no copy.
+    const [own] = [b.recent().length];
+    copy.record(workout(4, [5], { end: 'discomfort' }), false);
+    expect(b.recent()).toHaveLength(own);
+  });
+
+  it('a choice made after deleting everything does not hide the deletion', () => {
+    const { a, b, asleep, pageA } = twoTabs();
+    b.choose(true);
+    a.begin(workout(1, []).id);
+    // This tab stands still meanwhile, and hears of it all later.
+    asleep.add(pageA);
+    b.clearHistory();
+    b.choose(false);
+    a.onStorage(KEEP_KEY, null);
+    a.onStorage(KEEP_KEY, 'no');
+    a.record(workout(1, [5, 5], { end: 'done' }));
+    expect(a.load().workouts).toEqual([]);
+    expect(a.drafts()).toHaveLength(1);
   });
 
   it('deleted: an unsaved newer copy goes too, also after a reload', () => {
@@ -533,6 +630,56 @@ describe('a page that "Back" brings back', () => {
     expect(early.drafts()).toEqual([]);
     expect(bare(early.load().workouts)).toEqual([cut]);
     expect(early.keep).toBe(true);
+  });
+
+  it('deleted later on, with "no" chosen since: nothing is kept', () => {
+    const { early, late, back } = backAndForth((own) => {
+      own.choose(true);
+      own.begin(workout(3, []).id);
+    });
+    late.record(workout(1, [5]), false);
+    late.clearHistory();
+    late.keepDrafts();
+    back();
+    const done = workout(3, [5, 5], { end: 'done' });
+    expect(early.wants(done.id)).toBe(false);
+    early.record(done);
+    expect(ids(early.load().workouts)).toEqual([workout(1, []).id]);
+    // Not lost, either: it waits for an answer.
+    expect(ids(early.drafts())).toEqual([done.id]);
+  });
+
+  it('unticked on one page, it waits on the other, pain and all', () => {
+    for (const end of ['done', 'discomfort'] as const) {
+      const w = workout(1, [5, 5], { end });
+      const { early, late, back } = backAndForth((own) => own.record(w));
+      // The later page keeps it; "Back": there it is unticked; "Forward".
+      late.keepDrafts();
+      back();
+      early.record(w, false);
+      late.onReturn();
+      expect(late.load().workouts).toEqual([]);
+      expect(ids(late.drafts())).toEqual([w.id]);
+      expect(painStands(late.recent(), 'squat', dayMs(2))).toBe(
+        end === 'discomfort'
+      );
+    }
+  });
+
+  it('what the later page deleted can be kept again, when asked for', () => {
+    const done = workout(1, [5, 5], { end: 'done' });
+    const { early, late, back } = backAndForth((own) => {
+      own.record(done, true);
+    });
+    late.remove(done.id);
+    back();
+    // It goes on in the page before the later one.
+    const more = workout(1, [5, 5, 5], { end: 'done' });
+    early.record(more);
+    expect(ids(early.drafts())).toEqual([done.id]);
+    expect(early.keepDrafts()).toBe('saved');
+    expect(bare(early.load().workouts)).toEqual([more]);
+    expect(early.drafts()).toEqual([]);
   });
 
   it('does not write again what the later page deleted', () => {

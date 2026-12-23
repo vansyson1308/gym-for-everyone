@@ -35,7 +35,8 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 
    Bài giữ không có rep, nên từ R23 dòng 5 và 6 tính theo thời gian: camera quan sát đủ dưới một nửa thời gian giữ, hoặc có điều cần sửa trong
    hơn một nửa thời gian giữ, thì giữ nguyên. Có lỗi mức `danger` (plank võng lưng) một lần cũng giữ nguyên. Trước đó một plank võng lưng suốt vẫn
-   được gợi ý "thêm một chút".
+   được gợi ý "thêm một chút". Giữ thành từng đoạn (ra khỏi tư thế từ 5 giây trở lên trong một hiệp) cũng giữ nguyên, với lý do riêng; đứng đồng
+   hồ vì máy quay thì không tính.
    Đang ở mức thấp nhất mà cần bớt thì bớt hiệp, rồi nghỉ thêm, rồi giữ. Hơn 14 ngày chưa tập thì giữ mức cũ. Mỗi gợi ý kèm lý do và câu "Đây chỉ là gợi ý. Bạn quyết định." App không tự đổi kế hoạch.
 7. **Không dùng** cân nặng, tuổi, giới tính, ngoại hình. Không yêu cầu thử sức tối đa.
 8. **Tập không cần camera** dùng chung máy trạng thái. Người tập tự nhập số; mọi nơi ghi "Tự ghi, camera không đo"; không có thẻ chia sẻ.

@@ -78,12 +78,14 @@
     },
     "hint": {
       "part": { "vi": "Chưa thấy rõ {part}: lùi xa thêm, chỉnh máy cho thấy {part}", "en": "Can't see your {part} well: step back, tilt the phone to show your {part}" },
-      "person": { "vi": "Chưa thấy bạn: đứng lại vào khung, cách máy 2–3 m", "en": "Can't see you: step back into the frame, 2–3 m away" },
+      "person": { "vi": "Chưa thấy bạn: vào lại khung hình của máy", "en": "Can't see you: get back into the picture" },
       "side": { "vi": "Góc máy chưa đo được: xoay người nghiêng một bên với máy", "en": "This angle can't be measured: turn side-on to the phone" },
       "front": { "vi": "Góc máy chưa đo được: đứng đối diện với máy", "en": "This angle can't be measured: face the phone" },
       "stopped": { "vi": "Đồng hồ đang dừng: cần {how}", "en": "The clock has stopped: it needs {how}" },
+      "stoppedPart": { "vi": "Đồng hồ đang dừng, chưa thấy rõ {part}: để máy xa thêm cho thấy {part}", "en": "The clock has stopped, can't see your {part} well: move the phone back to show your {part}" },
       "clock": { "vi": "Đồng hồ chỉ chạy khi {how}.", "en": "The clock only runs with {how}." },
-      "settling": { "vi": "Đang nhận lại bạn: giữ yên một chút", "en": "Finding you again: hold still a moment" }
+      "settling": { "vi": "Đang nhận lại bạn: giữ yên một chút", "en": "Finding you again: hold still a moment" },
+      "slow": { "vi": "Máy đọc quá ít hình mỗi giây: đóng bớt ứng dụng và thẻ khác", "en": "Too few pictures per second: close other apps and tabs" }
     },
     "stopped": {
       "default": { "vi": "đúng tư thế giữ", "en": "the right hold position" },
@@ -94,12 +96,18 @@
       "enough": { "vi": "Quan sát đủ để nhận xét {n} lần.", "en": "Seen well enough to comment on {n}." },
       "part": { "vi": "{n} lần chưa rõ {part}.", "en": "{n} without a clear view of the {part}." },
       "lost": { "vi": "{n} lần bị mất dấu giữa chừng.", "en": "{n} lost from view part-way." },
+      "slow": { "vi": "{n} lần máy đọc quá ít hình để nhận xét.", "en": "{n} with too few pictures to judge." },
       "view": { "vi": "{n} lần quay ở góc không nhận xét được.", "en": "{n} filmed from an angle that can't be judged." },
       "clear": { "vi": "Trong {n} lần quan sát đủ, chưa thấy điều gì cần nhắc.", "en": "In the {n} seen well enough, nothing stood out to correct." },
       "none": { "vi": "Camera chưa quan sát đủ để nhận xét. Số đếm vẫn giữ nguyên.", "en": "The camera did not see enough to comment. The count still stands." },
       "ungraded": { "vi": "Bài này camera chỉ đếm và đo, không nhận xét đúng sai.", "en": "For this exercise the camera counts and measures; it does not judge." },
       "hold": { "vi": "Quan sát đủ {n}% thời gian giữ.", "en": "Seen well enough for {n}% of the hold." },
-      "stopped": { "vi": "Có {n} giây đồng hồ không chạy vì chưa đúng tư thế: cần {how}.", "en": "The clock stood still for {n} s, out of position: it needs {how}." }
+      "stopped": { "vi": "Có {n} giây đồng hồ không chạy vì chưa đúng tư thế: cần {how}.", "en": "The clock stood still for {n} s, out of position: it needs {how}." },
+      "stoppedPart": { "vi": "Có {n} giây đồng hồ không chạy vì camera chưa thấy rõ {part}.", "en": "The clock stood still for {n} s because the camera could not see your {part} well." },
+      "stoppedPerson": { "vi": "Có {n} giây đồng hồ không chạy vì camera không thấy bạn.", "en": "The clock stood still for {n} s because the camera could not see you." },
+      "stoppedView": { "vi": "Có {n} giây đồng hồ không chạy vì góc máy này chưa đo được.", "en": "The clock stood still for {n} s because this camera angle can't be measured." },
+      "stoppedSlow": { "vi": "Có {n} giây đồng hồ không chạy vì máy đọc quá ít hình.", "en": "The clock stood still for {n} s because the device read too few pictures." },
+      "forTime": { "vi": ", trong {n} giây", "en": ", for {n} s" }
     }
   }
 }

@@ -7,7 +7,7 @@
  * up their results.
  */
 import type { ExerciseDef, Severity } from '@gfe/core';
-import { isGraded, mergeMissed, type Missed } from './coverage';
+import { isGraded, mergeMissed, type HoldStops, type Missed } from './coverage';
 import type { SessionState, SetSummaryView } from './session';
 
 export type WorkoutStep =
@@ -109,8 +109,10 @@ export type HoldFacts = {
   faultMs: number;
   /** …one of them dangerous. */
   danger: boolean;
-  /** Time seen, but not in the position the clock runs in, ms. */
-  stoppedMs: number;
+  /** Time seen out of the position the clock runs in, ms. */
+  outMs: number;
+  /** Time the clock stood still, by reason (that one included), ms. */
+  stops: HoldStops;
 };
 
 /** What one finished set left behind. */
@@ -234,6 +236,8 @@ export type WorkoutSummary = {
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
   /** The one correction that matters most over the workout (with a number). */
   correction: string | null;
+  /** Holds: how long it lasted, over all the sets, seconds. */
+  correctionSec: number | null;
   durationMs: number;
 };
 
@@ -314,10 +318,10 @@ export function summarizeWorkout(
       text: c.text,
     });
   }
-  let best: { key: number; text: string } | null = null;
+  let best: { key: number; text: string; count: number } | null = null;
   for (const v of byId.values()) {
     const key = RANK[v.severity] * 1e6 + v.sets * 1e3 + v.count;
-    if (!best || key > best.key) best = { key, text: v.text };
+    if (!best || key > best.key) best = { key, text: v.text, count: v.count };
   }
   const avg = (k: 'downMs' | 'holdMs' | 'upMs') =>
     mean(tempos.map((x) => x[k]))!;
@@ -348,6 +352,7 @@ export function summarizeWorkout(
       ? { downMs: avg('downMs'), holdMs: avg('holdMs'), upMs: avg('upMs') }
       : null,
     correction: best?.text ?? null,
+    correctionSec: mode === 'hold' ? (best?.count ?? null) : null,
     durationMs: results.reduce((a, r) => a + r.durationMs, 0),
   };
 }

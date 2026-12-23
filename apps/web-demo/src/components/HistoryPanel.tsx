@@ -197,13 +197,24 @@ export function DeleteData({
 /** The last workouts, on the choose screen. */
 export function HistoryShort() {
   const { t } = useI18n();
-  const { workouts, unavailable } = useHistory();
+  const { workouts, damaged, unavailable } = useHistory();
   return (
     <section className="history" data-testid="history-short">
       <h2>{t('history.title')}</h2>
       {workouts.length === 0 ? (
         <p className="muted">
-          {t(unavailable ? 'history.unreadable' : 'history.empty')}
+          {t(
+            unavailable
+              ? 'history.unreadable'
+              : damaged
+                ? 'history.damaged.short'
+                : 'history.empty'
+          )}{' '}
+          {damaged && (
+            <a href="#/history" data-testid="history-damaged-link">
+              {t('history.title')}
+            </a>
+          )}
         </p>
       ) : (
         <>

@@ -371,10 +371,19 @@
             "points": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/definitions/joint" } },
             "side": { "$ref": "#/definitions/side" },
             "maxDeg": { "type": "number", "minimum": 0, "maximum": 90 },
-            "direction": { "enum": ["below", "above", "any"] }
+            "direction": { "enum": ["below", "above", "any"] },
+            "bentAt": {
+              "type": "object",
+              "properties": {
+                "joint": { "$ref": "#/definitions/joint" },
+                "overDeg": { "type": "number", "minimum": 0, "maximum": 90 }
+              },
+              "required": ["joint", "overDeg"],
+              "additionalProperties": false
+            }
           },
           "required": ["points", "maxDeg"],
-          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "speak", "points", "side", "maxDeg", "direction"] }
+          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "view", "minDurationMs", "cooldownMs", "speak", "points", "side", "maxDeg", "direction", "bentAt"] }
         },
         {
           "properties": {

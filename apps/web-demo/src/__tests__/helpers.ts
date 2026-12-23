@@ -43,6 +43,17 @@ export function frames(id: string): PoseFrame[] {
   }));
 }
 
+/** All frames of a dev clip, as recorded. */
+export function clip(exercise: string, name: string): PoseFrame[] {
+  const file = `${name}.mp-full.landmarks.json.gz`;
+  const doc = JSON.parse(
+    gunzipSync(
+      readFileSync(path.join(ROOT, 'fixtures', exercise, file))
+    ).toString('utf8')
+  ) as { frames: PoseFrame[] };
+  return doc.frames;
+}
+
 export function drive(run: GuidedRun, from: number, to: number, step = 33) {
   for (let t = from; t <= to; t += step) run.tick(t);
   return to;

@@ -18,6 +18,7 @@ const vi = {
   'target': 'Mục tiêu',
   'left': 'còn',
   'confirming': 'đang xác nhận',
+  'hold.stopped': 'đang dừng',
   'recount': 'Chưa rõ nhịp, mình đếm lại nhé.',
   'summary.unconfirmed': '{n} rep cuối chưa đủ chắc nên chưa tính',
   'held': 'đã giữ',
@@ -156,7 +157,7 @@ const vi = {
   'privacy.p4':
     'Chính sách bảo mật nội dung (CSP) của trang chặn mọi kết nối tới nguồn khác. Một bài test tự động ghi lại mọi yêu cầu mạng ở cả ba chế độ và báo lỗi nếu có yêu cầu đi ra ngoài.',
   'privacy.p5':
-    'Thẻ kết quả và clip avatar được dựng ngay trên máy từ toạ độ khớp, không có hình camera. Tệp chỉ rời trang khi bạn bấm Chia sẻ hoặc Tải về, tới nơi bạn chọn. Trang chỉ ghi lâu dài vào máy khi bạn bấm: lịch sử buổi tập (nếu bạn chọn lưu; từ đó các buổi sau cũng được lưu, tới khi bạn bỏ chọn), lựa chọn bật/tắt “Nhìn cơ”, ngôn ngữ bạn chọn và câu trả lời cho lời mời thêm vào màn hình chính.',
+    'Thẻ kết quả và clip avatar được dựng ngay trên máy từ toạ độ khớp, không có hình camera. Tệp chỉ rời trang khi bạn bấm Chia sẻ hoặc Tải về, tới nơi bạn chọn. Về bạn, trang chỉ ghi lâu dài vào máy khi bạn bấm: lịch sử buổi tập (nếu bạn chọn lưu; từ đó các buổi sau cũng được lưu, tới khi bạn bỏ chọn), lựa chọn bật/tắt “Nhìn cơ”, ngôn ngữ bạn chọn và câu trả lời cho lời mời thêm vào màn hình chính. Ngoài ra trình duyệt giữ sẵn các tệp của chính trang (giao diện, giọng đọc, và mô hình nhận dạng sau lần dùng camera đầu tiên) để mở được khi mất mạng; trong đó không có gì về bạn.',
   'nav.home': 'Trang đầu',
   'nav.train': 'Tập',
   'home.lead':
@@ -373,6 +374,8 @@ const vi = {
   'history.all': 'Xem tất cả ({n})',
   'history.where':
     'Chỉ có số liệu buổi tập, chỉ nằm trong trình duyệt này. Xoá dữ liệu trình duyệt là mất.',
+  'history.damaged.short':
+    'Lịch sử trên máy này bị hỏng, chưa đọc được buổi nào.',
   'history.damaged':
     'Một phần lịch sử bị hỏng nên không đọc được. Phần đọc được vẫn còn dưới đây; phần hỏng nằm trong file tải về.',
   'history.export': 'Tải về (JSON)',
@@ -442,10 +445,11 @@ const vi = {
   'lesson.basis.decision': 'Lựa chọn của dự án, chưa phải kết luận khoa học',
   'lesson.unread': 'chưa đọc được bản gốc',
   'lesson.train': 'Tập với camera',
-  'privacy.all': 'Xoá mọi thứ trang này đã lưu',
-  'privacy.deleted': 'Đã xoá hết những gì trang này lưu trên máy.',
+  'privacy.all': 'Xoá mọi dữ liệu của bạn trên trang này',
+  'privacy.deleted':
+    'Đã xoá hết dữ liệu của bạn mà trang này lưu trên máy. Các tệp của chính trang vẫn còn; muốn bỏ cả chúng thì xoá dữ liệu trang web trong cài đặt trình duyệt.',
   'privacy.p6':
-    'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Buổi dừng vì đau cũng được nhớ ở đây, để gợi ý sau không nặng hơn. Tất cả mất khi bạn đóng thẻ, trừ các buổi đã lưu vào lịch sử. Nút dưới đây xoá hết, ở mọi thẻ đang mở trang này.',
+    'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Buổi dừng vì đau, và các buổi tập xong sau đó, cũng được nhớ ở đây, kể cả khi bạn không lưu, để gợi ý sau không nặng hơn. Tất cả mất khi bạn đóng thẻ (trình duyệt có thể mở lại cả thẻ nếu bạn bật khôi phục phiên), trừ các buổi đã lưu vào lịch sử. Nút dưới đây xoá hết các dữ liệu đó, ở mọi thẻ đang mở trang này.',
 } as const;
 
 export type MessageKey = keyof typeof vi;
@@ -466,6 +470,7 @@ const en: Record<MessageKey, string> = {
   'target': 'Target',
   'left': 'left',
   'confirming': 'confirming',
+  'hold.stopped': 'stopped',
   'recount': 'Rhythm not clear yet. Counting again.',
   'summary.unconfirmed': 'last {n} not clear enough to count',
   'held': 'held',
@@ -606,7 +611,7 @@ const en: Record<MessageKey, string> = {
   'privacy.p4':
     'The page’s Content Security Policy blocks connections to any other origin. An automated test logs every network request in all three modes and fails on any request that leaves the page’s origin.',
   'privacy.p5':
-    'The result card and the avatar clip are drawn on your device from joint coordinates, with no camera image. A file leaves the page only when you tap Share or Download, to the place you pick. The page keeps something on the device only when you tap: the workout history (if you choose to keep it; later workouts are then kept too, until you untick it), your “Muscle view” choice, the language you picked and your answer to the add-to-home-screen offer.',
+    'The result card and the avatar clip are drawn on your device from joint coordinates, with no camera image. A file leaves the page only when you tap Share or Download, to the place you pick. About you, the page keeps something on the device only when you tap: the workout history (if you choose to keep it; later workouts are then kept too, until you untick it), your “Muscle view” choice, the language you picked and your answer to the add-to-home-screen offer. Besides that, the browser holds the page’s own files (screens, voice, and the pose model after the first use of the camera) so that it opens without a connection; nothing in them is about you.',
   'nav.home': 'Home',
   'nav.train': 'Train',
   'home.lead': 'Pick a way to start. Everything runs right in your browser.',
@@ -825,6 +830,8 @@ const en: Record<MessageKey, string> = {
   'history.all': 'See all ({n})',
   'history.where':
     'Workout numbers only, in this browser only. Clearing the browser’s data removes them.',
+  'history.damaged.short':
+    'The history on this device is damaged; no workout in it can be read.',
   'history.damaged':
     'Part of the history is damaged and cannot be read. The rest is below; the damaged part is in the exported file.',
   'history.export': 'Export (JSON)',
@@ -894,10 +901,11 @@ const en: Record<MessageKey, string> = {
   'lesson.basis.decision': 'A choice of this project, not a finding',
   'lesson.unread': 'original not read yet',
   'lesson.train': 'Train with the camera',
-  'privacy.all': 'Delete everything this page has stored',
-  'privacy.deleted': 'Everything this page kept on the device is deleted.',
+  'privacy.all': 'Delete all your data on this page',
+  'privacy.deleted':
+    'All your data that this page kept on the device is deleted. The page’s own files are still there; to remove them too, clear the site data in the browser’s settings.',
   'privacy.p6':
-    'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. A workout stopped by pain is remembered here too, so that the next suggestion is no harder. All of it goes when you close the tab, except the workouts kept in the history. The button below deletes everything, in every tab that has this page open.',
+    'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. A workout stopped by pain, and those finished after it, are remembered here too, also when you do not keep them, so that the next suggestion is no harder. All of it goes when you close the tab (a browser set to restore its session may bring the tab back), except the workouts kept in the history. The button below deletes all of that data, in every tab that has this page open.',
 };
 
 export const STRINGS: Record<Locale, Record<MessageKey, string>> = { vi, en };

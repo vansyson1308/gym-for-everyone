@@ -14,7 +14,6 @@ import {
   didSomething,
   normalizePlan,
   type Effort,
-  type HoldFacts,
   type WorkoutPlan,
   type WorkoutSummary,
 } from './workout';
@@ -23,6 +22,7 @@ import {
   reachedTarget,
   type Advice,
   type DoneWorkout,
+  type HoldRecord,
   type PastWorkout,
 } from './advice';
 
@@ -55,7 +55,7 @@ export type SavedSet = {
   goodForm: number | null;
   heldMs: number | null;
   /** A hold the camera judged (R23): what the next suggestion needs. */
-  hold?: Pick<HoldFacts, 'seen' | 'faultMs' | 'danger'>;
+  hold?: HoldRecord;
   effort: Effort | null;
   restMs: number | null;
 };
@@ -96,6 +96,15 @@ export type SaveResult = 'saved' | 'full' | 'unavailable';
 export function workoutId(startedAt: number, exercise: string): string {
   return `${new Date(startedAt).toISOString()}#${exercise}`;
 }
+/** When the workout with this id began; NaN when the id does not say. */
+const startOf = (id: string) => Date.parse(id.split('#')[0]!);
+
+const holdOf = ({ seen, faultMs, danger, outMs }: HoldRecord): HoldRecord => ({
+  seen,
+  faultMs,
+  danger,
+  outMs,
+});
 
 export function toSaved(
   id: string,
@@ -117,15 +126,7 @@ export function toSaved(
       assessed: x.source === 'camera' ? x.assessed : null,
       goodForm: judged ? x.goodForm : null,
       heldMs: x.heldMs,
-      ...(x.hold && judged
-        ? {
-            hold: {
-              seen: x.hold.seen,
-              faultMs: x.hold.faultMs,
-              danger: x.hold.danger,
-            },
-          }
-        : {}),
+      ...(x.hold && judged ? { hold: holdOf(x.hold) } : {}),
       effort: x.effort,
       restMs: x.restMs,
     })),
@@ -141,9 +142,16 @@ const END_SET = new Set(['done', 'early', 'discomfort']);
 /** Absent in records before R23; one that makes no sense is left out. */
 function readHold(x: unknown): Pick<SavedSet, 'hold'> {
   if (typeof x !== 'object' || x === null) return {};
-  const { seen, faultMs, danger } = x as Record<string, unknown>;
+  const { seen, faultMs, danger, outMs } = x as Record<string, unknown>;
   return isNum(faultMs) && typeof danger === 'boolean'
-    ? { hold: { seen: numOrNull(seen), faultMs, danger } }
+    ? {
+        hold: {
+          seen: numOrNull(seen),
+          faultMs,
+          danger,
+          outMs: isNum(outMs) ? outMs : 0,
+        },
+      }
     : {};
 }
 
@@ -510,6 +518,10 @@ const DAY_MS = 24 * 3600 * 1000;
 /** After this long away the app suggests the same again, never more. */
 export const LONG_AGO_MS = 14 * DAY_MS;
 
+const toldAt = (w: SavedWorkout) =>
+  Math.max(at(w), Date.parse(w.hurtAt ?? w.date));
+const toCome = (t: number, now: number) => t > now + DAY_MS;
+
 /**
  * Whether `a` surely began after the pain in `b` was reported: by the count,
  * and by the clock as well (two tabs count apart). A time still to come is a
@@ -517,9 +529,12 @@ export const LONG_AGO_MS = 14 * DAY_MS;
  * `a`, it proves nothing. Nor is pain reported before its workout begins.
  */
 function surelyAfter(a: SavedWorkout, b: SavedWorkout, now: number): boolean {
-  const told = Math.max(at(b), Date.parse(b.hurtAt ?? b.date));
-  const toCome = (t: number) => t > now + DAY_MS;
-  return later(a, b) > 0 && !toCome(at(a)) && (at(a) > told || toCome(told));
+  const told = toldAt(b);
+  return (
+    later(a, b) > 0 &&
+    !toCome(at(a), now) &&
+    (at(a) > told || toCome(told, now))
+  );
 }
 
 /**
@@ -574,8 +589,11 @@ export function adviceAfter(
 ): Advice {
   const rest = others.filter((w) => w.id !== id);
   const a = nextWorkout(plan, s, pastOf(rest, def.id, id));
-  if (!painStands(rest, def.id, now)) return a;
-  if (s.end !== 'done') return cautious(def, plan, a);
+  const pain = standingPain(rest, def.id, now);
+  if (!pain) return a;
+  // Told while this one was going on (in another tab): it proves nothing.
+  const before = startOf(id) <= toldAt(pain) && !toCome(toldAt(pain), now);
+  if (s.end !== 'done' || before) return cautious(def, plan, a);
   return a.kind === 'more'
     ? { kind: 'same', plan, reasons: ['painBefore'] }
     : a;

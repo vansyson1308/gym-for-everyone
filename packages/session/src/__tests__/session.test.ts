@@ -466,6 +466,7 @@ describe('SetSession — holds', () => {
       heldMs: 10_000,
       targetMs: 10_000,
       holding: true,
+      stopped: false,
     });
     expect(st.phase).toBe('hold');
     expect(st.transcript.map((l) => l.id)).toEqual([

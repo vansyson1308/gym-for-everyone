@@ -42,7 +42,7 @@ export function Home({
     window.__gfeTap = performance.now();
   };
   const cdef = challenge ? EXERCISES[challenge.exercise] : undefined;
-  const { workouts } = useHistory();
+  const { workouts, damaged } = useHistory();
   const cards: Array<{ href: string; title: string; sub: string; id: string }> =
     [
       {
@@ -57,14 +57,16 @@ export function Home({
         sub: t('home.train.sub'),
         id: 'home-train',
       },
-      ...(workouts.length > 0
+      ...(workouts.length > 0 || damaged
         ? [
             {
               href: '#/history',
               title: t('home.history'),
-              sub: fillSlots(t('home.history.sub'), {
-                n: String(workouts.length),
-              }),
+              sub: workouts.length
+                ? fillSlots(t('home.history.sub'), {
+                    n: String(workouts.length),
+                  })
+                : t('history.damaged.short'),
               id: 'home-history',
             },
           ]

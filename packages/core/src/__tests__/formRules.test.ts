@@ -66,6 +66,36 @@ describe('form rule types', () => {
     ).toBeNull();
   });
 
+  it('lineDeviation ends at the knee of a leg that is folded (R23)', () => {
+    const line: FormRule = {
+      ...base,
+      id: 'p.sag',
+      type: 'lineDeviation',
+      points: ['shoulder', 'hip', 'ankle'],
+      maxDeg: 10,
+    };
+    const onKnee: FormRule = {
+      ...line,
+      bentAt: { joint: 'knee', overDeg: 30 },
+    };
+    // Trunk and thighs in one line, `bend` between them, shins folded back.
+    const kneeling = (bend: number) =>
+      sideBody({
+        ankle: { x: 0.2, y: 0.5 },
+        facing: 1,
+        shin: 150,
+        thigh: 70 + bend,
+        torso: 70,
+        upperArm: 180,
+        forearm: 180,
+      });
+    expect(read(line, ctx(kneeling(0)))?.violating).toBe(true);
+    expect(read(onKnee, ctx(kneeling(0)))?.value).toBeCloseTo(0, 0);
+    expect(read(onKnee, ctx(kneeling(20)))?.value).toBeCloseTo(20, 0);
+    // A straight leg reads as before.
+    expect(read(onKnee, ctx(plank(25)))).toEqual(read(line, ctx(plank(25))));
+  });
+
   it('lineDeviation separates sagging from piking hips', () => {
     const sag: FormRule = {
       ...base,

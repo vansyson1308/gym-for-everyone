@@ -173,9 +173,10 @@ describe('what the camera could see (SQ-3)', () => {
     const o = new ObservationTracker(SQUAT);
     const s = { phase: 'down', view: 'side' as const };
     for (const t of [0, 33, 66, 2000, 2033, 2066]) o.update(t, side(), s, 0.56);
+    // Seen before and after: too few pictures, not a person who left.
     expect(o.observe(0, 2066)).toMatchObject({
       assessable: false,
-      reason: 'trackingLost',
+      reason: 'tooSlow',
     });
   });
 

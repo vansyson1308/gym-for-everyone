@@ -14,7 +14,12 @@ import {
 } from 'react';
 import type { ExerciseDef, PoseFrame } from '@gfe/core';
 import { highlightFor, type Extent, type Rect } from '@gfe/avatar';
-import { fillSlots, type SessionState } from '@gfe/session';
+import {
+  fillSlots,
+  withTime,
+  type Locale,
+  type SessionState,
+} from '@gfe/session';
 import { clock, seconds, useI18n } from '../lib/i18n';
 import { angleKey, splitMessage } from '../lib/messages';
 import { useVoice } from '../lib/voice';
@@ -204,14 +209,22 @@ export function BigCount({
     );
   } else if (state.mode === 'hold' && state.hold) {
     body = (
-      <div className="wsBig" data-testid="big-number">
-        {Math.floor(state.hold.heldMs / 1000)}
-        {state.hold.targetMs !== null && (
-          <span className="wsTarget">
-            /{Math.round(state.hold.targetMs / 1000)}
-          </span>
+      <div className="wsBigRow" data-testid="big-number">
+        <div className="wsBig">
+          {Math.floor(state.hold.heldMs / 1000)}
+          {state.hold.targetMs !== null && (
+            <span className="wsTarget">
+              /{Math.round(state.hold.targetMs / 1000)}
+            </span>
+          )}
+          <span className="wsUnit">{t('unit.s')}</span>
+        </div>
+        {/* Also while a correction has the card: it does not say so. */}
+        {state.hold.stopped && (
+          <div className="wsProv" data-testid="clock-stopped">
+            {t('hold.stopped')}
+          </div>
         )}
-        <span className="wsUnit">{t('unit.s')}</span>
       </div>
     );
   } else {
@@ -266,6 +279,19 @@ export function BigCount({
     </button>
   );
 }
+
+/** The main correction of a set; a hold also says for how long. */
+export const mainCorrectionText = (
+  s: NonNullable<SessionState['summary']>,
+  locale: Locale
+): string | null =>
+  s.mainCorrection &&
+  withTime(
+    s.mainCorrection,
+    s.hold ? (s.mainCorrectionKey?.count ?? null) : null,
+    SESSION_CONTENT.coverage,
+    locale
+  );
 
 /**
  * Tier 2: one card, by priority safety → timer → correction → slowing →
@@ -618,7 +644,7 @@ export function SetSummaryCard({
       )}
       {!noForm && (s.mainCorrection || state.mode === 'rep') && (
         <CorrectionCard
-          correction={s.mainCorrection}
+          correction={mainCorrectionText(s, locale)}
           counted={s.confirmedReps}
           assessed={s.assessedReps}
           graded={s.graded}

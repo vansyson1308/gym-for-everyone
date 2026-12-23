@@ -9,6 +9,7 @@ import {
   type CameraView,
   type EngineSnapshot,
   type ExerciseDef,
+  type HoldStop,
   type ObservationState,
   type RepObservation,
 } from '@gfe/core';
@@ -25,9 +26,12 @@ export type CoverageContent = {
     side: Localized;
     front: Localized;
     stopped: Localized;
+    /** The clock of a hold stands still because {part} is not seen. */
+    stoppedPart: Localized;
     /** Before the set: when the clock of a hold runs. */
     clock: Localized;
     settling: Localized;
+    slow: Localized;
   };
   /**
    * Holds, by exercise id (`default` for the others): why the clock stands
@@ -39,12 +43,19 @@ export type CoverageContent = {
     enough: Localized;
     part: Localized;
     lost: Localized;
+    slow: Localized;
     view: Localized;
     clear: Localized;
     none: Localized;
     ungraded: Localized;
     hold: Localized;
     stopped: Localized;
+    stoppedPart: Localized;
+    stoppedPerson: Localized;
+    stoppedView: Localized;
+    stoppedSlow: Localized;
+    /** Added to the correction of a hold: for how long. */
+    forTime: Localized;
   };
 };
 
@@ -62,7 +73,7 @@ export const HINT_MIN_MS = 3000;
 
 export type CoverageHint = {
   /** What is wrong: a body part, or the kind of trouble. */
-  kind: BodyArea | 'person' | 'view' | 'settling' | 'stopped';
+  kind: BodyArea | 'person' | 'view' | 'settling' | 'slow' | 'stopped';
   text: string;
   t: number;
 };
@@ -70,22 +81,25 @@ export type CoverageHint = {
 export function hintKind(
   snap: Pick<EngineSnapshot, 'pose' | 'viewMismatch'>,
   live: RepObservation | null,
-  /** A hold whose clock should run and does not. */
-  stopped = false
+  /** Why the clock of a hold stands still, when it does. */
+  stop: HoldStop | null = null
 ): CoverageHint['kind'] | null {
   if (snap.pose === 'lost') return 'person';
   if (snap.viewMismatch !== null) return 'view';
-  if (!live || live.assessable) return stopped ? 'stopped' : null;
-  switch (live.reason) {
-    case 'trackingLost':
-      return 'person';
-    case 'recalibrating':
-      return 'settling';
-    case 'unsupportedView':
-      return 'view';
-    default:
-      return live.missing;
-  }
+  if (live && !live.assessable)
+    switch (live.reason) {
+      case 'trackingLost':
+        return 'person';
+      case 'tooSlow':
+        return 'slow';
+      case 'recalibrating':
+        return 'settling';
+      case 'unsupportedView':
+        return 'view';
+      default:
+        if (stop === null) return live.missing;
+    }
+  return stop === 'posture' ? 'stopped' : stop;
 }
 
 export function hintText(
@@ -93,7 +107,9 @@ export function hintText(
   view: CameraView,
   c: CoverageContent,
   locale: Locale,
-  exercise = ''
+  exercise = '',
+  /** The clock of a hold stands still for it. */
+  stopped = false
 ): string {
   if (kind === 'stopped')
     return fillSlots(c.hint.stopped[locale], {
@@ -101,9 +117,12 @@ export function hintText(
     });
   if (kind === 'person') return c.hint.person[locale];
   if (kind === 'settling') return c.hint.settling[locale];
+  if (kind === 'slow') return c.hint.slow[locale];
   if (kind === 'view')
     return c.hint[view === 'front' ? 'front' : 'side'][locale];
-  return fillSlots(c.hint.part[locale], { part: c.parts[kind][locale] });
+  return fillSlots((stopped ? c.hint.stoppedPart : c.hint.part)[locale], {
+    part: c.parts[kind][locale],
+  });
 }
 
 /** Before a hold: when its clock runs. */
@@ -117,6 +136,9 @@ export const clockText = (
 /** Shorter than this is getting up at the end, or a wobble, ms. */
 export const STOPPED_NOTE_MS = 5000;
 
+/** Time the clock of a hold stood still, by reason, ms. */
+export type HoldStops = Partial<Record<HoldStop | 'slow', number>>;
+
 /**
  * After one or more sets of a hold: how long the clock stood still, and why;
  * null when no set has a stop worth a word.
@@ -124,23 +146,59 @@ export const STOPPED_NOTE_MS = 5000;
 export function stoppedText(
   sets: ReadonlyArray<{
     heldMs: number | null;
-    hold: { stoppedMs: number } | null;
+    hold: { stops: HoldStops } | null;
   }>,
   exercise: string,
   c: CoverageContent,
   locale: Locale
 ): string | null {
-  let ms = 0;
+  const by = new Map<HoldStop | 'slow', number>();
   for (const { heldMs, hold } of sets) {
+    const all = Object.entries(hold?.stops ?? {}) as Array<
+      [HoldStop | 'slow', number]
+    >;
     const least = (heldMs ?? 0) < 1000 ? 1000 : STOPPED_NOTE_MS;
-    if (hold && hold.stoppedMs >= least) ms += hold.stoppedMs;
+    if (all.reduce((sum, [, ms]) => sum + ms, 0) < least) continue;
+    for (const [why, ms] of all) by.set(why, (by.get(why) ?? 0) + ms);
   }
-  if (ms === 0) return null;
-  return fillSlots(c.summary.stopped[locale], {
-    n: String(Math.round(ms / 1000)),
-    how: holdPose(exercise, c, locale),
-  });
+  const x = c.summary;
+  const said = [...by]
+    .sort((a, b) => b[1] - a[1])
+    .filter(([, ms], i) => i === 0 || ms >= 1000)
+    .map(([why, ms]) => {
+      const n = String(Math.max(1, Math.round(ms / 1000)));
+      switch (why) {
+        case 'posture':
+          return fillSlots(x.stopped[locale], {
+            n,
+            how: holdPose(exercise, c, locale),
+          });
+        case 'person':
+          return fillSlots(x.stoppedPerson[locale], { n });
+        case 'view':
+          return fillSlots(x.stoppedView[locale], { n });
+        case 'slow':
+          return fillSlots(x.stoppedSlow[locale], { n });
+        default:
+          return fillSlots(x.stoppedPart[locale], {
+            n,
+            part: c.parts[why][locale],
+          });
+      }
+    });
+  return said.length ? said.join(' ') : null;
 }
+
+/** "Siết bụng…: 18°, nên ≤ 12°, trong 17 giây": the correction of a hold. */
+export const withTime = (
+  text: string,
+  sec: number | null,
+  c: CoverageContent,
+  locale: Locale
+): string =>
+  sec === null
+    ? text
+    : text + fillSlots(c.summary.forTime[locale], { n: String(sec) });
 
 /** The position in which the clock of a hold runs, in words. */
 export const holdPose = (
@@ -205,7 +263,14 @@ export function coverageLines(
     out.push(
       m.part
         ? n(x.part, m.n, m.part)
-        : n(m.reason === 'unsupportedView' ? x.view : x.lost, m.n)
+        : n(
+            m.reason === 'unsupportedView'
+              ? x.view
+              : m.reason === 'tooSlow'
+                ? x.slow
+                : x.lost,
+            m.n
+          )
     );
   return out;
 }
@@ -266,7 +331,7 @@ export function checkCoverageContent(c: CoverageContent): string[] {
     if (!v?.vi || !v.en) e.push(`coverage ${k}: needs vi and en`);
   for (const [k, v] of Object.entries(c.summary)) {
     const slots = ['none', 'ungraded'].includes(k) ? [] : ['{n}'];
-    if (k === 'part') slots.push('{part}');
+    if (k === 'part' || k === 'stoppedPart') slots.push('{part}');
     for (const s of slots)
       for (const text of [v.vi, v.en])
         if (!text.includes(s)) e.push(`coverage summary ${k}: needs ${s}`);

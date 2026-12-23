@@ -11,6 +11,7 @@
  */
 import type { EngineSnapshot } from './engine';
 import type { CameraView, ExerciseDef, FormRule } from './exercise';
+import { ruleLine } from './formRules';
 import { isSideless, resolvePoint, type JointRef, type Side } from './joints';
 import { LM, type Landmark } from './pose';
 
@@ -25,6 +26,8 @@ export type ObservationState =
   | 'unsupportedView'
   /** No person in the picture. */
   | 'trackingLost'
+  /** The pictures came too far apart to say what happened between them. */
+  | 'tooSlow'
   /** The figure jumped, or has only just come back: wait a moment. */
   | 'recalibrating';
 
@@ -68,7 +71,7 @@ const KEEP_MS = 180_000;
 const rulePoints = (rule: FormRule, def: ExerciseDef): readonly JointRef[] => {
   switch (rule.type) {
     case 'lineDeviation':
-      return rule.points;
+      return ruleLine(rule);
     case 'relativeOffset': {
       const own =
         rule.measure === 'distanceRatio'
@@ -167,6 +170,8 @@ type Row = {
   phase: string | null;
   view: CameraView | null;
   person: boolean;
+  /** Seen in this frame and in the one before it, however long ago. */
+  stayed: boolean;
   settling: boolean;
   /** Per aspect: the areas not seen (null = no person). */
   missing: (readonly BodyArea[])[] | null;
@@ -261,6 +266,7 @@ export class ObservationTracker {
       phase: snapshot.phase,
       view: snapshot.view,
       person,
+      stayed: person && last?.person === true,
       settling: person && t < this.settleUntil,
       missing: person
         ? this.aspects.map((a) => missingAreas(a, lm!, this.minVis))
@@ -286,11 +292,13 @@ export class ObservationTracker {
       let got = 0;
       let off = 0;
       let lost = 0;
+      let slow = 0;
       let settling = 0;
       const miss = new Map<BodyArea, number>();
       for (const r of rows) {
         need += r.gap;
-        lost += r.gap;
+        if (r.stayed) slow += r.gap;
+        else lost += r.gap;
         if (
           !anyPhase &&
           a.phases &&
@@ -315,9 +323,10 @@ export class ObservationTracker {
       let state: ObservationState = 'observable';
       if (!here) state = 'unsupportedView';
       else if (share < SEEN_ENOUGH) {
-        const hidden = need - got - off - lost - settling;
-        const worst = Math.max(off, lost, settling, hidden);
+        const hidden = need - got - off - lost - slow - settling;
+        const worst = Math.max(off, lost, slow, settling, hidden);
         if (need === 0 || worst === lost) state = 'trackingLost';
+        else if (worst === slow) state = 'tooSlow';
         else if (worst === off) state = 'unsupportedView';
         else if (worst === settling) state = 'recalibrating';
         else state = share >= SEEN_SOME ? 'partial' : 'unobservable';

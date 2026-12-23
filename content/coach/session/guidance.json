@@ -88,6 +88,10 @@
         "vi": "Hơn nửa số lần còn điều cần sửa. Tập cho vững ở mức này rồi hãy tăng.",
         "en": "More than half of the reps had something to fix. Get steady at this amount before adding more."
       },
+      "pieces": {
+        "vi": "Đồng hồ đã dừng khá lâu vì chưa đúng tư thế. Giữ được liền mạch ở mức này rồi hãy tăng.",
+        "en": "The clock stood still for a while, out of position. Hold it in one go at this time before adding more."
+      },
       "firstTime": {
         "vi": "Vừa sức là tốt. Làm được như vậy thêm một buổi nữa rồi hãy tăng.",
         "en": "About right is good. Do it once more before adding anything."
@@ -138,11 +142,11 @@
     "plan": {
       "rep": {
         "vi": "{sets} hiệp × {n} lần, nghỉ {rest} giây",
-        "en": "{sets} sets × {n} reps, {rest} s rest"
+        "en": "{sets} × {n} reps, {rest} s rest"
       },
       "hold": {
         "vi": "{sets} hiệp × {n} giây, nghỉ {rest} giây",
-        "en": "{sets} sets × {n} s, {rest} s rest"
+        "en": "{sets} × {n} s, {rest} s rest"
       }
     }
   }

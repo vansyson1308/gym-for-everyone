@@ -177,7 +177,7 @@ test('no request leaves the page origin in any mode', async ({
     walk(JSON.parse(text));
     return { fields: [...names].sort(), bytes: text.length };
   });
-  // "Delete everything this page has stored" leaves nothing at all.
+  // "Delete all your data on this page" leaves nothing of the person.
   await page.goto('./#/privacy');
   await page.getByTestId('delete-all').click();
   await page.getByTestId('delete-all-yes').click();
@@ -238,7 +238,7 @@ test('no request leaves the page origin in any mode', async ({
   // R23: `base` (the highest order number seen when the workout began) and,
   // for a hold, `hold` with a share, a time and a yes/no.
   const allowed =
-    'assessed base counted danger date effort end exercise faultMs goodForm heldMs hold holdSec hurtAt id older order plan reps restMs restSec seen sets source w waits'.split(
+    'assessed base counted danger date effort end exercise faultMs goodForm heldMs hold holdSec hurtAt id older order outMs plan reps restMs restSec seen sets source w waits'.split(
       ' '
     );
   expect(draft.fields.filter((f) => !allowed.includes(f))).toEqual([]);

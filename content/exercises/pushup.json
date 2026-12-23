@@ -120,6 +120,10 @@
       ],
       "maxDeg": 22.5,
       "direction": "below",
+      "bentAt": {
+        "joint": "knee",
+        "overDeg": 30
+      },
       "severity": "warn",
       "cueConcept": "hips-up"
     },
@@ -133,6 +137,10 @@
       ],
       "maxDeg": 20,
       "direction": "above",
+      "bentAt": {
+        "joint": "knee",
+        "overDeg": 30
+      },
       "severity": "info",
       "cueConcept": "hips-down",
       "speak": false
@@ -157,13 +165,14 @@
     "ankle",
     "elbow",
     "hip",
+    "knee",
     "shoulder",
     "wrist"
   ],
   "source": {
     "upstream": "https://github.com/Gautham495/react-native-nitro-pose-exercises/blob/main/src/config/pushup.ts",
     "license": "MIT",
-    "notes": "Catalog uses a side view with the phone on the floor; upstream used front. Side view with the phone on the floor; visibility 0.3 instead of 0.1; added sagging and piking hip rules (upstream had none)."
+    "notes": "Catalog uses a side view with the phone on the floor; upstream used front. Side view with the phone on the floor; visibility 0.3 instead of 0.1; added sagging and piking hip rules (upstream had none). R23: on the knees both rules measure to the knee, as the ankle is no longer in line with the thigh."
   },
   "rom": {
     "angle": "elbow",

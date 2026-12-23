@@ -27,9 +27,23 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
 9. **Rep hiện mà chưa xác nhận** (ADR-0020) khi dừng sớm: tổng kết nói số đó và vì sao chưa tính, không thoát im lặng.
 10. Thẻ chia sẻ chỉ in tỉ lệ đạt form khi **mọi** rep đều quan sát đủ.
 
-11. **Bài giữ (plank), thêm ở R23.** Đồng hồ chỉ chạy khi người tập ở đúng tư thế giữ. Lúc nó đứng mà camera vẫn thấy người, thẻ trên màn nói
-    vì sao: "Đồng hồ đang dừng: cần gối rời sàn và thân thẳng". Tổng kết nói số giây đồng hồ không chạy khi từ 5 giây trở lên. Màn chuẩn bị nói
-    trước điều này. Lỗi kéo dài thì lời sửa trên màn ở lại tới khi hết lỗi, và tổng kết nói số giây của lỗi đó.
+11. **Bài giữ (plank), thêm ở R23.** Đồng hồ chỉ chạy khi người tập ở đúng tư thế giữ. Lúc nó đứng, cạnh số giây luôn có chữ "đang dừng", và
+    thẻ trên màn nói **vì sao**. Lỗi của máy quay không bao giờ được nói thành lỗi của người tập:
+
+    | Vì sao đồng hồ đứng (`packages/core/src/holdStop.ts`) | Thẻ nói |
+    |---|---|
+    | không thấy ai | vào lại khung hình |
+    | góc máy không đo được | xoay nghiêng với máy |
+    | thiếu một khớp mà đồng hồ cần | chưa thấy rõ **bàn chân** (hoặc tay…), để máy xa thêm |
+    | thấy đủ khớp và tư thế sai | cần gối rời sàn và thân thẳng |
+    | máy đọc dưới khoảng 4 hình mỗi giây | đóng bớt ứng dụng và thẻ khác |
+
+    Tổng kết nói số giây đồng hồ không chạy theo từng lý do, khi từ 5 giây trở lên. Màn chuẩn bị nói trước điều kiện của đồng hồ. Lỗi kéo dài thì
+    lời sửa trên màn ở lại tới khi hết lỗi, và tổng kết nói số giây của lỗi đó. Lời an toàn đã đọc xong thì rời màn khi hết nguy hiểm.
+12. **Chống đẩy bằng gối (R23).** Hai luật về hông của chống đẩy đo đường vai, hông, cổ chân. Người chống bằng gối thì cẳng chân gập lại, nên trước
+    R23 rep nào cũng bị báo "võng hông" (27/27 rep của ba clip dev). Nay gối gập quá 30° thì đường đó tính tới **gối** (`bentAt` trong
+    `lineDeviation`). Góc đo vẫn là thân so với đùi. 30° không phải số chỉnh cho vừa: trên clip dev, người chống bằng mũi chân gập gối dưới 24°
+    và người chống bằng gối gập trên 102° (90 % số khung), nên 30, 60 hay 90 cho cùng kết quả (có test). Số rep không đổi.
 
 ## Ngưỡng (chọn trước khi đo, không chỉnh theo dữ liệu)
 

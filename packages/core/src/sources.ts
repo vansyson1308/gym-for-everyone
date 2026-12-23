@@ -9,6 +9,7 @@
 import { APPLE_VISION_TO_MEDIAPIPE } from './appleVision';
 import { bodyUnitJoints } from './bodyUnits';
 import type { AngleDef, CameraView, ExerciseDef, FormRule } from './exercise';
+import { ruleLine } from './formRules';
 import {
   JOINT_INDEX,
   SIDED_JOINTS,
@@ -65,7 +66,7 @@ const missingOf = (refs: readonly JointRef[], source: PoseSource) =>
 export function ruleJoints(rule: FormRule): JointRef[] {
   switch (rule.type) {
     case 'lineDeviation':
-      return [...rule.points];
+      return [...ruleLine(rule)];
     case 'relativeOffset':
       return rule.measure === 'distanceRatio'
         ? [...rule.numerator, ...rule.denominator]

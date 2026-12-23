@@ -10,7 +10,7 @@ import { SignalTrace } from './SignalTrace';
 import { CorrectionCard, Coverage } from './FlowSheets';
 import { Tempo } from './Tempo';
 import { StatusIcon } from './StatusIcon';
-import { RepChip } from './WorkoutScreen';
+import { mainCorrectionText, RepChip } from './WorkoutScreen';
 
 export function BigNumber({ state }: { state: SessionState }) {
   const { t } = useI18n();
@@ -271,7 +271,7 @@ export function Summary({ state }: { state: SessionState }) {
       )}
       {(s.mainCorrection || state.mode === 'rep') && (
         <CorrectionCard
-          correction={s.mainCorrection}
+          correction={mainCorrectionText(s, locale)}
           counted={s.confirmedReps}
           assessed={s.assessedReps}
           graded={s.graded}

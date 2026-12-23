@@ -18,7 +18,13 @@ import type {
   RepRecord,
   Severity,
 } from '@gfe/core';
-import { ObservationTracker, SEVERITY_PENALTY } from '@gfe/core';
+import {
+  holdStop,
+  MAX_FRAME_GAP_MS,
+  ObservationTracker,
+  SEVERITY_PENALTY,
+  type HoldStop,
+} from '@gfe/core';
 import {
   bareCountLine,
   pickLine,
@@ -38,6 +44,7 @@ import {
   hintText,
   isGraded,
   type CoverageHint,
+  type HoldStops,
   type Missed,
 } from './coverage';
 import { fillSlots, formatNumber, formatSeconds, type Locale } from './format';
@@ -58,6 +65,8 @@ export const FAULT_FRESH_MS = 4000;
 export const HOLD_FAULT_FRESH_MS = 1000;
 /** The measured number of a lasting fault is read again this often, ms. */
 const FAULT_VALUE_MS = 1000;
+/** No frame for this long is a page that slept, not a slow device, ms. */
+const ASLEEP_MS = 3000;
 /** Signal points kept for the trace, ms. */
 export const SIGNAL_WINDOW_MS = 10_000;
 /**
@@ -186,8 +195,10 @@ export type SetSummaryView = {
     faultMs: number;
     /** …one of them dangerous. */
     danger: boolean;
-    /** Time seen, but not in the position the clock runs in, ms. */
-    stoppedMs: number;
+    /** Time seen out of the position the clock runs in, ms. */
+    outMs: number;
+    /** Time the clock stood still, by reason (that one included), ms. */
+    stops: HoldStops;
   } | null;
   durationMs: number;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
@@ -234,7 +245,13 @@ export type SessionState = {
      */
     withdrawn: { t: number; from: number; to: number } | null;
   };
-  hold: { heldMs: number; targetMs: number | null; holding: boolean } | null;
+  hold: {
+    heldMs: number;
+    targetMs: number | null;
+    holding: boolean;
+    /** The set is on and the clock stands still. */
+    stopped: boolean;
+  } | null;
   phase: MovementPhase | null;
   lastRep: RepView | null;
   repHistory: RepView[];
@@ -269,19 +286,34 @@ function ruleLimit(
   value: number,
   locale: Locale
 ): { value: string; target: string } | null {
-  const deg = (x: number) => `${formatNumber(Math.abs(x), 0, locale)}°`;
+  const deg = (x: number) =>
+    `${formatNumber(Math.abs(x), Number.isInteger(x) ? 0 : 1, locale)}°`;
+  /** Never the same number on both sides: 12.3 is over 12, "12" is not. */
+  const over = (x: number, max: number) => {
+    const near = Math.round(Math.abs(x)) <= max;
+    return deg(near ? Math.ceil(Math.abs(x) * 10) / 10 : Math.round(x));
+  };
   const pct = (x: number) => `${formatNumber(x * 100, 0, locale)}%`;
   switch (rule.type) {
     case 'angleRange':
       if (rule.max !== undefined)
-        return { value: deg(value), target: `≤ ${deg(rule.max)}` };
+        return { value: over(value, rule.max), target: `≤ ${deg(rule.max)}` };
       if (rule.min !== undefined)
-        return { value: deg(value), target: `≥ ${deg(rule.min)}` };
+        return {
+          value: deg(Math.round(value)),
+          target: `≥ ${deg(rule.min)}`,
+        };
       return null;
     case 'lineDeviation':
-      return { value: deg(value), target: `≤ ${deg(rule.maxDeg)}` };
+      return {
+        value: over(value, rule.maxDeg),
+        target: `≤ ${deg(rule.maxDeg)}`,
+      };
     case 'symmetryDiff':
-      return { value: deg(value), target: `≤ ${deg(rule.maxDiffDeg)}` };
+      return {
+        value: over(value, rule.maxDiffDeg),
+        target: `≤ ${deg(rule.maxDiffDeg)}`,
+      };
     case 'velocity':
       return {
         value: `${formatNumber(Math.abs(value), 0, locale)}°/s`,
@@ -325,7 +357,7 @@ export class SetSession {
   private live: RepObservation | null = null;
   private readonly graded: boolean;
   private hint: CoverageHint | null = null;
-  private hintSince: { kind: CoverageHint['kind']; t: number } | null = null;
+  private hintSince: CoverageHint | null = null;
 
   private t = 0;
   private startT: number | null = null;
@@ -360,7 +392,10 @@ export class SetSession {
   private readonly holdFaults = new Map<string, { ms: number; sum: number }>();
   private faultMs = 0;
   private holdDanger = false;
-  private stoppedMs = 0;
+  private lastHeldMs = 0;
+  private forgivenMs = 0;
+  private stops: HoldStops = {};
+  private stop: HoldStop | null = null;
   private lastFrameT: number | null = null;
   /** The depth of the last rep was in view, so it may be commented on. */
   private romSeen = true;
@@ -509,6 +544,7 @@ export class SetSession {
       }
     }
     this.afterEvents(u.t, newReps, raised, effort, safetySaid);
+    this.trackStop(u.snapshot, u.landmarks, u.aspect ?? 9 / 16);
     this.trackActiveFaults(u.t, u.snapshot);
     if (this.def.mode === 'hold') this.checkHoldHalf(u.t, u.snapshot);
     this.updateCorrection(u.t);
@@ -519,45 +555,45 @@ export class SetSession {
   /** Only a reason that lasts is worth a hint, and a hint must be readable. */
   private updateHint(t: number, snap: EngineSnapshot): void {
     const kind =
-      this.seen === null
-        ? null
-        : hintKind(snap, this.live, this.holdStopped(snap));
-    if (kind === null) this.hintSince = null;
-    else if (this.hintSince?.kind !== kind) this.hintSince = { kind, t };
+      this.seen === null ? null : hintKind(snap, this.live, this.stop);
+    const text =
+      kind &&
+      hintText(
+        kind,
+        this.def.camera.view,
+        this.content.coverage,
+        this.locale,
+        this.def.id,
+        this.stop !== null
+      );
+    if (kind === null || text === null) this.hintSince = null;
+    else if (this.hintSince?.text !== text) this.hintSince = { kind, text, t };
     const due =
       this.hintSince !== null &&
       t - this.hintSince.t >= HINT_AFTER_MS &&
       this.startT !== null;
     const cur = this.hint;
-    if (due && cur?.kind === this.hintSince!.kind) return;
+    if (due && cur?.text === this.hintSince!.text) return;
     if (cur && t - cur.t < HINT_MIN_MS) return;
-    this.hint = due
-      ? {
-          kind: this.hintSince!.kind,
-          text: hintText(
-            this.hintSince!.kind,
-            this.def.camera.view,
-            this.content.coverage,
-            this.locale,
-            this.def.id
-          ),
-          t,
-        }
-      : null;
+    this.hint = due ? { ...this.hintSince!, t } : null;
   }
 
   /**
-   * R23: the person is there, but not in the position the clock runs in (a
-   * plank on the knees). A dangerous fault stops the clock too and has its
-   * own words.
+   * R23: why the clock of a hold stands still in this frame (null: it runs,
+   * or is not to run yet). While the engine makes up its mind, the last
+   * reason stands.
    */
-  private holdStopped(snap: EngineSnapshot): boolean {
-    return (
-      this.def.mode === 'hold' &&
-      snap.armed &&
-      !snap.hold.holding &&
-      !this.dangerActive(snap)
-    );
+  private trackStop(
+    snap: EngineSnapshot,
+    lm: readonly Landmark[] | null | undefined,
+    aspect: number
+  ): void {
+    this.stop =
+      this.def.mode !== 'hold' || !snap.armed || snap.hold.holding
+        ? null
+        : lm === undefined
+          ? 'posture'
+          : (holdStop(this.def, lm, snap, aspect) ?? this.stop);
   }
 
   private dangerActive(snap: EngineSnapshot): boolean {
@@ -572,8 +608,8 @@ export class SetSession {
    * adds up how long that was: it has no reps to count faults on.
    */
   private trackActiveFaults(t: number, snap: EngineSnapshot): void {
-    const dt =
-      this.lastFrameT === null ? 0 : Math.min(t - this.lastFrameT, 250);
+    const step = this.lastFrameT === null ? 0 : t - this.lastFrameT;
+    const dt = Math.min(step, MAX_FRAME_GAP_MS);
     this.lastFrameT = t;
     const hold = this.def.mode === 'hold' && snap.armed;
     let any = false;
@@ -600,7 +636,20 @@ export class SetSession {
     if (!hold) return;
     if (any) this.faultMs += dt;
     if (this.dangerActive(snap)) this.holdDanger = true;
-    if (snap.pose !== 'lost' && this.holdStopped(snap)) this.stoppedMs += dt;
+    const stood = (why: keyof HoldStops, ms: number) => {
+      if (ms > 0) this.stops[why] = (this.stops[why] ?? 0) + ms;
+    };
+    // The engine forgives a short break; one that lasts began with it.
+    const still = snap.hold.heldMs === this.lastHeldMs;
+    this.lastHeldMs = snap.hold.heldMs;
+    if (this.stop !== null) stood(this.stop, dt + this.forgivenMs);
+    this.forgivenMs =
+      this.stop === null && still && snap.hold.holding
+        ? this.forgivenMs + dt
+        : 0;
+    // The clock takes no more than this from one frame to the next. Longer
+    // than ASLEEP_MS is a page that slept, not a slow one.
+    if (this.stop !== 'person' && step < ASLEEP_MS) stood('slow', step - dt);
   }
 
   private trackFps(t: number): void {
@@ -949,13 +998,13 @@ export class SetSession {
   } | null {
     let bestId: string | null = null;
     let bestKey = -1;
-    // Holds count in seconds, begun ones included.
+    // Holds count in seconds.
     const counts =
       this.def.mode === 'hold'
         ? new Map(
             [...this.holdFaults]
               .filter(([, f]) => f.ms > 0)
-              .map(([id, f]) => [id, Math.ceil(f.ms / 1000)])
+              .map(([id, f]) => [id, Math.max(1, Math.round(f.ms / 1000))])
           )
         : this.faultCounts;
     for (const [id, count] of counts) {
@@ -1040,7 +1089,10 @@ export class SetSession {
           ? {
               faultMs: Math.round(this.faultMs),
               danger: this.holdDanger,
-              stoppedMs: Math.round(this.stoppedMs),
+              outMs: Math.round(this.stops.posture ?? 0),
+              stops: Object.fromEntries(
+                Object.entries(this.stops).map(([k, ms]) => [k, Math.round(ms)])
+              ),
             }
           : null,
       durationMs,
@@ -1098,6 +1150,14 @@ export class SetSession {
   private currentLine(shown: number): CoachLine | null {
     const last = this.transcript[this.transcript.length - 1] ?? null;
     if (last && last.rep !== null && last.rep > shown) return null;
+    // A hold has no next rep to take the place of a warning that is over.
+    if (
+      last?.priority === 'safety' &&
+      this.def.mode === 'hold' &&
+      this.t - last.t >= CORRECTION_MIN_MS &&
+      !(this.lastSnapshot && this.dangerActive(this.lastSnapshot))
+    )
+      return null;
     return last;
   }
 
@@ -1161,6 +1221,7 @@ export class SetSession {
               heldMs: snap?.hold.heldMs ?? 0,
               targetMs: this.targetHoldMs,
               holding: snap?.hold.holding ?? false,
+              stopped: this.stop !== null,
             }
           : null,
       phase: ended ? null : this.phase(),

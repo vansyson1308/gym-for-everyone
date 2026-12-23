@@ -61,8 +61,11 @@ const onHash = (changed: () => void) => {
   return () => window.removeEventListener('hashchange', on);
 };
 
-const num = (q: URLSearchParams, k: string) =>
-  q.has(k) ? Number(q.get(k)) : undefined;
+/** A number in the address; anything else is as if it were not there. */
+const num = (q: URLSearchParams, k: string) => {
+  const n = q.get(k) ? Number(q.get(k)) : Number.NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
 
 export function App() {
   const hash = useSyncExternalStore(onHash, readHash);

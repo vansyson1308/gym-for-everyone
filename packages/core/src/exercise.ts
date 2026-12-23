@@ -234,6 +234,13 @@ export type LineDeviationRule = RuleBase & {
   maxDeg: number;
   /** Which side of the line counts: middle point below/above the line. */
   direction?: 'below' | 'above' | 'any';
+  /**
+   * A joint between the middle and the last point. The last point stands for
+   * the limb only while the limb is straight: bent by more than `overDeg`
+   * here (a push-up on the knees), the line ends at this joint instead. The
+   * angle measured stays the same one, e.g. trunk against thigh. R23.
+   */
+  bentAt?: { joint: JointRef; overDeg: number };
 };
 
 export type RelativeOffsetRule = RuleBase & {

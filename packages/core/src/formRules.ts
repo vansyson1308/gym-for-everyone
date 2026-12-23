@@ -2,11 +2,18 @@ import type {
   AngleDef,
   CameraView,
   FormRule,
+  LineDeviationRule,
   RelativeOffsetRule,
   Severity,
 } from './exercise';
-import { distance, lineDeviation } from './geometry';
-import { isSideless, resolvePoint, type Point, type Side } from './joints';
+import { distance, jointAngle, lineDeviation } from './geometry';
+import {
+  isSideless,
+  resolvePoint,
+  type JointRef,
+  type Point,
+  type Side,
+} from './joints';
 import {
   facingDirection,
   measureAngleOnSide,
@@ -109,6 +116,10 @@ function readRelativeOffset(
   return { violating: !inRange(value, rule.min, rule.max), value };
 }
 
+/** The points a line rule needs: its three, and the joint that may bend. */
+export const ruleLine = (rule: LineDeviationRule): readonly JointRef[] =>
+  rule.bentAt ? [...rule.points, rule.bentAt.joint] : rule.points;
+
 /** Raw relative-offset value, without bounds or baseline. */
 function relativeOffsetValue(
   rule: RelativeOffsetRule,
@@ -195,9 +206,13 @@ export class RuleEvaluator {
       }
       case 'lineDeviation': {
         const side = this.sideFor(rule, ctx, rule.points);
-        const pts = sidePoints(ctx, rule.points, side);
+        const pts = sidePoints(ctx, ruleLine(rule), side);
         if (!pts) return null;
-        const dev = lineDeviation(pts[0]!, pts[1]!, pts[2]!);
+        const [a, mid, far, joint] = pts as [Point, Point, Point, Point?];
+        const bent =
+          joint !== undefined &&
+          180 - jointAngle(mid, joint, far) > rule.bentAt!.overDeg;
+        const dev = lineDeviation(a, mid, bent ? joint : far);
         if (Number.isNaN(dev.deg)) return null;
         const dir = rule.direction ?? 'any';
         const sideOk =

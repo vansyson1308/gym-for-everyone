@@ -14,7 +14,7 @@
    *Sửa ở R23:* trước đó ô ghi "Lưu kết quả buổi này" mà vẫn bật lưu cho mọi buổi sau, và nút "Lưu vào lịch sử" của thẻ "chưa lưu" cũng bật
    theo, kể cả khi người tập đã chọn không. Nay chữ ở ô nói đúng phạm vi, và nút kia chỉ lưu những buổi thẻ đang hiện.
 2. **Chỉ có con số:** ngày, bài, kế hoạch, số đếm, số quan sát đủ, số đạt form, cảm nhận, giờ nghỉ, cách kết thúc. Không khung hình, không
-   toạ độ khớp, không cân nặng. R23 thêm cho bài giữ: phần thời gian thấy rõ, số giây có lỗi, có lỗi nguy hiểm hay không (`hold`); và ở bản nháp:
+   toạ độ khớp, không cân nặng. R23 thêm cho bài giữ: phần thời gian thấy rõ, số giây có lỗi, số giây ra khỏi tư thế, có lỗi nguy hiểm hay không (`hold`); và ở bản nháp:
    số thứ tự lớn nhất đã thấy lúc buổi bắt đầu (`base`).
 3. **Mỗi buổi một khoá.**
 
@@ -46,7 +46,9 @@
    cũng không phải lịch sử trống. Bỏ tích mà trình duyệt không cho xoá thì ô vẫn tích và nói rõ.
    Buổi do phiên bản mới hơn ghi thì hiện nếu đọc được và không ghi lại. Giá trị lạ (vd. cách kết thúc không biết) thì không đoán.
 8. **Xoá thật, đúng tên gọi.** Xoá từng buổi. "Xoá lịch sử" (hai bước) xoá các buổi **đã lưu** và lựa chọn lưu; buổi "chưa lưu" vẫn chờ trả
-   lời, kể cả bản mới hơn của một buổi mà lịch sử hết chỗ nên chưa nhận. "Xoá mọi thứ trang này đã lưu" ở trang Riêng tư xoá mọi khoá `gfe.` ở cả hai bộ nhớ rồi kiểm lại, còn sót thì báo chưa xoá được.
+   lời, kể cả bản mới hơn của một buổi mà lịch sử hết chỗ nên chưa nhận. "Xoá mọi dữ liệu của bạn trên trang này" ở trang Riêng tư xoá mọi khoá `gfe.` ở cả hai bộ nhớ rồi kiểm lại, còn sót thì báo chưa xoá được.
+   *Sửa ở R23:* nút và câu báo nói đúng phạm vi "dữ liệu của bạn". Các tệp của chính trang (giao diện, giọng đọc, mô hình) do trình duyệt giữ để
+   mở được khi mất mạng (ADR-0016), không có gì về người dùng, và không bị nút này xoá; trang Riêng tư nói rõ điều đó và cách bỏ.
    Các thẻ đang mở trang quên ngay: nghe sự kiện `storage`, và một `BroadcastChannel` báo "đã xoá hết" kể cả khi không có gì để xoá hay bộ
    nhớ đầy. Buổi đã bị xoá thì thẻ còn mở buổi đó không ghi lại vào lịch sử, trừ khi người tập tích ô lưu lần nữa. Bị xoá giữa buổi mà còn
    tập tiếp thì phần tập thêm (kể cả trong cùng một hiệp) được giữ như một buổi chưa lưu. Xoá lúc hiệp đầu chưa xong thì buổi đó cũng không
@@ -59,6 +61,12 @@
     ghi lời báo đau. Trước R23, trang cũ không biết lời báo đó: nó gợi ý tăng, rồi buổi sau ghi đè mất lời báo (7/7 lần thử). Nay bộ nhớ của thẻ
     được đọc lại mỗi khi nội dung đổi, và trang được báo khi nó hiện lại. `tests/back.spec.ts` chạy với bộ nhớ trang của Chromium **bật**
     (Playwright mặc định tắt). Chưa thử trên Safari và Firefox.
+11. **Một buổi đang mở ở hai bản của cùng một thẻ** (nhân đôi thẻ, hoặc trang cũ do bấm Back) (R23). Bản kia lưu buổi đó thì bản này coi là đã
+    lưu, ô lưu bật theo, và lời báo đau bấm ở đây đi vào bản đã lưu. Trước đó lời báo ở lại thẻ, còn lịch sử vẫn ghi "xong" và gợi ý tăng.
+    Lời báo đau còn được báo thẳng giữa các thẻ đang mở (`BroadcastChannel`, không ghi gì thêm xuống máy), cho thẻ nào cũng đang giữ buổi đó.
+    Xoá lịch sử rồi chọn "không lưu" ở nơi khác cũng được nghe là **đã xoá**: buổi bắt đầu từ trước không tự lưu nữa mà chờ trả lời.
+12. **Buổi đau báo ở thẻ khác trong lúc đang tập** (R23): tổng kết và màn chọn cùng nói một điều. Buổi bắt đầu trước lời báo thì tập xong cũng
+    không chứng tỏ gì.
 
 ## Phương án đã loại
 
@@ -73,7 +81,7 @@ chủ: trái luật riêng tư.
   của chính nó. Buổi này mất khi đóng thẻ. Trang Riêng tư viết đúng phạm vi: "ở mọi thẻ đang mở trang này".
 - **Giới hạn đã biết:** đồng hồ máy bị đổi nhiều giờ giữa chừng, trong khi hai thẻ cùng tập, có thể làm app coi một buổi tập trước lời báo
   đau là tập sau. Bộ dò ngẫu nhiên của người phản biện gặp 52 lần trong 477.588 lần kiểm. Một thẻ, hoặc đồng hồ đúng và máy còn chỗ lưu: 0 lần.
-- **Giới hạn đã biết (thêm ở R23):** máy hết chỗ lưu và đang mở hai thẻ thì lời báo đau bấm ở thẻ này không ghi được vào lịch sử. Hệ quả: thẻ kia
-  có thể chưa biết lời báo đau, nên có thể gợi ý buổi sau như chưa ai báo đau. Bộ dò gặp 52 lần trong 477.396 lần kiểm, dù đồng hồ đúng. Thẻ đã
-  bấm báo đau vẫn nhớ; chỉ mở một thẻ thì 0 lần.
+- **Giới hạn của R21, sửa ở R23:** máy hết chỗ lưu và đang mở hai thẻ thì lời báo đau bấm ở thẻ này không ghi được vào lịch sử, nên thẻ kia có thể
+  gợi ý buổi sau như chưa ai báo đau. Bộ dò của R21 gặp 52 lần trong 477.396 lần kiểm, dù đồng hồ đúng; chỉ mở một thẻ thì 0 lần. Nay thẻ này báo
+  thẳng cho các thẻ đang mở (mục 11). Thẻ mở **sau** đó, lúc máy vẫn hết chỗ, thì vẫn không biết.
 - iOS có thể tự xoá bộ nhớ trang ít dùng; thêm vào màn hình chính thì bền hơn. Chưa kiểm trên iPhone thật.
