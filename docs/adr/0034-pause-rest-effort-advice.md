@@ -55,6 +55,6 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 
 - Tập không camera: báo đau giữa hiệp thì số rep của hiệp đó không được hỏi, nên không ghi.
 - Không lưu lịch sử thì lời báo đau chỉ sống trong thẻ đang mở: còn sau khi tải lại trang, mất khi đóng thẻ.
-- Bước tăng 2 rep, 5 giây, 30 giây nghỉ và mốc 14 ngày là **lựa chọn của dự án**, chưa có nguồn nào đã đọc chống lưng. Hai nguồn định đọc
-  (ACSM 2026, PMC11349676) chưa mở được từ môi trường này.
+- Bước tăng 2 rep, 5 giây, 30 giây nghỉ và mốc 14 ngày là **lựa chọn của dự án**. Hai nguồn đã đọc ở R21 mục 7.1 (ACSM 2026, Singer 2024
+  PMC11349676) không nêu con số nào cho các bước này.
 - Gợi ý chỉ nhớ buổi trước khi người tập chọn lưu lịch sử (ADR-0035).

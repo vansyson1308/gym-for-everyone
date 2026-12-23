@@ -98,7 +98,7 @@ chạm vào nó: `danger` > `attention` > cơ.
 Hằng số (khối lượng, trọng tâm, ngưỡng tin cậy) không đổi từ trước lần đo đầu. Lần đo đầu đạt 3a, 3b, 3c, 3d, 3e và **trượt 3f** (343 khung
 hiện sai). Ba luật được sửa vì sai về nghĩa:
 
-1. **Góc quay:** đọc ước lượng từng khung → đọc góc đã chốt.
+1. **Góc quay:** đọc ước lượng từng khung → đọc góc đã chốt. *(R22: lần chốt đầu cần 1 giây thay vì 2; sau đó vẫn 2 giây.)*
 2. **Quỳ gối:** "gối thấp hơn cổ chân" → "gối thấp hơn nửa độ cao cổ chân". Chống bằng mũi chân thì cổ chân cao bằng chiều dài bàn chân, nên ở
    đáy rep gối vốn có thể thấp hơn. Số ½ được chọn **sau khi đã thấy** dữ liệu dev; nó chỉ quyết định có hiện hay không, không vào phép
    tính tải.
