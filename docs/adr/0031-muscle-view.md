@@ -107,6 +107,10 @@ hiện sai). Ba luật được sửa vì sai về nghĩa:
 Công cụ đo cũng sửa cách lấy "đỉnh rep": một phần năm trên của biên độ chính rep đó, thay cho "tiến độ < 0,2" (nhiều người không đứng thẳng
 hết nên không có khung nào). Số đo đầy đủ ở `docs/rounds/R20.md`.
 
+**Rep không có số (QC-R21 mục 4 và 7.2).** PM chấm 3b, 3e trên các rep có số. `loads:fixtures` in thêm tỉ lệ rep có số, chỉ báo cáo: chống đẩy
+mũi chân 172/178, squat 217/231. Hai mươi rep thiếu đều là rep đầu clip. Không chốt góc quay sớm hơn, vì người tập không thấy thêm gì: app chỉ
+hiện số sau khi đã đếm được một rep, mà trong cả 34 clip quay ngang, góc đã chốt trước lúc đó ít nhất 2,6 giây (0/12.769 khung còn thiếu góc).
+
 ## Hệ quả
 
 - Thêm hay sửa bài thì phải có dòng trong `content/muscles/exercises.json`; CI chặn nếu thiếu, nếu mức không khớp số đo.

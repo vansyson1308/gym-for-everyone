@@ -63,5 +63,8 @@ chủ: trái luật riêng tư.
 - **Giới hạn đã biết:** thẻ đang ở trang web khác lúc bấm "Xoá mọi thứ" thì không nghe được. Khi quay lại, nó vẫn mời lưu buổi chưa lưu
   của chính nó. Buổi này mất khi đóng thẻ. Trang Riêng tư viết đúng phạm vi: "ở mọi thẻ đang mở trang này".
 - **Giới hạn đã biết:** đồng hồ máy bị đổi nhiều giờ giữa chừng, trong khi hai thẻ cùng tập, có thể làm app coi một buổi tập trước lời báo
-  đau là tập sau. Bộ dò ngẫu nhiên của người phản biện gặp 52 lần trong 477.588 lần kiểm. Một thẻ, hoặc đồng hồ đúng: 0 lần.
+  đau là tập sau. Bộ dò ngẫu nhiên của người phản biện gặp 52 lần trong 477.588 lần kiểm. Đồng hồ đúng và máy còn chỗ lưu: 0 lần.
+- **Giới hạn đã biết:** máy hết chỗ lưu và mở hai thẻ: lời báo đau bấm ở thẻ này không ghi được vào lịch sử nên thẻ kia không biết, và có thể
+  mở kế hoạch như chưa có báo đau (52 lần trong 477.396 lần kiểm, đồng hồ đúng). Thẻ đã bấm báo đau vẫn nhớ. Chỉ mở một thẻ: 0 lần, kể cả khi
+  hết chỗ hay đồng hồ sai.
 - iOS có thể tự xoá bộ nhớ trang ít dùng; thêm vào màn hình chính thì bền hơn. Chưa kiểm trên iPhone thật.
