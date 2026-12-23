@@ -1,5 +1,5 @@
 /**
- * What five independent reviews broke in the squat journey (R21): pain before
+ * What six independent reviews broke in the squat journey (R21): pain before
  * the first repetition, a second tap too fast, leaving at the wrong moment,
  * another tab, a storage somebody else wrote. Each test failed before its
  * fix. The script clock stands in for the camera (see drive.ts).
@@ -870,6 +870,131 @@ test('a row deleted: nothing that moves under the finger takes a tap', async ({
   await expect(page.locator('body')).not.toHaveClass(/settling/);
   await page.getByRole('link', { name: 'Riêng tư' }).click();
   await expect(page).toHaveURL(/#\/privacy$/);
+});
+
+test('it hurts: the box to keep this workout stays as it was', async ({
+  page,
+  context,
+}) => {
+  // Not to be kept, while another tab begins to keep its own.
+  await byHand(page);
+  const other = await context.newPage();
+  await byHand(other, 'plank');
+  await other.getByTestId('history-keep').check();
+  await saved(other, 'saved');
+  await page.getByTestId('discomfort').click();
+  await expect(page.getByTestId('discomfort-card')).toBeVisible();
+  await expect(page.getByTestId('history-keep')).not.toBeChecked();
+  await other.goto('./#/history');
+  await expect(other.getByTestId('history-row')).toHaveCount(1);
+});
+
+test('it hurts, and there is no room: said, and the workout waits', async ({
+  page,
+}) => {
+  await byHand(page);
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (this === window.localStorage)
+        throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, k, v);
+    };
+  });
+  await page.getByTestId('history-keep').check();
+  await saved(page, 'full');
+  await page.getByTestId('discomfort').click();
+  await expect(page.getByTestId('discomfort-card')).toBeVisible();
+  await expect(page.getByTestId('history-keep')).toBeChecked();
+  await saved(page, 'full');
+  await page.getByTestId('change').click();
+  await expect(page.getByTestId('draft')).toContainText('dừng vì khó chịu');
+});
+
+test('a reload is not a tap: no workout starts by itself', async ({ page }) => {
+  const m = page.getByTestId('manual');
+  await page.goto('./#/train?exercise=squat&mode=manual&sets=5&reps=20&go=1');
+  await expect(m).toHaveAttribute('data-step', 'set', { timeout: 10_000 });
+  await page.getByTestId('pause-button').click();
+  await page.getByTestId('discomfort').click();
+  await expect(page.getByTestId('discomfort-card')).toBeVisible();
+  const calm = async () => {
+    await expect(page.getByTestId('train-choose')).toBeVisible();
+    await expect(page.getByTestId('plan-reps')).toContainText('10');
+    await expect(page.getByTestId('draft')).toContainText('dừng vì khó chịu');
+  };
+  await page.reload();
+  await calm();
+  await page.goto('./#/history');
+  await expect(page.getByTestId('history')).toBeVisible();
+  await page.goBack();
+  await calm();
+  // The one tap on the home page: the same.
+  await page.goto('./');
+  await page.getByTestId('home-replay').waitFor();
+  await page.evaluate(() => {
+    window.location.hash = '#/train?src=replay:squat-clean&quick=1&sets=1';
+  });
+  await expect(page.getByTestId('guided')).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByTestId('train-choose')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('guided')).toHaveCount(0);
+});
+
+test('after pain a link says why its plan is lower', async ({ page }) => {
+  await page.goto('./#/history');
+  await put(page, [kept(1, { exercise: 'plank', end: 'discomfort' })]);
+  await page.goto('./#/train?exercise=squat&sets=5&reps=20&go=1');
+  await expect(page.getByTestId('setup')).toContainText('Bạn đã báo đau');
+  await page.goto('./#/train?exercise=squat');
+  const note = page.getByTestId('plan-after-pain');
+  await expect(note).toBeVisible();
+  // Raised by hand, it is the person's own plan.
+  await page.getByTestId('plan-reps').getByRole('button').last().click();
+  await expect(note).toHaveCount(0);
+});
+
+test('pain in another tab does not renumber the sets of this one', async ({
+  page,
+  context,
+}) => {
+  const d = new Drive(page);
+  await d.open('reps=3&sets=5&rest=15');
+  await d.to('set');
+  const other = await context.newPage();
+  await byHand(other);
+  await other.getByTestId('discomfort').click();
+  await expect(other.getByTestId('discomfort-card')).toBeVisible();
+  await other.getByTestId('history-keep').check();
+  await d.run(500);
+  await expect(page.getByTestId('guided')).toContainText('1/5');
+});
+
+test('a history that cannot be read is not an empty one', async ({ page }) => {
+  await page.goto('./#/history');
+  await put(page, [
+    kept(1),
+    // What the version before R21 kept of a plank: no seconds.
+    kept(2, {
+      exercise: 'plank',
+      plan: null,
+      sets: [{ counted: 0, goodForm: 0 }],
+    }),
+  ]);
+  const plank = page.getByTestId('history-row').last();
+  await expect(plank).toContainText('không ghi số giây');
+  await expect(plank).not.toContainText('0 lần');
+  await page.addInitScript(() => {
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (k: string) {
+      if (k.startsWith('gfe.workout.')) throw new DOMException('no');
+      return read.call(this, k);
+    };
+  });
+  await page.reload();
+  await expect(page.getByTestId('history-unreadable')).toBeVisible();
+  await expect(page.getByTestId('history-empty')).toHaveCount(0);
 });
 
 test('leaving while the camera is starting turns it off', async ({ page }) => {

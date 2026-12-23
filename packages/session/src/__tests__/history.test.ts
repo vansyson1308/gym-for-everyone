@@ -13,6 +13,7 @@ import {
   startPlanFor,
   suggestionFor,
   TabStore,
+  tidy,
   toSaved,
   WORKOUT_PREFIX,
   workoutId,
@@ -24,7 +25,9 @@ import { def } from './helpers';
 
 class Memory implements KeyValueStore {
   readonly data = new Map<string, string>();
+  /** For one value, and for everything together. */
   room = Infinity;
+  total = Infinity;
   get length() {
     return this.data.size;
   }
@@ -35,7 +38,8 @@ class Memory implements KeyValueStore {
     return this.data.get(k) ?? null;
   }
   setItem(k: string, v: string) {
-    if (v.length > this.room)
+    const others = [...this.data].filter(([x]) => x !== k).flat();
+    if (v.length > this.room || [...others, k, v].join('').length > this.total)
       throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
     this.data.set(k, v);
   }
@@ -128,9 +132,26 @@ describe('history on the device (SQ-6)', () => {
     // Deleting needs no room: the row goes for good.
     expect(h.remove(h.load().workouts[0]!.id)).toBe(true);
     m.room = Infinity;
-    expect(h.load()).toMatchObject({ workouts: [{ sets: [{ counted: 10 }] }] });
-    expect(h.load().damaged).toBe(true);
+    expect(h.load()).toMatchObject({
+      workouts: [{ sets: [{ counted: 10 }] }],
+      damaged: true,
+    });
     expect(m.getItem(OLD_HISTORY_KEY)).toBe('[7]');
+  });
+
+  it('an old list on a nearly full device leaves the room it finds', () => {
+    const { m, h } = store();
+    const rows = Array.from({ length: 20 }, (_, i) => ({
+      date: `2026-11-${i + 10}T10:00:00.000Z`,
+      exercise: 'squat',
+      sets: [{ counted: 8, goodForm: 6 }],
+    }));
+    m.setItem(OLD_HISTORY_KEY, JSON.stringify(rows));
+    m.total = [...m.data].flat().join('').length + 1000;
+    expect(h.load().workouts).toHaveLength(20);
+    expect([...m.data.keys()]).toEqual([OLD_HISTORY_KEY]);
+    expect(h.save(workout(1))).toBe('saved');
+    expect(h.load().workouts).toHaveLength(21);
   });
 
   it('damaged data: what can be read stays, the rest is not touched', () => {
@@ -140,7 +161,11 @@ describe('history on the device (SQ-6)', () => {
     m.setItem(WORKOUT_PREFIX + 'x', torn);
     m.setItem(OLD_HISTORY_KEY, '[{"exercise":"squ');
     for (let i = 0; i < 2; i++)
-      expect(h.load()).toEqual({ workouts: [workout(1)], damaged: true });
+      expect(h.load()).toEqual({
+        workouts: [workout(1)],
+        damaged: true,
+        unavailable: false,
+      });
     // Saving and deleting go on as ever.
     expect(h.save(workout(2))).toBe('saved');
     expect(h.remove(workout(1).id)).toBe(true);
@@ -148,7 +173,7 @@ describe('history on the device (SQ-6)', () => {
     expect(m.getItem(WORKOUT_PREFIX + 'x')).toBe(torn);
     expect(JSON.parse(h.export()).damaged).toEqual([torn, '[{"exercise":"squ']);
     expect(h.clear()).toBe(true);
-    expect(h.load()).toEqual({ workouts: [], damaged: false });
+    expect(h.load()).toMatchObject({ workouts: [], damaged: false });
   });
 
   it('a full or missing store says so and loses nothing', () => {
@@ -159,7 +184,9 @@ describe('history on the device (SQ-6)', () => {
     expect(h.load().workouts).toHaveLength(1);
     const none = new HistoryStore(() => null);
     expect(none.save(workout(1))).toBe('unavailable');
-    expect(none.load()).toEqual({ workouts: [], damaged: false });
+    // Not to be taken for a history with nothing in it.
+    expect(none.load()).toMatchObject({ workouts: [], unavailable: true });
+    expect(h.load().unavailable).toBe(false);
     expect(none.has('x')).toBeNull();
     const blocked = new HistoryStore(() => {
       throw new Error('blocked');
@@ -211,6 +238,10 @@ describe('history on the device (SQ-6)', () => {
     // Pain said after the end is the last word.
     h.save({ ...hard, end: 'discomfort' });
     expect(h.load().workouts[0]!.end).toBe('discomfort');
+    // No copy that does not know of it takes it back, however much it has.
+    h.save(hard);
+    h.save({ ...hard, sets: [set, set, set] });
+    expect(h.load().workouts[0]!.end).toBe('discomfort');
   });
 
   it('a record from a newer version is shown and kept as it is', () => {
@@ -218,7 +249,10 @@ describe('history on the device (SQ-6)', () => {
     const key = WORKOUT_PREFIX + workout(1).id;
     const raw = JSON.stringify({ version: 3, ...workout(1), mood: 'good' });
     m.setItem(key, raw);
-    expect(h.load()).toEqual({ workouts: [workout(1)], damaged: false });
+    expect(h.load()).toMatchObject({
+      workouts: [workout(1)],
+      damaged: false,
+    });
     expect(h.save(workout(2))).toBe('saved');
     expect(m.getItem(key)).toBe(raw);
     // Still the person's own data: it can be taken out and deleted.
@@ -234,7 +268,10 @@ describe('history on the device (SQ-6)', () => {
       WORKOUT_PREFIX + workout(1).id,
       JSON.stringify({ ...workout(1), end: 'injured' })
     );
-    expect(h.load()).toEqual({ workouts: [workout(2)], damaged: true });
+    expect(h.load()).toMatchObject({
+      workouts: [workout(2)],
+      damaged: true,
+    });
     expect(h.export()).toContain('injured');
   });
 
@@ -343,10 +380,10 @@ describe('the suggestion on coming back (SQ-5)', () => {
       efforts: ['easy'],
     });
     expect(
-      adviceAfter(PLAN, today, [plank, easy(2)], def('squat'), 'today')
+      adviceAfter(PLAN, today, [plank, easy(2)], def('squat'), 'today', now)
     ).toMatchObject({ kind: 'same', reasons: ['painBefore'] });
     expect(
-      adviceAfter(PLAN, today, [easy(2)], def('squat'), 'today').kind
+      adviceAfter(PLAN, today, [easy(2)], def('squat'), 'today', now).kind
     ).toBe('more');
   });
 
@@ -360,7 +397,7 @@ describe('the suggestion on coming back (SQ-5)', () => {
       end: 'early',
     });
     const w = toSaved(workout(3).id, workout(3).date, 'squat', plan, s);
-    const after = adviceAfter(plan, s, [hurt], SQUAT, w.id);
+    const after = adviceAfter(plan, s, [hurt], SQUAT, w.id, now);
     expect(after).toMatchObject({ kind: 'less', reasons: ['painRestart'] });
     expect(suggestionFor([w, hurt], SQUAT, now)!.advice).toEqual(after);
   });
@@ -440,13 +477,72 @@ describe('the suggestion on coming back (SQ-5)', () => {
       holdSec: null,
       restSec: 15,
     });
-    // The clock was a year ahead once: that workout does not hide the pain
-    // reported since.
-    const ahead = easy(365);
-    const hurt = workout(3, { end: 'discomfort' });
-    expect(suggestionFor([ahead, hurt], def('squat'), now)!.advice.kind).toBe(
-      'rest'
-    );
+  });
+
+  describe('a clock that was wrong hides no pain and invents none', () => {
+    const SQUAT = def('squat');
+    const own = defaultPlan(SQUAT);
+    const big = { sets: 5, reps: 18, holdSec: null, restSec: 60 };
+    const now = Date.parse(workout(10).date) + 1;
+    /** `order`: what came after what; `day`: what the clock said. */
+    const done = (order: number, day: number) => ({
+      ...easy(day),
+      plan: big,
+      order,
+    });
+    const hurt = (order: number, day: number, exercise = 'squat') =>
+      workout(day, {
+        id: `hurt ${order}`,
+        exercise,
+        plan: big,
+        end: 'discomfort',
+        order,
+      });
+    const said = (list: SavedWorkout[]) => ({
+      kind: suggestionFor(tidy(list), SQUAT, now)!.advice.kind,
+      sets: startPlanFor(SQUAT, tidy(list), now).sets,
+    });
+
+    it.each([
+      ['three days ahead, put right since', 13],
+      ['a year ahead', 375],
+      ['two days behind', 8],
+    ])('pain reported with the clock %s', (_, day) => {
+      const before = done(1, 9);
+      expect(said([before, hurt(2, day)])).toEqual({
+        kind: 'rest',
+        sets: own.sets,
+      });
+      expect(said([before, hurt(2, day, 'plank')])).toEqual({
+        kind: 'less',
+        sets: own.sets,
+      });
+      // Done to the end since then: that is over.
+      const since = done(3, 10);
+      expect(said([before, hurt(2, day), since])).toEqual({
+        kind: 'same',
+        sets: 5,
+      });
+      const s = summarizeWorkout([manualResult('rep', 10, 1000)], 'rep', {
+        efforts: ['easy'],
+      });
+      const others = [before, hurt(2, day)];
+      expect(adviceAfter(big, s, others, SQUAT, since.id, now).kind).toBe(
+        'same'
+      );
+    });
+
+    it('a workout with the clock a year ahead does not hide pain since', () => {
+      expect(said([done(1, 375), hurt(2, 10)]).kind).toBe('rest');
+    });
+
+    it('two tabs count apart: the higher number alone proves nothing', () => {
+      // Two workouts nobody kept, in a tab that did not hear of the pain.
+      expect(said([done(2, 8), hurt(1, 9)])).toEqual({
+        kind: 'rest',
+        sets: own.sets,
+      });
+    });
   });
 
   it('records from before R21 (no plan) suggest nothing', () => {

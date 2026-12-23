@@ -139,6 +139,7 @@ export {
   MAX_WORKOUTS,
   OLD_HISTORY_KEY,
   LONG_AGO_MS,
+  painStands,
   pastOf,
   adviceAfter,
   afterPain,

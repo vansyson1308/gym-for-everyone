@@ -42,8 +42,11 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
    Mức này áp cả cho kế hoạch còn trên màn (kể cả khi báo đau ở thẻ khác) và kế hoạch trong đường dẫn; buổi **đang tập** thì không đổi kế
    hoạch. Bài vừa báo đau thì không có mục tiêu nào. Tổng kết và màn chọn bài nói như nhau. Lời báo đau còn nhớ khi bỏ bản nháp và khi tải
    lại trang, tới khi đóng thẻ hoặc xoá dữ liệu.
+   "Tập xong sau khi báo đau" phải đúng cả theo số thứ tự buổi lẫn theo đồng hồ; đồng hồ máy sai không làm mất lời báo đau. Kế hoạch bị hạ mà
+   màn không có thẻ gợi ý thì có một câu nói lý do.
 10. **Chạm đúp không bấm nhầm.** Mỗi khi màn đổi (sang bước khác, tấm mới, câu hỏi "Xoá hết?"), trang bỏ qua mọi chạm trong 500 ms. Phần
     nằm dưới một tấm phủ hoặc dưới ngăn chi tiết không chạm, không Tab tới được.
+    Tải lại trang hay bấm Back **không phải là một cú chạm**: không buổi nào tự bắt đầu, kể cả từ nút "Thử ngay" hay đường dẫn.
 11. **Không khen khi chưa làm gì.** Buổi kết thúc với 0 lần, 0 giây thì không có câu "Làm tốt lắm".
 12. **Dữ liệu mẫu chạy như thật không phải buổi tập của ai:** không lưu, không gợi ý, không chia sẻ, và tổng kết nói rõ.
 

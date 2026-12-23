@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { fillSlots, MAX_WORKOUTS, type SavedWorkout } from '@gfe/session';
-import { exerciseName, GUIDANCE } from '../lib/content';
+import { exerciseName, EXERCISES, GUIDANCE } from '../lib/content';
 import { clock, useI18n, type MessageKey } from '../lib/i18n';
 import { localData, useDrafts, useHistory, type Kept } from '../lib/localData';
 import { settle } from '../lib/touch';
@@ -18,6 +18,8 @@ function useSetText() {
     const x = w.sets[i]!;
     if (x.heldMs !== null)
       return `${Math.round(x.heldMs / 1000)} ${t('unit.s')}`;
+    // Records before R21 have no time of a hold: not "0 times".
+    if (EXERCISES[w.exercise]?.mode === 'hold') return t('history.noTime');
     const n = `${x.counted} ${t('unit.times')}`;
     return x.assessed !== null && x.goodForm !== null && x.assessed < x.counted
       ? `${n} (${fillSlots(t('history.seen'), { n: String(x.assessed) })})`
@@ -195,12 +197,14 @@ export function DeleteData({
 /** The last workouts, on the choose screen. */
 export function HistoryShort() {
   const { t } = useI18n();
-  const { workouts } = useHistory();
+  const { workouts, unavailable } = useHistory();
   return (
     <section className="history" data-testid="history-short">
       <h2>{t('history.title')}</h2>
       {workouts.length === 0 ? (
-        <p className="muted">{t('history.empty')}</p>
+        <p className="muted">
+          {t(unavailable ? 'history.unreadable' : 'history.empty')}
+        </p>
       ) : (
         <>
           <ul>
@@ -225,7 +229,7 @@ const PAGE = 20;
 /** Everything kept, with export and delete within reach above the list. */
 export function HistoryPage() {
   const { t } = useI18n();
-  const { workouts, damaged } = useHistory();
+  const { workouts, damaged, unavailable } = useHistory();
   const [shown, setShown] = useState(PAGE);
   const [removed, setRemoved] = useState<boolean | null>(null);
   return (
@@ -276,8 +280,11 @@ export function HistoryPage() {
         </p>
       )}
       {workouts.length === 0 ? (
-        <p className="muted" data-testid="history-empty">
-          {t('history.empty')}
+        <p
+          className={unavailable ? 'attentionText' : 'muted'}
+          data-testid={unavailable ? 'history-unreadable' : 'history-empty'}
+        >
+          {t(unavailable ? 'history.unreadable' : 'history.empty')}
         </p>
       ) : (
         <ul className="workoutRows">

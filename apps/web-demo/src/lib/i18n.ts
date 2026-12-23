@@ -264,6 +264,11 @@ const vi = {
   'history.title': 'Lịch sử trên máy này',
   'history.delete': 'Xoá lịch sử',
   'history.empty': 'Chưa có buổi nào được lưu.',
+  'history.unreadable':
+    'Lúc này trình duyệt không cho đọc lịch sử, nên chưa biết đã lưu những gì.',
+  'history.noTime': 'không ghi số giây',
+  'plan.afterPain':
+    'Bạn đã báo đau ở một buổi trước, nên kế hoạch này không quá mức khởi đầu của bài.',
   'camera.failedTitle': 'Không mở được camera',
   'camera.none':
     'Không tìm thấy camera nào trên máy này. Bạn vẫn tập được không cần camera.',
@@ -706,6 +711,11 @@ const en: Record<MessageKey, string> = {
   'history.title': 'History on this device',
   'history.delete': 'Delete history',
   'history.empty': 'No workout saved yet.',
+  'history.unreadable':
+    'The browser does not let the history be read right now, so what is saved is not known.',
+  'history.noTime': 'time not recorded',
+  'plan.afterPain':
+    'You reported pain in an earlier workout, so this plan is no more than where the exercise starts.',
   'camera.failedTitle': 'Could not open the camera',
   'camera.none':
     'No camera was found on this device. You can still train without one.',

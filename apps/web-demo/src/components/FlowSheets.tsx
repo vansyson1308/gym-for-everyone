@@ -23,7 +23,13 @@ import {
 } from '@gfe/session';
 import { EXERCISES, GUIDANCE, SESSION_CONTENT } from '../lib/content';
 import { clock, useI18n, type MessageKey } from '../lib/i18n';
-import { localData, useGone, useRecent, type Kept } from '../lib/localData';
+import {
+  localData,
+  useGone,
+  useRecent,
+  useWants,
+  type Kept,
+} from '../lib/localData';
 import { Sheet } from './Sheet';
 import { StatusIcon, type Tone } from './StatusIcon';
 
@@ -336,6 +342,7 @@ export const SAVE_TEXT: Record<Kept, MessageKey> = {
   unavailable: 'history.unavailable',
   off: 'history.unavailable',
   gone: 'history.gone',
+  stuck: 'history.deleteFailed',
 };
 
 /**
@@ -347,20 +354,19 @@ export const SAVE_TEXT: Record<Kept, MessageKey> = {
 export function useKeep(record: SavedWorkout) {
   const { id } = record;
   const gone = useGone(id);
-  const [wanted, setWanted] = useState(() => localData.wants(id));
+  // Not a state of this box: the summary is drawn anew when something hurts.
+  const on = useWants(id);
   const [result, setResult] = useState<Kept | null>(null);
   const write = useRef(() => {});
-  write.current = () => setResult(localData.record(record, wanted));
+  write.current = () => setResult(localData.record(record));
   // Written again whenever the record changes (an answer given later).
   const key = JSON.stringify(record);
   useEffect(() => write.current(), [key]);
   const toggle = (next: boolean) => {
     if (next) localData.again(id);
     localData.choose(next);
-    setWanted(next);
     setResult(localData.record(record, next));
   };
-  const on = wanted && !gone;
   return { on, result: gone ? 'gone' : on ? result : null, toggle } as const;
 }
 
@@ -401,7 +407,8 @@ export function useAdvice(
 ): Advice | null {
   const workouts = useRecent();
   return useMemo(
-    () => s && adviceAfter(plan, s, workouts, EXERCISES[exercise]!, id),
+    () =>
+      s && adviceAfter(plan, s, workouts, EXERCISES[exercise]!, id, Date.now()),
     [plan, s, workouts, exercise, id]
   );
 }

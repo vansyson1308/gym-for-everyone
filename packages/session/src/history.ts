@@ -67,6 +67,11 @@ export type SavedWorkout = {
   end: WorkoutSummary['end'];
   plan: WorkoutPlan | null;
   sets: SavedSet[];
+  /**
+   * Counts the workouts this device knew of when it began: which came later,
+   * also where a clock was wrong. Absent in records before R21.
+   */
+  order?: number;
 };
 
 const VERSION = 2;
@@ -75,6 +80,8 @@ export type LoadResult = {
   workouts: SavedWorkout[];
   /** Some of what is stored cannot be read. It stays where it is. */
   damaged: boolean;
+  /** Nothing can be read now: not the same as nothing kept. */
+  unavailable: boolean;
 };
 export type SaveResult = 'saved' | 'full' | 'unavailable';
 
@@ -145,8 +152,8 @@ export function readWorkout(x: unknown): SavedWorkout | null {
   if (typeof x !== 'object' || x === null) return null;
   const o = x as Record<string, unknown>;
   if (typeof o.exercise !== 'string' || typeof o.date !== 'string') return null;
-  const at = Date.parse(o.date);
-  if (Number.isNaN(at) || !Array.isArray(o.sets)) return null;
+  const start = Date.parse(o.date);
+  if (Number.isNaN(start) || !Array.isArray(o.sets)) return null;
   // Records before R21 have neither field. A value this version does not
   // know is not guessed: "ended well" might be the wrong guess.
   const end = o.end ?? 'done';
@@ -156,27 +163,34 @@ export function readWorkout(x: unknown): SavedWorkout | null {
   const sets = o.sets.map(readSet);
   if (sets.some((s) => s === null)) return null;
   return {
-    id: typeof o.id === 'string' ? o.id : workoutId(at, o.exercise),
+    id: typeof o.id === 'string' ? o.id : workoutId(start, o.exercise),
     date: o.date,
     exercise: o.exercise,
     source,
     end: end as SavedWorkout['end'],
     plan: readPlan(o.plan),
     sets: sets as SavedSet[],
+    ...(isNum(o.order) ? { order: o.order } : {}),
   };
 }
+
+const at = (w: SavedWorkout) => Date.parse(w.date);
+const later = (a: SavedWorkout, b: SavedWorkout) =>
+  (a.order ?? 0) - (b.order ?? 0) || at(a) - at(b);
 
 /** Newest first, one record per id. */
 export function tidy(list: readonly SavedWorkout[]): SavedWorkout[] {
   const by = new Map<string, SavedWorkout>();
   for (const w of list) if (!by.has(w.id)) by.set(w.id, w);
-  return [...by.values()].sort(
-    (a, b) => Date.parse(b.date) - Date.parse(a.date)
-  );
+  return [...by.values()].sort((a, b) => later(b, a));
 }
 
-/** How far a record is: its sets, whether it ended, the answers given. */
+/**
+ * How far a record is: whether something hurt (never taken back by a copy
+ * that does not know of it), its sets, whether it ended, the answers given.
+ */
 const progress = (w: SavedWorkout) => [
+  w.end === 'discomfort' ? 1 : 0,
   w.sets.length,
   w.end === 'early' ? 0 : 1,
   w.sets.filter((x) => x.effort !== null).length,
@@ -215,6 +229,9 @@ function oldRows(s: KeyValueStore): unknown[] | null {
   return Array.isArray(x) ? x : [raw];
 }
 
+/** Written and deleted at once, to see whether there is room. */
+const PROBE_KEY = 'gfe.probe';
+
 export class HistoryStore {
   constructor(private readonly store: () => KeyValueStore | null) {}
 
@@ -240,8 +257,10 @@ export class HistoryStore {
       });
   }
 
+  private text = (w: SavedWorkout) =>
+    JSON.stringify({ version: VERSION, ...w });
   private put(s: KeyValueStore, w: SavedWorkout): void {
-    s.setItem(workoutKey(w.id), JSON.stringify({ version: VERSION, ...w }));
+    s.setItem(workoutKey(w.id), this.text(w));
   }
   private putOld(s: KeyValueStore, rows: unknown[]): void {
     if (rows.length === 0) s.removeItem(OLD_HISTORY_KEY);
@@ -254,10 +273,20 @@ export class HistoryStore {
     const list = (rows ?? [])
       .map(readWorkout)
       .filter((w): w is SavedWorkout => w !== null);
-    if (!rows || list.length === 0) return [];
+    if (!rows || list.length === 0) return list;
     try {
-      for (const w of list)
-        if (s.getItem(workoutKey(w.id)) === null) this.put(s, w);
+      const fresh = list.filter((w) => s.getItem(workoutKey(w.id)) === null);
+      // All of them or none: copies next to the list would use up the room
+      // that the next workout needs.
+      try {
+        s.setItem(
+          PROBE_KEY,
+          fresh.map((w) => workoutKey(w.id) + this.text(w)).join('')
+        );
+      } finally {
+        s.removeItem(PROBE_KEY);
+      }
+      for (const w of fresh) this.put(s, w);
       this.putOld(
         s,
         rows.filter((x) => readWorkout(x) === null)
@@ -279,9 +308,10 @@ export class HistoryStore {
           damaged:
             own.length < all.length ||
             (oldRows(s) ?? []).some((x) => readWorkout(x) === null),
+          unavailable: false,
         };
       },
-      { workouts: [], damaged: false }
+      { workouts: [], damaged: false, unavailable: true }
     );
   }
 
@@ -419,22 +449,39 @@ export function pastOf(
     });
 }
 
+const DAY_MS = 24 * 3600 * 1000;
+/** After this long away the app suggests the same again, never more. */
+export const LONG_AGO_MS = 14 * DAY_MS;
+
+/**
+ * Whether `a` was surely done after `b`: by the count, and by the clock as
+ * well (two tabs count apart). A date still to come is a clock that was
+ * wrong; then the count alone has to do.
+ */
+const surelyAfter = (a: SavedWorkout, b: SavedWorkout, now: number) =>
+  later(a, b) > 0 && (at(a) > at(b) || at(b) > now + DAY_MS);
+
 /**
  * Something hurt, in any exercise, and this one has not been done to the end
- * since: a workout stopped early proves nothing. `workouts`: newest first.
+ * since: a workout stopped early proves nothing.
  */
-function painStands(
+function standingPain(
   workouts: readonly SavedWorkout[],
-  exercise: string
-): boolean {
-  const pain = workouts.findIndex((w) => w.end === 'discomfort');
-  return (
-    pain >= 0 &&
-    !workouts
-      .slice(0, pain)
-      .some((w) => w.exercise === exercise && w.end === 'done')
+  exercise: string,
+  now: number
+): SavedWorkout | undefined {
+  const done = workouts.filter(
+    (w) => w.exercise === exercise && w.end === 'done'
+  );
+  return workouts.find(
+    (w) => w.end === 'discomfort' && !done.some((d) => surelyAfter(d, w, now))
   );
 }
+export const painStands = (
+  workouts: readonly SavedWorkout[],
+  exercise: string,
+  now: number
+): boolean => standingPain(workouts, exercise, now) !== undefined;
 
 /**
  * What pain leaves of a suggestion: nothing is added, and a plan above the
@@ -461,27 +508,17 @@ export function adviceAfter(
   s: DoneWorkout,
   others: readonly SavedWorkout[],
   def: ExerciseDef,
-  id: string
+  id: string,
+  now: number
 ): Advice {
   const rest = others.filter((w) => w.id !== id);
   const a = nextWorkout(plan, s, pastOf(rest, def.id, id));
-  if (!painStands(rest, def.id)) return a;
+  if (!painStands(rest, def.id, now)) return a;
   if (s.end !== 'done') return cautious(def, plan, a);
   return a.kind === 'more'
     ? { kind: 'same', plan, reasons: ['painBefore'] }
     : a;
 }
-
-const DAY_MS = 24 * 3600 * 1000;
-/** After this long away the app suggests the same again, never more. */
-export const LONG_AGO_MS = 14 * DAY_MS;
-
-/**
- * A date still to come is a clock that was wrong: it would hide every
- * workout after it, a painful one included.
- */
-const upTo = (workouts: readonly SavedWorkout[], now: number) =>
-  workouts.filter((w) => Date.parse(w.date) <= now + DAY_MS);
 
 /**
  * The suggestion for the next workout of an exercise, from what is kept on
@@ -493,9 +530,14 @@ export function suggestionFor(
   now: number
 ): { from: SavedWorkout; advice: Advice } | null {
   const exercise = def.id;
-  const seen = upTo(workouts, now);
-  const i = seen.findIndex((w) => w.exercise === exercise && w.plan);
-  const from = seen[i];
+  const own = workouts.filter((w) => w.exercise === exercise && w.plan);
+  const pain = standingPain(workouts, exercise, now);
+  // It hurt in this very one, and nothing was surely done after that.
+  const last = own[0];
+  const from =
+    last && pain && own.includes(pain) && !surelyAfter(last, pain, now)
+      ? pain
+      : last;
   if (!from) return null;
   const plan = clampPlan(from.plan!);
   const sum = (f: (x: SavedSet) => number) =>
@@ -511,12 +553,13 @@ export function suggestionFor(
       goodForm: sum((x) => x.goodForm ?? x.assessed ?? x.counted),
       sets: from.sets,
     },
-    seen.slice(i + 1),
+    workouts.slice(workouts.indexOf(from) + 1),
     def,
-    from.id
+    from.id,
+    now
   );
   // It hurt since, in any exercise. (In this very one: no target at all.)
-  if (painStands(seen, exercise)) advice = cautious(def, plan, advice);
+  if (pain) advice = cautious(def, plan, advice);
   // Nor is anything added after a long time away.
   if (advice.kind === 'more' && now - Date.parse(from.date) > LONG_AGO_MS)
     return { from, advice: { kind: 'same', plan, reasons: ['longAgo'] } };
@@ -551,7 +594,7 @@ export function afterPain(
   workouts: readonly SavedWorkout[],
   now: number
 ): WorkoutPlan {
-  return painStands(upTo(workouts, now), def.id)
+  return painStands(workouts, def.id, now)
     ? noMoreThan(plan, defaultPlan(def))
     : plan;
 }
@@ -626,9 +669,7 @@ export class TabStore {
    */
   put(e: TabWorkout): boolean {
     const others = this.read().filter((x) => x.w.id !== e.w.id);
-    return this.write(
-      [e, ...others].sort((a, b) => Date.parse(b.w.date) - Date.parse(a.w.date))
-    );
+    return this.write([e, ...others].sort((a, b) => later(b.w, a.w)));
   }
   drop(id: string): void {
     this.write(this.read().filter((x) => x.w.id !== id));

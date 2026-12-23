@@ -84,6 +84,7 @@ export function Manual({
   useEffect(() => {
     const r = new Workout(def, plan);
     run.current = r;
+    localData.begin(id.current);
     keepAwake(true);
     const t0 = performance.now();
     r.next(t0); // setup → precheck: nothing to check without a camera

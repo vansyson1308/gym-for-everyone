@@ -21,6 +21,7 @@ import {
   normalizePlan,
   PLAN_LIMITS,
   afterPain,
+  painStands,
   startPlanFor,
   suggestionFor,
   workoutId,
@@ -188,6 +189,14 @@ const lessAfterPain = (id: ExerciseId, p: WorkoutPlan): WorkoutPlan =>
     Date.now()
   );
 
+/** The tap was on the page before (or on a link): no other one is needed. */
+const startsAlone = (p: GuidedParams) =>
+  p.quick === true || (p.go === true && p.mode === 'manual');
+/** Kept with the entry in the tab's own "back" list: it outlives a reload. */
+const startedBefore = () =>
+  (window.history.state as { started?: boolean } | null)?.started === true;
+const noteStarted = () => window.history.replaceState({ started: true }, '');
+
 const samePlan = (a: WorkoutPlan, b: WorkoutPlan) =>
   a.sets === b.sets &&
   a.reps === b.reps &&
@@ -213,15 +222,16 @@ export function Guided({ params }: { params: GuidedParams }) {
       ...(params.rest !== undefined ? { restSec: params.rest } : {}),
     })
   );
+  /** Goes on without a tap here, for once. */
+  const [alone] = useState(() => startsAlone(params) && !startedBefore());
   const [screen, setScreen] = useState<
     'choose' | 'setup' | 'starting' | 'run' | 'denied' | 'error' | 'manual'
-  >(
-    params.go || params.quick
-      ? params.mode === 'manual'
-        ? 'manual'
-        : 'setup'
-      : 'choose'
-  );
+  >(() => {
+    if (!params.go && !params.quick) return 'choose';
+    // A reload (or Back) is nobody's tap: here nothing starts by itself.
+    if (startsAlone(params) && !alone) return 'choose';
+    return params.mode === 'manual' ? 'manual' : 'setup';
+  });
   /** A new hand-logged workout each time it starts. */
   const [manualRun, setManualRun] = useState(0);
   const workouts = useRecent();
@@ -396,6 +406,7 @@ export function Guided({ params }: { params: GuidedParams }) {
     });
     runRef.current = run;
     idRef.current = workoutId(Date.now(), def.id);
+    if (!sample) localData.begin(idRef.current);
     keepAwake(true);
     setScreen('run');
 
@@ -448,16 +459,17 @@ export function Guided({ params }: { params: GuidedParams }) {
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
-  }, [def, plan, locale, params.drive, refresh, replayId]);
+  }, [def, plan, locale, params.drive, refresh, replayId, sample]);
 
   // One tap from home: the tap was the start (camera permission and sound
   // unlock ride on it); the setup guide is skipped.
   const quickStarted = useRef(false);
   useEffect(() => {
-    if (!params.quick || quickStarted.current) return;
+    if (!alone || quickStarted.current) return;
     quickStarted.current = true;
-    void start();
-  }, [params.quick, start]);
+    noteStarted();
+    if (params.quick) void start();
+  }, [alone, params.quick, start]);
   // After the commit that shows it: the time a person can see the number.
   const shownCount = snap?.session?.reps.shown ?? 0;
   useEffect(() => {
@@ -514,6 +526,14 @@ export function Guided({ params }: { params: GuidedParams }) {
       window.removeEventListener('pagehide', saveProgress);
     };
   }, [saveProgress]);
+
+  /** Why a plan (a link's, the one before) is lower than it was. */
+  const afterPainNote = painStands(workouts, exercise, Date.now()) &&
+    samePlan(plan, lessAfterPain(exercise, plan)) && (
+      <p className="note" data-testid="plan-after-pain">
+        {t('plan.afterPain')}
+      </p>
+    );
 
   const now = () => clockRef.current();
   const act = (f: (run: GuidedRun, t: number) => void) => () => {
@@ -623,6 +643,7 @@ export function Guided({ params }: { params: GuidedParams }) {
             {t('exercise.betaNote')}
           </p>
         )}
+        {!sug && afterPainNote}
         <div className="steppers">
           <Stepper
             label={t('train.sets')}
@@ -764,7 +785,7 @@ export function Guided({ params }: { params: GuidedParams }) {
         ? t('workout.summary')
         : fillSlots(t('setOf'), {
             n: String(setNo),
-            m: String(plan.sets),
+            m: String((w?.plan ?? plan).sets),
           });
   const scope = commentScope(
     def,
@@ -793,6 +814,7 @@ export function Guided({ params }: { params: GuidedParams }) {
       <Sheet key="setup" label={t('setup.title')} testId="setup">
         <h2>{t('setup.title')}</h2>
         <StartSafety id={exercise} />
+        {afterPainNote}
         <SetupGuide def={def} id={exercise} />
         {replayId && <p className="note">{t('train.source.replay')}</p>}
         <p className="note">{t('setup.audio')}</p>

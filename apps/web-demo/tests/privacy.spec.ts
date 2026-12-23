@@ -236,7 +236,7 @@ test('no request leaves the page origin in any mode', async ({
   });
   expect(draft.bytes).toBeLessThan(1000);
   const allowed =
-    'assessed counted date effort end exercise goodForm heldMs holdSec id older plan reps restMs restSec sets source w waits'.split(
+    'assessed counted date effort end exercise goodForm heldMs holdSec id older order plan reps restMs restSec sets source w waits'.split(
       ' '
     );
   expect(draft.fields.filter((f) => !allowed.includes(f))).toEqual([]);

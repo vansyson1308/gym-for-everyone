@@ -5,9 +5,9 @@
  * it under keys that begin with `gfe.`, so that deleting is one pass.
  *
  * Other tabs of the page may be open. Whether a workout is kept is decided
- * for each workout, in the tab that shows it: what is ticked or unticked in
- * another tab never moves it. Deleting is for all tabs: a record deleted
- * anywhere is not written again by a tab that still shows it.
+ * for each workout, in the tab that shows it, when it begins: what is ticked
+ * or unticked in another tab never moves it. Deleting is for all tabs: a
+ * record deleted anywhere is not written again by a tab that still shows it.
  */
 import { useSyncExternalStore } from 'react';
 import {
@@ -25,9 +25,10 @@ const PREFIX = 'gfe.';
 
 /**
  * `off`: not to be kept, only this tab knows it. `gone`: its record was
- * deleted, here or in another tab.
+ * deleted, here or in another tab. `stuck`: no longer to be kept, but the
+ * browser does not delete it.
  */
-export type Kept = SaveResult | 'off' | 'gone';
+export type Kept = SaveResult | 'off' | 'gone' | 'stuck';
 type Where = () => KeyValueStore | null;
 
 const hurt = (w: SavedWorkout) => w.end === 'discomfort';
@@ -52,8 +53,15 @@ export function createLocalData(
   /** Ids this tab put into the history, before a reload as well. */
   const placed = new Set<string>();
   for (const e of mine.read()) if (e.older) placed.add(e.w.id);
-  /** Ids whose record was deleted since this tab wrote it. */
-  const gone = new Set<string>();
+  /** Whether to keep a workout of this tab: from its beginning, by its id. */
+  const decided = new Map<string, boolean>();
+  /** Ids whose record was deleted, with the sets it had by then. */
+  const gone = new Map<string, number>();
+  /** Sets this tab last wrote of a workout. */
+  const written = new Map<string, number>();
+  /** `SavedWorkout.order` by id, and the highest one seen. */
+  const orders = new Map<string, number>();
+  let top = 0;
   /** Ids to be kept that the history could not take: they go on waiting. */
   const refused = new Set<string>();
 
@@ -64,7 +72,8 @@ export function createLocalData(
   function letGo(id: string): void {
     placed.delete(id);
     refused.delete(id);
-    gone.add(id);
+    decided.set(id, false);
+    gone.set(id, written.get(id) ?? Infinity);
     mine.drop(id);
   }
   /**
@@ -85,6 +94,10 @@ export function createLocalData(
     const history = store.load();
     const own = mine.read().map((e) => e.w);
     const all = [...own, ...history.workouts];
+    for (const { id, order = 0 } of all) {
+      top = Math.max(top, order);
+      if (order > 0) orders.set(id, order);
+    }
     const pain = all.some(hurt);
     // Not kept, so not used: but pain counts, kept or not, and so does what
     // was done to the end since. This tab's copy is the newer one.
@@ -97,6 +110,13 @@ export function createLocalData(
         .map((e) => e.w),
       recent: tidy([...known, ...history.workouts]),
     });
+  }
+  /** With its place among the workouts, given once. */
+  function numbered(w: SavedWorkout): SavedWorkout {
+    look();
+    const order = w.order ?? orders.get(w.id) ?? ++top;
+    orders.set(w.id, order);
+    return { ...w, order };
   }
   /** Decided on: no longer offered; what suggestions need stays known. */
   function decide(id: string): void {
@@ -128,33 +148,50 @@ export function createLocalData(
     },
     load: (): LoadResult => look().history,
 
-    /** Whether a workout goes into the history, unless its box says other. */
-    wants: (id: string): boolean => placed.has(id) || store.keep === true,
+    /** A workout begins: a choice made later is for the ones after it. */
+    begin(id: string): void {
+      if (!decided.has(id)) decided.set(id, data.wants(id));
+    },
+    /** Whether a workout is to be kept. */
+    wants: (id: string): boolean =>
+      decided.get(id) ?? (placed.has(id) || store.keep === true),
     /**
      * Writes the one record of a workout, in progress or ended: into the
      * history when it is to be kept, else (or without room) for this tab
      * until it closes.
      */
-    record(w: SavedWorkout, keep: boolean = data.wants(w.id)): Kept {
-      if (!worthKeeping(w)) return 'off';
+    record(workout: SavedWorkout, asked?: boolean): Kept {
+      if (!worthKeeping(workout)) return 'off';
       checkGone();
+      const w = numbered(workout);
+      const { id } = w;
+      // More was done since its record was deleted: that waits for an answer,
+      // as in any workout nobody asked to keep.
+      if (w.sets.length > (gone.get(id) ?? Infinity)) gone.delete(id);
       let r: Kept = 'off';
-      if (gone.has(w.id)) {
+      if (gone.has(id)) {
         r = 'gone';
         // Not written again; but what hurt is remembered in this tab.
         if (hurt(w)) mine.put({ w, waits: false, older: false });
       } else {
-        if (keep) r = store.save(w);
+        let keep = asked ?? data.wants(id);
+        // No longer to be kept: it leaves the history, whole.
+        if (!keep && placed.has(id)) {
+          if (store.remove(id)) placed.delete(id);
+          else r = 'stuck';
+        }
+        if (r === 'stuck') keep = true;
+        else if (keep) r = store.save(w);
+        decided.set(id, keep);
+        written.set(id, w.sets.length);
         if (r === 'saved') {
-          placed.add(w.id);
-          refused.delete(w.id);
-          mine.drop(w.id);
-        } else {
-          if (keep) refused.add(w.id);
-          else refused.delete(w.id);
-          mine.put({ w, waits: true, older: keep && placed.has(w.id) });
-          // No longer to be kept: it moves out of the history, whole.
-          if (!keep && placed.delete(w.id)) store.remove(w.id);
+          placed.add(id);
+          refused.delete(id);
+          mine.drop(id);
+        } else if (r !== 'stuck') {
+          if (keep) refused.add(id);
+          else refused.delete(id);
+          mine.put({ w, waits: true, older: keep && placed.has(id) });
         }
       }
       changed();
@@ -188,11 +225,13 @@ export function createLocalData(
       changed();
       return r;
     },
-    /** Deletes the workouts and the choice to keep them; true when gone. */
+    /**
+     * Deletes the history and the choice to keep one; true when gone. What
+     * was never kept is not in it: that still waits for an answer.
+     */
     clearHistory(): boolean {
-      forget();
       const ok = store.clear();
-      tellOthers();
+      checkGone();
       changed();
       return ok;
     },
@@ -270,3 +309,5 @@ export const useDrafts = (): SavedWorkout[] => useLocal(localData.drafts);
 export const useRecent = (): SavedWorkout[] => useLocal(localData.recent);
 export const useGone = (id: string | undefined): boolean =>
   useLocal(() => id !== undefined && localData.isGone(id));
+export const useWants = (id: string): boolean =>
+  useLocal(() => localData.wants(id));
