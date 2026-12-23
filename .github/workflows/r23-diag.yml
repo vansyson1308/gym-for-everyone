@@ -17,10 +17,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Mục 4: the measure smoke of 071b9e4 (try 1): "Dừng" was tapped at
-  # 06:46:08 and the results screen came 22 s later. What did the emulator do
-  # in between? (Numbers and system log lines only.)
-  slowstop:
+  # Mục 4: in the measure smoke of 071b9e4 (try 1) Maestro's stop flow failed
+  # after 2 minutes without a reason and without its own log folder. Did it
+  # ever start on the emulator?
+  maestro:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -31,14 +31,11 @@ jobs:
           id=17636360529
           mkdir -p a && cd a && gh api "repos/$REPO/actions/artifacts/$id/zip" > a.zip && unzip -q a.zip && cd ..
           log=$(find a -name logcat.txt)
-          cat a/failures.txt; echo; tail -n 40 a/maestro-stop.log | cut -c1-300; echo; tail -n 25 a/maestro-share.log | cut -c1-300
-          ls -l --time-sort=yes a/screens 2>/dev/null || ls -l a/screens
-          echo "--- processes, lines from 06:46:07 to 06:46:40"
-          awk '$2 >= "06:46:07" && $2 < "06:46:40" {print $3}' "$log" | sort | uniq -c | sort -rn | head -20
-          echo "--- 06:46:08.2 to 06:46:40, no Maestro, no repeated noise"
-          awk '$2 >= "06:46:08.2" && $2 < "06:46:40"' "$log" | grep -v -E "Maestro|QueryController|avc: |TrafficStats|DeferrableSurface|gralloc|Gralloc|ConnectivityS" | cut -c1-230 | head -400
-          echo "--- after 06:46:40, the app and GFE lines"
-          awk '$2 >= "06:46:40"' "$log" | grep -E "ReactNativeJS|GFE_|ActivityTaskManager|WindowManager" | cut -c1-260 | head -60
-          echo "--- maestro commands"
-          find a -name 'commands*.json' -o -name 'maestro.log' | head
-          f=$(find a -path '*maestro-stop-out*' -name 'maestro.log' | head -1); [ -n "$f" ] && grep -v -i "hierarchy" "$f" | cut -c1-300 | tail -n 120
+          find a -path '*maestro*' | head -40
+          cat a/maestro-stop.xml; echo; cat a/maestro-open.log | cut -c1-300; cat a/maestro-stop.log | cut -c1-300
+          echo "--- Maestro on the device, first and last lines of every process"
+          grep -n -i "dev.mobile.maestro\|maestro " "$log" | grep -v -i "hierarchy" | awk '{print}' | cut -c1-250 | grep -E "12-23 06:(43|44|45|46)" | head -150
+          echo "--- adbd, installd, package manager from 06:43 to 06:46:05"
+          awk '$2 >= "06:43:30" && $2 < "06:46:05"' "$log" | grep -E "adbd|installd|PackageManager|PackageInstaller|AndroidRuntime|app_process|Zygote|InstrumentationConn|UiAutomation" | cut -c1-230 | head -150
+          echo "--- maestro.log of the open and the share flow, start"
+          for f in $(find a -name maestro.log); do echo "== $f"; grep -v -i hierarchy "$f" | cut -c1-260 | head -40; done
