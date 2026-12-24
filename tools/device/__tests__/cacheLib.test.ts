@@ -1,4 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
 import {
   cacheTable,
   MAIN,
@@ -115,6 +117,55 @@ describe('removable caches (R23 mục 6b)', () => {
       `Linux-gradle-1 ${pr(25)}`,
       `Linux-yarn-1 ${branch}`,
     ]);
+  });
+
+  it('keeps the newest turborepo cache of each ref and platform', () => {
+    const sha = (c: string) => c.repeat(40);
+    const android = 'Linux-turborepo-android-';
+    const caches = [
+      entry(android + sha('a'), pr(25), 33e6, 17),
+      entry(android + sha('c'), pr(25), 101e6, 20),
+      entry(android + sha('b'), pr(25), 67e6, 18),
+      entry(android + sha('d'), MAIN, 34e6, 9),
+      entry(`macOS-turborepo-ios-${sha('a')}`, pr(25), 27e6, 17),
+    ];
+    expect(gone(caches)).toEqual([
+      `${android}${sha('b')} ${pr(25)}`,
+      `${android}${sha('a')} ${pr(25)}`,
+    ]);
+    expect(gone(caches, refs([], [pr(25)]))).toEqual([]);
+    // A second copy under a branch is named once, not by two rules.
+    const branch = 'refs/heads/x';
+    expect(
+      gone([
+        entry(android + sha('a'), pr(25), 1, 17),
+        entry(android + sha('a'), branch, 1, 17),
+        entry(android + sha('b'), branch, 1, 18),
+      ])
+    ).toEqual([`${android}${sha('a')} ${branch}`]);
+  });
+
+  it('removes node_modules of a Mac: no job stores them any more', () => {
+    const caches = [
+      entry('macOSARM64-yarn-1-2', pr(25), 637e6),
+      entry('macOSX64-yarn-1-2', 'refs/heads/x', 640e6),
+      entry('macOS-yarn-1-2', MAIN, 610e6),
+      entry('macOS-pods-1', pr(25), 265e6),
+      entry('Linux-yarn-1-2', pr(25), 633e6),
+    ];
+    expect(gone(caches, refs([], [MAIN]))).toEqual([
+      'macOSX64-yarn-1-2 refs/heads/x',
+      `macOSARM64-yarn-1-2 ${pr(25)}`,
+    ]);
+    const setup = readFileSync(
+      path.resolve(__dirname, '../../../.github/actions/setup/action.yml'),
+      'utf8'
+    );
+    const steps = setup.split(/\n(?= {4}- name: )/);
+    const caching = steps.filter((s) => s.includes('uses: actions/cache/'));
+    expect(caching).toHaveLength(2);
+    for (const s of caching)
+      expect(s).toMatch(/\n {6}if: runner\.os != 'macOS'/);
   });
 
   it('touches no other cache, however old or doubled', () => {

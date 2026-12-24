@@ -51,16 +51,6 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
 
-      - name: Cache turborepo for iOS
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        env:
-          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
-        with:
-          path: ${{ env.TURBO_CACHE_DIR }}
-          key: ${{ runner.os }}-turborepo-ios-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-turborepo-ios-
-
       - name: Check turborepo cache for iOS
         run: |
           TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:ios --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.taskId === 'gym-for-everyone-app#build:ios').cache.status")
@@ -86,18 +76,6 @@ jobs:
       # (ff0b01f: "Failed to restore ... timeout" at 80%, then pod install could
       # not find the React Native core tarball). Bound the download and start
       # from an empty Pods folder unless the exact key was restored.
-      - name: Cache CocoaPods
-        id: pods-cache
-        if: env.turbo_cache_hit != 1
-        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        env:
-          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
-        with:
-          path: example/ios/Pods
-          key: ${{ runner.os }}-pods-${{ hashFiles('example/ios/Podfile.lock', 'yarn.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pods-
-
       - name: Install CocoaPods
         if: env.turbo_cache_hit != 1
         run: |

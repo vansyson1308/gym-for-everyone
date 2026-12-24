@@ -9,27 +9,28 @@ runs:
       with:
         node-version-file: .nvmrc
 
+    # Not on macOS: there it would hold 640 MB of the repository's 10 GB for one
+    # job, and once per processor, to save about a minute (R23, ADR-0036).
     - name: Restore dependencies
       id: yarn-cache
+      if: runner.os != 'macOS'
       uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: |
           **/node_modules
           .yarn/install-state.gz
-        # node_modules holds programs for one processor (turbo, lefthook): a
-        # Mac with Apple silicon must not take those of an Intel Mac (R23).
-        key: ${{ runner.os }}${{ runner.os == 'macOS' && runner.arch || '' }}-yarn-${{ hashFiles('yarn.lock') }}-${{ hashFiles('**/package.json', '!node_modules/**') }}
+        key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}-${{ hashFiles('**/package.json', '!node_modules/**') }}
         restore-keys: |
-          ${{ runner.os }}${{ runner.os == 'macOS' && runner.arch || '' }}-yarn-${{ hashFiles('yarn.lock') }}
-          ${{ runner.os }}${{ runner.os == 'macOS' && runner.arch || '' }}-yarn-
+          ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+          ${{ runner.os }}-yarn-
 
     - name: Install dependencies
       if: steps.yarn-cache.outputs.cache-hit != 'true'
-      run: yarn install --immutable
+      run: tools/device/retry.sh yarn install --immutable
       shell: bash
 
     - name: Cache dependencies
-      if: steps.yarn-cache.outputs.cache-hit != 'true'
+      if: runner.os != 'macOS' && steps.yarn-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: |

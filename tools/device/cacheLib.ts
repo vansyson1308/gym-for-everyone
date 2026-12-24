@@ -31,6 +31,10 @@ export const GOAL_BYTES = 8e9;
 
 const CLIPS = /^replay-clips-[0-9a-f]+$/;
 const PARTIAL = /^(replay-clips-[0-9a-f]+)-partial-/;
+/** One per commit, and each is restored, added to and stored again. */
+const TURBO = /^(.+-turborepo-[a-z]+)-[0-9a-f]{40}$/;
+/** No job stores these any more (.github/actions/setup). */
+const UNUSED = /^macOS[A-Z0-9]*-yarn-/;
 
 export function prOf(ref: string): number | null {
   const m = /^refs\/pull\/(\d+)\/merge$/.exec(ref);
@@ -41,8 +45,7 @@ const newestFirst = (a: CacheEntry, b: CacheEntry) =>
   b.created_at.localeCompare(a.created_at) || b.id - a.id;
 
 /**
- * The four kinds of entry that only take room (R23 mục 6b), and nothing
- * else:
+ * The six kinds of entry that only take room (R23 mục 6b), and nothing else:
  *  1. every cache of a closed pull request;
  *  2. partial clip sets: all of a ref that can read the whole set, otherwise
  *     all but the ref's newest one (each holds what the one before held);
@@ -51,9 +54,12 @@ const newestFirst = (a: CacheEntry, b: CacheEntry) =>
  *  4. what a run started by hand left under its branch, when main or a pull
  *     request holds the same key: a pull request reads its own caches and
  *     those of its base, never those of its branch (one manual CI run on
- *     23/12/2026 took 2.8 GB that way).
- * A ref with a run in progress keeps its clip sets and its branch copies (its
- * jobs may be about to read them).
+ *     23/12/2026 took 2.8 GB that way);
+ *  5. all but a ref's newest turborepo cache of one platform: the newest holds
+ *     what the ones before held (33, 67, 101, 134 MB on PR 25);
+ *  6. node_modules of a Mac, which no job stores any more.
+ * A ref with a run in progress keeps all but the first kind (its jobs may be
+ * about to read them).
  */
 export function removable(
   caches: readonly CacheEntry[],
@@ -71,7 +77,23 @@ export function removable(
   const elsewhere = new Set(
     left.filter((c) => !isBranch(c.ref)).map((c) => c.key)
   );
+  const turbo = new Set<string>();
+  for (const c of [...left].sort(newestFirst)) {
+    if (refs.busyRefs.has(c.ref)) continue;
+    if (UNUSED.test(c.key)) {
+      out.push({ entry: c, why: 'node_modules của máy macOS, không còn dùng' });
+      continue;
+    }
+    const family = TURBO.exec(c.key)?.[1];
+    if (!family) continue;
+    const id = `${c.ref} ${family}`;
+    if (turbo.has(id))
+      out.push({ entry: c, why: 'cache turbo cũ, bản mới hơn đã chứa nó' });
+    turbo.add(id);
+  }
+  const listed = new Set(out.map((r) => r.entry));
   for (const c of left) {
+    if (listed.has(c)) continue;
     // Clip sets have rules of their own below.
     if (CLIPS.test(c.key) || PARTIAL.test(c.key)) continue;
     if (!isBranch(c.ref) || refs.busyRefs.has(c.ref)) continue;
