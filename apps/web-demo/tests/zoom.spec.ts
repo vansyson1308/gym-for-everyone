@@ -19,6 +19,19 @@ const sag =
     for (const i of [23, 24]) at(i).y += by;
     for (const i of [25, 26]) at(i).y += by / 2;
   };
+/** Down on the knees, straight from the shoulders to them, shins back. */
+const onKnees: Bend = (at) => {
+  const floor = Math.max(at(13).y, at(31).y);
+  for (const [s, h, k, a] of [
+    [11, 23, 25, 27],
+    [12, 24, 26, 28],
+  ] as const) {
+    const [S, H, K] = [at(s), at(h), at(k)];
+    K.y = floor - 0.01;
+    H.y = S.y + ((K.y - S.y) * (H.x - S.x)) / (K.x - S.x);
+    at(a).y = floor - 0.02;
+  }
+};
 const noFeet: Bend = (at) => {
   for (const i of [27, 28, 29, 30, 31, 32]) Object.assign(at(i), { v: 0.05 });
 };
@@ -63,8 +76,10 @@ for (const size of [
   for (const [name, how, sel, stopped] of [
     ['hips low (about 20°)', sag(0.04), '[data-kind=form]', false],
     ['hips far too low (28°)', sag(0.06), '[data-kind=safety]', true],
-    // The knees touch the floor there: no sag, only why the clock stands.
-    ['down on the knees', sag(0.2), '[data-testid=hint]', true],
+    // The knees come down with them, and the safety line stays (QC-R23 S1).
+    ['hips sunk to the floor', sag(0.2), '[data-kind=safety]', true],
+    // No sag there, only why the clock stands.
+    ['down on the knees', onKnees, '[data-testid=hint]', true],
     ['feet out of the picture', noFeet, '[data-testid=hint]', true],
   ] as const)
     test(`${size.width} x ${size.height}, ${name}: everything can be read`, async ({
