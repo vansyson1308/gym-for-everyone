@@ -3,16 +3,22 @@
 name: CI
 on:
   workflow_dispatch:
+    inputs:
+      build:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   macos:
+    if: ${{ !inputs.build }}
     strategy:
       fail-fast: false
       matrix:
-        label: [macos-26, macos-15, macos-latest, macos-15-intel, macos-26-intel]
+        label:
+          [macos-26, macos-15, macos-latest, macos-15-intel, macos-26-intel]
     runs-on: ${{ matrix.label }}
     timeout-minutes: 5
     steps:
@@ -20,3 +26,106 @@ jobs:
         run: |
           uname -m; sw_vers -productVersion; ruby -v; sysctl -n hw.ncpu
           ls -d /Applications/Xcode*.app
+
+  build-ios:
+    # Nothing in this build needs an Intel machine: the destination is
+    # "generic/platform=iOS Simulator" and the script prints the architectures
+    # it built. macos-15-intel was taken on 04/12/2026 because macos-latest got
+    # no machine; on 23/12/2026 the Intel label got none in 5 runs. It is a
+    # shortage at GitHub by the hour, not a fault of the build or of one label:
+    # of the last 100 runs, 8 of the 12 started between 10:00 and 18:00 UTC got
+    # no machine, and none of the other 88 (R23). Start a run that matters
+    # outside those hours.
+    if: inputs.build
+    runs-on: macos-26-intel
+    env:
+      TURBO_CACHE_DIR: .turbo/ios
+      RCT_USE_RN_DEP: 1
+      RCT_USE_PREBUILT_RNCORE: 1
+      APP_ZIP: example/ios/build/GymForEveryone-simulator.zip
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Cache turborepo for iOS
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
+        with:
+          path: ${{ env.TURBO_CACHE_DIR }}
+          key: ${{ runner.os }}-turborepo-ios-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turborepo-ios-
+
+      - name: Check turborepo cache for iOS
+        run: |
+          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:ios --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.taskId === 'gym-for-everyone-app#build:ios').cache.status")
+          echo "Turbo cache status: $TURBO_CACHE_STATUS"
+          if [[ $TURBO_CACHE_STATUS == "HIT" ]]; then
+            echo "turbo_cache_hit=1" >> $GITHUB_ENV
+          fi
+
+      - name: Use latest stable Xcode
+        if: env.turbo_cache_hit != 1
+        uses: maxim-lobanov/setup-xcode@60606e260d2fc5762a71e64e74b2174e8ea3c8bd # v1.6.0
+        with:
+          xcode-version: latest-stable
+
+      # Xcode 26 ships without the Metal toolchain; VisionCameraResizer compiles Metal shaders.
+      - name: Install Metal toolchain
+        if: env.turbo_cache_hit != 1
+        run: |
+          xcodebuild -version
+          tools/device/retry.sh xcodebuild -downloadComponent MetalToolchain
+
+      # A restore that times out part-way leaves a half-filled Pods folder
+      # (ff0b01f: "Failed to restore ... timeout" at 80%, then pod install could
+      # not find the React Native core tarball). Bound the download and start
+      # from an empty Pods folder unless the exact key was restored.
+      - name: Cache CocoaPods
+        id: pods-cache
+        if: env.turbo_cache_hit != 1
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
+        with:
+          path: example/ios/Pods
+          key: ${{ runner.os }}-pods-${{ hashFiles('example/ios/Podfile.lock', 'yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
+
+      - name: Install CocoaPods
+        if: env.turbo_cache_hit != 1
+        run: |
+          if [[ "${{ steps.pods-cache.outputs.cache-hit }}" != 'true' ]]; then
+            echo "No exact Pods cache hit: removing any partial restore"
+            rm -rf example/ios/Pods
+          fi
+          cd example
+          ../tools/device/retry.sh bundle install
+          ../tools/device/retry.sh bundle exec pod install --project-directory=ios
+
+      - name: Build iOS Simulator app (release, JS bundled)
+        run: |
+          yarn turbo run build:ios --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}"
+
+      - name: Upload iOS Simulator artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gym-for-everyone-ios-simulator
+          path: ${{ env.APP_ZIP }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload xcodebuild log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: example/ios/build/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7
