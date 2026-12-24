@@ -48,6 +48,34 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
     - **Không thấy khác với thấy sai.** Vài khung hình thiếu một khớp thì đồng hồ không đứng và lỗi đang có không bị xoá: khoảng thiếu ngắn hơn
       `graceMs` được trả lại khi khớp hiện lại. Plank hoàn hảo mà mũi chân chập chờn 30 % số khung: trước giữ được 19–20 trong 40 giây, nay 40.
     - **Vào tư thế muộn không phải là đứt hiệp.** Thời gian trước lần giữ đầu tiên không tính là "đồng hồ không chạy".
+
+    **Sửa ngày 25/12/2026 (QC-R23, lỗi S1): gối gần sàn không còn tắt luật võng hông.**
+    - **Lỗi.** Cổng `when` ở trên tắt luật khi `kneeClearance` dưới 0,055. Người chống mũi chân để hông sụp xuống sàn thì gối cũng sát sàn (khớp
+      thật, 0,8 giây đầu của `plank-dvids-840093-a`: 0,012–0,017). Lời an toàn mất đúng ở tư thế cần nó nhất: giữ tốt 8 giây rồi hông chạm sàn
+      20 giây, không lỗi nào được báo. Gối chập chờn quanh ngưỡng còn làm 2 giây chờ của luật võng nhiều bị tính lại từ đầu.
+    - **Sửa.** `plank.hipSag` và `plank.hipSagSevere` có thêm `restsAt` (`formRules.ts`). Khi gối chạm sàn, luật không tắt mà đọc đường vai, hông,
+      **gối**. Thẳng trong 8° là plank bằng gối: không lỗi. Cong hơn là hông đã sụp: đường vai, hông, cổ chân được xét như cũ, cùng con số và cùng
+      ngưỡng, nên lỗi bắt đầu lúc gối còn cao không bị tính lại. Riêng luật võng nhiều, lúc gối chạm sàn chỉ xét sau khi đã vào tư thế giữ: trước
+      đó các khung hình ấy là người nằm chờ, nên coi là chưa đo được (không báo, cũng không xoá lỗi đang đếm). `plank.hipPike` giữ nguyên.
+    - **Vì sao không đo thẳng tới gối như `bentAt` của chống đẩy.** Ở chính các khung hình hông chạm sàn đó, đường tới gối chỉ lệch 11,5–13,7°
+      (tới cổ chân 25,6–27,8°), dưới ngưỡng 25° của lời an toàn. Đường tới gối vì vậy chỉ dùng để tách plank bằng gối khỏi hông sụp.
+    - **Số 8°.** Thân thẳng đọc tới gối cao nhất 4,2° (bốn clip plank), 0,5° và 7,6° (chống đẩy bằng gối `pushup-mmfit-w19-s1`, `-s2`); hông chạm
+      sàn đọc từ 11,5°. Thử từng độ: ca của QC báo đúng với 2–11, hai clip gối không báo gì với 8–13. Chọn 8, nghiêng về phía giữ lời an toàn.
+      Phía hông sụp mới chỉ có một clip, 24 khung hình.
+
+    | Ca đo trên khớp thật (`plankKnees.test.ts`) | Trước (`f63dc83`) | Sau |
+    |---|---|---|
+    | Giữ 8 giây rồi hông chạm sàn 20 giây | không báo | lời an toàn sau 2,0 giây (bộ dò của QC: 2,07) |
+    | Hông chạm sàn ngay từ đầu, chưa giữ lần nào | không báo | không báo |
+    | Hạ gối, thân thẳng: bộ xem thử; `w19-s1`, `w19-s2` sau 8 giây giữ | 0 thẻ, 0 lời | 0 thẻ, 0 lời; đồng hồ đứng, lý do "tư thế" |
+    | Võng 30°, gối quanh 0,060 (engine thấy lệch chuẩn 0,003), 5 seed | 2,17; 11,27; 4,47; 7,80; 2,17 giây | 2,17 giây cả 5 |
+    | Võng 30°, gối ngay ngưỡng 0,055, 5 seed | không báo cả 5 | 2,17 giây cả 5; chưa giữ lần nào: 2,33–2,40 |
+    | Võng 21–23°, gối gập 20–22° (gối dưới ngưỡng ở 560–564/575 khung) | thẻ sửa ở 0–5/575 khung | 566/575 |
+
+    Còn lại: võng 21–23° mà gối gập 30–32° thì đường tới gối lệch dưới 8°, luật coi là plank bằng gối, trước và sau đều 0/575. Mọi clip
+    `mp-full` trong `fixtures/` (114 clip, chạy theo bài của nó và như plank, 260 lượt): số rep và thời gian giữ không đổi. Danh sách lỗi chỉ
+    khác ở 8 clip gập bụng khi chạy như plank (không phải cặp có nhãn), cả 8 trùng với `main` (`5c332c5`). 24 clip âm chạy như plank:
+    `plank.hipSagSevere` 2 lần trước, 2 lần sau.
 12. **Chống đẩy bằng gối (R23).** Hai luật về hông của chống đẩy đo đường vai, hông, cổ chân. Người chống bằng gối thì cẳng chân gập lại, nên trước
     R23 rep nào cũng bị báo "võng hông" (27/27 rep của ba clip dev). Nay gối gập quá 30° thì đường đó tính tới **gối** (`bentAt` trong
     `lineDeviation`). Góc đo vẫn là thân so với đùi. 30° không phải số chỉnh cho vừa: trên clip dev, người chống bằng mũi chân gập gối dưới 24°

@@ -117,6 +117,20 @@ function readRelativeOffset(
   return { violating: !inRange(value, rule.min, rule.max), value };
 }
 
+/** A line bent by more than `maxDeg` on the side that the rule is about. */
+function beyond(
+  rule: LineDeviationRule,
+  dev: { deg: number; signed: number },
+  maxDeg: number
+): boolean {
+  const dir = rule.direction ?? 'any';
+  const sideOk =
+    dir === 'any' ||
+    (dir === 'below' && dev.signed > 0) ||
+    (dir === 'above' && dev.signed < 0);
+  return sideOk && dev.deg > maxDeg;
+}
+
 /** The points a line rule needs: its three, and the joint that may bend. */
 export const ruleLine = (rule: LineDeviationRule): readonly JointRef[] =>
   rule.bentAt ? [...rule.points, rule.bentAt.joint] : rule.points;
@@ -173,9 +187,15 @@ export class RuleEvaluator {
         continue;
       }
       if (rule.view && ctx.view !== rule.view) continue;
-      // Measured to be outside: the fault is over, not merely unseen.
+      // Measured to be outside: the fault is over, not merely unseen. A
+      // line rule may name the joint the body rests on then, and is read on.
       if (rule.when?.some((c) => breaks(c, ctx.angles))) {
-        out.set(rule.id, { violating: false, value: Number.NaN });
+        out.set(
+          rule.id,
+          rule.type === 'lineDeviation' && rule.restsAt
+            ? this.readResting(rule, ctx)
+            : { violating: false, value: Number.NaN }
+        );
         continue;
       }
       out.set(
@@ -203,6 +223,30 @@ export class RuleEvaluator {
     return this.selectors.get(rule.id)!.select(ctx.lm, refs);
   }
 
+  /**
+   * A line rule whose `when` is broken, with the joint of `restsAt` down
+   * (see LineDeviationRule.restsAt): a line that is straight to that joint
+   * is the easier form held on it, and anything else is the rule's own line.
+   */
+  private readResting(rule: LineDeviationRule, ctx: RuleContext): RuleReading {
+    const rest = rule.restsAt!;
+    if (rest.phases && (!ctx.phase || !rest.phases.includes(ctx.phase))) {
+      return null;
+    }
+    const side = this.sideFor(rule, ctx, rule.points);
+    const pts = sidePoints(ctx, [...rule.points, rest.joint], side);
+    if (!pts) return null;
+    const [a, mid, far, joint] = pts as [Point, Point, Point, Point];
+    const toJoint = lineDeviation(a, mid, joint);
+    if (Number.isNaN(toJoint.deg)) return null;
+    if (!beyond(rule, toJoint, rest.straightDeg)) {
+      return { violating: false, value: toJoint.deg };
+    }
+    const dev = lineDeviation(a, mid, far);
+    if (Number.isNaN(dev.deg)) return null;
+    return { violating: beyond(rule, dev, rule.maxDeg), value: dev.deg };
+  }
+
   private read(rule: FormRule, ctx: RuleContext): RuleReading {
     switch (rule.type) {
       case 'angleRange': {
@@ -220,12 +264,7 @@ export class RuleEvaluator {
           180 - jointAngle(mid, joint, far) > rule.bentAt!.overDeg;
         const dev = lineDeviation(a, mid, bent ? joint : far);
         if (Number.isNaN(dev.deg)) return null;
-        const dir = rule.direction ?? 'any';
-        const sideOk =
-          dir === 'any' ||
-          (dir === 'below' && dev.signed > 0) ||
-          (dir === 'above' && dev.signed < 0);
-        return { violating: sideOk && dev.deg > rule.maxDeg, value: dev.deg };
+        return { violating: beyond(rule, dev, rule.maxDeg), value: dev.deg };
       }
       case 'relativeOffset': {
         const side = this.sideFor(rule, ctx, offsetRefs(rule));

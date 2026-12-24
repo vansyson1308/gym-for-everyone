@@ -82,6 +82,66 @@ describe('form rule types', () => {
     expect(read(rule, at(0.01))).toMatchObject({ violating: false });
   });
 
+  it('a line whose `when` is broken is read to the joint it rests on', () => {
+    const line: FormRule = {
+      ...base,
+      id: 'p.sag',
+      type: 'lineDeviation',
+      points: ['shoulder', 'hip', 'ankle'],
+      maxDeg: 25,
+      direction: 'below',
+    };
+    const gated: FormRule = { ...line, when: [{ angle: 'up', min: 0.05 }] };
+    const rule: FormRule = {
+      ...gated,
+      restsAt: { joint: 'knee', straightDeg: 8, phases: ['hold'] },
+    };
+    // The knee is measured to be down, after the hold has begun.
+    const down = (points: BodyPoints, extra: Partial<RuleContext> = {}) => ({
+      ...ctx(points),
+      angles: { up: 0.01 },
+      phase: 'hold',
+      ...extra,
+    });
+    // Trunk and thighs sag by `sag` at the hips, shins folded back.
+    const kneeling = (sag: number) =>
+      sideBody({
+        ankle: { x: 0.2, y: 0.5 },
+        facing: 1,
+        shin: 150,
+        thigh: 70 + sag,
+        torso: 70 - sag,
+        upperArm: 180,
+        forearm: 180,
+      });
+    // Straight to the knees: the ankle line is bent, and it is no fault.
+    expect(read(line, ctx(kneeling(0)))?.violating).toBe(true);
+    expect(read(rule, down(kneeling(0)))).toMatchObject({ violating: false });
+    expect(read(rule, down(kneeling(3)))).toMatchObject({ violating: false });
+    // Hips sunk although the knees are down: the rule's own line and value.
+    for (const body of [kneeling(8), plank(20)]) {
+      const own = read(line, ctx(body))!;
+      expect(own.violating).toBe(true);
+      expect(read(rule, down(body))).toEqual(own);
+      // Without `restsAt` the rule is off, as the gate alone has it.
+      expect(read(gated, down(body))).toMatchObject({ violating: false });
+      // Before the hold nobody can tell it from a person lying down.
+      expect(read(rule, down(body, { phase: null }))).toBeNull();
+    }
+    // Not sunk far enough for the rule's own limit.
+    expect(read(rule, down(plank(8)))).toMatchObject({ violating: false });
+    // The joint is not seen: not measured, which is not "over".
+    const seen = down(kneeling(8));
+    const unseen = {
+      ...seen,
+      lm: seen.lm.map((p, i) => (i === 25 || i === 26 ? { ...p, v: 0 } : p)),
+    };
+    expect(read(rule, unseen)).toBeNull();
+    // With the knee up the rule reads as it always did.
+    const up = { ...ctx(plank(20)), angles: { up: 0.1 } };
+    expect(read(rule, up)).toEqual(read(line, ctx(plank(20))));
+  });
+
   it('lineDeviation ends at the knee of a leg that is folded (R23)', () => {
     const line: FormRule = {
       ...base,

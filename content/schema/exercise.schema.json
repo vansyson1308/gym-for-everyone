@@ -382,10 +382,22 @@
               },
               "required": ["joint", "overDeg"],
               "additionalProperties": false
+            },
+            "restsAt": {
+              "type": "object",
+              "description": "Read while `when` is broken, in place of switching the rule off: straight to this joint within straightDeg is the easier form on it (no fault); bent more, the rule's own line stands. Outside its phases the rule is not measured (R23).",
+              "properties": {
+                "joint": { "$ref": "#/definitions/joint" },
+                "straightDeg": { "type": "number", "minimum": 0, "maximum": 90 },
+                "phases": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/id" } }
+              },
+              "required": ["joint", "straightDeg"],
+              "additionalProperties": false
             }
           },
           "required": ["points", "maxDeg"],
-          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "when", "view", "minDurationMs", "cooldownMs", "speak", "points", "side", "maxDeg", "direction", "bentAt"] }
+          "dependencies": { "restsAt": ["when"] },
+          "propertyNames": { "enum": ["id", "type", "severity", "cueConcept", "phases", "inZone", "when", "view", "minDurationMs", "cooldownMs", "speak", "points", "side", "maxDeg", "direction", "bentAt", "restsAt"] }
         },
         {
           "properties": {

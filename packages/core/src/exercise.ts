@@ -209,7 +209,8 @@ type RuleBase = {
    * Only judged while these conditions hold; a measure that is not known
    * speaks for the rule. For a fault that means something only in part of
    * the position, e.g. a plank's hips while the knees are off the floor
-   * (R23): a phase cannot say so, as its bounds also end a hold.
+   * (R23): a phase cannot say so, as its bounds also end a hold. A line
+   * rule can say what to read instead while they are broken (`restsAt`).
    */
   when?: AngleCondition[];
   /** Only evaluated when the detected camera view matches. */
@@ -248,6 +249,21 @@ export type LineDeviationRule = RuleBase & {
    * angle measured stays the same one, e.g. trunk against thigh. R23.
    */
   bentAt?: { joint: JointRef; overDeg: number };
+  /**
+   * A joint between the middle and the last point that can come to rest on
+   * the floor (a plank's knee), which the rule's `when` being broken tells.
+   * The rule is then not switched off (R23): a knee near the floor is also
+   * what hips sunk to the floor look like. Straight from the first point to
+   * this joint, within `straightDeg` on the rule's side, the person holds
+   * the easier form on that joint and the fault is over. Bent more than
+   * that, the middle has sunk although the joint is down: the rule's own
+   * line stands, with its own value and limit, so a fault that began with
+   * the joint up goes on and its time is not started anew. `phases`: asked
+   * only in these (last accepted) phases; in any other one nobody can tell,
+   * as a person lying down before the start looks the same, and the rule is
+   * not measured.
+   */
+  restsAt?: { joint: JointRef; straightDeg: number; phases?: string[] };
 };
 
 export type RelativeOffsetRule = RuleBase & {
