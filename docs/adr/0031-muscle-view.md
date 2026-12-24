@@ -14,8 +14,10 @@ gọi đúng tên.
 
 ## Quyết định
 
-Câu trên giao diện, giữ nguyên văn: *"Ước tính theo các nghiên cứu đo điện cơ trên người khác và theo tư thế của bạn. Không phải số đo
-cơ của bạn."*
+Câu trên giao diện, giữ nguyên văn: *"Mức của từng cơ lấy từ các nghiên cứu đo điện cơ trên người khác. App chỉ biết lúc nào bạn đang
+chuyển động. Không phải số đo cơ của bạn."* Tiếng Anh: *"Muscle levels come from studies that measured other people. The app only knows when
+you are moving. They are not a measurement of your muscles."* Chủ sản phẩm duyệt hai câu này ngày 25/12/2026 (R23). Câu trước đó (QC-R20
+mục 4.4) có đoạn "và theo tư thế của bạn", là nói quá: mức của từng cơ không đổi theo tư thế (QC-R21 mục 6.3).
 
 ### Lớp A — bài này dùng cơ nào (bằng chứng)
 

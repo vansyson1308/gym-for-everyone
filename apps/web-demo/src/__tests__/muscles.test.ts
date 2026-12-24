@@ -30,8 +30,8 @@ import { Sources } from '../pages/Sources';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const HONEST = {
-  vi: 'Ước tính theo các nghiên cứu đo điện cơ trên người khác và theo tư thế của bạn. Không phải số đo cơ của bạn.',
-  en: 'Estimated from studies that measured muscle activity (EMG) in other people, and from your posture. Not a measurement of your muscles.',
+  vi: 'Mức của từng cơ lấy từ các nghiên cứu đo điện cơ trên người khác. App chỉ biết lúc nào bạn đang chuyển động. Không phải số đo cơ của bạn.',
+  en: 'Muscle levels come from studies that measured other people. The app only knows when you are moving. They are not a measurement of your muscles.',
 };
 
 function render(el: ReactElement, locale: Locale = 'vi'): string {

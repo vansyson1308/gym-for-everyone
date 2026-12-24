@@ -133,7 +133,7 @@ const vi = {
   'muscle.level.4': 'Rất cao',
   'muscle.unmeasured': 'chưa có số đo',
   'muscle.honest':
-    'Ước tính theo các nghiên cứu đo điện cơ trên người khác và theo tư thế của bạn. Không phải số đo cơ của bạn.',
+    'Mức của từng cơ lấy từ các nghiên cứu đo điện cơ trên người khác. App chỉ biết lúc nào bạn đang chuyển động. Không phải số đo cơ của bạn.',
   'muscle.sources': 'Xem nguồn',
   'load.hands': 'Tải ước tính: tay đang đỡ khoảng {n}% trọng lượng cơ thể',
   'load.more.knee': 'Nghiêng về gối',
@@ -587,7 +587,7 @@ const en: Record<MessageKey, string> = {
   'muscle.level.4': 'Very high',
   'muscle.unmeasured': 'not measured yet',
   'muscle.honest':
-    'Estimated from studies that measured muscle activity (EMG) in other people, and from your posture. Not a measurement of your muscles.',
+    'Muscle levels come from studies that measured other people. The app only knows when you are moving. They are not a measurement of your muscles.',
   'muscle.sources': 'See sources',
   'load.hands': 'Estimated load: hands carry about {n}% of body weight',
   'load.more.knee': 'More at the knees',
