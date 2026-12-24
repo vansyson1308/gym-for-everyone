@@ -1,42 +1,351 @@
-# TEMPORARY (R23 mục 7): which macOS label gets a machine, all at the same
-# time. The real CI comes back with the next commit.
 name: CI
 on:
+  push:
+    branches:
+      - main
+  # R12: also PRs into a milestone branch (e.g. ms-showcase into
+  # m1-core-engine), so rule 13 has CI and device jobs on every PR.
+  pull_request:
+    branches:
+      - main
+      - 'm[0-9s]*-**'
+  merge_group:
+    types:
+      - checks_requested
   workflow_dispatch:
-    inputs:
-      build:
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  macos:
-    if: ${{ !inputs.build }}
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Lint files
+        run: yarn lint
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Typecheck files
+        run: yarn typecheck
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      # Two tests of tools/device/prepare-clips.sh cut real clips; without
+      # ffmpeg they are skipped (QC-R22 4.3).
+      - name: ffmpeg (tests that cut clips)
+        run: RETRY_NAME=ffmpeg tools/device/retry.sh sh -c 'sudo apt-get update && sudo apt-get install -y ffmpeg bc jq'
+
+      - name: Run unit tests (Node)
+        run: yarn test --ci
+
+      - name: Validate content (schema, cross references, cues)
+        run: yarn validate:content
+
+      - name: Evaluate fixtures (accuracy table)
+        run: yarn eval:fixtures
+
+      # Prints numbers only (M1-8); timing on shared runners is noisy, so it
+      # never fails the job.
+      - name: Benchmark TS core (numbers only)
+        run: yarn bench:core
+        continue-on-error: true
+
+  # Dev gates G1-G5 of ADR-0006 round 3 (R09): every dev clip through the TS
+  # core under the simulated phone pipeline (fps grid x 10 seeds, noise),
+  # per landmark source. Prints the tables; the gates are a report for the
+  # round log and QC, so a gate that does not pass does not fail CI. R10
+  # (ADR-0006 round 4): the chain is mp-full GPU -> CPU -> timer, so mp-lite
+  # has no job; mediapipe (Python fixtures) stays as the reference and the
+  # apple-vision profile stays for iOS.
+  dev-gates:
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        label:
-          [macos-26, macos-15, macos-latest, macos-15-intel, macos-26-intel]
-    runs-on: ${{ matrix.label }}
-    timeout-minutes: 5
+        include:
+          - source: mediapipe
+            args: --detector mediapipe
+          - source: mp-full
+            args: --detector mp-full
+          - source: mp-full-apple-vision
+            args: --detector mp-full --profile apple-vision
+          # R12 (QC-R11 "Còn hở" 2): G6 on the committed frame-skip replay
+          # fixtures; fails the job when G6 does.
+          - source: g6
+            args: --g6
     steps:
-      - name: Machine
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Dev gates (${{ matrix.source }})
         run: |
-          uname -m; sw_vers -productVersion; ruby -v; sysctl -n hw.ncpu
-          ls -d /Applications/Xcode*.app
+          set -o pipefail
+          mkdir -p .cache/gates
+          yarn eval:fixtures ${{ matrix.args }} --gates | tee .cache/gates/${{ matrix.source }}.md
+          cat .cache/gates/${{ matrix.source }}.md >> "$GITHUB_STEP_SUMMARY"
+
+      # R20 (QC-R20 section 5, MV-2): the muscle activation model on every
+      # dev clip; fails the job when a threshold is missed.
+      - name: Muscle activation (MV-2)
+        if: matrix.source == 'mp-full'
+        run: |
+          set -o pipefail
+          yarn muscles:fixtures --check | tee -a "$GITHUB_STEP_SUMMARY"
+          yarn loads:fixtures --check | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload gate tables
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-gates-${{ matrix.source }}-${{ github.sha }}
+          path: .cache/gates/${{ matrix.source }}.md
+          retention-days: 30
+
+  # R12 (MS-2, MS-3): the web demo. Builds it (model sha256 checked, wasm
+  # copied, preview data from dev fixtures), then Playwright on the built
+  # page: the privacy test runs all three modes and fails on any request
+  # outside the page's origin; the screenshot test checks each workout state
+  # at 412x915, 360x640 and 1440x900. The built site and the reports are the
+  # artifact web-demo-<sha> (no video, no images of people).
+  web-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Restore pose model
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/models
+          key: pose-model-full-5134a3aad27a58b9
+
+      - name: Install Chromium, WebKit and Firefox for Playwright
+        run: tools/device/retry.sh yarn workspace @gfe/web-demo playwright install --with-deps chromium webkit firefox
+
+      - name: ffmpeg (test pattern video for the privacy test)
+        run: command -v ffmpeg || RETRY_NAME=ffmpeg tools/device/retry.sh sh -c 'sudo apt-get update && sudo apt-get install -y ffmpeg'
+
+      - name: Build web demo
+        run: yarn workspace @gfe/web-demo build
+
+      # R21 (SQ-1): on every bundled clip, no drawn foot may come off its shin.
+      - name: Avatar audit (feet stay on the legs)
+        run: yarn workspace @gfe/web-demo avatar-audit --check
+
+      - name: Privacy test and screenshots (Playwright)
+        run: yarn workspace @gfe/web-demo e2e
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '## Web demo: requests (privacy test)'
+            cat .cache/web-demo/privacy-requests.md 2>/dev/null || echo 'no report'
+            echo
+            echo '```json'
+            cat .cache/web-demo/privacy.json 2>/dev/null || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f .cache/web-demo/testsrc.webm
+
+      - name: Upload web demo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-demo-${{ github.sha }}
+          path: |
+            apps/web-demo/dist
+            .cache/web-demo
+            !.cache/web-demo/**/*.webm
+            !.cache/web-demo/**/*.mp4
+          retention-days: 30
+
+  # The slower half of web-demo until R23. Together they took 52 of the 60
+  # minutes, so a slow package mirror (140 MB at 111 to 162 kB/s: 14 and 21 min,
+  # both on 23/12/2026) would have ended the job in the middle.
+  web-demo-flake-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Restore pose model
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/models
+          key: pose-model-full-5134a3aad27a58b9
+
+      - name: Install WebKit for Playwright
+        run: tools/device/retry.sh yarn workspace @gfe/web-demo playwright install --with-deps webkit
+
+      - name: Build web demo
+        run: yarn workspace @gfe/web-demo build
+
+      # R14-web (QC-R13, "Chưa đạt" 6): the guided-session tests that once
+      # flaked on desktop WebKit, 30 runs each on both WebKit projects. No
+      # retries: one failure fails the job.
+      - name: Flake guard (guided session x30 on WebKit)
+        run: |
+          set -o pipefail
+          mkdir -p .cache/web-demo
+          PLAYWRIGHT_JSON_OUTPUT_NAME=../../.cache/web-demo/flake-guard.json \
+          yarn workspace @gfe/web-demo playwright test tests/cross.spec.ts \
+            --project webkit-desktop --project webkit-phone \
+            -g "guided session" --repeat-each=30 --retries=0 \
+            --reporter=line,json | tail -n 20 | tee .cache/web-demo/flake-guard.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '## Web demo: flake guard (WebKit x30)'
+            cat .cache/web-demo/flake-guard.txt 2>/dev/null || echo 'not run'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload flake guard report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-demo-flake-guard-${{ github.sha }}
+          path: .cache/web-demo/flake-guard.*
+          retention-days: 30
+
+  build-library:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Build native pose library (bob + nitrogen)
+        run: yarn prepare
+
+  build-android:
+    runs-on: ubuntu-latest
+    env:
+      TURBO_CACHE_DIR: .turbo/android
+      APK_PATH: example/android/app/build/outputs/apk/release/app-release.apk
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      # Keyed by commit so every new turbo entry is saved; restore falls back to the latest one.
+      - name: Cache turborepo for Android
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ env.TURBO_CACHE_DIR }}
+          key: ${{ runner.os }}-turborepo-android-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turborepo-android-
+
+      # Only the app workspace has build:android; other workspaces show up as
+      # MISS in the dry run, so select the app task explicitly.
+      - name: Check turborepo cache for Android
+        run: |
+          TURBO_CACHE_STATUS=$(node -p "($(yarn turbo run build:android --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}" --dry=json)).tasks.find(t => t.taskId === 'gym-for-everyone-app#build:android').cache.status")
+          echo "Turbo cache status: $TURBO_CACHE_STATUS"
+          if [[ $TURBO_CACHE_STATUS == "HIT" ]]; then
+            echo "turbo_cache_hit=1" >> $GITHUB_ENV
+          fi
+
+      - name: Install JDK
+        if: env.turbo_cache_hit != 1
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Finalize Android SDK
+        if: env.turbo_cache_hit != 1
+        run: |
+          /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
+
+      - name: Cache Gradle
+        if: env.turbo_cache_hit != 1
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-${{ hashFiles('example/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      # Release variant: JS bundled into the APK (no Metro needed), signed with the
+      # repo's debug keystore. For on-device testing only, not for store distribution.
+      - name: Build Android APK (release, arm64-v8a)
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: |
+          yarn turbo run build:android --filter=gym-for-everyone-app --cache-dir="${{ env.TURBO_CACHE_DIR }}"
+
+      - name: Verify APK
+        run: |
+          ls -la "$(dirname "$APK_PATH")"
+          test -f "$APK_PATH"
+          sha256sum "$APK_PATH"
+          bash tools/device/check-no-telemetry.sh "$APK_PATH"
+          # MediaPipe full only (docs/adr/0007-slim-apk.md, R10); prints the size.
+          # pipefail: tee must not hide a failed check (R08).
+          set -o pipefail
+          bash tools/device/check-slim-apk.sh "$APK_PATH" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gym-for-everyone-android-apk
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+          retention-days: 30
 
   build-ios:
-    # Nothing in this build needs an Intel machine: the destination is
-    # "generic/platform=iOS Simulator" and the script prints the architectures
-    # it built. macos-15-intel was taken on 04/12/2026 because macos-latest got
-    # no machine; on 23/12/2026 the Intel label got none in 5 runs. It is a
-    # shortage at GitHub by the hour, not a fault of the build or of one label:
-    # of the last 100 runs, 8 of the 12 started between 10:00 and 18:00 UTC got
-    # no machine, and none of the other 88 (R23). Start a run that matters
-    # outside those hours.
-    if: inputs.build
+    # The build runs on either processor: the destination is "generic/platform=
+    # iOS Simulator" and the script prints the architectures it built. This
+    # label is the one GitHub has machines for: asked for at the same moment 8
+    # times on 23 and 24/12/2026, macos-26-intel came 6 times, macos-15-intel 4,
+    # macos-26 2, macos-15 1 and macos-latest never (R23). GitHub is short of
+    # macOS between 10:00 and 18:00 UTC: start a run that matters outside it.
     runs-on: macos-26-intel
     env:
       TURBO_CACHE_DIR: .turbo/ios
@@ -50,6 +359,16 @@ jobs:
 
       - name: Setup
         uses: ./.github/actions/setup
+
+      - name: Cache turborepo for iOS
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
+        with:
+          path: ${{ env.TURBO_CACHE_DIR }}
+          key: ${{ runner.os }}-turborepo-ios-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-turborepo-ios-
 
       - name: Check turborepo cache for iOS
         run: |
@@ -76,6 +395,18 @@ jobs:
       # (ff0b01f: "Failed to restore ... timeout" at 80%, then pod install could
       # not find the React Native core tarball). Bound the download and start
       # from an empty Pods folder unless the exact key was restored.
+      - name: Cache CocoaPods
+        id: pods-cache
+        if: env.turbo_cache_hit != 1
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: 5
+        with:
+          path: example/ios/Pods
+          key: ${{ runner.os }}-pods-${{ hashFiles('example/ios/Podfile.lock', 'yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
+
       - name: Install CocoaPods
         if: env.turbo_cache_hit != 1
         run: |

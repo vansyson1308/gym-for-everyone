@@ -113,7 +113,7 @@ chuyển adb sang root ở cuối lượt chạy. Log của job luôn có một 
 - Job `caches` in bảng cache của repo vào job summary: khoá, ref, dung lượng, lần truy cập cuối, tổng so với đích 8 GB.
 - Shard báo **"Bộ clip … đã bị xoá khỏi cache của GitHub, cần chạy lại toàn bộ workflow"** thì bấm *Re-run all jobs*, không bấm *Re-run failed
   jobs*: chỉ job `replay-clips` cắt lại được bộ clip.
-- `cache-cleanup.yml` xoá cache của PR khi PR đóng. Chạy tay một workflow trên nhánh của PR sẽ lưu thêm một bộ cache mà PR không đọc được; lượt Device sau dọn bản trùng. Từ máy của builder không gọi được API cache; xem bảng trong job summary.
+- `cache-cleanup.yml` xoá cache của PR khi PR đóng. Chạy tay một workflow trên nhánh của PR sẽ lưu thêm một bộ cache mà PR không đọc được; lượt Device sau dọn bản trùng. Máy macOS không cache `node_modules`. Từ máy của builder không gọi được API cache; xem bảng trong job summary.
 
 ## Tải về trong job (R23)
 

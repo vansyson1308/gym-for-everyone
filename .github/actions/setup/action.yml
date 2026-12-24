@@ -10,7 +10,7 @@ runs:
         node-version-file: .nvmrc
 
     # Not on macOS: there it would hold 640 MB of the repository's 10 GB for one
-    # job, and once per processor, to save about a minute (R23, ADR-0036).
+    # job, and once per processor, to save 1 to 3 minutes (R23, ADR-0036).
     - name: Restore dependencies
       id: yarn-cache
       if: runner.os != 'macOS'
