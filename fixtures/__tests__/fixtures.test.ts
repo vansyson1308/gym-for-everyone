@@ -195,6 +195,25 @@ describe('fixtures', () => {
         expect(labels.excluded.length).toBeGreaterThan(20);
         return;
       }
+      if (labels.split === 'study') {
+        // R24: windows of a posture, measured but never scored.
+        expect(labels.evaluate).toEqual([]);
+        expect(labels.postures.length).toBeGreaterThan(0);
+        const { frames } = JSON.parse(
+          fs.readFileSync(
+            (file as string).replace('.labels.', '.landmarks.'),
+            'utf8'
+          )
+        );
+        for (const p of labels.postures) {
+          expect(['knees', 'sunk', 'sagging', 'straight-arm']).toContain(
+            p.posture
+          );
+          expect(p.toMs).toBeGreaterThan(p.fromMs);
+          expect(p.fromMs).toBeLessThan(frames.at(-1).t);
+        }
+        return;
+      }
       expect(labels.evaluate.length).toBeGreaterThan(0);
       for (const ev of labels.evaluate) {
         expect(exerciseIds.has(ev.exercise)).toBe(true);
@@ -225,7 +244,8 @@ describe('dev / holdout split', () => {
     expect(real.length).toBeGreaterThan(0);
     for (const l of real) {
       // demo (R16, ADR-0025): public demo clips, never tuned on or scored.
-      expect(['dev', 'holdout', 'demo']).toContain(l.split);
+      // study (R24, ADR-0033): posture windows for one measurement.
+      expect(['dev', 'holdout', 'demo', 'study']).toContain(l.split);
       expect({ id: l.id, split: manifest.get(l.id)?.split }).toEqual({
         id: l.id,
         split: l.split,
@@ -233,10 +253,39 @@ describe('dev / holdout split', () => {
     }
   });
 
+  it('takes nothing from a source kept for the sealed holdout', () => {
+    // R24: two of them were downloaded by mistake before this test existed.
+    const kept = JSON.parse(
+      fs.readFileSync(
+        path.resolve(__dirname, '../../tools/fixtures/reserved.json'),
+        'utf8'
+      )
+    ) as { dvids: string[]; mmfit: string[]; mendeleyOpen: string[] };
+    const rule = fs.readFileSync(
+      path.resolve(__dirname, '../../docs/MILESTONES.md'),
+      'utf8'
+    );
+    for (const id of [...Object.values(kept).slice(1)].flat())
+      expect(rule).toContain(id);
+    const taken = [...manifest.values()].filter(({ id, split }) => {
+      if (split === 'holdout') return false;
+      const dvids = /-dvids-(\d+)/.exec(id)?.[1];
+      const mmfit = /-mmfit-(w\d{2})/.exec(id)?.[1];
+      const mendeley = /-mendeley-(s\d{3})/.exec(id)?.[1];
+      return (
+        (dvids && kept.dvids.includes(dvids)) ||
+        (mmfit && kept.mmfit.includes(mmfit)) ||
+        (mendeley && !kept.mendeleyOpen.includes(mendeley))
+      );
+    });
+    expect(taken).toEqual([]);
+  });
+
   it('never puts one person in both splits', () => {
     const splitsOf = new Map<string, Set<string>>();
     for (const l of real) {
       const person = manifest.get(l.id)!.person!;
+      if (l.split === 'study') expect(l.person).toBe(person);
       splitsOf.set(person, (splitsOf.get(person) ?? new Set()).add(l.split));
     }
     for (const [person, splits] of splitsOf) {
@@ -249,7 +298,7 @@ describe('dev / holdout split', () => {
     // merged for the final measurement, so a branch may hold dev clips only.
     const all = [...splitsOf.values()].flatMap((x) => [...x]);
     expect(
-      all.every((s) => s === 'dev' || s === 'holdout' || s === 'demo')
+      all.every((s) => ['dev', 'holdout', 'demo', 'study'].includes(s))
     ).toBe(true);
     expect(all).toContain('dev');
   });

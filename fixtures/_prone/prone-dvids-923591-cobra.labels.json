@@ -1,0 +1,17 @@
+{
+  "id": "prone-dvids-923591-cobra",
+  "split": "study",
+  "evaluate": [],
+  "person": "dvids-923591",
+  "view": "oblique",
+  "postures": [
+    {
+      "posture": "sunk",
+      "fromMs": 1500,
+      "toMs": 16000
+    }
+  ],
+  "method": "R24: posture read by eye from strips of the source video (every 0.1 to 1.5 s), window chosen from the picture before its angles were used: on straight arms, hips on the mat, camera low and close. Times from the start of the trim. The joints were drawn over the picture and looked at.",
+  "labeledBy": "builder (R24), by eye",
+  "reviewed": false
+}

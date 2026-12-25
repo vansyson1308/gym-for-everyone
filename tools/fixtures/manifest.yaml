@@ -1808,3 +1808,235 @@ videos:
     trim: null
     sha256: 8f89ffa57c1bb9293b2f55b2e7b32436f354afb4a8197b2bcd5d6b17aa7d7a44
     split: demo
+
+  # R24 (QC-R23 5.5): postures on the floor for the 8 degree limit of plank.json `restsAt`. split `study`: read by
+  # tools/fixtures/restAngle.ts only, never scored and never replayed on a device. `crop` = [width, height, x, y] of the
+  # source picture that shows the person meant (extract.py doubles its size). The pages of the "Fit for Duty" videos
+  # say PUBLIC DOMAIN and name the source "Courtesy Video, War.gov".
+  - id: prone-dvids-154524-prop
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0710/DOD_100484595/DOD_100484595.mp4
+    license_page: https://www.dvidshub.net/video/154524/fit-duty-aerobic-muscle-conditioning
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154524)'
+    person: dvids-154524-a
+    exercise: _prone
+    view: side
+    trim: [1366.0, 1377.0]
+    sha256: 4b630a92a48557bbf573be50de73d50f62b26f39e381b264b119c404be204fe8
+    split: study
+
+  - id: prone-dvids-154524-cobra-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0710/DOD_100484595/DOD_100484595.mp4
+    license_page: https://www.dvidshub.net/video/154524/fit-duty-aerobic-muscle-conditioning
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154524)'
+    person: dvids-154524-a
+    exercise: _prone
+    view: side
+    trim: [1394.5, 1397.5]
+    sha256: 4b630a92a48557bbf573be50de73d50f62b26f39e381b264b119c404be204fe8
+    split: study
+
+  - id: prone-dvids-154524-cobra-b
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0710/DOD_100484595/DOD_100484595.mp4
+    license_page: https://www.dvidshub.net/video/154524/fit-duty-aerobic-muscle-conditioning
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154524)'
+    person: dvids-154524-b
+    exercise: _prone
+    view: side
+    trim: [1399.0, 1402.0]
+    crop: [330, 240, 110, 150]
+    sha256: 4b630a92a48557bbf573be50de73d50f62b26f39e381b264b119c404be204fe8
+    split: study
+
+  - id: prone-dvids-154524-cobra-c
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0710/DOD_100484595/DOD_100484595.mp4
+    license_page: https://www.dvidshub.net/video/154524/fit-duty-aerobic-muscle-conditioning
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154524)'
+    person: dvids-154524-c
+    exercise: _prone
+    view: oblique
+    trim: [1403.0, 1405.6]
+    crop: [360, 320, 0, 90]
+    sha256: 4b630a92a48557bbf573be50de73d50f62b26f39e381b264b119c404be204fe8
+    split: study
+
+  - id: prone-dvids-154524-knees
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0710/DOD_100484595/DOD_100484595.mp4
+    license_page: https://www.dvidshub.net/video/154524/fit-duty-aerobic-muscle-conditioning
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154524)'
+    person: dvids-154524-a
+    exercise: _prone
+    view: oblique
+    trim: [1003.5, 1009.1]
+    sha256: 4b630a92a48557bbf573be50de73d50f62b26f39e381b264b119c404be204fe8
+    split: study
+
+  - id: prone-dvids-154524-high
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0710/DOD_100484595/DOD_100484595.mp4
+    license_page: https://www.dvidshub.net/video/154524/fit-duty-aerobic-muscle-conditioning
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154524)'
+    person: dvids-154524-a
+    exercise: _prone
+    view: side
+    trim: [915.5, 921.5]
+    sha256: 4b630a92a48557bbf573be50de73d50f62b26f39e381b264b119c404be204fe8
+    split: study
+
+  - id: prone-dvids-154390-knees-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0809/DOD_100484201/DOD_100484201.mp4
+    license_page: https://www.dvidshub.net/video/154390/fit-duty-full-body-strength-training
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154390)'
+    person: dvids-154390-a
+    exercise: _prone
+    view: side
+    trim: [514.5, 528.5]
+    crop: [330, 140, 250, 188]
+    sha256: 1e1dbbc1be997322a5552beefe387b2924afdb8c659c64fa3d379d7ea05b4a9f
+    split: study
+
+  - id: prone-dvids-154390-knees-b
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0809/DOD_100484201/DOD_100484201.mp4
+    license_page: https://www.dvidshub.net/video/154390/fit-duty-full-body-strength-training
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154390)'
+    person: dvids-154390-b
+    exercise: _prone
+    view: oblique
+    trim: [647.6, 656.6]
+    crop: [400, 330, 150, 130]
+    sha256: 1e1dbbc1be997322a5552beefe387b2924afdb8c659c64fa3d379d7ea05b4a9f
+    split: study
+
+  - id: prone-dvids-154450-knees-a
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0712/DOD_100484504/DOD_100484504.mp4
+    license_page: https://www.dvidshub.net/video/154450/fit-duty-calisthenics-stretching
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154450)'
+    person: dvids-154450-a
+    exercise: _prone
+    view: side
+    trim: [270.5, 279.5]
+    crop: [600, 420, 40, 60]
+    sha256: 5338473131ad3f4b576976030751f78d69210b2a334c3542e0464a49ae71ab77
+    split: study
+
+  - id: prone-dvids-154450-knees-b
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0712/DOD_100484504/DOD_100484504.mp4
+    license_page: https://www.dvidshub.net/video/154450/fit-duty-calisthenics-stretching
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154450)'
+    person: dvids-154450-a
+    exercise: _prone
+    view: side
+    trim: [285.0, 293.0]
+    crop: [600, 440, 40, 40]
+    sha256: 5338473131ad3f4b576976030751f78d69210b2a334c3542e0464a49ae71ab77
+    split: study
+
+  - id: prone-dvids-154450-knees-c
+    url: https://d34w7g4gy10iej.cloudfront.net/video/0712/DOD_100484504/DOD_100484504.mp4
+    license_page: https://www.dvidshub.net/video/154450/fit-duty-calisthenics-stretching
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Courtesy Video, War.gov (series "Fit for Duty") (DVIDS video 154450)'
+    person: dvids-154450-a
+    exercise: _prone
+    view: side
+    trim: [303.5, 311.0]
+    crop: [600, 440, 40, 40]
+    sha256: 5338473131ad3f4b576976030751f78d69210b2a334c3542e0464a49ae71ab77
+    split: study
+
+  - id: prone-dvids-923591-cobra
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2405/DOD_110308609/DOD_110308609.mp4
+    license_page: https://www.dvidshub.net/video/923591/hhc-cof-c-co-46th-asb-tactical-mobility-yoga
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Sgt. James Lundy, U.S. Army Center for Initial Military Training (DVIDS video 923591)'
+    person: dvids-923591
+    exercise: _prone
+    view: oblique
+    trim: [305.0, 321.0]
+    sha256: da8d279195735b07f04e60bf13755fc87cf6fb6ecb7844ad112623896cac0fd3
+    split: study
+
+  - id: prone-dvids-283728-sag
+    url: https://d34w7g4gy10iej.cloudfront.net/video/1303/DOD_100759035/DOD_100759035-720x406-800k.mp4
+    license_page: https://www.dvidshub.net/video/283728/push-up-demonstration
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Petty Officer 2nd Class Andrea Perez, Navy Personnel Command (DVIDS video 283728)'
+    person: dvids-283728
+    exercise: _prone
+    view: side
+    trim: [112.5, 116.0]
+    sha256: 6b880af97842a8f29310784d64f0920fb8865a30e93ad7f1ccf0a29fa1bbe55e
+    split: study
+
+  - id: prone-dvids-283728-high
+    url: https://d34w7g4gy10iej.cloudfront.net/video/1303/DOD_100759035/DOD_100759035-720x406-800k.mp4
+    license_page: https://www.dvidshub.net/video/283728/push-up-demonstration
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Petty Officer 2nd Class Andrea Perez, Navy Personnel Command (DVIDS video 283728)'
+    person: dvids-283728
+    exercise: _prone
+    view: side
+    trim: [118.5, 121.5]
+    sha256: 6b880af97842a8f29310784d64f0920fb8865a30e93ad7f1ccf0a29fa1bbe55e
+    split: study
+
+  - id: prone-dvids-551422-high
+    url: https://d34w7g4gy10iej.cloudfront.net/video/1709/DOD_104840908/DOD_104840908-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/551422/plank-leg-extension
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Capt. Matthew Holfinger, U.S. Marine Corps Training and Education Command (DVIDS video 551422)'
+    person: dvids-551422
+    exercise: _prone
+    view: side
+    trim: [0.5, 13.5]
+    sha256: 77602eb33c3d28d84db40f0e567e1ce28515839f021409b84f8bb240c56e9d6a
+    split: study
+
+  - id: prone-dvids-1016258-high
+    url: https://d34w7g4gy10iej.cloudfront.net/video/2607/DOD_111863274/DOD_111863274.mp4
+    license_page: https://www.dvidshub.net/video/1016258/culture-fitness-push-ups
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Travis Burcham, Staff Sgt. Elijah Dority, Joshua DuFrane, Defense Media Activity - Air Force (DVIDS video 1016258)'
+    person: dvids-1016258
+    exercise: _prone
+    view: side
+    trim: [13.5, 18.5]
+    sha256: 3a4c255a64bb62833a64e2a8b44c0eb3249c8ff84208a80ea2174979f4a90522
+    split: study
+
+  - id: prone-dvids-640233-high
+    url: https://d34w7g4gy10iej.cloudfront.net/video/1811/DOD_106215222/DOD_106215222-1024x576-1769k.mp4
+    license_page: https://www.dvidshub.net/video/640233/plank-with-hand-raise
+    platform: dvids
+    license: Public domain (U.S. Government work, PD-USGov)
+    author: 'Capt. Matthew Holfinger, U.S. Marine Corps Training and Education Command (DVIDS video 640233)'
+    person: dvids-640233
+    exercise: _prone
+    view: oblique
+    trim: [0.0, 11.0]
+    sha256: 638b8324bdb93a2bf5f43565c8cc678e00c9ab1a3699d9b4a66de4212bad726d
+    split: study
