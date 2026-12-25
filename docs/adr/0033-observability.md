@@ -38,6 +38,10 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
     | thấy đủ khớp và tư thế sai | cần gối rời sàn và thân thẳng |
     | máy đọc dưới khoảng 4 hình mỗi giây | đóng bớt ứng dụng và thẻ khác |
 
+    **Đồng hồ dừng thì luôn có một dòng lý do** (R24, QC-R23 M4), ngay từ khung đầu tiên nó dừng: bộ đếm đã chờ 700 ms trước khi dừng nên không
+    cần chờ thêm. Hai lý do thay nhau từng khung (gối chạm sàn, chân lúc thấy lúc không) thì nói lý do gặp nhiều hơn trong 3 giây gần nhất, và
+    một dòng ở lại ít nhất 3 giây nếu còn đúng. Dòng này đứng trước lời chỉnh tư thế, sau lời an toàn; đồng hồ chạy lại thì mất ngay. Trước đó
+    mỗi lý do phải kéo dài liền 0,8 giây mới được nói, nên hai lý do thay nhau thì không lý do nào được nói.
     Tổng kết nói số giây đồng hồ không chạy theo từng lý do, khi từ 5 giây trở lên. Màn chuẩn bị nói trước điều kiện của đồng hồ. Lỗi kéo dài thì
     lời sửa trên màn ở lại tới khi hết lỗi, và tổng kết nói số giây của lỗi đó. Lời an toàn đã đọc xong thì rời màn khi hết nguy hiểm.
 

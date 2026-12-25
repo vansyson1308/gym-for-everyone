@@ -21,7 +21,7 @@ import {
   type SessionState,
 } from '@gfe/session';
 import { clock, seconds, useI18n } from '../lib/i18n';
-import { angleKey, splitMessage } from '../lib/messages';
+import { angleKey, cardOf, splitMessage, type Card } from '../lib/messages';
 import { useVoice } from '../lib/voice';
 import { livePaint, useMuscleView } from '../lib/muscles';
 import type { MuscleState } from '../lib/runner';
@@ -219,7 +219,6 @@ export function BigCount({
           )}
           <span className="wsUnit">{t('unit.s')}</span>
         </div>
-        {/* Also while a correction has the card: it does not say so. */}
         {state.hold.stopped && (
           <div className="wsProv" data-testid="clock-stopped">
             {t('hold.stopped')}
@@ -293,46 +292,32 @@ export const mainCorrectionText = (
     locale
   );
 
-/**
- * Tier 2: one card, by priority safety → timer → correction → slowing →
- * what the camera cannot see (R21; on the screen only, never spoken).
- */
+/** How each card looks, and what the tests call it. */
+export const CARDS: Record<
+  Card['about'],
+  { tone: 'danger' | 'attention' | 'info'; testId: string }
+> = {
+  safety: { tone: 'danger', testId: 'correction' },
+  timer: { tone: 'attention', testId: 'timer-reason' },
+  stopped: { tone: 'info', testId: 'hint' },
+  correction: { tone: 'attention', testId: 'correction' },
+  slowdown: { tone: 'attention', testId: 'slowdown' },
+  hint: { tone: 'info', testId: 'hint' },
+};
+
+/** Tier 2: the one card (`cardOf`). */
 export function Tier2Card({ state }: { state: SessionState }) {
   const { locale } = useI18n();
-  const c = state.correction;
-  let tone: 'danger' | 'attention' | 'info' = 'attention';
-  let text: string | null = null;
-  let testId = '';
-  let kind: string | undefined;
-  if (c && c.kind === 'safety') {
-    tone = 'danger';
-    text = c.text;
-    testId = 'correction';
-    kind = c.kind;
-  } else if (state.support.timerMode && state.support.message) {
-    text = state.support.message;
-    testId = 'timer-reason';
-  } else if (c) {
-    text = c.text;
-    testId = 'correction';
-    kind = c.kind;
-  } else if (state.slowdown?.active && state.slowdown.message) {
-    text = state.slowdown.message;
-    testId = 'slowdown';
-  } else if (state.hint) {
-    tone = 'info';
-    text = state.hint.text;
-    testId = 'hint';
-    kind = state.hint.kind;
-  }
-  if (!text) return null;
-  const m = splitMessage(text, locale);
+  const card = cardOf(state);
+  if (!card) return null;
+  const { tone, testId } = CARDS[card.about];
+  const m = splitMessage(card.text, locale);
   return (
     <div
       className={`wsCard ${tone}`}
       role="status"
       data-testid={testId}
-      data-kind={kind}
+      data-kind={card.kind}
     >
       <StatusIcon tone={tone} size={30} />
       <div className="wsCardText">

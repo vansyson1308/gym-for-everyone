@@ -15,6 +15,7 @@ import {
 } from '@gfe/session';
 import { EXERCISES, GUIDANCE, SESSION_CONTENT } from '../lib/content';
 import { GuidedRun, type GuidedEvent } from '../lib/guidedRun';
+import { cardOf } from '../lib/messages';
 import { ReplaySource } from '../lib/sources';
 import {
   cardPose,
@@ -121,6 +122,21 @@ function bent(
   return out;
 }
 
+type Seen = {
+  t: number;
+  card: string | null;
+  hint: string | null;
+  say: string | null;
+  coach: string | null;
+  stopped: boolean;
+  about: string | null;
+};
+/** Frames in which the clock stands still and the card does not say why. */
+const silent = (seen: readonly Seen[]) =>
+  seen.filter(
+    (x) => x.stopped && !['safety', 'timer', 'stopped'].includes(x.about ?? '')
+  );
+
 /** One set (or more) to the end; the source starts again with each set. */
 function hold(
   parts: Array<[number, Bend?]>,
@@ -129,14 +145,7 @@ function hold(
 ) {
   const { sets = 1 } = setup;
   const events: GuidedEvent[] = [];
-  const seen: Array<{
-    t: number;
-    card: string | null;
-    hint: string | null;
-    say: string | null;
-    coach: string | null;
-    stopped: boolean;
-  }> = [];
+  const seen: Seen[] = [];
   const run = new GuidedRun({
     def: PLANK,
     plan: { sets, holdSec, restSec: 15 },
@@ -150,6 +159,8 @@ function hold(
   for (; t < 300_000 && run.snapshot().workout.step !== 'summary'; t += 33) {
     run.tick(t);
     const s = run.snapshot();
+    // The preparation is not content with this: skipped, as anyone may.
+    if (s.workout.step === 'precheck' && t > 6000) run.skip(t);
     if (s.workout.step !== 'set' || !s.session) continue;
     start ??= t;
     seen.push({
@@ -159,8 +170,11 @@ function hold(
       say: s.session.hint?.text ?? null,
       coach: s.session.coach?.text ?? null,
       stopped: s.session.hold!.stopped,
+      about: cardOf(s.session)?.about ?? null,
     });
   }
+  // R24 (QC-R23 M4), in every scenario of this file.
+  expect(silent(seen)).toEqual([]);
   const s = run.snapshot();
   return {
     run,
@@ -466,6 +480,62 @@ const nowAndThen = (b: Bend): Bend => {
 };
 const cards = (r: ReturnType<typeof hold>) =>
   r.seen.flatMap((x) => (x.card ? [x.card] : []));
+
+describe('a clock that stands still never keeps quiet (R24)', () => {
+  const both =
+    (...bends: Bend[]): Bend =>
+    (lm) =>
+      bends.forEach((b) => b(lm));
+  const seldom = nowAndThen(below(FEET));
+  it.each<[string, Array<[number, Bend?]>]>([
+    ['on the knees, legs hidden now and then', [[40_000, both(kneel, seldom)]]],
+    ['lying, legs hidden now and then', [[40_000, both(lie, seldom)]]],
+    [
+      'the same after a while of plank',
+      [[6000], [20_000, both(kneel, nowAndThen(below(FEET)))], [30_000]],
+    ],
+    [
+      'lying, forearms hidden now and then',
+      [[6000], [20_000, both(lie, nowAndThen(below(FOREARMS)))], [30_000]],
+    ],
+    [
+      'nobody found now and then',
+      [[6000], [20_000, both(kneel, nowAndThen(nobody))], [30_000]],
+    ],
+    [
+      'something to correct while the feet are hidden',
+      [[8000, sag(18)], [20_000, both(sag(18), below(FEET))], [30_000]],
+    ],
+    [
+      'a dangerous sag, the feet hidden now and then',
+      [[8000], [15_000, both(sag(30), nowAndThen(below(FEET)))], [30_000]],
+    ],
+  ])('%s', (_, parts) => {
+    // `hold` itself looks at every frame.
+    const { seen } = hold(parts, 14);
+    const at = seen.filter((x) => x.stopped);
+    expect(at.length).toBeGreaterThan(300);
+    // A line stays long enough to be read.
+    let since = 0;
+    let turns = 0;
+    at.forEach((x, i) => {
+      if (i === 0 || x.say === at[i - 1]!.say) return;
+      turns++;
+      expect(x.t - since).toBeGreaterThan(700);
+      since = x.t;
+    });
+    expect(turns).toBeLessThan(4);
+  });
+
+  it('nor does it speak of a stop while the clock runs', () => {
+    const { seen } = hold([[6000], [6000, kneel], [40_000]], 20);
+    const line = /^Đồng hồ đang dừng/;
+    expect(seen.some((x) => line.test(x.say ?? ''))).toBe(true);
+    expect(seen.filter((x) => !x.stopped && line.test(x.say ?? ''))).toEqual(
+      []
+    );
+  });
+});
 
 describe('a plank that is not one for a while (third review)', () => {
   it('knees on the floor are not sagging hips', () => {

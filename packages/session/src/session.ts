@@ -371,6 +371,8 @@ export class SetSession {
   private live: RepObservation | null = null;
   private readonly graded: boolean;
   private hint: CoverageHint | null = null;
+  /** Why the clock of a hold stood still, frame by frame, of late. */
+  private stopReasons: CoverageHint[] = [];
   private hintSince: CoverageHint | null = null;
 
   private t = 0;
@@ -585,7 +587,8 @@ export class SetSession {
   /** Only a reason that lasts is worth a hint, and a hint must be readable. */
   private updateHint(t: number, snap: EngineSnapshot): void {
     const kind =
-      this.seen === null ? null : hintKind(snap, this.live, this.stop);
+      (this.seen === null ? null : hintKind(snap, this.live, this.stop)) ??
+      (this.stop === 'posture' ? 'stopped' : this.stop);
     const text =
       kind &&
       hintText(
@@ -596,8 +599,16 @@ export class SetSession {
         this.def.id,
         this.stop !== null
       );
-    if (kind === null || text === null) this.hintSince = null;
-    else if (this.hintSince?.text !== text) this.hintSince = { kind, text, t };
+    const now = kind !== null && text !== null ? { kind, text, t } : null;
+    if (this.stop !== null && now && this.startT !== null) {
+      this.updateStopHint(now);
+      return;
+    }
+    // The clock runs again: what said that it stands still goes at once.
+    if (this.stopReasons.length > 0) this.hint = null;
+    this.stopReasons = [];
+    if (now === null) this.hintSince = null;
+    else if (this.hintSince?.text !== now.text) this.hintSince = now;
     const due =
       this.hintSince !== null &&
       t - this.hintSince.t >= HINT_AFTER_MS &&
@@ -606,6 +617,35 @@ export class SetSession {
     if (due && cur?.text === this.hintSince!.text) return;
     if (cur && t - cur.t < HINT_MIN_MS) return;
     this.hint = due ? { ...this.hintSince!, t } : null;
+  }
+
+  /**
+   * R24: a clock that stands still always says why, from the first frame on:
+   * the engine has waited long enough before it stopped it. With two reasons
+   * by turns (the feet hidden in some of the frames, the knees on the floor
+   * in all) neither may last, so the more frequent one of late is said, and
+   * stays long enough to be read as long as it is among them.
+   */
+  private updateStopHint(now: CoverageHint): void {
+    const { t } = now;
+    const cur = this.stopReasons.length > 0 ? this.hint : null;
+    this.hintSince = null;
+    this.stopReasons.push(now);
+    while (this.stopReasons[0]!.t < t - HINT_MIN_MS) this.stopReasons.shift();
+    if (!cur) {
+      this.hint = now;
+      return;
+    }
+    const lately = this.stopReasons.filter((x) => x.text === cur.text);
+    const holds = t - (lately.at(-1)?.t ?? -Infinity) < HINT_AFTER_MS;
+    if (holds && t - cur.t < HINT_MIN_MS) return;
+    const n = new Map<string, number>();
+    for (const { text } of this.stopReasons)
+      n.set(text, (n.get(text) ?? 0) + 1);
+    const most = this.stopReasons.reduce((a, b) =>
+      n.get(b.text)! > n.get(a.text)! ? b : a
+    );
+    if (n.get(most.text)! > lately.length) this.hint = { ...most, t };
   }
 
   /**
