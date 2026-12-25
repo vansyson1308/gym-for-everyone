@@ -1,0 +1,95 @@
+# Temporary (R24 item 2): the camera pipeline 50 times on the upgraded camera
+# libraries, 10 emulators with 5 runs each. Removed at the end of the round.
+name: R24 camera
+on:
+  push:
+    branches: [m4-r24-plank-camera]
+    paths: ['.github/workflows/r24-camera.yml']
+permissions:
+  contents: read
+env:
+  API_LEVEL: 34
+  X86_APK: example/android/app/build/outputs/apk/release/app-release.apk
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - run: |
+          /bin/bash -c "yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null"
+      - uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-${{ hashFiles('example/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+      - name: Build Android APK (release, x86_64, test build)
+        env:
+          JAVA_OPTS: '-XX:MaxHeapSize=6g'
+        run: |
+          det=$(yarn tsx tools/device/replay.ts gradle-detectors | tail -n 1)
+          cd example/android
+          ./gradlew assembleRelease --no-daemon --console=plain \
+            -PreactNativeArchitectures=x86_64 -PgfeTestBuild=true -PgfeDetectors="$det"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r24-apk
+          path: ${{ env.X86_APK }}
+          if-no-files-found: error
+          retention-days: 3
+
+  camera:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: r24-apk
+          path: .cache/apk
+      - uses: ./.github/actions/avd
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          options: -camera-back none -camera-front emulated
+      - name: Camera pipeline, 5 runs
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front emulated
+          disable-animations: true
+          script: for i in 1 2 3 4 5; do bash tools/device/pipeline.sh .cache/apk/app-release.apk tools/device/pipeline-loop.json .cache/cam/$i 900 && echo "R24 run $i ok" || echo "R24 run $i FAILED"; done
+      - name: Tables
+        if: always()
+        run: |
+          bad=0
+          for i in 1 2 3 4 5; do
+            yarn tsx tools/device/pipeline.ts .cache/cam/$i "${{ github.sha }}" | tee -a "$GITHUB_STEP_SUMMARY" || true
+            [ -s .cache/cam/$i/failures.txt ] && { bad=1; echo "R24 run $i: $(cat .cache/cam/$i/failures.txt)"; }
+            [ -f .cache/cam/$i/smoke-done.json ] || { bad=1; echo "R24 run $i: no smoke-done"; }
+            echo "R24 run $i: crashes $(grep -c 'FATAL EXCEPTION\|Fatal signal' .cache/cam/$i/logcat.txt), anr $(grep -c 'ANR in com.gymforeveryone' .cache/cam/$i/logcat.txt), not suspended $(grep -c 'Thread not suspended\|Suspend timeout' .cache/cam/$i/logcat.txt)"
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r24-camera-${{ matrix.n }}
+          path: .cache/cam
+          retention-days: 7
