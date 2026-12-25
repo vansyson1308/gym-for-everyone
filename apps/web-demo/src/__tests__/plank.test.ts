@@ -537,6 +537,76 @@ describe('a clock that stands still never keeps quiet (R24)', () => {
   });
 });
 
+describe('a plank that the camera hardly sees (R24, QC-R23 5.6)', () => {
+  /** `b` in all but the first `k` of every `n` frames. */
+  const only = (k: number, n: number, b: Bend): Bend => {
+    let i = 0;
+    return (lm) => {
+      if (i++ % n >= k) b(lm);
+    };
+  };
+
+  it.each<[string, number, number, Bend, RegExp]>([
+    ['nobody in 20 of 21 frames', 1, 21, nobody, /camera không thấy bạn\.$/],
+    ['nobody in 2 of 3 frames', 1, 3, nobody, /camera không thấy bạn\.$/],
+    ['no feet in 9 of 10', 1, 10, below(FEET), /chưa thấy rõ bàn chân\.$/],
+  ])('%s: no full time, and the reason is said', (_, k, n, b, told) => {
+    const r = hold([[7000], [120_000, only(k, n, b)]], 40);
+    // What was seen before, and the moment it takes to be sure.
+    expect(r.last.heldMs).toBeLessThan(11_000);
+    const at = r.seen.filter((x) => x.t > 9000);
+    expect(at.filter((x) => x.stopped).length / at.length).toBeGreaterThan(0.9);
+    expect(why(r)).toMatch(told);
+    expect(nextAfter(r, 40).reasons).toEqual(['cameraShort']);
+  });
+
+  it('half of the frames and more: the time counts as before', () => {
+    const clean = hold([[60_000]], 20).seen.at(-1)!.t;
+    for (const [k, n] of [
+      [3, 5],
+      [2, 3],
+      [11, 20],
+    ] as const) {
+      const r = hold([[3000], [60_000, only(k, n, nobody)]], 20);
+      expect(r.seen.at(-1)!.t).toBeLessThan(clean + 1500);
+      expect(why(r)).toBeNull();
+    }
+  });
+
+  it('the clock goes on once the camera sees enough again', () => {
+    const r = hold([[7000], [10_000, only(1, 10, nobody)], [40_000]], 20);
+    expect(r.last.heldMs).toBeGreaterThanOrEqual(20_000);
+    const last = r.seen.findLast((x) => x.stopped)!;
+    // Half a window of good pictures.
+    expect(last.t).toBeLessThan(17_000 + 1500);
+  });
+
+  it('a real absence is over at once when the person is back', () => {
+    const r = hold([[7000], [5000, nobody], [40_000]], 20);
+    const last = r.seen.findLast((x) => x.stopped)!;
+    // The posture gate opens after 0.3 s, as before.
+    expect(last.t).toBeLessThan(12_400);
+  });
+
+  it('hips sunk far are said aloud also when half of it is not seen', () => {
+    const half = only(1, 2, nobody);
+    const r = hold(
+      [
+        [7000],
+        [
+          20_000,
+          (lm) => {
+            sag(30)(lm);
+            half(lm);
+          },
+        ],
+      ],
+      40
+    );
+    expect(r.said.filter((l) => l.priority === 'safety')).toHaveLength(1);
+  });
+});
+
 describe('a plank that is not one for a while (third review)', () => {
   it('knees on the floor are not sagging hips', () => {
     const r = hold([[6000], [12_000, onKnees], [40_000]], 12);

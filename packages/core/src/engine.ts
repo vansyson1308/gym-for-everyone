@@ -487,6 +487,17 @@ class RepTracker {
 /** A hold is broken after this long out of position, ms. */
 const holdGraceMs = (def: ExerciseDef) => def.hold?.graceMs ?? 700;
 
+/**
+ * R24: of the frames of the last HOLD_SIGHT_MS at least this share must tell
+ * whether the person is in position; below it the clock does not run, however
+ * short each gap is. In the 28 real prone clips of the dev set the app's
+ * detector shows every joint a plank needs in 59 % of the worst such window
+ * (tools/fixtures/holdSight.ts); half is also what every verdict on a hold
+ * asks for (packages/session `holdTrouble`).
+ */
+export const HOLD_MIN_SIGHT = 0.5;
+export const HOLD_SIGHT_MS = 3000;
+
 class HoldTracker {
   holding = false;
   heldMs = 0;
@@ -495,6 +506,9 @@ class HoldTracker {
   private lastT: number | null = null;
   /** Time since the last counted frame that nobody could measure, ms. */
   private unseenMs: number | null = null;
+  /** The last HOLD_SIGHT_MS, and whether each frame told anything. */
+  private sight: Array<{ t: number; told: boolean }> = [];
+  private toldT: number | null = null;
   private targetHit = false;
   private readonly hipStd = new RunningStd();
   private readonly shoulderStd = new RunningStd();
@@ -508,7 +522,8 @@ class HoldTracker {
    * `inPosition`: null when this frame does not tell. Such a gap counts once
    * the person is seen in position again before the hold would have broken
    * (R23): a foot that flickers in single pictures used to cost half of the
-   * time. Frames in which the position was seen to be wrong never count.
+   * time. Frames in which the position was seen to be wrong never count, nor
+   * do gaps while too few frames tell anything at all (HOLD_MIN_SIGHT).
    */
   update(
     t: number,
@@ -519,13 +534,16 @@ class HoldTracker {
     const events: EngineEvent[] = [];
     const dt = this.lastT === null ? 0 : Math.min(t - this.lastT, 250);
     this.lastT = t;
+    const sight = this.sees(t, inPosition !== null);
     if (inPosition) {
       this.outSince = null;
-      if (!this.holding) {
+      if (!this.holding && !sight.poor) {
         this.holding = true;
         events.push({ type: 'HOLD_START', t });
       }
-      if (this.unseenMs !== null) this.heldMs += this.unseenMs + dt;
+      if (this.holding && this.unseenMs !== null)
+        if (this.unseenMs === 0 || sight.share >= HOLD_MIN_SIGHT)
+          this.heldMs += this.unseenMs + dt;
       this.unseenMs = 0;
       this.trackStability(lm, aspect);
       if (
@@ -543,7 +561,7 @@ class HoldTracker {
           : null;
       if (this.holding) {
         if (this.outSince === null) this.outSince = t;
-        if (t - this.outSince >= this.graceMs) {
+        if (t - this.outSince >= this.graceMs || sight.poor) {
           this.holding = false;
           this.unseenMs = null;
           this.breaks += 1;
@@ -552,6 +570,25 @@ class HoldTracker {
       }
     }
     return events;
+  }
+
+  /**
+   * The share of the last frames that told anything; `poor`: too few of them
+   * over a whole window. An absence that ends the hold by itself does not
+   * count against what is seen after it.
+   */
+  private sees(t: number, told: boolean): { share: number; poor: boolean } {
+    if (told) this.toldT = t;
+    else if (this.toldT === null || t - this.toldT >= this.graceMs)
+      this.sight = [];
+    if (told || this.sight.length > 0) this.sight.push({ t, told });
+    // One frame from before the window stays: it shows that it is full.
+    while (this.sight.length > 1 && this.sight[1]!.t <= t - HOLD_SIGHT_MS)
+      this.sight.shift();
+    const n = this.sight.length;
+    const share = n ? this.sight.filter((x) => x.told).length / n : 1;
+    const full = n > 0 && this.sight[0]!.t <= t - HOLD_SIGHT_MS;
+    return { share, poor: full && share < HOLD_MIN_SIGHT };
   }
 
   private trackStability(lm: readonly Landmark[], aspect: number): void {
@@ -588,6 +625,8 @@ class HoldTracker {
     this.outSince = null;
     this.lastT = null;
     this.unseenMs = null;
+    this.sight = [];
+    this.toldT = null;
     this.targetHit = false;
     this.hipStd.reset();
     this.shoulderStd.reset();

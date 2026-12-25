@@ -101,12 +101,14 @@ export function holdStop(
   aspect = 1
 ): HoldStop | null {
   if (!lm || snap.pose === 'lost') return 'person';
+  // Points without one that is seen are nobody, also for a single frame.
+  const min = def.postureGate.minVisibility;
+  if (lm.every((p) => p.v < min)) return 'person';
   if (snap.viewMismatch !== null) return 'view';
   const danger = snap.activeFaults.some(
     (id) => def.formRules.find((r) => r.id === id)?.severity === 'danger'
   );
   if (danger) return 'posture';
-  const min = def.postureGate.minVisibility;
   const unseen = missingAreas(
     { points: def.postureGate.required ?? [], bothSides: false },
     lm,

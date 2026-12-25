@@ -90,6 +90,15 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
 14. **Rep có lỗi đang thử nghiệm thì không được chứng nhận (R23).** Ba luật (`pushup.hipPike`, `squat.heelsLifting`, `squat.kneesCaving`) mới đo thử,
     HLV không nhắc (ADR-0024). Trước đó rep mắc đúng lỗi đó vẫn được tính "đạt form". Nay rep đó không đạt cũng không trượt: tổng kết ghi "có điều
     app mới đo thử, chưa đủ chắc để nhận xét". Trên clip dev: 10/205 rep chống đẩy, 7/290 rep squat.
+15. **Đồng hồ bài giữ cần thấy ít nhất một nửa số khung (R24, QC-R23 mục 5.6).** Từ R23, khoảng trống ngắn hơn 0,7 s được tính bù khi người tập
+    hiện lại đúng tư thế. Nhưng không có mức sàn: cứ 11 khung mới thấy người một lần thì đồng hồ vẫn chạy 39,7 trên 40 giây. Nay trong 3 giây
+    gần nhất mà số khung nói được đúng hay sai tư thế ít hơn một nửa (`HOLD_MIN_SIGHT` 0,5; `HOLD_SIGHT_MS` 3000) thì khoảng trống không được tính bù,
+    đồng hồ dừng, và thẻ nói lý do bằng câu đã có ("Chưa thấy bạn", "chưa thấy rõ bàn chân"). Tổng kết ghi số giây đó là do camera, và gợi ý buổi
+    sau không bớt vì nó (ADR-0034). Vắng hẳn từ 0,7 s trở lên vẫn như trước: đồng hồ dừng, và chạy lại ngay khi người tập trở lại.
+    *Mức sàn lấy từ đâu:* đo bằng `yarn tsx tools/fixtures/holdSight.ts` trên 28 clip người thật ở tư thế sấp (4 plank, 24 chống đẩy, tập dev), với bộ dò
+    app đang dùng (`mp-full`): 26 clip thấy đủ ở mọi khung; cửa sổ 3 giây tệ nhất là 59 % (`pushup-mmfit-w20-s2`). ML Kit: tệ nhất 98 %. `mp-lite`, app không dùng,
+    có một clip xuống 25 %. Trường hợp QC nêu là 4 %. Một nửa nằm giữa hai nhóm và trùng với mức mà gợi ý buổi sau đã dùng từ R23 ("thấy chưa tới nửa thời gian
+    giữ thì không nhận xét"). **Giới hạn:** chỉ có 4 clip plank của 2 nguồn quay; phần còn lại là chống đẩy, cùng dáng nằm và cùng các khớp cần thấy.
 
 ## Ngưỡng (chọn trước khi đo, không chỉnh theo dữ liệu)
 
