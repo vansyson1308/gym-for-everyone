@@ -449,7 +449,7 @@ const vi = {
   'privacy.deleted':
     'Đã xoá hết dữ liệu của bạn mà trang này lưu trên máy. Các tệp của chính trang vẫn còn; muốn bỏ cả chúng thì xoá dữ liệu trang web trong cài đặt trình duyệt.',
   'privacy.p6':
-    'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Buổi dừng vì đau, và các buổi tập sau đó, cũng được nhớ ở đây, kể cả khi bạn không lưu, để gợi ý sau không nặng hơn. Buổi dừng vì đau mà bạn lưu rồi bỏ lưu thì mọi thẻ đang mở trang này cùng nhớ. Tất cả mất khi bạn đóng các thẻ đó (trình duyệt có thể mở lại thẻ nếu bạn bật khôi phục phiên), trừ các buổi đã lưu vào lịch sử. Nút dưới đây xoá hết các dữ liệu đó, ở mọi thẻ đang mở trang này.',
+    'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Buổi dừng vì đau, và các buổi tập sau đó, cũng được nhớ ở đây, kể cả khi bạn không lưu, để gợi ý sau không nặng hơn. Buổi dừng vì đau mà bạn từng chọn lưu thì mọi thẻ đang mở trang này cùng nhớ, kể cả khi bạn bỏ lưu. Tất cả mất khi bạn đóng các thẻ đó (trình duyệt có thể mở lại thẻ nếu bạn bật khôi phục phiên), trừ các buổi đã lưu vào lịch sử. Nút dưới đây xoá hết các dữ liệu đó, ở mọi thẻ đang mở trang này.',
 } as const;
 
 export type MessageKey = keyof typeof vi;
@@ -905,7 +905,7 @@ const en: Record<MessageKey, string> = {
   'privacy.deleted':
     'All your data that this page kept on the device is deleted. The page’s own files are still there; to remove them too, clear the site data in the browser’s settings.',
   'privacy.p6':
-    'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. A workout stopped by pain, and those after it, are remembered here too, also when you do not keep them, so that the next suggestion is no harder. One stopped by pain that you kept and then no longer kept is remembered by every tab that has this page open. All of it goes when you close those tabs (a browser set to restore its session may bring them back), except the workouts kept in the history. The button below deletes all of that data, in every tab that has this page open.',
+    'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. A workout stopped by pain, and those after it, are remembered here too, also when you do not keep them, so that the next suggestion is no harder. One stopped by pain that you once chose to keep is remembered by every tab that has this page open, also when you no longer keep it. All of it goes when you close those tabs (a browser set to restore its session may bring them back), except the workouts kept in the history. The button below deletes all of that data, in every tab that has this page open.',
 };
 
 export const STRINGS: Record<Locale, Record<MessageKey, string>> = { vi, en };

@@ -87,7 +87,7 @@ function twoTabs() {
       own: createLocalData(
         () => proxy,
         () => tab,
-        () => others(page).forEach((p) => p.own.onDeleted()),
+        (at) => others(page).forEach((p) => p.own.onDeleted(at)),
         () => dayMs(clock.day),
         (w, shared) => others(page).forEach((p) => p.own.onPain(w, shared)),
         (id) => others(page).forEach((p) => p.own.onRemoved(id))
@@ -578,6 +578,64 @@ describe('one record per workout, over two tabs', () => {
         expect(late.own.drafts()).toEqual([]);
         expect(late.own.load().workouts).toHaveLength(1);
       }
+  });
+
+  it('to be kept, but the device was full from the start: all are told', () => {
+    const { a, b, shared, sameTab } = twoTabs();
+    a.choose(true);
+    shared.room = 1;
+    const pain = workout(2, [5], { end: 'discomfort' });
+    expect(a.record(pain)).toBe('full');
+    const late = sameTab({ tab: new Memory(), own: a }).own;
+    for (const x of [b, late]) expect(x.recent()).toMatchObject([pain]);
+    a.record(pain, false);
+    for (const x of [a, b, late]) expect(x.recent()).toMatchObject([pain]);
+  });
+
+  it('everything deleted while a tab was away: it does not bring pain back', () => {
+    const t = twoTabs();
+    const { a, b, pageB, clock, asleep } = t;
+    a.choose(true);
+    const pain = workout(2, [5], { end: 'discomfort' });
+    clock.day = 2;
+    b.record(pain, true);
+    b.record(pain, false);
+    b.close(pain.id);
+    // Another site in that tab, and "delete everything" in this one.
+    asleep.add(pageB);
+    clock.day = 3;
+    expect(a.clearAll()).toBe(true);
+    clock.day = 4;
+    asleep.delete(pageB);
+    const back = t.reload(pageB);
+    const late = t.sameTab({ tab: new Memory(), own: a });
+    for (const x of [a, back.own, late.own]) expect(x.recent()).toEqual([]);
+    expect(back.tab.getItem(DRAFT_KEY) ?? '').not.toContain('discomfort');
+    // What hurts afterwards is told as before, also to a tab that asks.
+    const next = workout(5, [5], { end: 'discomfort' });
+    clock.day = 5;
+    back.own.record(next, true);
+    back.own.record(next, false);
+    clock.day = 6;
+    for (const x of [a, late.own, t.sameTab({ tab: new Memory(), own: a }).own])
+      expect(x.recent()).toMatchObject([next]);
+  });
+
+  it('deleted and then kept anew: a tab that asks does not undo that', () => {
+    const t = twoTabs();
+    const { a, b } = t;
+    a.choose(true);
+    const pain = workout(2, [5], { end: 'discomfort' });
+    a.record(pain, true);
+    expect(b.remove(pain.id)).toBe(true);
+    // Its summary is still on this screen: the box again, and out of it.
+    a.again(pain.id);
+    a.record(pain, true);
+    a.choose(false);
+    a.record(pain, false);
+    a.close(pain.id);
+    const late = t.sameTab({ tab: new Memory(), own: b }).own;
+    for (const x of [a, b, late]) expect(x.recent()).toMatchObject([pain]);
   });
 
   it('never kept: no other tab is told, also when it asks', () => {
