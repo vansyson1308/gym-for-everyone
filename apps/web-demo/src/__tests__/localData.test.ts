@@ -89,14 +89,17 @@ function twoTabs() {
         () => tab,
         () => others(page).forEach((p) => p.own.onDeleted()),
         () => dayMs(clock.day),
-        (w) => others(page).forEach((p) => p.own.onPain(w)),
+        (w, shared) => others(page).forEach((p) => p.own.onPain(w, shared)),
         (id) => others(page).forEach((p) => p.own.onRemoved(id))
       ),
     };
     if (instead) pages.splice(pages.indexOf(instead), 1);
     pages.push(page);
+    // As the module does when the page loads.
+    ask(page);
     return page;
   };
+  const ask = (page: Page) => others(page).forEach((p) => p.own.onAsk());
   const a = open();
   const b = open();
   const duplicatePage = (p: Page) => {
@@ -112,6 +115,7 @@ function twoTabs() {
     shared,
     clock,
     asleep,
+    ask,
     pages: [a, b],
     pageA: a,
     pageB: b,
@@ -539,6 +543,53 @@ describe('one record per workout, over two tabs', () => {
     // Nobody is asked about it, and nothing of it is in the history.
     expect([b, copy].flatMap((x) => x.drafts())).toEqual([]);
     expect(b.load().workouts).toHaveLength(1);
+  });
+
+  it('unticked before the others looked, while they slept, or were not there', () => {
+    const big = { sets: 3, reps: 15, holdSec: null, restSec: 60 };
+    const start = defaultPlan(SQUAT);
+    const plan = (own: Page['own']) => startPlanFor(SQUAT, own.recent(), now);
+    const now = dayMs(3);
+    for (const room of [true, false])
+      for (const sleeps of [true, false]) {
+        const t = twoTabs();
+        const { a, b, pageA, pageB, tabB, shared, asleep, ask } = t;
+        a.choose(true);
+        a.record(workout(1, [15, 15, 15], { end: 'done', plan: big }));
+        a.record(workout(2, [5], { plan: big }));
+        expect(plan(b)).toEqual(big);
+        if (sleeps) asleep.add(pageB);
+        const pain = workout(2, [5], { end: 'discomfort', plan: big });
+        if (!room) shared.room = 1;
+        expect(a.record(pain)).toBe(room ? 'saved' : 'full');
+        a.record(pain, false);
+        a.close(pain.id);
+        if (sleeps) {
+          asleep.delete(pageB);
+          b.onReturn();
+          ask(pageB);
+        }
+        expect(plan(b)).toEqual(start);
+        expect(tabB.getItem(DRAFT_KEY)).toContain('discomfort');
+        // The tab with the pain loaded again still tells it to a new one.
+        t.reload(pageA);
+        const late = t.sameTab({ tab: new Memory(), own: a });
+        expect(plan(late.own)).toEqual(start);
+        expect(late.own.drafts()).toEqual([]);
+        expect(late.own.load().workouts).toHaveLength(1);
+      }
+  });
+
+  it('never kept: no other tab is told, also when it asks', () => {
+    const { a, b, ask, pageB } = twoTabs();
+    a.record(workout(2, [5], { end: 'discomfort' }));
+    ask(pageB);
+    expect(b.recent()).toEqual([]);
+    // Kept, then deleted for good: nobody tells of it, either.
+    a.record(workout(3, [5], { end: 'discomfort' }), true);
+    expect(a.remove(workout(3, []).id)).toBe(true);
+    ask(pageB);
+    expect(b.recent()).toEqual([]);
   });
 
   it('deleted: a tab that only read of the pain forgets it, too', () => {

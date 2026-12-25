@@ -725,6 +725,11 @@ export type TabWorkout = {
   older: boolean;
   /** The highest `order` in the history when this one got its own (R23). */
   base?: number;
+  /**
+   * It was in the history for a while, so every tab may know of it: its pain
+   * is told to one that asks (R24).
+   */
+  shared?: boolean;
 };
 
 /**
@@ -774,6 +779,7 @@ export class TabStore {
                 waits: row.waits !== false,
                 older: row.older === true,
                 ...(isNum(row.base) ? { base: row.base } : {}),
+                ...(row.shared === true ? { shared: true } : {}),
               },
             ]
           : [];

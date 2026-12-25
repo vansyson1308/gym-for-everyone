@@ -6,44 +6,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { Drive, shown, step, stored } from './drive';
+import { kept, noRoom, PLAN, put } from './rows';
 
-type Row = Record<string, unknown>;
-const PLAN = { sets: 2, reps: 10, holdSec: null, restSec: 60 };
-/** One kept workout, as the page itself writes it. */
-const kept = (daysAgo: number, over: Row = {}): Row => {
-  const date = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
-  const set = {
-    counted: 10,
-    assessed: 10,
-    goodForm: 10,
-    heldMs: null,
-    durationMs: 30_000,
-    source: 'camera',
-    effort: 'easy',
-    restMs: null,
-  };
-  return {
-    id: `${date}#squat`,
-    date,
-    exercise: 'squat',
-    source: 'camera',
-    end: 'done',
-    plan: PLAN,
-    sets: [set, set],
-    ...over,
-  };
-};
-async function put(page: Page, workouts: Row[], version = 2) {
-  await page.evaluate(
-    (rows) => {
-      localStorage.setItem('gfe.history.keep', 'yes');
-      for (const w of rows)
-        localStorage.setItem(`gfe.workout.${w.id}`, JSON.stringify(w));
-    },
-    workouts.map((w): Row => ({ version, ...w }))
-  );
-  await page.reload();
-}
 const oneKept = (page: Page) =>
   page.evaluate(() => {
     const keys = Object.keys(localStorage);
@@ -898,17 +862,6 @@ test('it hurts: the box to keep this workout stays as it was', async ({
   await other.goto('./#/history');
   await expect(other.getByTestId('history-row')).toHaveCount(1);
 });
-
-/** From now on the browser has no room for this page. */
-const noRoom = (page: Page) =>
-  page.evaluate(() => {
-    const write = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (k: string, v: string) {
-      if (this === window.localStorage)
-        throw new DOMException('full', 'QuotaExceededError');
-      write.call(this, k, v);
-    };
-  });
 
 test('it hurts, and there is no room: said, and the workout waits', async ({
   page,

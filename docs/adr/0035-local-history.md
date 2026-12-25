@@ -15,7 +15,7 @@
    theo, kể cả khi người tập đã chọn không. Nay chữ ở ô nói đúng phạm vi, và nút kia chỉ lưu những buổi thẻ đang hiện.
 2. **Chỉ có con số:** ngày, bài, kế hoạch, số đếm, số quan sát đủ, số đạt form, cảm nhận, giờ nghỉ, cách kết thúc. Không khung hình, không
    toạ độ khớp, không cân nặng. R23 thêm cho bài giữ: phần thời gian thấy rõ, số giây có lỗi, số giây ra khỏi tư thế, có lỗi nguy hiểm hay không (`hold`); cho mọi bài: số giây camera bỏ lỡ (`blindMs`), kèm nhịp một rep của hiệp đó khi có bỏ lỡ (`repMs`, R24), và số rep có lỗi đang đo thử (`unjudged`); và ở bản nháp:
-   số thứ tự lớn nhất đã thấy lúc buổi bắt đầu (`base`).
+   số thứ tự lớn nhất đã thấy lúc buổi bắt đầu (`base`), và (R24) buổi đó từng nằm trong lịch sử hay chưa (`shared`).
 3. **Mỗi buổi một khoá.**
 
 | Khoá | Nội dung |
@@ -73,6 +73,14 @@
 14. **Không lưu thì thẻ chỉ nhớ buổi đau và các buổi sau đó** (R23). Trước đó "Bỏ đi" vẫn để lại buổi tập xong **trước** lời báo, trái với câu ở trang
     Riêng tư; còn buổi dừng sớm **sau** lời báo thì không được nhớ, nên màn chọn nói khác tổng kết. Trang `voice.html` cũng nghe lệnh "Xoá mọi dữ
     liệu": thẻ đang ở đó có thể còn giữ buổi chưa lưu.
+15. **Thẻ không nhìn vào lúc đó cũng biết lời báo đau** (R24, QC-R23 M2). Báo đau ở một thẻ rồi bỏ tích ô lưu thì buổi đó rời lịch sử; thẻ kia
+    chưa kịp đọc thì quên, và kế hoạch vẫn 3×15. Trình duyệt thật rơi vào được ở 7 trên 8 tình huống của `tests/tabs.spec.ts`: thẻ kia đang ở
+    trang khác, ngủ, đã rời đi rồi bấm Back, hoặc được tải mới, mỗi cách có và không có chỗ lưu. Ba thay đổi:
+    lời báo đau được đọc ngay từ sự kiện `storage`, dù thẻ đang hiện trang nào; một thẻ vừa mở hoặc vừa quay lại **hỏi** các thẻ khác
+    (`BroadcastChannel` `gfe.ask`, không ghi gì xuống máy); thẻ nào còn nhớ một buổi đau **từng được lưu** thì trả lời (dấu `shared` trong bộ
+    nhớ thẻ). Buổi chưa từng lưu thì không thẻ nào khác được báo. Buổi đã **xoá** cũng vậy.
+    Thẻ chỉ nghe kể thì không ghi hộ lời báo vào lịch sử: khi máy đầy, nó từng ghi lại đúng buổi mà thẻ kia đang bỏ lưu.
+    Còn lại: mọi thẻ từng biết đều đã đóng thì không ai nhớ nữa, đúng như câu ở trang Riêng tư.
 
 ## Phương án đã loại
 
@@ -93,5 +101,5 @@ chủ: trái luật riêng tư.
   tới nơi; trong khoảnh khắc tin chưa tới, thẻ kia vẫn nói theo điều nó biết.
 - **Giới hạn của R21, sửa ở R23:** máy hết chỗ lưu và đang mở hai thẻ thì lời báo đau bấm ở thẻ này không ghi được vào lịch sử, nên thẻ kia có thể
   gợi ý buổi sau như chưa ai báo đau. Bộ dò của R21 gặp 52 lần trong 477.396 lần kiểm, dù đồng hồ đúng; chỉ mở một thẻ thì 0 lần. Nay thẻ này báo
-  thẳng cho các thẻ đang mở (mục 11). Thẻ mở **sau** đó, lúc máy vẫn hết chỗ, thì vẫn không biết.
+  thẳng cho các thẻ đang mở (mục 11). Thẻ mở **sau** đó thì từ R24 tự hỏi các thẻ đang mở (mục 15).
 - iOS có thể tự xoá bộ nhớ trang ít dùng; thêm vào màn hình chính thì bền hơn. Chưa kiểm trên iPhone thật.
