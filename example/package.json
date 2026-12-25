@@ -16,13 +16,13 @@
     "@shopify/react-native-skia": "^2.6.4",
     "react": "19.2.3",
     "react-native": "0.85.3",
-    "react-native-nitro-image": "^0.15.0",
-    "react-native-nitro-modules": "^0.35.9",
+    "react-native-nitro-image": "^0.15.2",
+    "react-native-nitro-modules": "^0.37.2",
     "react-native-reanimated": "4.4.0",
-    "react-native-vision-camera": "patch:react-native-vision-camera@npm%3A5.1.0#~/.yarn/patches/react-native-vision-camera-npm-5.1.0-dc424ed761.patch",
-    "react-native-vision-camera-resizer": "^5.0.11",
-    "react-native-vision-camera-worklets": "^5.0.11",
-    "react-native-worklets": "0.9.1"
+    "react-native-vision-camera": "5.2.5",
+    "react-native-vision-camera-resizer": "5.2.5",
+    "react-native-vision-camera-worklets": "5.2.5",
+    "react-native-worklets": "0.9.3"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
