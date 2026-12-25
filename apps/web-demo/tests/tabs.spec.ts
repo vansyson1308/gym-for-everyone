@@ -99,3 +99,39 @@ for (const [way, { away, back }] of Object.entries(WAYS))
         await browser.close();
       }
     });
+
+test('everything deleted while a tab was away: it brings no pain back', async ({
+  context,
+}) => {
+  const page = await context.newPage();
+  await page.goto('./#/history');
+  // Pain that was kept and then not, as the tests above leave it.
+  await put(page, [kept(1, { end: 'discomfort' })]);
+  await page.goto(TRAIN);
+  await page.reload();
+  const other = await context.newPage();
+  await other.goto('./#/history');
+  const w = (await stored(other)).find((k) => k.startsWith('gfe.workout.'))!;
+  await other.evaluate((k) => localStorage.removeItem(k), w);
+  const remembers = (p: Page) =>
+    p.evaluate(() =>
+      Object.values({ ...sessionStorage }).some((v) => v.includes('discomfort'))
+    );
+  await expect.poll(() => remembers(page)).toBe(true);
+
+  await page.goto('about:blank');
+  await other.goto('./#/privacy');
+  await other.getByTestId('delete-all').click();
+  await other.getByTestId('delete-all-yes').click();
+  await expect.poll(() => remembers(other)).toBe(false);
+
+  await page.goto(TRAIN);
+  await expect(reps(page)).toHaveText('10');
+  await expect.poll(() => remembers(page)).toBe(false);
+  // Nor does a new tab hear of it.
+  const late = await context.newPage();
+  await late.goto(TRAIN);
+  await expect(reps(late)).toHaveText('10');
+  expect(await remembers(late)).toBe(false);
+  expect(await remembers(other)).toBe(false);
+});
