@@ -24,7 +24,7 @@ trong video đồng ý cho việc này; người dưới 18 tuổi không tham g
 - **Nghiêng sàn:** máy đặt sát sàn, nhìn ngang người.
 - **Chính diện:** máy đặt trước mặt, cách 2–3 m.
 
-## Danh sách clip (32 clip, khoảng 45 phút)
+## Danh sách clip (35 clip, khoảng 50 phút)
 
 Đặt tên file đúng theo mã, ví dụ `squat-A.mp4`. Mỗi clip ghi một dòng vào `ghi-chep.txt`:
 `mã | số rep đã làm (hoặc số giây đã giữ) | ghi chú`.
@@ -65,6 +65,17 @@ trong video đồng ý cho việc này; người dưới 18 tuổi không tham g
 | F4-lunge | Lunge, nghiêng | 3 rep đúng → 3 rep thân đổ về trước |
 
 Ghi rõ trong `ghi-chep.txt` đoạn nào làm sai, ví dụ `F1-squat | 8 | rep 4–6 chụm gối, rep 7–8 nông`.
+
+### Plank: chống gối, hông chạm sàn, tay thẳng (thêm ở R24)
+
+Để đo app có phân biệt được plank bằng gối với hông sụp xuống sàn hay không (ADR-0033). Cần ít nhất 5 người khác nhau cho P1 và P2, 3 người
+cho P3. Máy nghiêng sàn, thấy trọn người kể cả bàn chân. P2 làm nhẹ: hạ hông từ từ rồi nằm nghỉ trên sàn, không ưỡn lưng; đau lưng thì bỏ P2.
+
+| Mã | Nội dung |
+|---|---|
+| P1-plank-goi | 10 s plank khuỷu tay → hạ gối xuống sàn, thân vẫn thẳng, giữ yên 20 s |
+| P2-plank-hong | 10 s plank khuỷu tay → hạ hông chạm sàn, khuỷu tay vẫn chống, mũi chân vẫn chống, nằm yên 10 s |
+| P3-plank-tay | plank tay thẳng, giữ 20 s |
 
 ## Sau khi quay
 

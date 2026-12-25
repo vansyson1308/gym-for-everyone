@@ -199,6 +199,10 @@ export type SetSummaryView = {
   heldSeen: number | null;
   /** Time the camera could not count or time, by reason, ms. */
   blind: BlindTime;
+  /** Reps: time from one to the next in this set, ms (R24, `paceMs`). */
+  repMs: number | null;
+  /** …and how many the camera may have missed; null: none was counted. */
+  mayMiss: number | null;
   /** Holds: how the time went besides `heldMs` (null for reps). */
   hold: {
     /** Time with a correction to make, ms. */
@@ -369,6 +373,8 @@ export class SetSession {
   private live: RepObservation | null = null;
   private readonly graded: boolean;
   private hint: CoverageHint | null = null;
+  /** Why the clock of a hold stood still, frame by frame, of late. */
+  private stopReasons: CoverageHint[] = [];
   private hintSince: CoverageHint | null = null;
 
   private t = 0;
@@ -413,6 +419,8 @@ export class SetSession {
   private faultMs = 0;
   private holdDanger = false;
   private lastHeldMs = 0;
+  /** When the clock of a hold last ran. */
+  private lastRunT = 0;
   private forgivenMs = 0;
   private stops: HoldStops = {};
   /** The same before the hold first began: getting into position. */
@@ -421,6 +429,8 @@ export class SetSession {
   /** Time in which nothing could be counted or timed (R23). */
   private blind = new BlindClock();
   private stop: HoldStop | null = null;
+  /** …and what the last frame alone says. */
+  private stopNow: HoldStop | null = null;
   private lastFrameT: number | null = null;
   /** The depth of the last rep was in view, so it may be commented on. */
   private romSeen = true;
@@ -583,7 +593,10 @@ export class SetSession {
   /** Only a reason that lasts is worth a hint, and a hint must be readable. */
   private updateHint(t: number, snap: EngineSnapshot): void {
     const kind =
-      this.seen === null ? null : hintKind(snap, this.live, this.stop);
+      (this.seen === null
+        ? null
+        : hintKind(snap, this.live, this.stop, this.stopNow)) ??
+      (this.stop === 'posture' ? 'stopped' : this.stop);
     const text =
       kind &&
       hintText(
@@ -594,8 +607,16 @@ export class SetSession {
         this.def.id,
         this.stop !== null
       );
-    if (kind === null || text === null) this.hintSince = null;
-    else if (this.hintSince?.text !== text) this.hintSince = { kind, text, t };
+    const now = kind !== null && text !== null ? { kind, text, t } : null;
+    if (this.stop !== null && now && this.startT !== null) {
+      this.updateStopHint(now);
+      return;
+    }
+    // The clock runs again: what said that it stands still goes at once.
+    if (this.stopReasons.length > 0) this.hint = null;
+    this.stopReasons = [];
+    if (now === null) this.hintSince = null;
+    else if (this.hintSince?.text !== now.text) this.hintSince = now;
     const due =
       this.hintSince !== null &&
       t - this.hintSince.t >= HINT_AFTER_MS &&
@@ -604,6 +625,35 @@ export class SetSession {
     if (due && cur?.text === this.hintSince!.text) return;
     if (cur && t - cur.t < HINT_MIN_MS) return;
     this.hint = due ? { ...this.hintSince!, t } : null;
+  }
+
+  /**
+   * R24: a clock that stands still always says why, from the first frame on:
+   * the engine has waited long enough before it stopped it. With two reasons
+   * by turns (the feet hidden in some of the frames, the knees on the floor
+   * in all) neither may last, so the more frequent one of late is said, and
+   * stays long enough to be read as long as it is among them.
+   */
+  private updateStopHint(now: CoverageHint): void {
+    const { t } = now;
+    const cur = this.stopReasons.length > 0 ? this.hint : null;
+    this.hintSince = null;
+    this.stopReasons.push(now);
+    while (this.stopReasons[0]!.t < t - HINT_MIN_MS) this.stopReasons.shift();
+    if (!cur) {
+      this.hint = now;
+      return;
+    }
+    const lately = this.stopReasons.filter((x) => x.text === cur.text);
+    const holds = t - (lately.at(-1)?.t ?? -Infinity) < HINT_AFTER_MS;
+    if (holds && t - cur.t < HINT_MIN_MS) return;
+    const n = new Map<string, number>();
+    for (const { text } of this.stopReasons)
+      n.set(text, (n.get(text) ?? 0) + 1);
+    const most = this.stopReasons.reduce((a, b) =>
+      n.get(b.text)! > n.get(a.text)! ? b : a
+    );
+    if (n.get(most.text)! > lately.length) this.hint = { ...most, t };
   }
 
   /**
@@ -616,12 +666,15 @@ export class SetSession {
     lm: readonly Landmark[] | null | undefined,
     aspect: number
   ): void {
-    this.stop =
-      this.def.mode !== 'hold' || !snap.armed || snap.hold.holding
-        ? null
-        : lm === undefined
-          ? 'posture'
-          : (holdStop(this.def, lm, snap, aspect) ?? this.stop);
+    if (this.def.mode !== 'hold' || !snap.armed || snap.hold.holding) {
+      this.stop = null;
+      this.stopNow = null;
+      return;
+    }
+    this.stopNow =
+      lm === undefined ? 'posture' : holdStop(this.def, lm, snap, aspect);
+    if (this.stopNow === null) this.blind.seen();
+    else this.stop = this.stopNow;
   }
 
   private dangerActive(snap: EngineSnapshot): boolean {
@@ -681,11 +734,12 @@ export class SetSession {
       if (why === 'posture') {
         if (begun) this.outMs += ms;
         this.blind.seen();
-      } else if (to === this.stops) this.blind.add(why, ms);
+      } else if (to === this.stops) this.blind.add(why, ms, t);
     };
     // The engine forgives a short break; one that lasts began with it.
     const still = snap.hold.heldMs === this.lastHeldMs;
     this.lastHeldMs = snap.hold.heldMs;
+    if (!still) this.lastRunT = t;
     if (this.stop !== null) stood(this.stop, dt + this.forgivenMs);
     this.forgivenMs =
       this.stop === null && still && snap.hold.holding
@@ -711,8 +765,9 @@ export class SetSession {
     else if (snap.pose === 'lost') why = 'person';
     else if (snap.viewMismatch !== null) why = 'view';
     else if (lm) why = countUnseen(this.def, lm, snap, u.aspect ?? 9 / 16);
-    if (why !== 'person' && step < ASLEEP_MS) this.blind.add('slow', step - dt);
-    if (why !== null) this.blind.add(why, dt);
+    if (why !== 'person' && step < ASLEEP_MS)
+      this.blind.add('slow', step - dt, u.t - dt);
+    if (why !== null) this.blind.add(why, dt, u.t);
     else this.blind.seen();
   }
 
@@ -1160,6 +1215,23 @@ export class SetSession {
     return here.length ? Math.min(...here.map((a) => a.share)) : 0;
   }
 
+  /**
+   * R24: how long one rep takes this person now, the breath between two of
+   * them included and the time without sight left out: the middle one of all
+   * of them, the shorter of two. Nothing counted: the shortest that a rep
+   * may be.
+   */
+  private paceMs(reps: readonly RepRecord[]): number {
+    const each = reps
+      .map(({ startT, endT }, i) => {
+        const from = i > 0 ? reps[i - 1]!.endT : startT;
+        return endT - from - this.blind.within({ from, to: endT });
+      })
+      .sort((a, b) => a - b);
+    const mid = each[Math.floor((each.length - 1) / 2)] ?? 0;
+    return Math.round(Math.max(mid, this.def.tempo.minRepMs));
+  }
+
   private summary(): SetSummaryView {
     const reps = this.confirmed;
     const rounded = <T extends HoldStops | BlindTime>(x: T) =>
@@ -1175,6 +1247,7 @@ export class SetSession {
     const tempos = this.views.map((v) => v.tempo).filter((x) => x !== null);
     const first = reps[0];
     const last = reps[reps.length - 1];
+    const pace = this.def.mode === 'rep' ? this.paceMs(reps) : null;
     const durationMs =
       first && last
         ? last.endT - first.startT
@@ -1192,7 +1265,16 @@ export class SetSession {
       blind:
         this.def.mode === 'hold' && never
           ? unseen
-          : rounded(this.blind.total()),
+          : rounded(this.blind.total(last?.endT ?? this.lastRunT)),
+      repMs: pace,
+      mayMiss:
+        pace !== null && reps.length > 0 && this.startT !== null
+          ? this.blind.mayMiss(
+              reps,
+              { from: this.startT, to: this.endT ?? this.t },
+              pace
+            )
+          : null,
       hold:
         this.def.mode === 'hold'
           ? {

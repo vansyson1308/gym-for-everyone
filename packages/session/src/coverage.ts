@@ -98,9 +98,13 @@ export function hintKind(
   snap: Pick<EngineSnapshot, 'pose' | 'viewMismatch'>,
   live: RepObservation | null,
   /** Why the clock of a hold stands still, when it does. */
-  stop: HoldStop | null = null
+  stop: HoldStop | null = null,
+  /** …as this one frame says; null: it has nothing against the hold. */
+  now: HoldStop | null = stop
 ): CoverageHint['kind'] | null {
   if (snap.pose === 'lost') return 'person';
+  // Seen to be wrong: no "one moment" for a picture lost before it (R24).
+  if (now === 'posture') return 'stopped';
   if (snap.viewMismatch !== null) return 'view';
   if (live && !live.assessable)
     switch (live.reason) {
@@ -163,38 +167,106 @@ export type BlindTime = Partial<
 export const totalMs = (x: HoldStops | BlindTime): number =>
   Object.values(x).reduce((sum, ms) => sum + ms, 0);
 
+/** Standing up, turning round and reaching the phone, at most, ms. */
+const WALK_MS = STOPPED_NOTE_MS;
 /**
- * Adds up the time the camera could not follow. A stretch still open when
- * the set ends is most often the person on the way to the phone, so a short
- * one does not count.
+ * Seen time next to a gap in which a rep may be lost all the same, in reps:
+ * the one that the gap cuts at either side, and one more that waits in the
+ * counter for its second half when the gap begins.
+ */
+const EDGE_REPS = 3;
+
+type Span = { from: number; to: number };
+
+/**
+ * Adds up the time the camera could not follow. The longest unbroken absence
+ * after the last thing it counted is most often the person on the way to the
+ * phone, also when they are seen again there: the walk is taken off (R24).
+ * Hands or feet that are hidden while the person is there are no walk.
  */
 export class BlindClock {
-  private sure: BlindTime = {};
-  private open: BlindTime = {};
+  private readonly spans: Array<Span & { why: keyof BlindTime; run: number }> =
+    [];
+  /** Counts the unbroken stretches. */
+  private run = 0;
 
-  add(why: keyof BlindTime, ms: number): void {
-    if (ms > 0) this.open[why] = (this.open[why] ?? 0) + ms;
+  /** `t`: the end of these `ms`. */
+  add(why: keyof BlindTime, ms: number, t: number): void {
+    if (ms <= 0) return;
+    const last = this.spans.at(-1);
+    if (last && last.why === why && last.run === this.run && last.to === t - ms)
+      last.to = t;
+    else this.spans.push({ from: t - ms, to: t, why, run: this.run });
   }
 
-  /** The person is followed again. */
+  /** A frame with nothing in the way. */
   seen(): void {
-    this.sure = this.withOpen();
-    this.open = {};
+    if (this.spans.at(-1)?.run === this.run) this.run += 1;
   }
 
-  private withOpen(): BlindTime {
-    const out = { ...this.sure };
-    for (const [k, ms] of Object.entries(this.open) as Array<
-      [keyof BlindTime, number]
-    >)
-      out[k] = (out[k] ?? 0) + ms;
+  /** What of the time after `since`, by stretch, is the way to the phone. */
+  private walk(since: number): { run: number; ms: number } {
+    const away = new Map<number, number>();
+    for (const { from, to, why, run } of this.spans)
+      if (why === 'person' || why === 'view')
+        away.set(
+          run,
+          (away.get(run) ?? 0) + Math.max(0, to - Math.max(from, since))
+        );
+    const [run, ms] = [...away].reduce(
+      (a, b) => (b[1] > a[1] ? b : a),
+      [-1, 0]
+    );
+    return { run, ms: Math.min(ms, WALK_MS) };
+  }
+
+  /** By reason; `since`: the end of the last rep, or of the hold. */
+  total(since: number): BlindTime {
+    const out: BlindTime = {};
+    const walk = this.walk(since);
+    for (const { from, to, why, run } of this.spans) {
+      let ms = to - from;
+      if (run === walk.run && (why === 'person' || why === 'view')) {
+        const off = Math.min(walk.ms, Math.max(0, to - Math.max(from, since)));
+        walk.ms -= off;
+        ms -= off;
+      }
+      if (ms > 0) out[why] = (out[why] ?? 0) + ms;
+    }
     return out;
   }
 
-  total(): BlindTime {
-    return totalMs(this.open) >= STOPPED_NOTE_MS ? this.withOpen() : this.sure;
+  /** How much of the time between two moments was not followed, ms. */
+  within({ from, to }: Span): number {
+    return this.spans.reduce(
+      (sum, x) =>
+        sum + Math.max(0, Math.min(x.to, to) - Math.max(x.from, from)),
+      0
+    );
+  }
+
+  /**
+   * How many reps may have gone uncounted because of it (R24): between two
+   * counted ones, the time without sight and what is next to it, at the pace
+   * of this set. Seen time further away is the person's.
+   */
+  mayMiss(reps: readonly RepSpan[], set: Span, pace: number): number {
+    const last = reps.at(-1)?.endT ?? set.from;
+    return [...reps, null].reduce((sum, rep, i) => {
+      const part = {
+        from: i > 0 ? reps[i - 1]!.endT : set.from,
+        to: rep?.startT ?? set.to,
+      };
+      const blind = this.within(part);
+      const lost = blind - (rep ? 0 : this.walk(last).ms);
+      if (lost <= 0) return sum;
+      const next = Math.min(part.to - part.from - blind, EDGE_REPS * pace);
+      return sum + Math.round((lost + Math.max(0, next)) / pace);
+    }, 0);
   }
 }
+
+type RepSpan = { startT: number; endT: number };
 
 /** Adds up the reasons of the sets that have enough to be worth a word. */
 function worthAWord<K extends string>(

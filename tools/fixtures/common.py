@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import pathlib
+import re
 import sys
 
 import yaml
@@ -24,9 +26,23 @@ def load_manifest() -> dict:
         return yaml.safe_load(f)
 
 
+def reserved(entry: dict) -> bool:
+    """True for a source kept for the sealed holdout (reserved.json)."""
+    kept = json.loads((ROOT / "tools" / "fixtures" / "reserved.json").read_text(encoding="utf-8"))
+    text = " ".join(str(entry.get(k) or "") for k in ("id", "url", "license_page", "person"))
+    subjects = re.findall(r"mendeley-(s\d{3})", text)
+    return (
+        any(i in kept["dvids"] for i in re.findall(r"\d{6,7}", text))
+        or any(w in kept["mmfit"] for w in re.findall(r"w\d{2}", text))
+        or any(s not in kept["mendeleyOpen"] for s in subjects)
+    )
+
+
 def find_video(manifest: dict, video_id: str) -> dict:
     for v in manifest.get("videos") or []:
         if v["id"] == video_id:
+            if reserved(v) and v.get("split") != "holdout":
+                sys.exit(f"{video_id}: source reserved for the sealed holdout (docs/MILESTONES.md)")
             return v
     sys.exit(f"unknown video id: {video_id}")
 

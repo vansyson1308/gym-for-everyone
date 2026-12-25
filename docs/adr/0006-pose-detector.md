@@ -777,8 +777,8 @@ commit; G1 = 46 nên ngưỡng lõi ≥ 44):
 **1. Bế tắc của bộ dọn rác với luồng khung hình của camera (ANR ở `device-smoke`, lần chạy đầu của `9cea582`).** Trace của hệ thống
 (artifact 17632103030) cho thấy từ 05:58:00.945 ART báo mỗi 10 giây "Thread not suspended … com.margelo.camera.frame", kéo dài 160 giây, CPU
 của app 0,1 %, rồi mới tới ANR. Vision Camera 5.1.0 gắn `@FastNative` cho 14 hàm JNI gọi ngược vào JS. Hàm loại này không cho ART dừng luồng, nên khi nó
-chờ thì bộ dọn rác chờ theo và mọi luồng Java đứng lại. Bản 5.2.0 của Vision Camera đã bỏ `@FastNative`. App vá bản 5.1.0 đúng như vậy
-(`.yarn/patches`, `9c796b8`), có test giữ bản vá. Còn một khả năng chưa loại: nếu luồng khung hình tự chờ mãi vì lý do khác thì hình camera
+chờ thì bộ dọn rác chờ theo và mọi luồng Java đứng lại. App vá bản 5.1.0, bỏ `@FastNative` ở cả 14 tệp (`.yarn/patches`, `9c796b8`), có test
+giữ bản vá. (Bản đầu của mục này viết "đúng như bản 5.2.0" là sai: 5.2.0 chỉ bỏ ở 3 tệp. R24 bỏ bản vá, xem mục "Sửa ở R24".) Còn một khả năng chưa loại: nếu luồng khung hình tự chờ mãi vì lý do khác thì hình camera
 vẫn đứng, nhưng cả app không đứng theo nữa.
 
 **2. Bộ giải mã phát lại (`ReplayDecoder`).** Có hai lỗi khác nhau:
@@ -791,9 +791,27 @@ vẫn đứng, nhưng cả app không đứng theo nữa.
 Job `replay-decoder` chạy test lặp trên emulator ở mọi PR: 300 lần mở, đọc, và đóng trong lúc `next()` đang chạy.
 
 **3. Chưa sửa, chờ PM:** `react-native-worklets` 0.9.1 đôi khi làm app sập trên luồng JS (SIGABRT/SIGSEGV, khoảng 3 trong 50 lần chạy từ R10).
-Bản 0.9.3 sửa đúng chỗ trong vết sập. Đổi thư viện nằm ngoài R23.
+Bản 0.9.3 sửa đúng chỗ trong vết sập. Đổi thư viện nằm ngoài R23. *Sửa ở R24, xem mục dưới.*
 
 **4. Chế độ hẹn giờ vì máy chậm nay tự thoát.** Trước R23, máy chậm dưới `F_MIN` quá 2 giây thì cả phần còn lại của hiệp chạy bằng hẹn giờ, dù
 máy đã nhanh lại. Nay máy nhanh lại đủ 2 giây (`LOW_FPS_MS`, cùng độ dài với lúc vào) thì app đếm tiếp. Trong lúc hẹn giờ, app không kết hiệp hay đọc số
 theo số đếm, và thông báo nêu tốc độ thấp đã gây ra nó. Khoảng thời gian không đếm được cộng vào "camera bỏ lỡ" ở phần tổng kết (ADR-0033).
 Chế độ hẹn giờ vì khớp rung quá nhiều (`noisy`) vẫn giữ tới hết hiệp như cũ. Các ngưỡng không đổi.
+
+## Sửa ở R24: thư viện camera thay cho bản vá (QC-R23 mục 5.2)
+
+`react-native-vision-camera` và các gói đi kèm lên 5.2.5, `react-native-worklets` lên 0.9.3, bỏ bản vá của app. Mỗi lỗi có commit sửa của chính tác giả:
+
+| Lỗi | Commit chính thức | Có từ bản |
+|---|---|---|
+| `@FastNative` ở 3 trong 14 hàm gọi ngược vào JS | vision-camera `d4760a05` (#4102, Nitro 0.36.3) | 5.2.0 |
+| `@FastNative` ở mọi hàm còn lại: "fix ANR in Frame Output `std::recursive_mutex`" | vision-camera `8103cb97` (#4112, Nitro 0.36.4) | 5.2.1 |
+| CameraX hết luồng để chạy | vision-camera `1a69f290` (#4218) | 5.2.4 |
+| App sập trên luồng JS lúc đóng: hàm từ xa sống lâu hơn module | worklets `2951eb065a` (#9789) | 0.9.3 |
+| Cùng chỗ đó: kiểm rồi mới dùng trong hàm huỷ | worklets `a8aab0c3a7` (#9790) | 0.9.3 |
+
+Đếm trong mã đã cài: 5.1.0 có 14 tệp `@FastNative`, 5.2.0 có 11, từ 5.2.1 có 0. `nativeDeps.test.ts` giữ phiên bản tối thiểu và con số 0 đó.
+
+**Đo:** lần chạy 51729105335 (`361c6f8`) dựng một APK rồi chạy `camera-pipeline` 50 lượt trên 10 máy ảo: 50 đạt, 0 lần sập, 0 ANR, 0 lần "Thread not suspended". QC đòi
+10 lượt liền; với tỉ lệ sập cũ khoảng 3 trên 50, 10 lượt sạch vẫn xảy ra 54 % số lần chỉ nhờ may, còn 50 lượt sạch thì 4,5 %. Workflow tạm đã gỡ. **Giới hạn:** máy ảo x86_64,
+camera giả; máy thật chờ lần Test Lab cuối. 5.2.5 kéo theo CameraX 1.7.0-rc02, một bản ứng viên, không phải bản chính thức.

@@ -55,8 +55,10 @@ export type Evaluation = {
  * `demo` (R16, ADR-0025): public demo clips of exercises without a dev set;
  * never used for tuning or acceptance, so loadClips leaves them out unless
  * asked and SPLITS (the scored splits) does not list them.
+ * `study` (R24): windows of a posture for one measurement, no set to score
+ * and read by one detector only; loadClips never returns them.
  */
-export type Split = 'dev' | 'holdout' | 'demo';
+export type Split = 'dev' | 'holdout' | 'demo' | 'study';
 export const SPLITS: readonly Split[] = ['dev', 'holdout'];
 
 export type ClipLabels = {
@@ -837,6 +839,7 @@ export function loadClips(
       } else if (entry.name.endsWith('.labels.json')) {
         const labels = JSON.parse(readFileSync(full, 'utf8')) as ClipLabels;
         if (labels.excluded) continue;
+        if (labels.split === 'study') continue;
         if (labels.split === 'demo' && !opts.includeDemo) continue;
         const lmFile = landmarkFile(full, detector);
         if (!lmFile) {

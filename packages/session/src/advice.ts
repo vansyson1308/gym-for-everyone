@@ -77,7 +77,13 @@ export function reachedTarget(
   );
 }
 
-type SetDone = { counted: number; heldMs: number | null; blindMs?: number };
+type SetDone = {
+  counted: number;
+  heldMs: number | null;
+  blindMs?: number;
+  repMs?: number | null;
+  mayMiss?: number | null;
+};
 
 const isShort = (plan: WorkoutPlan, x: SetDone): boolean =>
   plan.reps !== null
@@ -90,14 +96,28 @@ const shortSet = (plan: WorkoutPlan, sets: readonly SetDone[]): boolean =>
 
 /**
  * …and the camera may well be the reason (R23): the time it lost is long
- * enough to be told of, and for a hold also makes up for what is missing.
- * What the camera missed is never held against the person.
+ * enough to be told of, and makes up for what is missing: as many reps as it
+ * may have missed (R24, `mayMiss`), or second for second in a hold. What the
+ * camera missed is never held against the person; what it saw is.
  */
-function camerasFault(plan: WorkoutPlan, x: SetDone): boolean {
+function camerasFault(
+  plan: WorkoutPlan,
+  x: SetDone,
+  sets: readonly SetDone[]
+): boolean {
   const blind = x.blindMs ?? 0;
   if (blind < STOPPED_NOTE_MS) return false;
+  if (plan.reps === null)
+    return (x.heldMs ?? 0) + blind >= (plan.holdSec ?? 0) * 1000;
+  if (x.counted > 0 && x.repMs)
+    return x.counted + (x.mayMiss ?? 0) >= plan.reps;
+  // Nothing counted goes by the quickest of the other sets. Records of R23
+  // do not say: as that version read them.
+  const others = sets.flatMap((s) => (s.counted > 0 && s.repMs) || []);
   return (
-    plan.holdSec === null || (x.heldMs ?? 0) + blind >= plan.holdSec * 1000
+    x.counted > 0 ||
+    others.length === 0 ||
+    Math.ceil(blind / Math.min(...others)) >= plan.reps
   );
 }
 
@@ -106,7 +126,7 @@ function whatWasShort(
   plan: WorkoutPlan,
   sets: readonly SetDone[]
 ): 'missedTarget' | 'fewerSets' | 'cameraShort' {
-  if (sets.some((x) => isShort(plan, x) && !camerasFault(plan, x)))
+  if (sets.some((x) => isShort(plan, x) && !camerasFault(plan, x, sets)))
     return 'missedTarget';
   return sets.length < plan.sets ? 'fewerSets' : 'cameraShort';
 }
@@ -128,6 +148,9 @@ export type DoneWorkout = {
     effort: Effort | null;
     /** Time the camera could not count or time; absent before R23. */
     blindMs?: number;
+    /** …how long a rep took, ms, and how many it missed; from R24. */
+    repMs?: number | null;
+    mayMiss?: number | null;
     /** Reps with a fault the app only measures on trial (R23). */
     unjudged?: number;
     /** Holds counted by the camera; absent in records before R23. */
@@ -162,7 +185,7 @@ const samePlan = (a: WorkoutPlan, b: WorkoutPlan) =>
   a.sets === b.sets && a.reps === b.reps && a.holdSec === b.holdSec;
 
 /** One small step up: reps or seconds first, then a set. */
-function stepUp(p: WorkoutPlan): WorkoutPlan | null {
+export function stepUp(p: WorkoutPlan): WorkoutPlan | null {
   const L = PLAN_LIMITS;
   if (p.reps !== null && p.reps < L.reps.max)
     return { ...p, reps: Math.min(L.reps.max, p.reps + REP_STEP) };

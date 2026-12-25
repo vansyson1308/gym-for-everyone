@@ -3,7 +3,8 @@
  * independent review): it was read before a later page of the same tab wrote
  * that something hurt. Playwright switches that cache off; here it is on.
  */
-import { chromium, expect, test, type Page } from '@playwright/test';
+import { chromium, expect, test } from '@playwright/test';
+import { backBefore } from './drive';
 
 const EASY = {
   counted: 16,
@@ -15,15 +16,6 @@ const EASY = {
   effort: 'easy',
   restMs: null,
 };
-
-/** Goes back until the first page is on screen again, cached or not. */
-async function backToFirst(page: Page): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  const { entries, currentIndex } = await cdp.send('Page.getNavigationHistory');
-  await cdp.detach();
-  const voice = entries.findIndex((e) => e.url.includes('voice.html'));
-  await page.evaluate((n) => history.go(n), voice - 1 - currentIndex);
-}
 
 // Chromium drops a kept page that is sent a message, and loads it anew. Other
 // browsers may keep it: without the channel between tabs, this one does, too.
@@ -89,7 +81,7 @@ for (const kept of [true, false])
       cdp.on('Page.backForwardCacheNotUsed', (e) =>
         why.push(...e.notRestoredExplanations.map((x) => x.reason))
       );
-      await backToFirst(page);
+      await backBefore(page, 'voice.html');
       // The very page of before, not a new one: else this proves nothing.
       if (kept)
         await expect

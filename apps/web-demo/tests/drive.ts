@@ -57,3 +57,19 @@ export const stored = (page: Page) =>
       Array.from({ length: s.length }, (_, i) => s.key(i)!)
     )
   );
+
+/**
+ * Back in a Chromium tab to the page before `url`, kept by the browser or
+ * not. The browser does it, as with its own button: a script that calls
+ * `history.go` may lose its page before it has answered (109 of 300 times
+ * under load).
+ */
+export async function backBefore(page: Page, url: string): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const { entries } = await cdp.send('Page.getNavigationHistory');
+  const at = entries.findIndex((e) => e.url.includes(url));
+  await cdp.send('Page.navigateToHistoryEntry', {
+    entryId: entries[at - 1]!.id,
+  });
+  await cdp.detach();
+}

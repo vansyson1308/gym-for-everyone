@@ -36,6 +36,33 @@ const clip = (exercise: string, id: string): PoseFrame[] =>
   ).frames;
 
 const STEP_MS = 1000 / 30;
+/** One posture of a clip of fixtures/_prone, as its labels bound it (R24). */
+const prone = (id: string, posture: string): PoseFrame[] => {
+  const read = (kind: string) =>
+    JSON.parse(
+      readFileSync(
+        path.join(ROOT, 'fixtures/_prone', `prone-dvids-${id}.${kind}.json`),
+        'utf8'
+      )
+    );
+  const w = (
+    read('labels').postures as Array<{
+      posture: string;
+      fromMs: number;
+      toMs: number;
+    }>
+  ).find((p) => p.posture === posture)!;
+  const all = read('landmarks').frames as PoseFrame[];
+  // Some of these videos have 15 pictures a second: at their own speed.
+  const out: PoseFrame[] = [];
+  for (let at = w.fromMs, i = 0; at < Math.min(w.toMs, all.at(-1)!.t);) {
+    while (i + 1 < all.length && all[i + 1]!.t <= at) i++;
+    out.push(all[i]!);
+    at += STEP_MS;
+  }
+  return out;
+};
+
 const SEVERE = 'plank.hipSagSevere';
 const SAG = 'plank.hipSag';
 /** The knee is off the floor from here on (plank.json). */
@@ -106,6 +133,7 @@ function run(frames: readonly PoseFrame[], def: ExerciseDef = PLANK) {
   return {
     seen,
     onsets,
+    view: engine.snapshot().viewMismatch,
     of: (id: string) => onsets.filter((e) => e.ruleId === id),
     from: (t: number) => seen.filter((x) => x.t >= t - 1e-6),
   };
@@ -255,6 +283,73 @@ describe('hips sunk to the floor (QC-R23 S1)', () => {
     const r = run(play([[20_000, HOLD]]));
     expect(r.onsets).toEqual([]);
     expect(r.seen.at(-1)!.heldMs).toBeGreaterThan(19_000);
+  });
+});
+
+/**
+ * R24 (QC-R23 5.5), four more people. Hips on the floor under a trunk that
+ * is propped up narrow the picture of the trunk, so the engine takes the
+ * camera for one in front, and it used to stop judging there: the safety
+ * line never came for three of these five clips.
+ */
+describe('hips on the floor, four more people', () => {
+  const after = (frames: PoseFrame[], ms: number) =>
+    run(
+      play([
+        [8000, HOLD],
+        [ms, frames],
+      ])
+    );
+
+  it.each([
+    '154524-cobra-a',
+    '154524-cobra-b',
+    '154524-cobra-c',
+    '154524-prop',
+    '923591-cobra',
+  ])('after a hold the safety line comes within 3.5 s: %s', (id) => {
+    const severe = after(prone(id, 'sunk'), 12_000).of(SEVERE);
+    expect(severe[0]).toMatchObject({
+      severity: 'danger',
+      cueConcept: 'hips-up-now',
+      announce: true,
+    });
+    expect(severe[0]!.t - 8000).toBeLessThanOrEqual(3500);
+  });
+
+  it('seen as from the front, only the danger is told, and why it stands', () => {
+    const r = after(prone('154524-cobra-b', 'sunk'), 12_000);
+    const [severe] = r.of(SEVERE);
+    // The camera stands at the side; the trunk that rises looks shorter.
+    expect(r.view).toBe('front');
+    const told = r.from(severe!.t);
+    expect(told.every((x) => x.faults.includes(SEVERE))).toBe(true);
+    expect(told.every((x) => x.stop === 'posture')).toBe(true);
+    expect(told.at(-1)!.faults).toEqual([SEVERE]);
+  });
+
+  it('without a hold before, a camera in front is not judged', () => {
+    const r = run(play([[12_000, prone('154524-prop', 'sunk')]]));
+    expect(r.seen.at(-1)!.heldMs).toBe(0);
+    expect(r.of(SEVERE)).toEqual([]);
+  });
+
+  it.each([
+    ['154390-knees-a', 'knees'],
+    ['154390-knees-b', 'knees'],
+    ['154450-knees-a', 'knees'],
+    ['154450-knees-b', 'knees'],
+    ['154450-knees-c', 'knees'],
+    ['154524-knees', 'knees'],
+    ['1016258-high', 'straight-arm'],
+    ['154524-high', 'straight-arm'],
+    ['283728-high', 'straight-arm'],
+    ['551422-high', 'straight-arm'],
+    ['640233-high', 'straight-arm'],
+  ])('a straight trunk is told nothing: %s (%s)', (id, posture) => {
+    const r = after(prone(id, posture), 12_000);
+    expect(r.of(SAG)).toEqual([]);
+    expect(r.of(SEVERE)).toEqual([]);
   });
 });
 

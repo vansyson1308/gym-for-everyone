@@ -4,7 +4,7 @@
  * `corrections`) or "Đang chậm lại: lên 0,7 giây, đầu hiệp 0,5 giây"
  * (`notices.slowing`); anything else stays one line.
  */
-import type { Locale } from '@gfe/session';
+import type { Locale, SessionState } from '@gfe/session';
 
 export type CardText = { title: string; detail: string | null };
 
@@ -45,4 +45,37 @@ export function angleKey(
     default:
       return 'angle.other';
   }
+}
+
+/** What the one card of a set is about (docs/DESIGN.md rule 3). */
+export type Card = {
+  about: 'safety' | 'timer' | 'stopped' | 'correction' | 'slowdown' | 'hint';
+  text: string;
+  /** Of a correction or a hint. */
+  kind?: string;
+};
+
+/**
+ * The one card, by priority: safety, why the timer replaced the count, why
+ * the clock of a hold stands still (R24: before anything about form, or
+ * nobody knows what to do about it), form or range, slowing, what the camera
+ * cannot see (R21; on the screen only, never spoken).
+ */
+export function cardOf(
+  state: Pick<
+    SessionState,
+    'correction' | 'support' | 'hold' | 'slowdown' | 'hint'
+  >
+): Card | null {
+  const { correction: c, support, hold, slowdown, hint } = state;
+  if (c?.kind === 'safety')
+    return { about: 'safety', text: c.text, kind: c.kind };
+  if (support.timerMode && support.message)
+    return { about: 'timer', text: support.message };
+  if (hold?.stopped && hint)
+    return { about: 'stopped', text: hint.text, kind: hint.kind };
+  if (c) return { about: 'correction', text: c.text, kind: c.kind };
+  if (slowdown?.active && slowdown.message)
+    return { about: 'slowdown', text: slowdown.message };
+  return hint ? { about: 'hint', text: hint.text, kind: hint.kind } : null;
 }

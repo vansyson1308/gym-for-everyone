@@ -129,6 +129,7 @@ export function snap(
     phase: null,
     view: 'side',
     viewMismatch: null,
+    bodyMoved: false,
     angles: {},
     reps: { total: 0, valid: 0, partial: 0 },
     lastRep: null,

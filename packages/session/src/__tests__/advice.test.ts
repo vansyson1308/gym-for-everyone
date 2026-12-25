@@ -112,6 +112,49 @@ describe('next workout (SQ-5)', () => {
     });
   });
 
+  it('the camera explains only the reps it may have missed (R24)', () => {
+    const short = (
+      sets: Array<
+        [counted: number, blindMs: number, repMs?: number, mayMiss?: number]
+      >
+    ) => {
+      const s = summarizeWorkout(
+        sets.map(([n, ms, repMs, mayMiss]) => ({
+          ...set(n),
+          blind: { arms: ms },
+          repMs: repMs ?? null,
+          mayMiss: mayMiss ?? null,
+        })),
+        'rep',
+        { efforts: sets.map(() => 'hard' as const) }
+      );
+      return nextWorkout({ ...PLAN, sets: sets.length }, s).reasons[1];
+    };
+    // Four missing.
+    expect(short([[6, 6000, 2000, 3]])).toBe('missedTarget');
+    expect(short([[6, 6000, 2000, 4]])).toBe('cameraShort');
+    expect(short([[6, 6000, 2000, 0]])).toBe('missedTarget');
+    // Too short to be told of is not told of here either.
+    expect(short([[6, 4900, 400, 9]])).toBe('missedTarget');
+    // Every short set has to be explained by its own time.
+    expect(
+      short([
+        [6, 9000, 2000, 5],
+        [6, 0, 2000, 0],
+      ])
+    ).toBe('missedTarget');
+    // Nothing counted in one set: the pace of the other one.
+    expect(
+      short([
+        [10, 0, 2000, 0],
+        [0, 9000, 400],
+      ])
+    ).toBe('missedTarget');
+    // None at all, or a record of R23: nobody knows the pace.
+    expect(short([[0, 9000, 400]])).toBe('cameraShort');
+    expect(short([[6, 5000]])).toBe('cameraShort');
+  });
+
   it('at the limits "less" and "more rest" are never empty words', () => {
     const L = PLAN_LIMITS;
     const few = { ...PLAN, reps: L.reps.min };

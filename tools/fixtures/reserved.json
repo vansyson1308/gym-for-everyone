@@ -1,0 +1,15 @@
+{
+  "$comment": "Sources kept for the sealed holdout (docs/MILESTONES.md): nobody but the PM may download, look at or extract them. An entry of manifest.yaml from one of them must be split holdout. mendeleyOpen lists the only subjects that are free.",
+  "dvids": ["871026", "832907", "773312"],
+  "mmfit": ["w00", "w12", "w13"],
+  "mendeleyOpen": [
+    "s001",
+    "s002",
+    "s003",
+    "s004",
+    "s007",
+    "s010",
+    "s013",
+    "s016"
+  ]
+}

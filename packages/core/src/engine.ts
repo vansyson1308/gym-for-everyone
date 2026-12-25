@@ -163,6 +163,11 @@ export type EngineSnapshot = {
   view: CameraView | null;
   /** Wrong camera view currently detected (see VIEW_MISMATCH), or null. */
   viewMismatch: CameraView | null;
+  /**
+   * That view turned up just after the clock of a hold ran: it is the body
+   * that went out of position, not the phone (R24).
+   */
+  bodyMoved: boolean;
   angles: AngleValues;
   /** `partial` = counted but short of the ROM target (ADR-0004 §3). */
   reps: { total: number; valid: number; partial: number };
@@ -487,6 +492,29 @@ class RepTracker {
 /** A hold is broken after this long out of position, ms. */
 const holdGraceMs = (def: ExerciseDef) => def.hold?.graceMs ?? 700;
 
+/**
+ * R24: of the frames of the last HOLD_SIGHT_MS at least this share must tell
+ * whether the person is in position; below it the clock stops, however short
+ * each gap is. In the 28 real prone clips of the dev set the app's detector
+ * shows every joint a plank needs in 59 % of the worst such window
+ * (tools/fixtures/holdSight.ts), so this leaves room below what was seen.
+ */
+export const HOLD_MIN_SIGHT = 1 / 3;
+/**
+ * …and to go on it takes this share, which is also what every verdict on a
+ * hold asks for (packages/session `holdTrouble`). With one limit for both the
+ * clock went on and off all the time close to it.
+ */
+export const HOLD_BACK_SIGHT = 0.5;
+export const HOLD_SIGHT_MS = 3000;
+/**
+ * R24: hips that sink out of a hold are told of also when the picture then
+ * looks like a wrong view, for this long after the clock last ran: the grace
+ * of the hold, the view settling and the time the rule asks for, 4.2 s
+ * together. Later on, it is somebody who stretches or rests on the floor.
+ */
+export const HOLD_DANGER_MS = 5000;
+
 class HoldTracker {
   holding = false;
   heldMs = 0;
@@ -495,6 +523,18 @@ class HoldTracker {
   private lastT: number | null = null;
   /** Time since the last counted frame that nobody could measure, ms. */
   private unseenMs: number | null = null;
+  /**
+   * When the clock last ran; not of a posture only passed through on the way
+   * to another one, which is held for less than the grace.
+   */
+  private ranT: number | null = null;
+  private since = 0;
+  /** The last HOLD_SIGHT_MS, and whether each frame told anything. */
+  private sight: Array<{ t: number; told: boolean }> = [];
+  /** The first frame of the gap that is going on. */
+  private darkSince: number | null = null;
+  /** Too little was seen, and not enough since. */
+  private poor = false;
   private targetHit = false;
   private readonly hipStd = new RunningStd();
   private readonly shoulderStd = new RunningStd();
@@ -508,7 +548,8 @@ class HoldTracker {
    * `inPosition`: null when this frame does not tell. Such a gap counts once
    * the person is seen in position again before the hold would have broken
    * (R23): a foot that flickers in single pictures used to cost half of the
-   * time. Frames in which the position was seen to be wrong never count.
+   * time. Frames in which the position was seen to be wrong never count, nor
+   * do gaps while too few frames tell anything at all (HOLD_MIN_SIGHT).
    */
   update(
     t: number,
@@ -519,14 +560,19 @@ class HoldTracker {
     const events: EngineEvent[] = [];
     const dt = this.lastT === null ? 0 : Math.min(t - this.lastT, 250);
     this.lastT = t;
+    const share = this.sees(t, inPosition !== null);
     if (inPosition) {
       this.outSince = null;
-      if (!this.holding) {
+      if (!this.holding && !this.poor) {
         this.holding = true;
+        this.since = t;
         events.push({ type: 'HOLD_START', t });
       }
-      if (this.unseenMs !== null) this.heldMs += this.unseenMs + dt;
+      if (this.holding && this.unseenMs !== null)
+        if (this.unseenMs === 0 || share >= HOLD_MIN_SIGHT)
+          this.heldMs += this.unseenMs + dt;
       this.unseenMs = 0;
+      if (this.holding && t - this.since >= this.graceMs) this.ranT = t;
       this.trackStability(lm, aspect);
       if (
         this.targetMs !== undefined &&
@@ -543,7 +589,7 @@ class HoldTracker {
           : null;
       if (this.holding) {
         if (this.outSince === null) this.outSince = t;
-        if (t - this.outSince >= this.graceMs) {
+        if (t - this.outSince >= this.graceMs || this.poor) {
           this.holding = false;
           this.unseenMs = null;
           this.breaks += 1;
@@ -552,6 +598,35 @@ class HoldTracker {
       }
     }
     return events;
+  }
+
+  /**
+   * The share of the last frames that told anything; sets `poor`. A gap that
+   * is long enough to end the hold by itself does not count against what is
+   * seen after it; every shorter one does.
+   */
+  private sees(t: number, told: boolean): number {
+    if (told) this.darkSince = null;
+    else this.darkSince ??= t;
+    if (this.darkSince !== null && t - this.darkSince >= this.graceMs) {
+      this.sight = [];
+      this.poor = false;
+    }
+    if (told || this.sight.length > 0) this.sight.push({ t, told });
+    // One frame from before the window stays: it shows that it is full.
+    while (this.sight.length > 1 && this.sight[1]!.t <= t - HOLD_SIGHT_MS)
+      this.sight.shift();
+    const n = this.sight.length;
+    const share = n ? this.sight.filter((x) => x.told).length / n : 1;
+    if (share >= HOLD_BACK_SIGHT) this.poor = false;
+    else if (n > 0 && this.sight[0]!.t <= t - HOLD_SIGHT_MS)
+      this.poor ||= share < HOLD_MIN_SIGHT;
+    return share;
+  }
+
+  /** The clock ran a moment ago: what is wrong now came of the hold. */
+  ranLately(t: number): boolean {
+    return this.ranT !== null && t - this.ranT <= HOLD_DANGER_MS;
   }
 
   private trackStability(lm: readonly Landmark[], aspect: number): void {
@@ -588,6 +663,10 @@ class HoldTracker {
     this.outSince = null;
     this.lastT = null;
     this.unseenMs = null;
+    this.ranT = null;
+    this.sight = [];
+    this.darkSince = null;
+    this.poor = false;
     this.targetHit = false;
     this.hipStd.reset();
     this.shoulderStd.reset();
@@ -617,6 +696,7 @@ export class ExerciseEngine {
   private counterPhase: string | null = null;
   private readonly hold: HoldTracker;
   private readonly viewMonitor: ViewMonitor;
+  private bodyMoved = false;
   private readonly angleDefs: Map<string, AngleDef>;
   private readonly poseLostAfterMs: number;
   private readonly abandonRepAfterMs: number;
@@ -745,6 +825,8 @@ export class ExerciseEngine {
         t - this.missingSince >= this.poseLostAfterMs
       ) {
         this.pose = 'lost';
+        // Whoever was away may have moved the phone.
+        this.bodyMoved = false;
         events.push({ type: 'POSE_LOST', t });
       }
       if (this.gate.update(false, t) === 'lost') {
@@ -776,6 +858,7 @@ export class ExerciseEngine {
         expected: this.def.camera.view,
         detected: viewChange.detected,
       });
+      this.bodyMoved = this.hold.ranLately(t);
     } else if (viewChange?.type === 'ok') {
       events.push({ type: 'VIEW_OK', t });
     }
@@ -808,7 +891,7 @@ export class ExerciseEngine {
     // ADR-0004 §8 (R06): filmed from a view the exercise does not support,
     // nothing is counted or graded; the coach asks to turn the phone.
     if (this.viewMonitor.mismatch !== null) {
-      this.onViewBlocked(t, events);
+      this.onViewBlocked(t, lm, aspect, events);
       // The view settles about 1.5 s after the phone was turned: frames
       // already seen from a supported view (or undecided) since the last
       // frame from the wrong one are counted once it settles, so a rep
@@ -850,26 +933,7 @@ export class ExerciseEngine {
     const accepted = this.debouncer.update(observed, t);
     if (accepted !== null) events.push({ type: 'PHASE', t, phase: accepted });
 
-    const readings = this.rules.evaluate({
-      t,
-      lm,
-      aspect,
-      angles: this.angles,
-      angleDefs: this.angleDefs,
-      phase: this.debouncer.current,
-      observedPhase: observed,
-      view: this.view,
-      minVisibility: minVis,
-    });
-    for (const onset of this.faults.update(readings, t)) {
-      events.push({ type: 'FORM_FAULT', t, ...onset });
-      if (this.def.mode === 'hold' && this.hold.holding) {
-        this.holdFaults.push({
-          ruleId: onset.ruleId,
-          severity: onset.severity,
-        });
-      }
-    }
+    this.judge(t, lm, aspect, observed, events);
 
     if (this.def.mode === 'rep') {
       for (const id of this.faults.activeIds) {
@@ -891,10 +955,7 @@ export class ExerciseEngine {
         events.push({ type: 'REP_DONE', t, rep });
       }
     } else {
-      const danger = [...this.faults.activeIds].some(
-        (id) =>
-          this.def.formRules.find((r) => r.id === id)?.severity === 'danger'
-      );
+      const danger = this.dangerNow();
       // Raw phase, not the debounced one: "between phases" must count as out
       // of position for holds; the hold grace period absorbs flicker.
       // ADR-0009: the hold is timed only once armed.
@@ -910,6 +971,40 @@ export class ExerciseEngine {
       events.push(...this.hold.update(t, inPosition, lm, aspect));
     }
     return events;
+  }
+
+  /** Reads the form rules on this frame; `only`: those of one severity. */
+  private judge(
+    t: number,
+    lm: readonly Landmark[],
+    aspect: number,
+    observedPhase: string | null,
+    events: EngineEvent[],
+    only?: Severity
+  ): void {
+    const readings = this.rules.evaluate({
+      t,
+      lm,
+      aspect,
+      angles: this.angles,
+      angleDefs: this.angleDefs,
+      phase: this.debouncer.current,
+      observedPhase,
+      view: this.view,
+      minVisibility: this.def.postureGate.minVisibility,
+    });
+    if (only)
+      for (const r of this.def.formRules)
+        if (r.severity !== only) readings.delete(r.id);
+    for (const onset of this.faults.update(readings, t)) {
+      events.push({ type: 'FORM_FAULT', t, ...onset });
+      if (this.def.mode === 'hold' && this.hold.holding) {
+        this.holdFaults.push({
+          ruleId: onset.ruleId,
+          severity: onset.severity,
+        });
+      }
+    }
   }
 
   /**
@@ -1147,15 +1242,32 @@ export class ExerciseEngine {
   }
 
   /** Wrong camera view: drop the rep in progress, stop holds and faults. */
-  private onViewBlocked(t: number, events: EngineEvent[]): void {
-    this.faults.clearActive();
+  private onViewBlocked(
+    t: number,
+    lm: readonly Landmark[],
+    aspect: number,
+    events: EngineEvent[]
+  ): void {
     if (this.def.mode === 'hold') {
+      // Hips that sink during a hold bring the shoulders apart and the trunk
+      // together in the picture, which is what a camera in front would show
+      // (R24, ADR-0033). So a danger is still told once a hold has begun.
+      if (this.hold.ranLately(t) || this.dangerNow())
+        this.judge(t, lm, aspect, this.debouncer.current, events, 'danger');
+      else this.faults.clearActive();
       events.push(...this.hold.update(t, false, [], 1));
       return;
     }
+    this.faults.clearActive();
     this.reps.abandon();
     this.abandonCounter(events);
     this.debouncer.reset();
+  }
+
+  private dangerNow(): boolean {
+    return [...this.faults.activeIds].some(
+      (id) => this.def.formRules.find((r) => r.id === id)?.severity === 'danger'
+    );
   }
 
   /** `unseen`: nobody was found in this frame, which says nothing else. */
@@ -1211,6 +1323,7 @@ export class ExerciseEngine {
       phase: this.counter ? this.counterPhase : this.debouncer.current,
       view: this.view,
       viewMismatch: this.viewMonitor.mismatch,
+      bodyMoved: this.bodyMoved && this.viewMonitor.mismatch !== null,
       angles: { ...this.angles },
       reps: {
         total: this.records.length,
@@ -1264,6 +1377,7 @@ export class ExerciseEngine {
     this.counterPhase = null;
     this.hold.reset();
     this.viewMonitor.reset();
+    this.bodyMoved = false;
     this.records = [];
     this.holdFaults = [];
     this.pose = 'unknown';
