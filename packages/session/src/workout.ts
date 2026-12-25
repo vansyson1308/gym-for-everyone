@@ -146,6 +146,8 @@ export type SetResult = {
   hold: HoldFacts | null;
   /** Time the camera could not count or time, by reason, ms (R23). */
   blind: BlindTime;
+  /** Time from one rep to the next, ms; null: a hold, or not measured. */
+  repMs: number | null;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
   /** Tempo of every rep, to average over the whole workout. */
   tempos: Array<{ downMs: number; holdMs: number; upMs: number }>;
@@ -193,6 +195,7 @@ export function setResult(
       ? { seen: s.heldSeen, ...s.hold, outMs: s.hold.outMs + brokenMs }
       : null,
     blind: s?.blind ?? {},
+    repMs: s?.repMs ?? null,
     avgTempo: s?.avgTempo ?? null,
     tempos: state.repHistory
       .map((r) => r.tempo)
@@ -228,6 +231,7 @@ export function manualResult(
       ? { seen: null, faultMs: 0, danger: false, outMs: broken, stops: {} }
       : null,
     blind: {},
+    repMs: null,
     avgTempo: null,
     tempos: [],
     correction: null,
@@ -244,6 +248,7 @@ export type SummarySet = {
   blind: BlindTime;
   /** …all of it, ms. */
   blindMs: number;
+  repMs: number | null;
   /** Reps with a fault the app only measures on trial. */
   unjudged: number;
   source: SetResult['source'];
@@ -386,6 +391,7 @@ export function summarizeWorkout(
       hold: r.hold,
       blind: r.blind,
       blindMs: totalMs(r.blind),
+      repMs: r.repMs,
       unjudged: r.missed.reduce((a, m) => a + (m.aspect ? m.n : 0), 0),
       source: r.source,
       effort: extra.efforts?.[i] ?? null,

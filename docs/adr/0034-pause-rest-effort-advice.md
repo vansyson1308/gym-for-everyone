@@ -40,6 +40,10 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
    **Thiếu vì camera không phải là thiếu** (R23, sau lượt phản biện 3): hiệp mà camera bỏ lỡ từ 5 giây trở lên, và với bài giữ thì cộng phần bỏ lỡ
    vào là đủ số, có lý do riêng ("Có lúc camera chưa thấy rõ bạn…") và không bao giờ bị bớt. Trước đó người giữ 45 giây cho mục tiêu 30, bàn chân
    khuất 22 giây, bị gợi ý "bớt một chút".
+   **Chỉ miễn phần có thể đã mất** (R24, QC-R23 M1): với bài đếm rep, số rep được miễn không quá thời gian camera bỏ lỡ chia cho nhịp của chính
+   người tập (khoảng cách giữa hai rep liền nhau, đã bỏ thời gian camera không thấy; lấy trung vị; hiệp không đếm được rep nào thì theo hiệp
+   khác của buổi). Khoảng mất hình còn mở khi hết hiệp thường là lúc đi tới điện thoại, nên trừ 5 giây. Trước đó 5 giây mất hình miễn hết phần
+   thiếu, dù thiếu bao nhiêu.
    **Giữ thành từng đoạn bằng nút tạm dừng** cũng là giữ từng đoạn: đoạn liền mạch dài nhất phải đạt mục tiêu thì mới được gợi ý tăng, kể cả khi
    tập không cần camera.
    Đang ở mức thấp nhất mà cần bớt thì bớt hiệp, rồi nghỉ thêm, rồi giữ. Hơn 14 ngày chưa tập thì giữ mức cũ. Mỗi gợi ý kèm lý do và câu "Đây chỉ là gợi ý. Bạn quyết định." App không tự đổi kế hoạch.

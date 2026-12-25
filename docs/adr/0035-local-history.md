@@ -14,7 +14,7 @@
    *Sửa ở R23:* trước đó ô ghi "Lưu kết quả buổi này" mà vẫn bật lưu cho mọi buổi sau, và nút "Lưu vào lịch sử" của thẻ "chưa lưu" cũng bật
    theo, kể cả khi người tập đã chọn không. Nay chữ ở ô nói đúng phạm vi, và nút kia chỉ lưu những buổi thẻ đang hiện.
 2. **Chỉ có con số:** ngày, bài, kế hoạch, số đếm, số quan sát đủ, số đạt form, cảm nhận, giờ nghỉ, cách kết thúc. Không khung hình, không
-   toạ độ khớp, không cân nặng. R23 thêm cho bài giữ: phần thời gian thấy rõ, số giây có lỗi, số giây ra khỏi tư thế, có lỗi nguy hiểm hay không (`hold`); cho mọi bài: số giây camera bỏ lỡ (`blindMs`) và số rep có lỗi đang đo thử (`unjudged`); và ở bản nháp:
+   toạ độ khớp, không cân nặng. R23 thêm cho bài giữ: phần thời gian thấy rõ, số giây có lỗi, số giây ra khỏi tư thế, có lỗi nguy hiểm hay không (`hold`); cho mọi bài: số giây camera bỏ lỡ (`blindMs`), kèm nhịp một rep của hiệp đó khi có bỏ lỡ (`repMs`, R24), và số rep có lỗi đang đo thử (`unjudged`); và ở bản nháp:
    số thứ tự lớn nhất đã thấy lúc buổi bắt đầu (`base`).
 3. **Mỗi buổi một khoá.**
 

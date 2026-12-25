@@ -163,28 +163,36 @@ export type BlindTime = Partial<
 export const totalMs = (x: HoldStops | BlindTime): number =>
   Object.values(x).reduce((sum, ms) => sum + ms, 0);
 
+/** Standing up, turning round and reaching the phone, at most, ms. */
+const WALK_MS = STOPPED_NOTE_MS;
+
 /**
  * Adds up the time the camera could not follow. A stretch still open when
- * the set ends is most often the person on the way to the phone, so a short
- * one does not count.
+ * the set ends is most often the person on the way to the phone: a short one
+ * does not count, and of a longer one the walk is taken off (R24). Hands or
+ * feet that are hidden while the person is there are no walk.
  */
 export class BlindClock {
   private sure: BlindTime = {};
   private open: BlindTime = {};
+  private readonly spans: Array<{ from: number; to: number }> = [];
 
-  add(why: keyof BlindTime, ms: number): void {
-    if (ms > 0) this.open[why] = (this.open[why] ?? 0) + ms;
+  /** `t`: the end of these `ms`. */
+  add(why: keyof BlindTime, ms: number, t: number): void {
+    if (ms <= 0) return;
+    this.open[why] = (this.open[why] ?? 0) + ms;
+    this.spans.push({ from: t - ms, to: t });
   }
 
   /** The person is followed again. */
   seen(): void {
-    this.sure = this.withOpen();
+    this.sure = this.withOpen(this.open);
     this.open = {};
   }
 
-  private withOpen(): BlindTime {
+  private withOpen(open: BlindTime): BlindTime {
     const out = { ...this.sure };
-    for (const [k, ms] of Object.entries(this.open) as Array<
+    for (const [k, ms] of Object.entries(open) as Array<
       [keyof BlindTime, number]
     >)
       out[k] = (out[k] ?? 0) + ms;
@@ -192,7 +200,24 @@ export class BlindClock {
   }
 
   total(): BlindTime {
-    return totalMs(this.open) >= STOPPED_NOTE_MS ? this.withOpen() : this.sure;
+    if (totalMs(this.open) < STOPPED_NOTE_MS) return this.sure;
+    const open = { ...this.open };
+    let walk = WALK_MS;
+    for (const why of ['person', 'view'] as const) {
+      const ms = Math.min(open[why] ?? 0, walk);
+      walk -= ms;
+      if (ms > 0) open[why] = open[why]! - ms;
+    }
+    return this.withOpen(open);
+  }
+
+  /** How much of the time between two moments was not followed, ms. */
+  within(from: number, to: number): number {
+    return this.spans.reduce(
+      (sum, x) =>
+        sum + Math.max(0, Math.min(x.to, to) - Math.max(x.from, from)),
+      0
+    );
   }
 }
 

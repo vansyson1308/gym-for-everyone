@@ -38,8 +38,25 @@ const hidden =
         };
 const WRISTS = [15, 16, 17, 18, 19, 20, 21, 22];
 
-function set(name: string, reps: number, effort: Effort, change?: Change) {
-  const src = from0(clip('pushup', name)).flatMap((f, i) => {
+/** Nobody in the picture for `ms` more once the clip is over. */
+const gone = (src: PoseFrame[], ms: number): PoseFrame[] => {
+  const last = src.at(-1)!;
+  return Array.from({ length: Math.floor(ms / 33) }, (_, i) => ({
+    ...last,
+    t: last.t + 33 * (i + 1),
+    lm: last.lm.map((p) => ({ ...p, v: 0 })),
+  }));
+};
+
+function set(
+  name: string,
+  reps: number,
+  effort: Effort,
+  change?: Change,
+  goneMs = 0
+) {
+  const all = from0(clip('pushup', name));
+  const src = [...all, ...gone(all, goneMs)].flatMap((f, i) => {
     const out = change ? change(f, i) : f;
     return out ? [out] : [];
   });
@@ -101,6 +118,41 @@ describe('what the camera missed is not the person (M8)', () => {
     expect(adviceText(r.a, GUIDANCE.advice, 'vi').reasons.join(' ')).toMatch(
       /camera chưa thấy rõ bạn/
     );
+  });
+
+  it.each([5000, 6000, 7000, 8000])(
+    'gone for %i ms after 10 of 14 reps: it did not miss the other four (R24)',
+    (ms) => {
+      for (const name of ['pushup-mmfit-w16-s1', 'pushup-mmfit-w19-s1']) {
+        const r = set(name, 14, 'hard', undefined, ms);
+        expect(r.summary.counted).toBe(10);
+        expect(r.a).toMatchObject({
+          kind: 'less',
+          reasons: ['hard', 'missedTarget'],
+        });
+        expect(r.a.plan!.reps).toBe(12);
+      }
+    }
+  );
+
+  it('out of the picture for long enough to have missed them (R24)', () => {
+    const r = set('pushup-mmfit-w16-s1', 14, 'hard', undefined, 20_000);
+    expect(r.a.reasons).toEqual(['hard', 'cameraShort']);
+  });
+
+  it('only as many reps as fit into the time without sight (R24)', () => {
+    // Six of ten were hidden: that explains ten, not twenty.
+    const at = (reps: number) =>
+      set('pushup-mmfit-w16-s1', reps, 'hard', hidden(WRISTS, 8000, 20_000));
+    const r = at(10);
+    expect(r.summary.counted).toBe(4);
+    const { repMs, blindMs } = r.summary.sets[0]!;
+    // The whole set seen: ten reps in 12.7 s.
+    expect(repMs).toBeGreaterThan(1000);
+    expect(repMs).toBeLessThan(1600);
+    expect(blindMs).toBeGreaterThan(8000);
+    expect(r.a.reasons).toEqual(['hard', 'cameraShort']);
+    expect(at(20).a.reasons).toEqual(['hard', 'missedTarget']);
   });
 
   it('all of it seen: a short and hard set is still a reason for less', () => {

@@ -77,7 +77,12 @@ export function reachedTarget(
   );
 }
 
-type SetDone = { counted: number; heldMs: number | null; blindMs?: number };
+type SetDone = {
+  counted: number;
+  heldMs: number | null;
+  blindMs?: number;
+  repMs?: number | null;
+};
 
 const isShort = (plan: WorkoutPlan, x: SetDone): boolean =>
   plan.reps !== null
@@ -88,17 +93,32 @@ const isShort = (plan: WorkoutPlan, x: SetDone): boolean =>
 const shortSet = (plan: WorkoutPlan, sets: readonly SetDone[]): boolean =>
   sets.some((x) => isShort(plan, x));
 
+/** A set with no rep counted goes by the quickest of the others. */
+function paceOf(x: SetDone, sets: readonly SetDone[]): number | null {
+  const others = sets.filter((s) => s.counted > 0 && s.repMs);
+  return x.counted > 0 || others.length === 0
+    ? (x.repMs ?? null)
+    : Math.min(...others.map((s) => s.repMs!));
+}
+
 /**
  * …and the camera may well be the reason (R23): the time it lost is long
- * enough to be told of, and for a hold also makes up for what is missing.
- * What the camera missed is never held against the person.
+ * enough to be told of, and makes up for what is missing: at the pace of the
+ * reps that were counted (R24), or second for second in a hold. What the
+ * camera missed is never held against the person; what it saw is.
  */
-function camerasFault(plan: WorkoutPlan, x: SetDone): boolean {
+function camerasFault(
+  plan: WorkoutPlan,
+  x: SetDone,
+  sets: readonly SetDone[]
+): boolean {
   const blind = x.blindMs ?? 0;
   if (blind < STOPPED_NOTE_MS) return false;
-  return (
-    plan.holdSec === null || (x.heldMs ?? 0) + blind >= plan.holdSec * 1000
-  );
+  if (plan.reps === null)
+    return (x.heldMs ?? 0) + blind >= (plan.holdSec ?? 0) * 1000;
+  const pace = paceOf(x, sets);
+  // Records of R23 do not say: as that version read them.
+  return pace === null || x.counted + Math.ceil(blind / pace) >= plan.reps;
 }
 
 /** What was short: a set, the number of sets, or only what was seen of it. */
@@ -106,7 +126,7 @@ function whatWasShort(
   plan: WorkoutPlan,
   sets: readonly SetDone[]
 ): 'missedTarget' | 'fewerSets' | 'cameraShort' {
-  if (sets.some((x) => isShort(plan, x) && !camerasFault(plan, x)))
+  if (sets.some((x) => isShort(plan, x) && !camerasFault(plan, x, sets)))
     return 'missedTarget';
   return sets.length < plan.sets ? 'fewerSets' : 'cameraShort';
 }
@@ -128,6 +148,8 @@ export type DoneWorkout = {
     effort: Effort | null;
     /** Time the camera could not count or time; absent before R23. */
     blindMs?: number;
+    /** …and how long a rep took, ms; absent before R24. */
+    repMs?: number | null;
     /** Reps with a fault the app only measures on trial (R23). */
     unjudged?: number;
     /** Holds counted by the camera; absent in records before R23. */

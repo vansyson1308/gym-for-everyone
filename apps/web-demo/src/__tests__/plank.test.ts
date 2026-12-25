@@ -564,6 +564,30 @@ describe('a plank that is not one for a while (third review)', () => {
     expect(suggestionFor([saved], PLANK, 1000)!.advice).toEqual(a);
   });
 
+  it.each([5000, 6500, 8000])(
+    'up at 16 of 20 s and gone for %i ms: the camera missed no four (R24)',
+    (ms) => {
+      const run = new GuidedRun({
+        def: PLANK,
+        plan: { sets: 1, holdSec: 20, restSec: 15 },
+        locale: 'vi',
+        source: new ReplaySource(bent([[16_300], [ms, nobody]], {})),
+      });
+      run.begin(0);
+      for (let t = 0; run.snapshot().workout.step !== 'summary'; t += 33)
+        run.tick(t);
+      run.rate(0, 'hard');
+      const s = run.snapshot().workout.summary!;
+      expect(s.heldMs).toBeGreaterThan(14_000);
+      expect(s.heldMs).toBeLessThan(17_000);
+      const a = adviceAfter(plan(20), s, [], PLANK, 'x', 0);
+      expect(a).toMatchObject({
+        kind: 'less',
+        reasons: ['hard', 'missedTarget'],
+      });
+    }
+  );
+
   it('a hold put together with the pause button is in pieces', () => {
     const paused = (at: number | null) => {
       const run = new GuidedRun({

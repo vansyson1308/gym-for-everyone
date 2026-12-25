@@ -199,6 +199,8 @@ export type SetSummaryView = {
   heldSeen: number | null;
   /** Time the camera could not count or time, by reason, ms. */
   blind: BlindTime;
+  /** Reps: time from one to the next in this set, ms (R24, `paceMs`). */
+  repMs: number | null;
   /** Holds: how the time went besides `heldMs` (null for reps). */
   hold: {
     /** Time with a correction to make, ms. */
@@ -681,7 +683,7 @@ export class SetSession {
       if (why === 'posture') {
         if (begun) this.outMs += ms;
         this.blind.seen();
-      } else if (to === this.stops) this.blind.add(why, ms);
+      } else if (to === this.stops) this.blind.add(why, ms, t);
     };
     // The engine forgives a short break; one that lasts began with it.
     const still = snap.hold.heldMs === this.lastHeldMs;
@@ -711,8 +713,9 @@ export class SetSession {
     else if (snap.pose === 'lost') why = 'person';
     else if (snap.viewMismatch !== null) why = 'view';
     else if (lm) why = countUnseen(this.def, lm, snap, u.aspect ?? 9 / 16);
-    if (why !== 'person' && step < ASLEEP_MS) this.blind.add('slow', step - dt);
-    if (why !== null) this.blind.add(why, dt);
+    if (why !== 'person' && step < ASLEEP_MS)
+      this.blind.add('slow', step - dt, u.t - dt);
+    if (why !== null) this.blind.add(why, dt, u.t);
     else this.blind.seen();
   }
 
@@ -1160,6 +1163,23 @@ export class SetSession {
     return here.length ? Math.min(...here.map((a) => a.share)) : 0;
   }
 
+  /**
+   * R24: how long one rep takes this person now, the breath between two of
+   * them included and the time without sight left out: the middle one of all
+   * of them, the shorter of two. Nothing counted: the shortest that a rep
+   * may be.
+   */
+  private paceMs(reps: readonly RepRecord[]): number {
+    const each = reps
+      .map(({ startT, endT }, i) => {
+        const from = i > 0 ? reps[i - 1]!.endT : startT;
+        return endT - from - this.blind.within(from, endT);
+      })
+      .sort((a, b) => a - b);
+    const mid = each[Math.floor((each.length - 1) / 2)] ?? 0;
+    return Math.round(Math.max(mid, this.def.tempo.minRepMs));
+  }
+
   private summary(): SetSummaryView {
     const reps = this.confirmed;
     const rounded = <T extends HoldStops | BlindTime>(x: T) =>
@@ -1193,6 +1213,7 @@ export class SetSession {
         this.def.mode === 'hold' && never
           ? unseen
           : rounded(this.blind.total()),
+      repMs: this.def.mode === 'rep' ? this.paceMs(reps) : null,
       hold:
         this.def.mode === 'hold'
           ? {

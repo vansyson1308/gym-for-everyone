@@ -58,6 +58,8 @@ export type SavedSet = {
   hold?: HoldRecord;
   /** Time the camera could not count or time, ms (R23). */
   blindMs?: number;
+  /** …and how long a rep took: what it may have missed, ms (R24). */
+  repMs?: number;
   /** Reps with a fault the app only measures on trial (R23). */
   unjudged?: number;
   effort: Effort | null;
@@ -134,6 +136,7 @@ export function toSaved(
         ? { hold: holdOf(x.hold) }
         : {}),
       ...(x.blindMs > 0 ? { blindMs: x.blindMs } : {}),
+      ...(x.blindMs > 0 && x.repMs ? { repMs: x.repMs } : {}),
       ...(x.unjudged > 0 ? { unjudged: x.unjudged } : {}),
       effort: x.effort,
       restMs: x.restMs,
@@ -164,8 +167,10 @@ function readHold(x: unknown): Pick<SavedSet, 'hold'> {
 }
 
 /** Left out of a record when there is none. */
-const readCount = <K extends 'blindMs' | 'unjudged'>(k: K, x: unknown) =>
-  (isNum(x) && x > 0 ? { [k]: x } : {}) as Partial<Record<K, number>>;
+const readCount = <K extends 'blindMs' | 'repMs' | 'unjudged'>(
+  k: K,
+  x: unknown
+) => (isNum(x) && x > 0 ? { [k]: x } : {}) as Partial<Record<K, number>>;
 
 function readSet(x: unknown): SavedSet | null {
   if (typeof x !== 'object' || x === null) return null;
@@ -178,6 +183,7 @@ function readSet(x: unknown): SavedSet | null {
     heldMs: numOrNull(o.heldMs),
     ...readHold(o.hold),
     ...readCount('blindMs', o.blindMs),
+    ...readCount('repMs', o.repMs),
     ...readCount('unjudged', o.unjudged),
     effort: EFFORT_SET.has(o.effort as string) ? (o.effort as Effort) : null,
     restMs: numOrNull(o.restMs),
