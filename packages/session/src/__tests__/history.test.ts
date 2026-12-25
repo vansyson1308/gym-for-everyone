@@ -10,6 +10,7 @@ import {
   MAX_WORKOUTS,
   OLD_HISTORY_KEY,
   LONG_AGO_MS,
+  painStands,
   pastOf,
   startPlanFor,
   suggestionFor,
@@ -21,7 +22,12 @@ import {
   type KeyValueStore,
   type SavedWorkout,
 } from '../history';
-import { defaultPlan, manualResult, summarizeWorkout } from '../workout';
+import {
+  defaultPlan,
+  manualResult,
+  summarizeWorkout,
+  type WorkoutPlan,
+} from '../workout';
 import { def } from './helpers';
 
 class Memory implements KeyValueStore {
@@ -421,9 +427,10 @@ describe('the suggestion on coming back (SQ-5)', () => {
 
   it('they agree about pain told in another tab meanwhile', () => {
     const SQUAT = def('squat');
-    const plan = { sets: 1, reps: 16, holdSec: null, restSec: 60 };
-    const s = summarizeWorkout([manualResult('rep', 16, 1000)], 'rep', {
-      efforts: ['easy'],
+    const plan = { sets: 2, reps: 16, holdSec: null, restSec: 60 };
+    const one = manualResult('rep', 16, 1000);
+    const s = summarizeWorkout([one, one], 'rep', {
+      efforts: ['easy', 'easy'],
     });
     const w = toSaved(workout(3).id, workout(3).date, 'squat', plan, s);
     const now = Date.parse(w.date) + 600_000;
@@ -522,6 +529,64 @@ describe('the suggestion on coming back (SQ-5)', () => {
     expect(small).toMatchObject({ kind: 'same', reasons: ['painBefore'] });
   });
 
+  it('three repetitions are no proof; the way back goes by small steps', () => {
+    const SQUAT = def('squat');
+    const big = { sets: 3, reps: 15, holdSec: null, restSec: 60 };
+    const hurt = workout(1, { plan: big, end: 'discomfort' });
+    let list = [hurt];
+    let plan: WorkoutPlan = { ...big, sets: 1, reps: 3 };
+    const seen: string[] = [];
+    for (let day = 2; day < 12; day++) {
+      const now = Date.parse(workout(day).date) + 1;
+      const w = full(workout(day, { plan }));
+      for (const x of w.sets) x.effort = 'easy';
+      const s = summarizeWorkout(
+        w.sets.map((x) => manualResult('rep', x.counted, 1000)),
+        'rep',
+        { efforts: w.sets.map((x) => x.effort) }
+      );
+      // Right after it, and on coming back: the same words.
+      const a = adviceAfter(plan, s, list, SQUAT, w.id, now);
+      list = [w, ...list];
+      expect(suggestionFor(list, SQUAT, now)!.advice).toEqual(a);
+      const held = painStands(list, SQUAT, now);
+      expect(afterPain(SQUAT, big, list, now)).toEqual(
+        held ? defaultPlan(SQUAT) : big
+      );
+      seen.push(`${plan.sets}×${plan.reps} ${a.kind}${held ? '' : ' free'}`);
+      plan = a.plan!;
+    }
+    expect(seen).toEqual([
+      '1×3 same',
+      '1×3 more',
+      '1×5 more',
+      '1×7 more',
+      '1×9 more',
+      '1×10 more',
+      '2×10 same free',
+      '2×10 more free',
+      '2×12 more free',
+      '2×14 more free',
+    ]);
+  });
+
+  it('the clock set back a week, one workout done: the pain still stands', () => {
+    const SQUAT = def('squat');
+    const big = { sets: 3, reps: 15, holdSec: null, restSec: 60 };
+    const own = defaultPlan(SQUAT);
+    const hurt = workout(10, { plan: big, end: 'discomfort', order: 1 });
+    const w = (day: number, order: number) =>
+      full(workout(day, { plan: { ...own }, order }));
+    const now = Date.parse(workout(4).date);
+    const cap = (list: SavedWorkout[]) =>
+      afterPain(SQUAT, big, tidy(list), now);
+    expect(cap([hurt, w(3, 2)])).toEqual(own);
+    expect(cap([hurt, w(3, 2), w(4, 3)])).toEqual(big);
+    // With the clock right one is enough.
+    const right = Date.parse(workout(12).date);
+    expect(afterPain(SQUAT, big, tidy([hurt, w(11, 2)]), right)).toEqual(big);
+  });
+
   it('a plan out of range or a date still to come misleads nobody', () => {
     const now = Date.parse(workout(3).date) + 1;
     const wild = easy(3);
@@ -569,10 +634,15 @@ describe('the suggestion on coming back (SQ-5)', () => {
         kind: 'less',
         sets: own.sets,
       });
-      // Done to the end since then: that is over.
+      // Done to the end since then. With the clock changed only the count
+      // says so: that is over after the second time (R24).
       const since = done(3, 10);
-      expect(said([before, hurt(2, day), since])).toEqual({
-        kind: 'same',
+      const once = [before, hurt(2, day), since];
+      expect(said(once)).toEqual(
+        day > 10 ? { kind: 'less', sets: own.sets } : { kind: 'same', sets: 5 }
+      );
+      expect(said([...once, { ...done(4, 10), id: 'again' }])).toEqual({
+        kind: day > 10 ? 'same' : 'more',
         sets: 5,
       });
       const s = summarizeWorkout(
@@ -580,9 +650,11 @@ describe('the suggestion on coming back (SQ-5)', () => {
         'rep',
         { efforts: ['ok', 'ok', 'ok', 'ok', 'easy'] }
       );
-      const others = [before, hurt(2, day)];
-      expect(adviceAfter(big, s, others, SQUAT, since.id, now).kind).toBe(
-        'same'
+      const after = (others: SavedWorkout[]) =>
+        adviceAfter(big, s, others, SQUAT, workout(10).id, now).kind;
+      expect(after([before, hurt(2, day)])).toBe(day > 10 ? 'less' : 'same');
+      expect(after([before, hurt(2, day), { ...since, id: 'one' }])).toBe(
+        day > 10 ? 'same' : 'more'
       );
     });
 
@@ -601,8 +673,16 @@ describe('the suggestion on coming back (SQ-5)', () => {
       expect(said([behind, done(2, 8)]).kind).toBe('rest');
       // Done with the clock a year ahead: nobody knows when that was.
       expect(said([told, done(2, 375)]).sets).toBe(own.sets);
-      // A clock three days ahead when it was told: the count has to do.
-      expect(said([{ ...told, hurtAt: at(13) }, done(3, 10)]).kind).toBe(
+      // A clock three days ahead when it was told: the count has to do, and
+      // the workout done meanwhile is not enough by itself.
+      const ahead = { ...told, hurtAt: at(13) };
+      expect(said([ahead, done(2, 8)])).toEqual({
+        kind: 'less',
+        sets: own.sets,
+      });
+      const back = [ahead, done(3, 10)];
+      expect(said(back).kind).toBe('less');
+      expect(said([...back, { ...done(4, 10), id: 'again' }]).kind).toBe(
         'same'
       );
     });

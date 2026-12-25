@@ -53,6 +53,10 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
 9. **Báo đau trước rep đầu tiên cũng được nhớ**, kể cả khi không lưu lịch sử. Báo đau ở một bài thì **mọi bài** lần sau bắt đầu không
    quá mức mặc định của bài đó, cho tới khi tập **xong** một buổi của chính bài đó mà không đau. Dừng sớm sau một rep không tính là xong;
    từ R23, một rep rồi bấm "Xong hiệp" ở mọi hiệp cũng không: xong là **đủ số ở mọi hiệp** của kế hoạch buổi đó.
+   **Từ R24 (QC-R23 mục 5.7) buổi đó còn phải ít nhất bằng mức khởi đầu của bài** (squat: 2 hiệp × 10). Trước đó một buổi 1×3 trọn vẹn là đủ
+   để mức nặng cũ quay lại. Tập ít hơn mức khởi đầu mà xong, không đau, thì gợi ý được tăng từng bước nhỏ **về phía** mức khởi đầu, không
+   vượt quá nó: 1×3, 1×5, … 1×10, 2×10; xong 2×10 thì hết hạn chế.
+   Đồng hồ máy bị chỉnh lùi sau lúc báo đau thì chỉ còn số thứ tự buổi làm chứng, nên cần **hai** buổi như vậy thay vì một.
    Mức này áp cả cho kế hoạch còn trên màn (kể cả khi báo đau ở thẻ khác), nút "Tập lại" (R23) và kế hoạch trong đường dẫn; buổi **đang tập** thì không đổi kế
    hoạch. Bài vừa báo đau thì không có mục tiêu nào. Tổng kết và màn chọn bài nói như nhau. Lời báo đau còn nhớ khi bỏ bản nháp và khi tải
    lại trang, tới khi đóng thẻ hoặc xoá dữ liệu.

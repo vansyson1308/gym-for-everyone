@@ -184,7 +184,7 @@ const samePlan = (a: WorkoutPlan, b: WorkoutPlan) =>
   a.sets === b.sets && a.reps === b.reps && a.holdSec === b.holdSec;
 
 /** One small step up: reps or seconds first, then a set. */
-function stepUp(p: WorkoutPlan): WorkoutPlan | null {
+export function stepUp(p: WorkoutPlan): WorkoutPlan | null {
   const L = PLAN_LIMITS;
   if (p.reps !== null && p.reps < L.reps.max)
     return { ...p, reps: Math.min(L.reps.max, p.reps + REP_STEP) };

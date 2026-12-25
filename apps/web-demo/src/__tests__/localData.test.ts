@@ -341,7 +341,7 @@ describe('one record per workout, over two tabs', () => {
     a.record({ ...first, end: 'discomfort' });
     b.record({ ...second, plan: PLAN });
     for (const page of [a, b]) {
-      expect(painStands(page.recent(), 'squat', dayMs(3))).toBe(true);
+      expect(painStands(page.recent(), SQUAT, dayMs(3))).toBe(true);
       const s = suggestionFor(page.recent(), SQUAT, dayMs(3))!;
       expect(s.advice.kind).toBe('rest');
     }
@@ -349,7 +349,7 @@ describe('one record per workout, over two tabs', () => {
     clock.day = 5;
     a.record({ ...first, end: 'discomfort' });
     b.record(workout(4, [10, 10], { end: 'done' }));
-    expect(painStands(b.recent(), 'squat', dayMs(5))).toBe(false);
+    expect(painStands(b.recent(), SQUAT, dayMs(5))).toBe(false);
   });
 
   it('what came later is known, also when the clock is wrong', () => {
@@ -506,7 +506,7 @@ describe('one record per workout, over two tabs', () => {
   it('pain stays known in both, wherever its workout is unticked', () => {
     const hurt = workout(1, [5], { end: 'discomfort' });
     const stands = (own: Page['own']) =>
-      painStands(own.recent(), 'squat', dayMs(2));
+      painStands(own.recent(), SQUAT, dayMs(2));
     // A duplicate, which has its own copy.
     const { a, pageA, duplicate } = twoTabs();
     a.record(hurt);
@@ -703,7 +703,7 @@ describe('a page that "Back" brings back', () => {
     back();
     expect(ids(early.recent())).toContain(pain.id);
     expect(kind()).not.toBe('more');
-    expect(painStands(early.recent(), 'squat', dayMs(4))).toBe(true);
+    expect(painStands(early.recent(), SQUAT, dayMs(4))).toBe(true);
     early.record(workout(4, [5]));
     expect(tabA.getItem(DRAFT_KEY)).toContain(pain.id);
   });
@@ -751,7 +751,7 @@ describe('a page that "Back" brings back', () => {
       late.onReturn();
       expect(late.load().workouts).toEqual([]);
       expect(ids(late.drafts())).toEqual([w.id]);
-      expect(painStands(late.recent(), 'squat', dayMs(2))).toBe(
+      expect(painStands(late.recent(), SQUAT, dayMs(2))).toBe(
         end === 'discomfort'
       );
     }
