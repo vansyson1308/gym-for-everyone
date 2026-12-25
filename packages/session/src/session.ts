@@ -201,6 +201,8 @@ export type SetSummaryView = {
   blind: BlindTime;
   /** Reps: time from one to the next in this set, ms (R24, `paceMs`). */
   repMs: number | null;
+  /** …and how many the camera may have missed; null: none was counted. */
+  mayMiss: number | null;
   /** Holds: how the time went besides `heldMs` (null for reps). */
   hold: {
     /** Time with a correction to make, ms. */
@@ -417,6 +419,8 @@ export class SetSession {
   private faultMs = 0;
   private holdDanger = false;
   private lastHeldMs = 0;
+  /** When the clock of a hold last ran. */
+  private lastRunT = 0;
   private forgivenMs = 0;
   private stops: HoldStops = {};
   /** The same before the hold first began: getting into position. */
@@ -425,6 +429,8 @@ export class SetSession {
   /** Time in which nothing could be counted or timed (R23). */
   private blind = new BlindClock();
   private stop: HoldStop | null = null;
+  /** …and what the last frame alone says. */
+  private stopNow: HoldStop | null = null;
   private lastFrameT: number | null = null;
   /** The depth of the last rep was in view, so it may be commented on. */
   private romSeen = true;
@@ -587,7 +593,9 @@ export class SetSession {
   /** Only a reason that lasts is worth a hint, and a hint must be readable. */
   private updateHint(t: number, snap: EngineSnapshot): void {
     const kind =
-      (this.seen === null ? null : hintKind(snap, this.live, this.stop)) ??
+      (this.seen === null
+        ? null
+        : hintKind(snap, this.live, this.stop, this.stopNow)) ??
       (this.stop === 'posture' ? 'stopped' : this.stop);
     const text =
       kind &&
@@ -658,12 +666,15 @@ export class SetSession {
     lm: readonly Landmark[] | null | undefined,
     aspect: number
   ): void {
-    this.stop =
-      this.def.mode !== 'hold' || !snap.armed || snap.hold.holding
-        ? null
-        : lm === undefined
-          ? 'posture'
-          : (holdStop(this.def, lm, snap, aspect) ?? this.stop);
+    if (this.def.mode !== 'hold' || !snap.armed || snap.hold.holding) {
+      this.stop = null;
+      this.stopNow = null;
+      return;
+    }
+    this.stopNow =
+      lm === undefined ? 'posture' : holdStop(this.def, lm, snap, aspect);
+    if (this.stopNow === null) this.blind.seen();
+    else this.stop = this.stopNow;
   }
 
   private dangerActive(snap: EngineSnapshot): boolean {
@@ -728,6 +739,7 @@ export class SetSession {
     // The engine forgives a short break; one that lasts began with it.
     const still = snap.hold.heldMs === this.lastHeldMs;
     this.lastHeldMs = snap.hold.heldMs;
+    if (!still) this.lastRunT = t;
     if (this.stop !== null) stood(this.stop, dt + this.forgivenMs);
     this.forgivenMs =
       this.stop === null && still && snap.hold.holding
@@ -1213,7 +1225,7 @@ export class SetSession {
     const each = reps
       .map(({ startT, endT }, i) => {
         const from = i > 0 ? reps[i - 1]!.endT : startT;
-        return endT - from - this.blind.within(from, endT);
+        return endT - from - this.blind.within({ from, to: endT });
       })
       .sort((a, b) => a - b);
     const mid = each[Math.floor((each.length - 1) / 2)] ?? 0;
@@ -1235,6 +1247,7 @@ export class SetSession {
     const tempos = this.views.map((v) => v.tempo).filter((x) => x !== null);
     const first = reps[0];
     const last = reps[reps.length - 1];
+    const pace = this.def.mode === 'rep' ? this.paceMs(reps) : null;
     const durationMs =
       first && last
         ? last.endT - first.startT
@@ -1252,8 +1265,16 @@ export class SetSession {
       blind:
         this.def.mode === 'hold' && never
           ? unseen
-          : rounded(this.blind.total()),
-      repMs: this.def.mode === 'rep' ? this.paceMs(reps) : null,
+          : rounded(this.blind.total(last?.endT ?? this.lastRunT)),
+      repMs: pace,
+      mayMiss:
+        pace !== null && reps.length > 0 && this.startT !== null
+          ? this.blind.mayMiss(
+              reps,
+              { from: this.startT, to: this.endT ?? this.t },
+              pace
+            )
+          : null,
       hold:
         this.def.mode === 'hold'
           ? {

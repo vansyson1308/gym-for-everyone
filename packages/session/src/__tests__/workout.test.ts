@@ -164,6 +164,7 @@ describe('plan', () => {
 const result = (over: Partial<SetResult> = {}): SetResult => ({
   blind: {},
   repMs: null,
+  mayMiss: null,
   counted: 8,
   unconfirmed: 0,
   assessed: 8,

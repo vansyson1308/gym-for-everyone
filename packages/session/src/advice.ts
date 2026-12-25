@@ -82,6 +82,7 @@ type SetDone = {
   heldMs: number | null;
   blindMs?: number;
   repMs?: number | null;
+  mayMiss?: number | null;
 };
 
 const isShort = (plan: WorkoutPlan, x: SetDone): boolean =>
@@ -93,18 +94,10 @@ const isShort = (plan: WorkoutPlan, x: SetDone): boolean =>
 const shortSet = (plan: WorkoutPlan, sets: readonly SetDone[]): boolean =>
   sets.some((x) => isShort(plan, x));
 
-/** A set with no rep counted goes by the quickest of the others. */
-function paceOf(x: SetDone, sets: readonly SetDone[]): number | null {
-  const others = sets.filter((s) => s.counted > 0 && s.repMs);
-  return x.counted > 0 || others.length === 0
-    ? (x.repMs ?? null)
-    : Math.min(...others.map((s) => s.repMs!));
-}
-
 /**
  * …and the camera may well be the reason (R23): the time it lost is long
- * enough to be told of, and makes up for what is missing: at the pace of the
- * reps that were counted (R24), or second for second in a hold. What the
+ * enough to be told of, and makes up for what is missing: as many reps as it
+ * may have missed (R24, `mayMiss`), or second for second in a hold. What the
  * camera missed is never held against the person; what it saw is.
  */
 function camerasFault(
@@ -116,9 +109,16 @@ function camerasFault(
   if (blind < STOPPED_NOTE_MS) return false;
   if (plan.reps === null)
     return (x.heldMs ?? 0) + blind >= (plan.holdSec ?? 0) * 1000;
-  const pace = paceOf(x, sets);
-  // Records of R23 do not say: as that version read them.
-  return pace === null || x.counted + Math.ceil(blind / pace) >= plan.reps;
+  if (x.counted > 0 && x.repMs)
+    return x.counted + (x.mayMiss ?? 0) >= plan.reps;
+  // Nothing counted goes by the quickest of the other sets. Records of R23
+  // do not say: as that version read them.
+  const others = sets.flatMap((s) => (s.counted > 0 && s.repMs) || []);
+  return (
+    x.counted > 0 ||
+    others.length === 0 ||
+    Math.ceil(blind / Math.min(...others)) >= plan.reps
+  );
 }
 
 /** What was short: a set, the number of sets, or only what was seen of it. */
@@ -148,8 +148,9 @@ export type DoneWorkout = {
     effort: Effort | null;
     /** Time the camera could not count or time; absent before R23. */
     blindMs?: number;
-    /** …and how long a rep took, ms; absent before R24. */
+    /** …how long a rep took, ms, and how many it missed; from R24. */
     repMs?: number | null;
+    mayMiss?: number | null;
     /** Reps with a fault the app only measures on trial (R23). */
     unjudged?: number;
     /** Holds counted by the camera; absent in records before R23. */

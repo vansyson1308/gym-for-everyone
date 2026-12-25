@@ -148,6 +148,7 @@ export type SetResult = {
   blind: BlindTime;
   /** Time from one rep to the next, ms; null: a hold, or not measured. */
   repMs: number | null;
+  mayMiss: number | null;
   avgTempo: { downMs: number; holdMs: number; upMs: number } | null;
   /** Tempo of every rep, to average over the whole workout. */
   tempos: Array<{ downMs: number; holdMs: number; upMs: number }>;
@@ -196,6 +197,7 @@ export function setResult(
       : null,
     blind: s?.blind ?? {},
     repMs: s?.repMs ?? null,
+    mayMiss: s?.mayMiss ?? null,
     avgTempo: s?.avgTempo ?? null,
     tempos: state.repHistory
       .map((r) => r.tempo)
@@ -232,6 +234,7 @@ export function manualResult(
       : null,
     blind: {},
     repMs: null,
+    mayMiss: null,
     avgTempo: null,
     tempos: [],
     correction: null,
@@ -249,6 +252,7 @@ export type SummarySet = {
   /** …all of it, ms. */
   blindMs: number;
   repMs: number | null;
+  mayMiss: number | null;
   /** Reps with a fault the app only measures on trial. */
   unjudged: number;
   source: SetResult['source'];
@@ -392,6 +396,7 @@ export function summarizeWorkout(
       blind: r.blind,
       blindMs: totalMs(r.blind),
       repMs: r.repMs,
+      mayMiss: r.mayMiss,
       unjudged: r.missed.reduce((a, m) => a + (m.aspect ? m.n : 0), 0),
       source: r.source,
       effort: extra.efforts?.[i] ?? null,

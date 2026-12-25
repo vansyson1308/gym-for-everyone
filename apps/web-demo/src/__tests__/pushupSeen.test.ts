@@ -53,10 +53,12 @@ function set(
   reps: number,
   effort: Effort,
   change?: Change,
-  goneMs = 0
+  goneMs = 0,
+  then: (t: number) => PoseFrame[] = () => []
 ) {
   const all = from0(clip('pushup', name));
-  const src = [...all, ...gone(all, goneMs)].flatMap((f, i) => {
+  const until = [...all, ...gone(all, goneMs)];
+  const src = [...until, ...then(until.at(-1)!.t)].flatMap((f, i) => {
     const out = change ? change(f, i) : f;
     return out ? [out] : [];
   });
@@ -132,6 +134,37 @@ describe('what the camera missed is not the person (M8)', () => {
         });
         expect(r.a.plan!.reps).toBe(12);
       }
+    }
+  );
+
+  it.each([200, 1000, 3000])(
+    '…also when seen again for %i ms on the way to the phone (F10)',
+    (ms) => {
+      const stands = from0(clip('_negative', 'neg-mmfit-w16-up-stretch'));
+      const r = set('pushup-mmfit-w16-s1', 14, 'hard', undefined, 7000, (t) =>
+        stands.filter((f) => f.t < ms).map((f) => ({ ...f, t: t + 33 + f.t }))
+      );
+      expect(r.summary.counted).toBe(10);
+      expect(r.a.reasons).toEqual(['hard', 'missedTarget']);
+    }
+  );
+
+  it.each([
+    ['pushup-mmfit-w16-s2', 8000, 20_000],
+    ['pushup-mmfit-w16-s3', 8000, 16_000],
+    ['pushup-mendeley-s001-good-side', 5000, 11_000],
+    ['pushup-mendeley-s016-good-side', 5000, 17_000],
+  ])(
+    '%s without wrists from %i to %i ms: all done, none held against them (F1)',
+    (name, from, to) => {
+      const { counted } = set(name, 20, 'hard').summary;
+      const r = set(name, counted, 'hard', hidden(WRISTS, from, to));
+      expect(r.summary.counted).toBeLessThan(counted - 2);
+      expect(r.a.reasons).toEqual(['hard', 'cameraShort']);
+      expect(r.a.plan!.reps).toBe(counted);
+      // Five more were never done.
+      const more = set(name, counted + 5, 'hard', hidden(WRISTS, from, to));
+      expect(more.a.reasons).toEqual(['hard', 'missedTarget']);
     }
   );
 
