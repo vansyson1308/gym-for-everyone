@@ -104,11 +104,13 @@ export function holdStop(
   // Points without one that is seen are nobody, also for a single frame.
   const min = def.postureGate.minVisibility;
   if (lm.every((p) => p.v < min)) return 'person';
-  if (snap.viewMismatch !== null) return 'view';
+  // Before the view: hips that sink look like a camera in front (R24), and
+  // the body is what must move first.
   const danger = snap.activeFaults.some(
     (id) => def.formRules.find((r) => r.id === id)?.severity === 'danger'
   );
   if (danger) return 'posture';
+  if (snap.viewMismatch !== null) return 'view';
   const unseen = missingAreas(
     { points: def.postureGate.required ?? [], bothSides: false },
     lm,

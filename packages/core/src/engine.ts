@@ -847,7 +847,7 @@ export class ExerciseEngine {
     // ADR-0004 §8 (R06): filmed from a view the exercise does not support,
     // nothing is counted or graded; the coach asks to turn the phone.
     if (this.viewMonitor.mismatch !== null) {
-      this.onViewBlocked(t, events);
+      this.onViewBlocked(t, lm, aspect, events);
       // The view settles about 1.5 s after the phone was turned: frames
       // already seen from a supported view (or undecided) since the last
       // frame from the wrong one are counted once it settles, so a rep
@@ -889,26 +889,7 @@ export class ExerciseEngine {
     const accepted = this.debouncer.update(observed, t);
     if (accepted !== null) events.push({ type: 'PHASE', t, phase: accepted });
 
-    const readings = this.rules.evaluate({
-      t,
-      lm,
-      aspect,
-      angles: this.angles,
-      angleDefs: this.angleDefs,
-      phase: this.debouncer.current,
-      observedPhase: observed,
-      view: this.view,
-      minVisibility: minVis,
-    });
-    for (const onset of this.faults.update(readings, t)) {
-      events.push({ type: 'FORM_FAULT', t, ...onset });
-      if (this.def.mode === 'hold' && this.hold.holding) {
-        this.holdFaults.push({
-          ruleId: onset.ruleId,
-          severity: onset.severity,
-        });
-      }
-    }
+    this.judge(t, lm, aspect, observed, events);
 
     if (this.def.mode === 'rep') {
       for (const id of this.faults.activeIds) {
@@ -949,6 +930,40 @@ export class ExerciseEngine {
       events.push(...this.hold.update(t, inPosition, lm, aspect));
     }
     return events;
+  }
+
+  /** Reads the form rules on this frame; `only`: those of one severity. */
+  private judge(
+    t: number,
+    lm: readonly Landmark[],
+    aspect: number,
+    observedPhase: string | null,
+    events: EngineEvent[],
+    only?: Severity
+  ): void {
+    const readings = this.rules.evaluate({
+      t,
+      lm,
+      aspect,
+      angles: this.angles,
+      angleDefs: this.angleDefs,
+      phase: this.debouncer.current,
+      observedPhase,
+      view: this.view,
+      minVisibility: this.def.postureGate.minVisibility,
+    });
+    if (only)
+      for (const r of this.def.formRules)
+        if (r.severity !== only) readings.delete(r.id);
+    for (const onset of this.faults.update(readings, t)) {
+      events.push({ type: 'FORM_FAULT', t, ...onset });
+      if (this.def.mode === 'hold' && this.hold.holding) {
+        this.holdFaults.push({
+          ruleId: onset.ruleId,
+          severity: onset.severity,
+        });
+      }
+    }
   }
 
   /**
@@ -1186,12 +1201,23 @@ export class ExerciseEngine {
   }
 
   /** Wrong camera view: drop the rep in progress, stop holds and faults. */
-  private onViewBlocked(t: number, events: EngineEvent[]): void {
-    this.faults.clearActive();
+  private onViewBlocked(
+    t: number,
+    lm: readonly Landmark[],
+    aspect: number,
+    events: EngineEvent[]
+  ): void {
     if (this.def.mode === 'hold') {
+      // Hips that sink during a hold bring the shoulders apart and the trunk
+      // together in the picture, which is what a camera in front would show
+      // (R24, ADR-0033). So a danger is still told once a hold has begun.
+      if (this.hold.heldMs > 0)
+        this.judge(t, lm, aspect, this.debouncer.current, events, 'danger');
+      else this.faults.clearActive();
       events.push(...this.hold.update(t, false, [], 1));
       return;
     }
+    this.faults.clearActive();
     this.reps.abandon();
     this.abandonCounter(events);
     this.debouncer.reset();

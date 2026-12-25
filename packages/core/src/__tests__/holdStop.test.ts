@@ -69,6 +69,10 @@ describe('why the clock of a hold stands still (R23)', () => {
   it('a posture is wrong only when it was measured', () => {
     expect(stop(body(), { angles: { body: 120 } })).toBe('posture');
     expect(stop(body(), { activeFaults: ['sag'] })).toBe('posture');
+    // Hips that sink look like a camera in front: the body comes first (R24).
+    expect(
+      stop(body(), { activeFaults: ['sag'], viewMismatch: 'front' as never })
+    ).toBe('posture');
     // Not measured: the joint that was missing, never the person.
     expect(stop(body(ANKLES), { angles: {} })).toBe('ankles');
     expect(stop(body(ELBOWS))).toBe('arms');

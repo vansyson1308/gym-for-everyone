@@ -5,6 +5,8 @@
  */
 import { beforeAll, describe, expect, it } from '@jest/globals';
 import type { PoseFrame } from '@gfe/core';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
 import {
   adviceAfter,
   adviceText,
@@ -604,6 +606,40 @@ describe('a plank that the camera hardly sees (R24, QC-R23 5.6)', () => {
       40
     );
     expect(r.said.filter((l) => l.priority === 'safety')).toHaveLength(1);
+  });
+});
+
+describe('hips on the floor, real joints (R24, QC-R23 5.5)', () => {
+  // Propped on the forearms, hips on the mat: the trunk looks as short as
+  // from the front.
+  const doc = JSON.parse(
+    readFileSync(
+      path.resolve(
+        __dirname,
+        '../../../../fixtures/_prone/prone-dvids-154524-prop.landmarks.json'
+      ),
+      'utf8'
+    )
+  ) as { frames: PoseFrame[] };
+  let k = 0;
+  const floor: Bend = (lm) => {
+    const f = doc.frames[k++ % doc.frames.length]!;
+    // The clip's picture is narrower than the preview set's.
+    const wide = f.width / f.height / ASPECT;
+    lm.forEach((p, i) => {
+      const { x, y, v } = f.lm[i]!;
+      Object.assign(p, { x: 0.5 + (x - 0.5) * wide, y, v });
+    });
+  };
+
+  it('says the safety line and shows it, not only to turn the phone', () => {
+    const r = hold([[14_000], [20_000, floor]], 20);
+    const safety = r.said.filter((l) => l.priority === 'safety');
+    expect(safety[0]!.text).toMatch(/nâng hông lên/);
+    // The camera is taken for one in front: the safety card stands first.
+    const shown = r.seen.filter((x) => x.about === 'safety');
+    expect(shown.some((x) => x.hint === 'view')).toBe(true);
+    expect(r.last.hold!.danger).toBe(true);
   });
 });
 

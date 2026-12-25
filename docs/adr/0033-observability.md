@@ -63,9 +63,7 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
       đó các khung hình ấy là người nằm chờ, nên coi là chưa đo được (không báo, cũng không xoá lỗi đang đếm). `plank.hipPike` giữ nguyên.
     - **Vì sao không đo thẳng tới gối như `bentAt` của chống đẩy.** Ở chính các khung hình hông chạm sàn đó, đường tới gối chỉ lệch 11,5–13,7°
       (tới cổ chân 25,6–27,8°), dưới ngưỡng 25° của lời an toàn. Đường tới gối vì vậy chỉ dùng để tách plank bằng gối khỏi hông sụp.
-    - **Số 8°.** Thân thẳng đọc tới gối cao nhất 4,2° (bốn clip plank), 0,5° và 7,6° (chống đẩy bằng gối `pushup-mmfit-w19-s1`, `-s2`); hông chạm
-      sàn đọc từ 11,5°. Thử từng độ: ca của QC báo đúng với 2–11, hai clip gối không báo gì với 8–13. Chọn 8, nghiêng về phía giữ lời an toàn.
-      Phía hông sụp mới chỉ có một clip, 24 khung hình.
+    - **Số 8°.** Đo lại ở R24 trên 5 người chống gối, 5 người hông chạm sàn (dưới đây): giữ nguyên 8.
 
     | Ca đo trên khớp thật (`plankKnees.test.ts`) | Trước (`f63dc83`) | Sau |
     |---|---|---|
@@ -80,6 +78,43 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
     `mp-full` trong `fixtures/` (114 clip, chạy theo bài của nó và như plank, 260 lượt): số rep và thời gian giữ không đổi. Danh sách lỗi chỉ
     khác ở 8 clip gập bụng khi chạy như plank (không phải cặp có nhãn), cả 8 trùng với `main` (`5c332c5`). 24 clip âm chạy như plank:
     `plank.hipSagSevere` 2 lần trước, 2 lần sau.
+
+    **Đo lại ngưỡng 8° và sửa lời an toàn bị mất (R24, QC-R23 mục 5.5).** Công cụ: `yarn tsx tools/fixtures/restAngle.ts`. Khớp ở
+    `fixtures/_prone/` (split `study`, không bao giờ chấm điểm), nguồn trong `docs/ASSET_LICENSES.md`. Góc vai, hông, gối; dấu cộng là hông nằm
+    dưới đường; chỉ tính khung có gối chạm sàn vì ngưỡng chỉ được hỏi ở đó.
+
+    | Tư thế | Người | Khung | p5 / p50 / p95 từng người | Mép về phía bên kia |
+    |---|---|---|---|---|
+    | Chống gối, thân thẳng | 5 | 3.082 | mmfit-w19: −44,4 / −13,6 / −2,1; 154390-a: −23,0 / −11,6 / −2,1; 154390-b: −7,8 / −6,2 / −3,8; 154450-a: −31,9 / −15,4 / −7,0; 154524-a: −39,9 / −22,5 / −8,8 | p95 cao nhất **−2,1°** (một khung cao nhất 7,6°) |
+    | Hông chạm sàn | 5 | 295 | 840093: 11,3 / 12,7 / 13,5; 154524-a: 4,6 / 19,7 / 32,3; 154524-b: 35,4 / 36,7 / 39,8; 154524-c: 70,0 / 75,2 / 76,7; 923591: gối không khi nào đọc là chạm sàn | p5 thấp nhất **4,6°** |
+
+    - **Hai phân bố cách nhau 6,7°** (từ −2,1 tới 4,6). Lấy từng khung thì có chồng: chống gối lên tới 7,6, hông chạm sàn xuống dưới 4,6.
+    - **Giữ 8°.** Thử từng ngưỡng sau 8 giây giữ tốt. Trên bộ dò của app, `pushup-mmfit-w19-s2` bị nhắc oan ở mọi ngưỡng tới 7, và
+      `plank-dvids-840093-a` mất lời an toàn từ 12. Khoảng đúng cả hai phía là 8–11; 8 ở phía giữ lời an toàn. Các đoạn mới cho cùng kết quả ở
+      mọi ngưỡng từ 0 tới 16, nên không kéo con số đi đâu cả.
+    - **Tay thẳng** (5 người): gối không chạm sàn ở khung nào, không đoạn nào bị nhắc.
+    - **Cái làm mất lời an toàn không phải là 8°.** Hông chạm sàn mà thân trên chống cao thì trong hình thân ngắn lại, vai rộng ra: đúng dấu hiệu
+      của máy đặt phía trước. Sau khoảng 1,5 giây engine báo sai góc máy và **ngừng xét mọi luật**, còn lời an toàn cần 2 giây. Nó mất ở 3 trong
+      5 đoạn mới (154524-prop, 154524-cobra-c, 923591), với hông võng 27–79° tới cổ chân.
+    - **Sửa** (`engine.ts` `onViewBlocked`): khi bài giữ đã chạy được đồng hồ, luật mức `danger` vẫn được xét lúc góc máy bị coi là sai. Lời nhắc
+      nhẹ thì không, vì góc đo lúc đó không đủ tin. Chưa giữ lần nào thì vẫn không xét. Khi lỗi nguy hiểm đang có, lý do dừng là tư thế, không
+      phải góc máy (`holdStop.ts`). Bài đếm rep không đổi.
+
+    | Sau 8 giây giữ tốt, hông chạm sàn | Trước (`main`) | Sau |
+    |---|---|---|
+    | `plank-dvids-840093-a` (bộ dò của app) | 2,0 giây | 2,0 giây |
+    | 154524-cobra-a, -cobra-b | 2,4; 2,0 giây | 2,4; 2,0 giây |
+    | 154524-cobra-c, 923591-cobra | không có | 2,0; 2,0 giây |
+    | 154524-prop | không có | 3,3 giây |
+    | 6 đoạn chống gối mới, 3 clip `mmfit-w19` (bộ dò của app), 5 đoạn tay thẳng | không báo | không báo |
+
+    Chạy như plank trên 114 clip `mp-full`, một mình và sau 8 giây giữ (228 lượt): 4 lượt ở 3 clip có thêm lời an toàn, đều là người đang làm
+    việc khác (`neg-mmfit-w19-floor-stretch`, `situp-mmfit-w16-s3`, `situp-wmc-nesnad-a`), 224 lượt như cũ.
+
+    Giới hạn: khớp của 5 nguồn mới do MediaPipe chạy bằng Python đọc, không phải bộ dò trên điện thoại (cùng tệp mô hình; ở ba clip gối có cả hai,
+    p50 lệch 0,0–0,3°, p95 lệch 0,1–0,5°; riêng `w19-s2` đọc bằng Python thì còn bị nhắc nhẹ ở 8 và 9, trên bộ dò của app thì không). Người chống gối là chống đẩy bằng gối, chưa có plank gối giữ yên. Người hông chạm sàn đa số chống tay
+    thẳng. Hai người (154390-b: 8 khung, 923591: 0 khung) hầu như không góp vào phân bố. Bốn nguồn có nhiều người trong hình, đã cắt lấy một
+    người. Kịch bản quay còn thiếu: `docs/fixtures/RECORDING_SCRIPT.md`, mã P1–P3.
 12. **Chống đẩy bằng gối (R23).** Hai luật về hông của chống đẩy đo đường vai, hông, cổ chân. Người chống bằng gối thì cẳng chân gập lại, nên trước
     R23 rep nào cũng bị báo "võng hông" (27/27 rep của ba clip dev). Nay gối gập quá 30° thì đường đó tính tới **gối** (`bentAt` trong
     `lineDeviation`). Góc đo vẫn là thân so với đùi. 30° không phải số chỉnh cho vừa: trên clip dev, người chống bằng mũi chân gập gối dưới 24°
