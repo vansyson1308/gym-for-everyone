@@ -42,6 +42,9 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
     cần chờ thêm. Hai lý do thay nhau từng khung (gối chạm sàn, chân lúc thấy lúc không) thì nói lý do gặp nhiều hơn trong 3 giây gần nhất, và
     một dòng ở lại ít nhất 3 giây nếu còn đúng. Dòng này đứng trước lời chỉnh tư thế, sau lời an toàn; đồng hồ chạy lại thì mất ngay. Trước đó
     mỗi lý do phải kéo dài liền 0,8 giây mới được nói, nên hai lý do thay nhau thì không lý do nào được nói.
+    Hai chỗ người phản biện của R24 bắt được: một khung trống mỗi 1,9 giây làm thẻ nói "giữ yên một chút" suốt lúc gối đang chạm sàn; nay điều
+    thấy được là sai thì đứng trước "đang canh lại". Và hông sụp ngay từ tư thế giữ thì thẻ bảo "xoay người", vì thân chống cao trong hình giống
+    máy đặt phía trước; nay góc máy chỉ đổi trong vòng 5 giây sau khi đồng hồ còn chạy (`bodyMoved`) thì lý do là tư thế, không phải máy.
     Tổng kết nói số giây đồng hồ không chạy theo từng lý do, khi từ 5 giây trở lên. Màn chuẩn bị nói trước điều kiện của đồng hồ. Lỗi kéo dài thì
     lời sửa trên màn ở lại tới khi hết lỗi, và tổng kết nói số giây của lỗi đó. Lời an toàn đã đọc xong thì rời màn khi hết nguy hiểm.
 
@@ -63,7 +66,7 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
       đó các khung hình ấy là người nằm chờ, nên coi là chưa đo được (không báo, cũng không xoá lỗi đang đếm). `plank.hipPike` giữ nguyên.
     - **Vì sao không đo thẳng tới gối như `bentAt` của chống đẩy.** Ở chính các khung hình hông chạm sàn đó, đường tới gối chỉ lệch 11,5–13,7°
       (tới cổ chân 25,6–27,8°), dưới ngưỡng 25° của lời an toàn. Đường tới gối vì vậy chỉ dùng để tách plank bằng gối khỏi hông sụp.
-    - **Số 8°.** Đo lại ở R24 trên 5 người chống gối, 5 người hông chạm sàn (dưới đây): giữ nguyên 8.
+    - **Số 8°.** Đo lại ở R24 trên 5 người chống gối, 4 người hông chạm sàn (dưới đây): giữ nguyên 8.
 
     | Ca đo trên khớp thật (`plankKnees.test.ts`) | Trước (`f63dc83`) | Sau |
     |---|---|---|
@@ -86,7 +89,7 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
     | Tư thế | Người | Khung | p5 / p50 / p95 từng người | Mép về phía bên kia |
     |---|---|---|---|---|
     | Chống gối, thân thẳng | 5 | 3.082 | mmfit-w19: −44,4 / −13,6 / −2,1; 154390-a: −23,0 / −11,6 / −2,1; 154390-b: −7,8 / −6,2 / −3,8; 154450-a: −31,9 / −15,4 / −7,0; 154524-a: −39,9 / −22,5 / −8,8 | p95 cao nhất **−2,1°** (một khung cao nhất 7,6°) |
-    | Hông chạm sàn | 5 | 295 | 840093: 11,3 / 12,7 / 13,5; 154524-a: 4,6 / 19,7 / 32,3; 154524-b: 35,4 / 36,7 / 39,8; 154524-c: 70,0 / 75,2 / 76,7; 923591: gối không khi nào đọc là chạm sàn | p5 thấp nhất **4,6°** |
+    | Hông chạm sàn | 4 có số, 1 không | 295 | 840093: 11,3 / 12,7 / 13,5; 154524-a: 4,6 / 19,7 / 32,3; 154524-b: 35,4 / 36,7 / 39,8; 154524-c: 70,0 / 75,2 / 76,7; 923591: gối không khi nào đọc là chạm sàn | p5 thấp nhất **4,6°** |
 
     - **Hai phân bố cách nhau 6,7°** (từ −2,1 tới 4,6). Lấy từng khung thì có chồng: chống gối lên tới 7,6, hông chạm sàn xuống dưới 4,6.
     - **Giữ 8°.** Thử từng ngưỡng sau 8 giây giữ tốt. Trên bộ dò của app, `pushup-mmfit-w19-s2` bị nhắc oan ở mọi ngưỡng tới 7, và
@@ -96,9 +99,10 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
     - **Cái làm mất lời an toàn không phải là 8°.** Hông chạm sàn mà thân trên chống cao thì trong hình thân ngắn lại, vai rộng ra: đúng dấu hiệu
       của máy đặt phía trước. Sau khoảng 1,5 giây engine báo sai góc máy và **ngừng xét mọi luật**, còn lời an toàn cần 2 giây. Nó mất ở 3 trong
       5 đoạn mới (154524-prop, 154524-cobra-c, 923591), với hông võng 27–79° tới cổ chân.
-    - **Sửa** (`engine.ts` `onViewBlocked`): khi bài giữ đã chạy được đồng hồ, luật mức `danger` vẫn được xét lúc góc máy bị coi là sai. Lời nhắc
-      nhẹ thì không, vì góc đo lúc đó không đủ tin. Chưa giữ lần nào thì vẫn không xét. Khi lỗi nguy hiểm đang có, lý do dừng là tư thế, không
-      phải góc máy (`holdStop.ts`). Bài đếm rep không đổi.
+    - **Sửa** (`engine.ts` `onViewBlocked`): trong 5 giây sau khi đồng hồ còn chạy (`HOLD_DANGER_MS`), luật mức `danger` vẫn được xét lúc góc máy
+      bị coi là sai; đang có lỗi nguy hiểm thì xét tới khi hết. Lời nhắc nhẹ thì không, vì góc đo lúc đó không đủ tin. Chưa giữ lần nào thì vẫn
+      không xét. Bài đếm rep không đổi. 5 giây là tổng của ba khoảng chờ có sẵn (đồng hồ 0,7; góc máy 1,5; luật võng nhiều 2,0 = 4,2) làm tròn
+      lên, không lấy từ clip nào. Tư thế chỉ lướt qua (giữ chưa tới 0,7 giây) không mở lại 5 giây đó.
 
     | Sau 8 giây giữ tốt, hông chạm sàn | Trước (`main`) | Sau |
     |---|---|---|
@@ -111,7 +115,16 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
     Chạy như plank trên 114 clip `mp-full`, một mình và sau 8 giây giữ (228 lượt): 4 lượt ở 3 clip có thêm lời an toàn, đều là người đang làm
     việc khác (`neg-mmfit-w19-floor-stretch`, `situp-mmfit-w16-s3`, `situp-wmc-nesnad-a`), 224 lượt như cũ.
 
-    Giới hạn: khớp của 5 nguồn mới do MediaPipe chạy bằng Python đọc, không phải bộ dò trên điện thoại (cùng tệp mô hình; ở ba clip gối có cả hai,
+    **Cái giá, và chỗ còn sót** (phản biện độc lập của R24):
+    - Người giữ xong rồi **chuyển thẳng** sang giãn cơ nằm sấp hay ngồi sàn có thể nghe lời an toàn: ghép tư thế giữ với các clip âm cho
+      121 trên 1.984 lượt (`main`: 83), và 123 trên 1.312 khi chuyển từ từ (`main`: 63). Nghỉ quá 5 giây rồi mới giãn thì bằng `main`. Hai
+      trường hợp này không tách được bằng góc hay bằng thời gian: lời báo thừa tới sau 1,0–3,7 giây, lời báo đúng sau 1,1–3,1 giây.
+      Chọn báo thừa hơn là bỏ sót; câu nói là "Dừng lại chút… nâng hông lên hoặc nghỉ", người đang nghỉ thì không phải làm gì.
+    - Vẫn còn đoạn hông sụp không có lời khi hình bị che lặp lại (0,7–0,8 giây không thấy ai trong mỗi 2 giây) hoặc lật gương ở góc chéo. Qua 80
+      biến thể mỗi đoạn, có lời ở: cobra-c 54 (`main`: 4), 923591 64 (`main`: 2), prop 72 (`main`: 24), cobra-b 72 (`main`: 46), cobra-a 72 và 840093 66 (`main` như vậy).
+    - `prone-dvids-283728-sag` là hông võng mà gối còn cao, dài 0,8 giây: ngắn hơn 2 giây của luật nên không có lời, trước và sau như nhau.
+
+    Giới hạn: khớp của 8 nguồn mới do MediaPipe chạy bằng Python đọc, không phải bộ dò trên điện thoại (cùng tệp mô hình; ở ba clip gối có cả hai,
     p50 lệch 0,0–0,3°, p95 lệch 0,1–0,5°; riêng `w19-s2` đọc bằng Python thì còn bị nhắc nhẹ ở 8 và 9, trên bộ dò của app thì không). Người chống gối là chống đẩy bằng gối, chưa có plank gối giữ yên. Người hông chạm sàn đa số chống tay
     thẳng. Hai người (154390-b: 8 khung, 923591: 0 khung) hầu như không góp vào phân bố. Bốn nguồn có nhiều người trong hình, đã cắt lấy một
     người. Kịch bản quay còn thiếu: `docs/fixtures/RECORDING_SCRIPT.md`, mã P1–P3.
@@ -125,15 +138,24 @@ Làm tốt lắm!". Không thấy lỗi và không nhìn thấy là hai chuyện
 14. **Rep có lỗi đang thử nghiệm thì không được chứng nhận (R23).** Ba luật (`pushup.hipPike`, `squat.heelsLifting`, `squat.kneesCaving`) mới đo thử,
     HLV không nhắc (ADR-0024). Trước đó rep mắc đúng lỗi đó vẫn được tính "đạt form". Nay rep đó không đạt cũng không trượt: tổng kết ghi "có điều
     app mới đo thử, chưa đủ chắc để nhận xét". Trên clip dev: 10/205 rep chống đẩy, 7/290 rep squat.
-15. **Đồng hồ bài giữ cần thấy ít nhất một nửa số khung (R24, QC-R23 mục 5.6).** Từ R23, khoảng trống ngắn hơn 0,7 s được tính bù khi người tập
-    hiện lại đúng tư thế. Nhưng không có mức sàn: cứ 11 khung mới thấy người một lần thì đồng hồ vẫn chạy 39,7 trên 40 giây. Nay trong 3 giây
-    gần nhất mà số khung nói được đúng hay sai tư thế ít hơn một nửa (`HOLD_MIN_SIGHT` 0,5; `HOLD_SIGHT_MS` 3000) thì khoảng trống không được tính bù,
-    đồng hồ dừng, và thẻ nói lý do bằng câu đã có ("Chưa thấy bạn", "chưa thấy rõ bàn chân"). Tổng kết ghi số giây đó là do camera, và gợi ý buổi
-    sau không bớt vì nó (ADR-0034). Vắng hẳn từ 0,7 s trở lên vẫn như trước: đồng hồ dừng, và chạy lại ngay khi người tập trở lại.
+15. **Đồng hồ bài giữ cần thấy đủ số khung (R24, QC-R23 mục 5.6).** Từ R23, khoảng trống ngắn hơn 0,7 s được tính bù khi người tập
+    hiện lại đúng tư thế. Nhưng không có mức sàn: cứ 11 khung mới thấy người một lần thì đồng hồ vẫn chạy 39,7 trên 40 giây. Nay xét 3 giây gần
+    nhất (`HOLD_SIGHT_MS`), đếm số khung nói được là đúng hay sai tư thế:
+    - dưới **1/3** (`HOLD_MIN_SIGHT`): đồng hồ dừng, khoảng trống không được tính bù, thẻ nói lý do bằng câu đã có ("Chưa thấy bạn", "chưa thấy rõ
+      bàn chân");
+    - đã dừng thì phải thấy lại từ **1/2** (`HOLD_BACK_SIGHT`) mới chạy tiếp.
+
+    Tổng kết ghi số giây đó là do camera, và gợi ý buổi sau không bớt vì nó (ADR-0034). Thấy từ 1/3 tới 1/2 thì giờ vẫn tính, còn gợi ý ghi là
+    camera thấy chưa đủ để nhận xét (luật "dưới một nửa" có từ R23). Vắng hẳn từ 0,7 s trở lên vẫn như trước: đồng hồ dừng, và chạy lại ngay khi
+    người tập trở lại; chỉ khoảng vắng đó mới xoá 3 giây đã đếm, một chuỗi khoảng vắng ngắn hơn thì không.
+    *Vì sao hai mức.* Bản đầu của R24 chỉ có một mức 1/2. Người phản biện độc lập cho thấy ở quanh 50 % đồng hồ bật tắt 20–70 lần trong 45 giây; với
+    hai mức là 1–4 lần. Họ cũng tìm ra những nhịp (1 khung trong 8 tới 23, ở 8–30 hình mỗi giây) mà bản đầu vẫn tính đủ giờ; nay giữ được 1,5–2,4
+    trong 45 giây và tổng kết nói do camera.
     *Mức sàn lấy từ đâu:* đo bằng `yarn tsx tools/fixtures/holdSight.ts` trên 28 clip người thật ở tư thế sấp (4 plank, 24 chống đẩy, tập dev), với bộ dò
     app đang dùng (`mp-full`): 26 clip thấy đủ ở mọi khung; cửa sổ 3 giây tệ nhất là 59 % (`pushup-mmfit-w20-s2`). ML Kit: tệ nhất 98 %. `mp-lite`, app không dùng,
-    có một clip xuống 25 %. Trường hợp QC nêu là 4 %. Một nửa nằm giữa hai nhóm và trùng với mức mà gợi ý buổi sau đã dùng từ R23 ("thấy chưa tới nửa thời gian
-    giữ thì không nhận xét"). **Giới hạn:** chỉ có 4 clip plank của 2 nguồn quay; phần còn lại là chống đẩy, cùng dáng nằm và cùng các khớp cần thấy.
+    có một clip xuống 25 %. Trường hợp QC nêu là 4 % (1 trong 23 khung). Hai mức nằm trong khoảng trống giữa hai nhóm; với bộ dò của app không clip thật nào chạm tới. **Giới hạn:** chỉ có 4
+    clip plank của 2 nguồn quay; phần còn lại là chống đẩy, cùng dáng nằm và cùng các khớp cần thấy. Ở 10 hình mỗi giây, thấy 1 trong 11 khung,
+    chữ "đang dừng" còn nháy (đồng hồ không cộng giây nào).
 
 ## Ngưỡng (chọn trước khi đo, không chỉnh theo dữ liệu)
 

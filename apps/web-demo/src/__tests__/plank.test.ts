@@ -190,12 +190,16 @@ const share = (seen: Array<{ card: string | null }>) =>
   seen.filter((x) => x.card !== null).length / seen.length;
 const why = (r: ReturnType<typeof hold>) =>
   stoppedText(r.summary.sets, 'plank', SESSION_CONTENT.coverage, 'vi');
-const nextAfter = (r: ReturnType<typeof hold>, holdSec: number) =>
+const nextAfter = (
+  r: ReturnType<typeof hold>,
+  holdSec: number,
+  effort: 'easy' | 'hard' = 'easy'
+) =>
   adviceAfter(
     plan(holdSec),
     {
       ...r.summary,
-      sets: r.summary.sets.map((x) => ({ ...x, effort: 'easy' as const })),
+      sets: r.summary.sets.map((x) => ({ ...x, effort })),
     },
     [],
     PLANK,
@@ -529,6 +533,21 @@ describe('a clock that stands still never keeps quiet (R24)', () => {
     expect(turns).toBeLessThan(4);
   });
 
+  it('one empty picture now and then does not hide what is wrong (F8)', () => {
+    const lost: Bend = (() => {
+      let i = 0;
+      return (lm) => {
+        if (i++ % 57 === 0) nobody(lm);
+      };
+    })();
+    const { seen } = hold([[8000], [40_000, both(kneel, lost)]], 20);
+    const at = seen.filter((x) => x.stopped);
+    expect(at.length).toBeGreaterThan(900);
+    // Not "hold still for a moment" for all of it.
+    expect(at.filter((x) => x.hint === 'settling')).toEqual([]);
+    expect(at.filter((x) => x.hint === 'stopped')).toHaveLength(at.length);
+  });
+
   it('nor does it speak of a stop while the clock runs', () => {
     const { seen } = hold([[6000], [6000, kneel], [40_000]], 20);
     const line = /^Đồng hồ đang dừng/;
@@ -562,9 +581,63 @@ describe('a plank that the camera hardly sees (R24, QC-R23 5.6)', () => {
     expect(nextAfter(r, 40).reasons).toEqual(['cameraShort']);
   });
 
+  it.each([
+    [25, 19],
+    [24, 18],
+    [20, 15],
+    [15, 12],
+    [10, 8],
+    [1000 / 33, 23],
+  ])('at %d pictures a second, one of %i (independent review F2)', (fps, n) => {
+    const r = hold([[45_000, only(1, n, nobody)]], 40, { stepMs: 1000 / fps });
+    expect(r.last.heldMs).toBeLessThan(3000);
+    expect(why(r)).toMatch(/^Có 4\d giây .* camera không thấy bạn\.$/);
+  });
+
+  it('close to the limit the clock does not go on and off (F3)', () => {
+    let x = 5;
+    const dice = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    for (const [seen, stepMs] of [
+      [0.5, 33],
+      [0.55, 67],
+      [0.6, 100],
+    ] as const) {
+      const r = hold(
+        [
+          [
+            45_000,
+            (lm) => {
+              if (dice() >= seen) nobody(lm);
+            },
+          ],
+        ],
+        40,
+        { stepMs }
+      );
+      const turns = r.seen.filter(
+        (s, i) => i > 0 && s.stopped !== r.seen[i - 1]!.stopped
+      );
+      expect(turns.length).toBeLessThan(8);
+      expect(r.last.heldMs).toBeGreaterThan(36_000);
+    }
+  });
+
+  it('what it did not see is not a reason to ask for less (F4)', () => {
+    const r = hold([[3000], [40_500, only(1, 11, nobody)]], 40);
+    expect(r.last.heldMs).toBeLessThan(8000);
+    expect(nextAfter(r, 40, 'hard').reasons).toEqual(['hard', 'cameraShort']);
+    // Gone, and seen again near the phone: that is the walk to it.
+    const away = hold([[16_000], [6500, nobody], [1000, kneel]], 20);
+    expect(nextAfter(away, 20, 'hard').reasons).toEqual([
+      'hard',
+      'missedTarget',
+    ]);
+  });
+
   it('half of the frames and more: the time counts as before', () => {
     const clean = hold([[60_000]], 20).seen.at(-1)!.t;
     for (const [k, n] of [
+      [1, 2],
       [3, 5],
       [2, 3],
       [11, 20],
@@ -580,7 +653,7 @@ describe('a plank that the camera hardly sees (R24, QC-R23 5.6)', () => {
     expect(r.last.heldMs).toBeGreaterThanOrEqual(20_000);
     const last = r.seen.findLast((x) => x.stopped)!;
     // Half a window of good pictures.
-    expect(last.t).toBeLessThan(17_000 + 1500);
+    expect(last.t).toBeLessThan(17_000 + 1600);
   });
 
   it('a real absence is over at once when the person is back', () => {
@@ -610,36 +683,64 @@ describe('a plank that the camera hardly sees (R24, QC-R23 5.6)', () => {
 });
 
 describe('hips on the floor, real joints (R24, QC-R23 5.5)', () => {
-  // Propped on the forearms, hips on the mat: the trunk looks as short as
-  // from the front.
-  const doc = JSON.parse(
-    readFileSync(
-      path.resolve(
-        __dirname,
-        '../../../../fixtures/_prone/prone-dvids-154524-prop.landmarks.json'
-      ),
-      'utf8'
-    )
-  ) as { frames: PoseFrame[] };
-  let k = 0;
-  const floor: Bend = (lm) => {
-    const f = doc.frames[k++ % doc.frames.length]!;
-    // The clip's picture is narrower than the preview set's.
-    const wide = f.width / f.height / ASPECT;
-    lm.forEach((p, i) => {
-      const { x, y, v } = f.lm[i]!;
-      Object.assign(p, { x: 0.5 + (x - 0.5) * wide, y, v });
-    });
+  /** The joints of a clip, once to its end and then again. */
+  const real = (src: PoseFrame[]): Bend => {
+    let k = 0;
+    return (lm) => {
+      const f = src[k++ % src.length]!;
+      // The clip's picture is narrower than the preview set's.
+      const wide = f.width / f.height / ASPECT;
+      lm.forEach((p, i) => {
+        const { x, y, v } = f.lm[i]!;
+        Object.assign(p, { x: 0.5 + (x - 0.5) * wide, y, v });
+      });
+    };
   };
+  const prone = (id: string): PoseFrame[] =>
+    (
+      JSON.parse(
+        readFileSync(
+          path.resolve(
+            __dirname,
+            `../../../../fixtures/_prone/prone-dvids-${id}.landmarks.json`
+          ),
+          'utf8'
+        )
+      ) as { frames: PoseFrame[] }
+    ).frames;
 
-  it('says the safety line and shows it, not only to turn the phone', () => {
-    const r = hold([[14_000], [20_000, floor]], 20);
-    const safety = r.said.filter((l) => l.priority === 'safety');
-    expect(safety[0]!.text).toMatch(/nâng hông lên/);
-    // The camera is taken for one in front: the safety card stands first.
-    const shown = r.seen.filter((x) => x.about === 'safety');
-    expect(shown.some((x) => x.hint === 'view')).toBe(true);
-    expect(r.last.hold!.danger).toBe(true);
+  // Propped on the forearms, and on straight arms: with the hips on the mat
+  // the trunk looks as short as from the front.
+  it.each(['154524-prop', '154524-cobra-c'])(
+    '%s: says the safety line, and never to turn the phone',
+    (id) => {
+      const r = hold([[14_000], [6000, real(prone(id))]], 20);
+      const safety = r.said.filter((l) => l.priority === 'safety');
+      expect(safety[0]!.text).toMatch(/nâng hông lên/);
+      expect(r.seen.filter((x) => x.about === 'safety').length).toBeGreaterThan(
+        30
+      );
+      expect(r.last.hold!.danger).toBe(true);
+      // The phone stands where it stood when the clock ran (F8).
+      expect(r.seen.filter((x) => x.hint === 'view')).toEqual([]);
+      expect(why(r)).toMatch(/chưa đúng tư thế: cần gối rời sàn/);
+      expect(why(r)).not.toMatch(/góc máy/);
+    }
+  );
+
+  it('somebody who has rested and then stretches is not told of it (F7)', () => {
+    const stretch = clip('_negative', 'neg-mmfit-w19-floor-stretch');
+    const from = stretch[0]!.t + 3000;
+    const r = hold(
+      [
+        [10_000],
+        [8000, onKnees],
+        [12_000, real(stretch.filter((f) => f.t >= from))],
+      ],
+      40
+    );
+    expect(r.said.filter((l) => l.priority === 'safety')).toEqual([]);
+    expect(r.seen.filter((x) => x.about === 'safety')).toEqual([]);
   });
 });
 

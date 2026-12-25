@@ -97,7 +97,7 @@ export function holdStop(
   snap: Pick<
     EngineSnapshot,
     'pose' | 'viewMismatch' | 'angles' | 'activeFaults'
-  >,
+  > & { bodyMoved?: boolean },
   aspect = 1
 ): HoldStop | null {
   if (!lm || snap.pose === 'lost') return 'person';
@@ -110,7 +110,8 @@ export function holdStop(
     (id) => def.formRules.find((r) => r.id === id)?.severity === 'danger'
   );
   if (danger) return 'posture';
-  if (snap.viewMismatch !== null) return 'view';
+  // The clock ran a moment ago, so the phone stands well: look at the body.
+  if (snap.viewMismatch !== null && !snap.bodyMoved) return 'view';
   const unseen = missingAreas(
     { points: def.postureGate.required ?? [], bothSides: false },
     lm,
@@ -128,5 +129,6 @@ export function holdStop(
     unseen.push(...areas);
   }
   const ok = isPostureFamily(lm, def.postureGate.family, min, aspect);
-  return pick(unseen) ?? (ok ? null : 'posture');
+  if (!ok || unseen.length > 0) return pick(unseen) ?? 'posture';
+  return snap.viewMismatch === null ? null : 'view';
 }
