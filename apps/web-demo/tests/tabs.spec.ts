@@ -5,7 +5,7 @@
  * asleep, it had been left and came "Back", or the browser loaded it anew.
  */
 import { chromium, expect, test, type Page } from '@playwright/test';
-import { stored } from './drive';
+import { backBefore, stored } from './drive';
 import { kept, noRoom, PLAN, put } from './rows';
 
 const HEAVY = { ...PLAN, sets: 3, reps: 15 };
@@ -36,7 +36,7 @@ const WAYS: Record<
   },
   'was left, and comes back': {
     away: (p) => p.goto('./voice.html'),
-    back: (p) => p.evaluate(() => history.back()),
+    back: (p) => backBefore(p, 'voice.html'),
   },
   'is loaded anew': {
     away: (p) => p.goto('about:blank'),
