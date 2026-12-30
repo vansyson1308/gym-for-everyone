@@ -634,6 +634,21 @@ describe('a plank that the camera hardly sees (R24, QC-R23 5.6)', () => {
     ]);
   });
 
+  it('short gaps in a near-complete hold are not charged to the person (R25)', () => {
+    // The same short in-flight loss, never the walk to the phone.
+    const r = hold([[15_000], [1200, below(FEET)], [24_150]], 40);
+    const s = r.summary.sets[0]!;
+    expect(s.heldMs).toBeLessThan(40_000);
+    expect(s.blindMs).toBeGreaterThan(0);
+    expect(s.blindMs).toBeLessThan(5000);
+    expect((s.heldMs ?? 0) + s.blindMs).toBeGreaterThanOrEqual(40_000);
+    expect(nextAfter(r, 40, 'hard')).toMatchObject({
+      kind: 'moreRest',
+      reasons: ['hard', 'cameraShort'],
+      plan: { holdSec: 40 },
+    });
+  });
+
   it('half of the frames and more: the time counts as before', () => {
     const clean = hold([[60_000]], 20).seen.at(-1)!.t;
     for (const [k, n] of [
