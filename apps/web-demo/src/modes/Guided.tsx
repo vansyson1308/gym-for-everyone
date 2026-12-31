@@ -842,17 +842,27 @@ export function Guided({ params }: { params: GuidedParams }) {
   let quiet = true;
   if (screen === 'setup' || screen === 'starting') {
     overlay = (
-      <Sheet key="setup" label={t('setup.title')} testId="setup">
-        <h2>{t('setup.title')}</h2>
-        <StartSafety id={exercise} />
-        {afterPainNote}
-        <SetupGuide def={def} id={exercise} />
-        {def.mode === 'hold' && (
-          <p data-testid="hold-clock">
-            {clockText(exercise, SESSION_CONTENT.coverage, locale)}
-          </p>
+      <Sheet
+        key="setup"
+        label={t(sample ? 'sample.title' : 'setup.title')}
+        testId="setup"
+      >
+        <h2>{t(sample ? 'sample.title' : 'setup.title')}</h2>
+        {sample ? (
+          <p className="note">{t('sample.note')}</p>
+        ) : (
+          <>
+            <StartSafety id={exercise} />
+            {afterPainNote}
+            <SetupGuide def={def} id={exercise} />
+            {def.mode === 'hold' && (
+              <p data-testid="hold-clock">
+                {clockText(exercise, SESSION_CONTENT.coverage, locale)}
+              </p>
+            )}
+            {replayId && <p className="note">{t('train.source.replay')}</p>}
+          </>
         )}
-        {replayId && <p className="note">{t('train.source.replay')}</p>}
         <p className="note">{t('setup.audio')}</p>
         {screen === 'starting' && !replayId && (
           <p className="note">
@@ -1185,7 +1195,7 @@ export function Guided({ params }: { params: GuidedParams }) {
               work={snap?.lastMuscles ?? null}
               counted={countedOf(snap?.lastSet ?? null)}
             />
-            {s.end === 'done' && <InstallPrompt />}
+            {!sample && s.end === 'done' && <InstallPrompt />}
             {!sample && (
               <SummaryShare
                 reels={reels}
