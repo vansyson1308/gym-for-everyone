@@ -70,6 +70,101 @@ test('home: every way in, no sideways scroll', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('one tap sample is visible without a camera or a saved workout', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    // A visitor who cannot (or will not) give camera permission.
+    (window as Window & { sampleCameraCalls?: number }).sampleCameraCalls = 0;
+    if (navigator.mediaDevices) {
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: async () => {
+          (window as Window & { sampleCameraCalls?: number })
+            .sampleCameraCalls!++;
+          throw new DOMException('Camera declined', 'NotAllowedError');
+        },
+      });
+    }
+  });
+  await page.goto('./');
+  await expect(page.getByTestId('home-try5')).toHaveAttribute(
+    'href',
+    '#/train?exercise=squat&reps=5&sets=1&quick=1'
+  );
+  const sample = page.getByTestId('home-replay');
+  await expect(sample).toBeInViewport({ ratio: 0.85 });
+  await expect(sample).toContainText('không cần camera');
+  await expect(sample).toContainText('Không lưu');
+  // A sample is not the first completed personal workout for the offer.
+  await page.evaluate(() => {
+    const e = new Event('beforeinstallprompt', { cancelable: true });
+    Object.assign(e, {
+      prompt: async () => undefined,
+      userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    });
+    window.dispatchEvent(e);
+  });
+  await sample.click();
+  await expect(page.getByTestId('guided')).toHaveAttribute(
+    'data-step',
+    'precheck',
+    { timeout: 15_000 }
+  );
+  await expect(page.getByTestId('setup-start')).toHaveCount(0);
+  await expect(page.getByTestId('avatar-role')).toHaveText('Phát lại');
+  await expect(page.getByTestId('guided')).toHaveAttribute('data-step', 'set', {
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId('set-label')).toHaveText('Hiệp 1/1');
+  await noSideScroll(page);
+  await expect(page.getByTestId('workout-summary')).toHaveAttribute(
+    'data-end',
+    'done',
+    { timeout: 60_000 }
+  );
+  await expect(page.getByTestId('workout-counted')).toHaveText('5 rep');
+  await expect(page.getByTestId('sample-note')).toContainText(
+    'không phải của bạn'
+  );
+  for (const id of [
+    'history-keep',
+    'advice',
+    'share-panel',
+    'effort',
+    'install-prompt',
+  ])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as Window & { sampleCameraCalls?: number }).sampleCameraCalls
+    )
+  ).toBe(0);
+  expect(
+    await page.evaluate(() =>
+      [localStorage, sessionStorage].flatMap((s) =>
+        Object.keys(s).filter((k) =>
+          /^gfe\.(workout|draft|history|install)\./.test(k)
+        )
+      )
+    )
+  ).toEqual([]);
+  await page.reload();
+  await expect(page.getByTestId('train-choose')).toBeVisible();
+  await expect(page.getByTestId('guided')).toHaveCount(0);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByTestId('home-replay')).toContainText(
+    'without a camera'
+  );
+  await expect(page.getByTestId('home-replay')).toContainText('Not saved');
+  await noSideScroll(page);
+  expect(errors).toEqual([]);
+});
+
 test('a link followed right after the first paint is not lost', async ({
   page,
 }) => {
