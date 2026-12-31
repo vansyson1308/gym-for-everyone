@@ -137,6 +137,26 @@ describe('form rule types', () => {
       lm: seen.lm.map((p, i) => (i === 25 || i === 26 ? { ...p, v: 0 } : p)),
     };
     expect(read(rule, unseen)).toBeNull();
+    // The preferred shoulder/hip/ankle side can have an occluded knee.
+    // Make the other side measurable, without inventing a knee for the
+    // hidden side. Also reflect both sides of the image.
+    for (const mirror of [false, true]) {
+      for (const body of [kneeling(0), kneeling(8)]) {
+        const c = down(body);
+        const lm = c.lm.map((p, i) => ({
+          ...p,
+          x: mirror ? 1 - p.x : p.x,
+          v: i === 25 ? 0 : p.v,
+        }));
+        const both = read(rule, {
+          ...c,
+          lm: c.lm.map((p) => ({ ...p, x: mirror ? 1 - p.x : p.x })),
+        });
+        expect(both).toBeDefined();
+        expect(both).not.toBeNull();
+        expect(read(rule, { ...c, lm })?.violating).toBe(both?.violating);
+      }
+    }
     // With the knee up the rule reads as it always did.
     const up = { ...ctx(plank(20)), angles: { up: 0.1 } };
     expect(read(rule, up)).toEqual(read(line, ctx(plank(20))));

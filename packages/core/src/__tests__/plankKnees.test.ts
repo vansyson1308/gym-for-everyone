@@ -475,3 +475,68 @@ describe('a knee that hovers at the floor does not restart a sag', () => {
     }
   });
 });
+
+/** Synthetic visibility perturbation over allowed study joints (not holdout).
+ * Duplicate the more visible complete side, then hide only its near knee.
+ * Geometry stays that of the chosen side, with the original two sides'
+ * shoulder offset for view estimation. */
+const oneKneeHidden =
+  (mirror: boolean): Change =>
+  (lm) => {
+    if (mirror) for (const p of lm) p.x = 1 - p.x;
+    const pairs = [
+      [11, 12],
+      [13, 14],
+      [15, 16],
+      [23, 24],
+      [25, 26],
+      [27, 28],
+      [31, 32],
+    ] as const;
+    const visibility = (side: 0 | 1) =>
+      Math.min(...pairs.map((p) => lm[p[side]]!.v));
+    const near = visibility(0) >= visibility(1) ? 0 : 1;
+    if (visibility(near) < 0.3) return;
+    for (const [left, right] of pairs) {
+      const p = { ...lm[near === 0 ? left : right]! };
+      const offset = lm[right]!.x - lm[left]!.x;
+      lm[left] = { ...p, v: 0.95 };
+      lm[right] = { ...p, x: p.x + offset, v: 0.8 };
+    }
+    lm[25]!.v = 0;
+  };
+
+const reflect: Change = (lm) => {
+  for (const p of lm) p.x = 1 - p.x;
+};
+
+describe('F9: a visible alternate knee must not be ignored', () => {
+  for (const mirror of [false, true]) {
+    it.each(['154524-cobra-c', '923591-cobra', '154524-prop'])(
+      'sunk after a hold, one knee hidden, mirrored=' + mirror + ': %s',
+      (id) => {
+        const r = run(
+          play([
+            [8000, HOLD, mirror ? reflect : undefined],
+            [12_000, prone(id, 'sunk'), oneKneeHidden(mirror)],
+          ])
+        );
+        const severe = r.of(SEVERE);
+        expect(severe[0]).toMatchObject({ severity: 'danger', announce: true });
+        expect(severe[0]!.t - 8000).toBeLessThanOrEqual(5000);
+      }
+    );
+    it.each(['154390-knees-a', '154450-knees-b', '154524-knees'])(
+      'straight trunk on knees, mirrored=' + mirror + ': %s',
+      (id) => {
+        const r = run(
+          play([
+            [8000, HOLD, mirror ? reflect : undefined],
+            [12_000, prone(id, 'knees'), oneKneeHidden(mirror)],
+          ])
+        );
+        expect(r.of(SEVERE)).toEqual([]);
+      }
+    );
+  }
+});
