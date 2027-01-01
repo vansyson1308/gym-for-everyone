@@ -155,6 +155,47 @@ describe('next workout (SQ-5)', () => {
     expect(short([[6, 5000]])).toBe('cameraShort');
   });
 
+  it('a short camera gap can explain a short hold, not a real deficit (R25)', () => {
+    const plan: WorkoutPlan = {
+      sets: 1,
+      reps: null,
+      holdSec: 40,
+      restSec: 60,
+    };
+    const advice = (heldMs: number, blindMs: number, effort: Effort = 'hard') =>
+      nextWorkout(plan, {
+        end: 'done',
+        source: 'camera',
+        graded: true,
+        counted: 0,
+        assessed: 0,
+        goodForm: 0,
+        sets: [{ counted: 0, heldMs, blindMs, effort }],
+      });
+
+    // Milliseconds are measured for holds, unlike inferred missed reps.
+    // The five-second display threshold must not decide the coaching plan.
+    expect(advice(39_600, 400)).toMatchObject({
+      kind: 'moreRest',
+      reasons: ['hard', 'cameraShort'],
+      plan: { ...plan, restSec: 90 },
+    });
+    expect(advice(39_600, 399)).toMatchObject({
+      kind: 'less',
+      reasons: ['hard', 'missedTarget'],
+    });
+    expect(advice(39_600, 0).kind).toBe('less');
+    expect(advice(39_600, 400, 'easy')).toMatchObject({
+      kind: 'same',
+      reasons: ['cameraShort'],
+      plan,
+    });
+    // A gap is not evidence that the target was reached.
+    expect(advice(39_600, 400, 'ok').kind).toBe('same');
+    // A large real deficit still gets a lower plan.
+    expect(advice(35_000, 400).kind).toBe('less');
+  });
+
   it('at the limits "less" and "more rest" are never empty words', () => {
     const L = PLAN_LIMITS;
     const few = { ...PLAN, reps: L.reps.min };

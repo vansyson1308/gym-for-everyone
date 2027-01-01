@@ -23,7 +23,7 @@ declare global {
   }
 }
 
-/** The one-tap workout: 5 squats, one set, straight to the camera. */
+/** One tap: five squats, one set. Default camera, or an explicit replay. */
 export function try5Href(src?: string): string {
   return `#/train?exercise=squat&reps=5&sets=1&quick=1${src ? `&src=${encodeURIComponent(src)}` : ''}`;
 }
@@ -72,12 +72,6 @@ export function Home({
           ]
         : []),
       {
-        href: '#/train?src=replay:squat-clean&exercise=squat&reps=5',
-        title: t('home.replay'),
-        sub: t('home.replay.sub'),
-        id: 'home-replay',
-      },
-      {
         href: '#/preview',
         title: t('home.preview'),
         sub: t('home.preview.sub'),
@@ -115,15 +109,26 @@ export function Home({
           </a>
         </section>
       )}
-      <a
-        className="try5"
-        href={try5Href(src)}
-        onClick={markTap}
-        data-testid="home-try5"
-      >
-        <strong>{t('home.try5')}</strong>
-        <span>{t('home.try5.sub')}</span>
-      </a>
+      <div className="homeActions">
+        <a
+          className="try5"
+          href={try5Href(src)}
+          onClick={markTap}
+          data-testid="home-try5"
+        >
+          <strong>{t('home.try5')}</strong>
+          <span>{t('home.try5.sub')}</span>
+        </a>
+        <a
+          className="homeCard sampleCard"
+          href={try5Href('replay:squat-clean')}
+          onClick={markTap}
+          data-testid="home-replay"
+        >
+          <strong>{t('home.replay')}</strong>
+          <span>{t('home.replay.sub')}</span>
+        </a>
+      </div>
       <div className="homeHero">
         <AvatarCanvas
           landmarks={startPose('squat')}

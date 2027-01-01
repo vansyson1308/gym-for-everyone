@@ -106,6 +106,8 @@ export type SessionOptions = {
 
 export type FrameUpdate = {
   t: number;
+  /** A clock tick during camera transport silence, not a detection. */
+  transportMissing?: boolean;
   events: readonly EngineEvent[];
   snapshot: EngineSnapshot;
   /** Raw landmarks of the frame (for real units), null when no person. */
@@ -525,9 +527,10 @@ export class SetSession {
       this.startT = u.t;
       this.status = 'counting';
     }
-    this.trackFps(u.t);
+    if (u.transportMissing) this.frameTimes = [];
+    else this.trackFps(u.t);
     this.units.add(u.t, u.landmarks ?? null, u.aspect ?? 9 / 16);
-    this.trackSignal(u.t, u.snapshot);
+    if (!u.transportMissing) this.trackSignal(u.t, u.snapshot);
     // Before the events: a rep of this frame asks what was seen of it.
     if (u.landmarks !== undefined) {
       this.seen ??= new ObservationTracker(this.def);
@@ -759,7 +762,8 @@ export class SetSession {
   private trackBlind(step: number, dt: number, u: FrameUpdate): void {
     const { snapshot: snap, landmarks: lm } = u;
     let why: keyof BlindTime | null = null;
-    if (this.timerReason === 'noisy') why = 'noisy';
+    if (u.transportMissing) why = 'person';
+    else if (this.timerReason === 'noisy') why = 'noisy';
     // Also before the timer takes over: it waits to be sure.
     else if (this.timerReason !== null || this.lowSince !== null) why = 'slow';
     else if (snap.pose === 'lost') why = 'person';

@@ -26,6 +26,7 @@ export class CameraSource implements FrameSource {
   readonly kind = 'camera' as const;
   private pending: Sample[] = [];
   private stopped = false;
+  private lastMediaTime: number | null = null;
   private lumaCanvas = document.createElement('canvas');
   private lumaValue: { t: number; v: number } | null = null;
   detections = 0;
@@ -94,7 +95,15 @@ export class CameraSource implements FrameSource {
     const v = this.video as HTMLVideoElement & {
       requestVideoFrameCallback?: (cb: () => void) => number;
     };
-    if (v.readyState >= 2) {
+    // RAF is a display callback, not a video-frame callback. Do not keep
+    // stamping the same stalled video time as fresh camera observations.
+    const mediaTime = v.currentTime;
+    const hasFrameCallback = typeof v.requestVideoFrameCallback === 'function';
+    if (
+      v.readyState >= 2 &&
+      (hasFrameCallback || this.lastMediaTime !== mediaTime)
+    ) {
+      this.lastMediaTime = mediaTime;
       const now = performance.now();
       const f = this.auto.detector.detect(v, now);
       this.detections++;
@@ -105,7 +114,7 @@ export class CameraSource implements FrameSource {
         this.lumaValue = { t: now, v: sampleLuma(v, this.lumaCanvas) };
       }
     }
-    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(this.loop);
+    if (hasFrameCallback) v.requestVideoFrameCallback(this.loop);
     else requestAnimationFrame(this.loop);
   };
 

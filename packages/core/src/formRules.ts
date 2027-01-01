@@ -233,8 +233,11 @@ export class RuleEvaluator {
     if (rest.phases && (!ctx.phase || !rest.phases.includes(ctx.phase))) {
       return null;
     }
-    const side = this.sideFor(rule, ctx, rule.points);
-    const pts = sidePoints(ctx, [...rule.points, rest.joint], side);
+    // The alternate side may be the only one with the resting joint visible.
+    // Select using every required point, just as for bentAt in ruleLine.
+    const refs = [...rule.points, rest.joint];
+    const side = this.sideFor(rule, ctx, refs);
+    const pts = sidePoints(ctx, refs, side);
     if (!pts) return null;
     const [a, mid, far, joint] = pts as [Point, Point, Point, Point];
     const toJoint = lineDeviation(a, mid, joint);

@@ -28,7 +28,8 @@ import { SESSION_CONTENT } from './content';
 import { LUMA_MIN } from './light';
 import { Runner, type MuscleState } from './runner';
 import { ReelRecorder, type Reel } from './share/reel';
-import type { FrameSource, Sample } from './sources';
+import type { FrameSource } from './sources';
+import { CameraTimeline, type CameraTick } from './cameraTimeline';
 
 /** Start pose held this long ends the precheck (DESIGN §6.8 step 3). */
 export const HOLD_START_MS = 1000;
@@ -53,6 +54,7 @@ export type GuidedSnapshot = {
   muscles: MuscleState | null;
   lastMuscles: MuscleState | null;
   frame: PoseFrame | null;
+  cameraStalled: boolean;
   precheck: PrecheckItem[];
   /** Start pose held so far, ms (precheck). */
   heldMs: number;
@@ -76,6 +78,7 @@ export class GuidedRun {
   private lastKnee: KneeSetReport | null = null;
   private lastMuscles: MuscleState | null = null;
   private frame: PoseFrame | null = null;
+  private cameraTimeline: CameraTimeline | null = null;
   private items: PrecheckItem[] = [];
   private holdSince: number | null = null;
   private heldMs = 0;
@@ -137,6 +140,8 @@ export class GuidedRun {
   begin(now: number): void {
     if (this.workout.state().step !== 'setup') return;
     this.newRunner();
+    if (this.o.source.kind === 'camera')
+      this.cameraTimeline = new CameraTimeline(now);
     this.o.source.idle(now);
     this.holdSince = null;
     this.apply(this.workout.next(now), now);
@@ -291,11 +296,14 @@ export class GuidedRun {
   }
 
   /** Samples on the set's own clock (the camera stamps them with real time). */
-  private poll(now: number): Sample[] {
-    const out = this.o.source.poll(this.local(now));
+  private poll(now: number): CameraTick[] {
+    const out = this.cameraTimeline
+      ? this.cameraTimeline.read(this.o.source.poll(now), now, false)
+      : this.o.source.poll(this.local(now));
     const off = this.workout.pausedMs;
     if (off === 0 || this.o.source.kind !== 'camera') return out;
     return out.map((s) => ({
+      ...s,
       t: s.t - off,
       frame: s.frame && { ...s.frame, t: s.t - off },
     }));
@@ -318,12 +326,19 @@ export class GuidedRun {
     if (w.isPaused) {
       this.notePause();
       // Nothing is counted; the camera picture stays live to get back in place.
-      if (this.o.source.kind === 'camera')
-        for (const s of this.o.source.poll(now))
-          if (s.frame) this.frame = s.frame;
+      if (this.cameraTimeline) {
+        for (const s of this.cameraTimeline.read(
+          this.o.source.poll(now),
+          now,
+          true
+        ))
+          this.frame = s.frame;
+        if (this.cameraTimeline.stalled) this.frame = null;
+      }
       return;
     }
     for (const s of this.poll(now)) {
+      if (this.cameraTimeline) this.frame = s.frame;
       if (s.frame) {
         this.frame = s.frame;
         this.seenAt = now;
@@ -332,7 +347,15 @@ export class GuidedRun {
       const r = this.runner;
       if (!r || (step !== 'precheck' && step !== 'countdown' && step !== 'set'))
         continue;
-      const res = r.feed(s.frame, s.t);
+      // A batch can contain pre-go timestamps when the first timeout
+      // straddles countdown. Never arm the set's session in the past.
+      if (
+        this.cameraTimeline &&
+        step === 'set' &&
+        s.t < this.local(w.stepStart())
+      )
+        continue;
+      const res = r.feed(s.frame, s.t, s.transportMissing);
       this.session = res.state;
       if (this.recorder && (step === 'set' || step === 'countdown')) {
         if (s.frame) this.recorder.push(s.frame, res.snapshot.hold.heldMs);
@@ -356,7 +379,7 @@ export class GuidedRun {
           {
             def: r.def,
             landmarks: s.frame?.lm ?? null,
-            luma: this.o.source.luma(),
+            luma: s.transportMissing ? null : this.o.source.luma(),
             lumaMin: LUMA_MIN,
             snapshot: res.snapshot,
             parts: SESSION_CONTENT.coverage.parts,
@@ -365,7 +388,9 @@ export class GuidedRun {
           this.o.locale
         );
         const ready =
-          res.snapshot.posture === 'ok' && res.snapshot.viewMismatch === null;
+          s.frame !== null &&
+          res.snapshot.posture === 'ok' &&
+          res.snapshot.viewMismatch === null;
         if (ready) {
           this.holdSince ??= s.t;
           this.heldMs = s.t - this.holdSince;
@@ -402,7 +427,8 @@ export class GuidedRun {
       lastKnee: this.lastKnee,
       muscles: this.runner?.muscles() ?? null,
       lastMuscles: this.lastMuscles,
-      frame: this.frame,
+      frame: this.cameraTimeline?.stalled ? null : this.frame,
+      cameraStalled: this.cameraTimeline?.stalled ?? false,
       precheck: this.items,
       heldMs: this.heldMs,
     };
