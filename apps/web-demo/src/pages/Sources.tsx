@@ -1,6 +1,7 @@
 /** "Nguồn dữ liệu": credits per docs/ASSET_LICENSES.md. */
 import { useEffect, useState } from 'react';
 import { useI18n } from '../lib/i18n';
+import { DOD_DISCLAIMER, DOD_DISCLAIMER_VI, isDvids } from '../lib/licences';
 import { MUSCLE_SOURCES } from '../lib/muscles';
 import { loadIndex, type PreviewSetInfo } from '../lib/preview';
 
@@ -77,6 +78,13 @@ export function Sources() {
                 ) : (
                   (s.source.license ?? '—')
                 )}
+                {isDvids(s.source.licensePage) && (
+                  // R31: DVIDS asks for this next to its visual information.
+                  <div className="muted small" data-testid="dod-disclaimer">
+                    {t('sources.dod')} <span lang="en">{DOD_DISCLAIMER}</span>
+                    {locale === 'vi' && <> ({DOD_DISCLAIMER_VI})</>}
+                  </div>
+                )}
               </td>
             </tr>
           ))}
@@ -115,6 +123,11 @@ export function Sources() {
         . {LOAD_SOURCE.journal}
       </p>
       <h3>{t('sources.software')}</h3>
+      <p>
+        <a href="#/licences" data-testid="sources-licences">
+          {t('sources.licences')}
+        </a>
+      </p>
       <ul>
         {SOFTWARE.map((s) => (
           <li key={s.name}>

@@ -476,6 +476,29 @@ const vi = {
   'health.needAccept': 'Đánh dấu ô xác nhận ở trên để tiếp tục.',
   'health.again':
     'Ứng dụng chỉ nhớ ngày bạn hoàn thành phần này, và hỏi lại sau 180 ngày.',
+  // R31: third-party licences.
+  'nav.licences': 'Giấy phép',
+  'licences.title': 'Giấy phép',
+  'licences.intro':
+    'Gym for Everyone là phần mềm mã nguồn mở theo giấy phép MIT. Dưới đây là mọi thành phần của bên thứ ba có trong ứng dụng, cùng giấy phép, thông báo bản quyền và toàn văn giấy phép của chúng.',
+  'licences.app': 'Ứng dụng này',
+  'licences.components': 'Thành phần của bên thứ ba',
+  'licences.version': 'Phiên bản',
+  'licences.licence': 'Giấy phép',
+  'licences.copyright': 'Bản quyền',
+  'licences.authors': 'Tác giả',
+  'licences.ships': 'Có trong ứng dụng',
+  'licences.seeText': 'toàn văn ở mục “Toàn văn giấy phép” bên dưới',
+  'licences.notices': 'Tệp NOTICE',
+  'licences.texts': 'Toàn văn giấy phép',
+  'licences.textsNote':
+    'Văn bản giấy phép giữ nguyên tiếng Anh vì đó là bản có giá trị pháp lý.',
+  'licences.usedBy': 'Áp dụng cho',
+  'licences.legalcode': 'Văn bản pháp lý đầy đủ của CC BY 4.0',
+  'licences.txt': 'Bản văn bản thuần (licenses.txt)',
+  'sources.licences':
+    'Toàn văn giấy phép và thông báo bản quyền của mọi thành phần: xem trang Giấy phép.',
+  'sources.dod': 'Lời miễn trừ theo yêu cầu của DVIDS:',
 } as const;
 
 export type MessageKey = keyof typeof vi;
@@ -959,6 +982,29 @@ const en: Record<MessageKey, string> = {
   'health.needAccept': 'Tick the box above to continue.',
   'health.again':
     'The app remembers only the date you completed this, and asks again after 180 days.',
+  // R31: third-party licences.
+  'nav.licences': 'Licences',
+  'licences.title': 'Licences',
+  'licences.intro':
+    'Gym for Everyone is open-source software under the MIT License. Below is every third-party component in the app, with its licence, copyright notice and the full licence text.',
+  'licences.app': 'This app',
+  'licences.components': 'Third-party components',
+  'licences.version': 'Version',
+  'licences.licence': 'Licence',
+  'licences.copyright': 'Copyright',
+  'licences.authors': 'Authors',
+  'licences.ships': 'In the app',
+  'licences.seeText': 'full text under “Licence texts” below',
+  'licences.notices': 'NOTICE files',
+  'licences.texts': 'Licence texts',
+  'licences.textsNote':
+    'The licence texts are in English, the legally binding version.',
+  'licences.usedBy': 'Applies to',
+  'licences.legalcode': 'Full legal code of CC BY 4.0',
+  'licences.txt': 'Plain-text copy (licenses.txt)',
+  'sources.licences':
+    'Full licence texts and copyright notices of every component: see the Licences page.',
+  'sources.dod': 'Disclaimer required by DVIDS:',
 };
 
 export const STRINGS: Record<Locale, Record<MessageKey, string>> = { vi, en };

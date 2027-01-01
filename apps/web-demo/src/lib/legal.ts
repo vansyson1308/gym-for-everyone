@@ -17,8 +17,17 @@ export const LEGAL_UPDATED = '2027-01-02';
 export const ISSUES_URL =
   'https://github.com/vansyson1308/gym-for-everyone/issues';
 
-/** Where a link goes: the app's own pages, or the project's issues page. */
-export type LegalLinkTo = 'privacy' | 'terms' | 'sources' | 'issues' | 'app';
+/**
+ * Where a link goes: the app's own pages (and `licenses.txt`, R31), or the
+ * project's issues page.
+ */
+export type LegalLinkTo =
+  | 'privacy'
+  | 'terms'
+  | 'sources'
+  | 'licences'
+  | 'issues'
+  | 'app';
 export type LegalLink = { to: LegalLinkTo; text: string };
 export type LegalSection = {
   id: string;
@@ -268,9 +277,12 @@ export const TERMS: Record<Locale, LegalDoc> = {
         id: 'licences',
         h: 'Giấy phép của bên thứ ba',
         p: [
-          'Mã nguồn của ứng dụng theo giấy phép MIT. Phần mềm, dữ liệu và tài liệu khoa học của bên thứ ba mà ứng dụng dùng được ghi cùng giấy phép của chúng ở trang Nguồn dữ liệu.',
+          'Mã nguồn của ứng dụng theo giấy phép MIT. Phần mềm, dữ liệu và tài liệu khoa học của bên thứ ba mà ứng dụng dùng được ghi cùng giấy phép của chúng ở trang Nguồn dữ liệu. Toàn văn các giấy phép, thông báo bản quyền và tệp NOTICE đi kèm ứng dụng có ở trang Giấy phép.',
         ],
-        links: [{ to: 'sources', text: 'Nguồn dữ liệu' }],
+        links: [
+          { to: 'sources', text: 'Nguồn dữ liệu' },
+          { to: 'licences', text: 'Giấy phép' },
+        ],
       },
       {
         id: 'changes',
@@ -336,9 +348,12 @@ export const TERMS: Record<Locale, LegalDoc> = {
         id: 'licences',
         h: 'Third-party licences',
         p: [
-          'The app’s source code is under the MIT licence. Third-party software, data and scientific sources used by the app are listed with their licences on the Data sources page.',
+          'The app’s source code is under the MIT licence. Third-party software, data and scientific sources used by the app are listed with their licences on the Data sources page. The full licence texts, copyright notices and NOTICE files that come with the app are on the Licences page.',
         ],
-        links: [{ to: 'sources', text: 'Data sources' }],
+        links: [
+          { to: 'sources', text: 'Data sources' },
+          { to: 'licences', text: 'Licences' },
+        ],
       },
       {
         id: 'changes',

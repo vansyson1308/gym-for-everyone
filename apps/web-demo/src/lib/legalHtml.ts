@@ -28,6 +28,8 @@ export const STATIC_HREF: Record<LegalLinkTo, string> = {
   privacy: './privacy.html',
   terms: './terms.html',
   sources: './#/sources',
+  // Plain text: opens without the app's script.
+  licences: './licenses.txt',
   issues: ISSUES_URL,
   app: './',
 };
