@@ -22,12 +22,7 @@ export const ISSUES_URL =
  * project's issues page.
  */
 export type LegalLinkTo =
-  | 'privacy'
-  | 'terms'
-  | 'sources'
-  | 'licences'
-  | 'issues'
-  | 'app';
+  'privacy' | 'terms' | 'sources' | 'licences' | 'issues' | 'app';
 export type LegalLink = { to: LegalLinkTo; text: string };
 export type LegalSection = {
   id: string;
