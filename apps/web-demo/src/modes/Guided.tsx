@@ -556,7 +556,7 @@ export function Guided({ params }: { params: GuidedParams }) {
   }, [saveProgress]);
 
   /** Why a plan (a link's, the one before) is lower than it was. */
-  const afterPainNote = painStands(workouts, exercise, Date.now()) &&
+  const afterPainNote = painStands(workouts, def, Date.now()) &&
     samePlan(plan, lessAfterPain(exercise, plan)) && (
       <p className="note" data-testid="plan-after-pain">
         {t('plan.afterPain')}

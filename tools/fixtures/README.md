@@ -24,6 +24,10 @@ yarn eval:fixtures
 
 - `manifest.yaml`: model (URL, sha256) và danh sách video (`id`, `url`, `license_page`, `platform`, `license`,
   `author`, `exercise`, `view`, `trim`, `sha256`). `exercise: _negative` cho clip không thuộc bài nào.
+  `crop: [rộng, cao, x, y]` (tuỳ chọn) lấy một người trong hình đông người, phóng gấp đôi trước khi đọc khớp.
+- `reserved.json`: nguồn dành cho holdout niêm phong (`docs/MILESTONES.md`). **Đọc danh sách này trước khi mở trang của bất kỳ nguồn
+  nào.** `download.py` và `extract.py` từ chối, `fixtures.test.ts` kiểm tra manifest.
+- `restAngle.ts`: hai phân bố góc vai, hông, gối (chống gối, hông chạm sàn) và lời an toàn theo từng ngưỡng (ADR-0033).
 - `download.py`: tải về `.cache/` (gitignore), dừng nếu sha256 không khớp. Video chưa có sha256 thì in ra để ghi vào
   manifest.
 - `extract.py`: MediaPipe Pose Landmarker (chế độ VIDEO, 1 người) → `fixtures/<exercise>/<id>.landmarks.json`. Xoá

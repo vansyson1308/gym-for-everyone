@@ -97,16 +97,21 @@ export function holdStop(
   snap: Pick<
     EngineSnapshot,
     'pose' | 'viewMismatch' | 'angles' | 'activeFaults'
-  >,
+  > & { bodyMoved?: boolean },
   aspect = 1
 ): HoldStop | null {
   if (!lm || snap.pose === 'lost') return 'person';
-  if (snap.viewMismatch !== null) return 'view';
+  // Points without one that is seen are nobody, also for a single frame.
+  const min = def.postureGate.minVisibility;
+  if (lm.every((p) => p.v < min)) return 'person';
+  // Before the view: hips that sink look like a camera in front (R24), and
+  // the body is what must move first.
   const danger = snap.activeFaults.some(
     (id) => def.formRules.find((r) => r.id === id)?.severity === 'danger'
   );
   if (danger) return 'posture';
-  const min = def.postureGate.minVisibility;
+  // The clock ran a moment ago, so the phone stands well: look at the body.
+  if (snap.viewMismatch !== null && !snap.bodyMoved) return 'view';
   const unseen = missingAreas(
     { points: def.postureGate.required ?? [], bothSides: false },
     lm,
@@ -124,5 +129,6 @@ export function holdStop(
     unseen.push(...areas);
   }
   const ok = isPostureFamily(lm, def.postureGate.family, min, aspect);
-  return pick(unseen) ?? (ok ? null : 'posture');
+  if (!ok || unseen.length > 0) return pick(unseen) ?? 'posture';
+  return snap.viewMismatch === null ? null : 'view';
 }

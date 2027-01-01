@@ -5,12 +5,12 @@
 import { fillSlots, type SessionState } from '@gfe/session';
 import { clock, seconds, useI18n } from '../lib/i18n';
 import { isProvisional } from '../lib/countStyle';
-import { angleKey } from '../lib/messages';
+import { angleKey, cardOf } from '../lib/messages';
 import { SignalTrace } from './SignalTrace';
 import { CorrectionCard, Coverage } from './FlowSheets';
 import { Tempo } from './Tempo';
 import { StatusIcon } from './StatusIcon';
-import { mainCorrectionText, RepChip } from './WorkoutScreen';
+import { CARDS, mainCorrectionText, RepChip } from './WorkoutScreen';
 
 export function BigNumber({ state }: { state: SessionState }) {
   const { t } = useI18n();
@@ -81,63 +81,21 @@ export function BigNumber({ state }: { state: SessionState }) {
   );
 }
 
-/**
- * The one message slot (docs/DESIGN.md rule 3), by priority: safety, why
- * the timer replaced counting, form/range correction, slowdown, coach line.
- */
+/** The one message slot: the card (`cardOf`), else the coach line. */
 function Message({ state }: { state: SessionState }) {
-  const c = state.correction;
-  if (c && c.kind === 'safety') {
+  const card = cardOf(state);
+  if (card) {
+    const { tone, testId } = CARDS[card.about];
+    const small = ['timer', 'stopped', 'hint'].includes(card.about);
     return (
       <div
-        className="message danger"
+        className={`message ${tone}${small ? ' small' : ''}`}
         role="status"
-        data-testid="correction"
-        data-kind={c.kind}
+        data-testid={testId}
+        data-kind={card.kind}
       >
-        <StatusIcon tone="danger" size={30} />
-        <span>{c.text}</span>
-      </div>
-    );
-  }
-  if (state.support.timerMode && state.support.message) {
-    return (
-      <div
-        className="message attention small"
-        role="status"
-        data-testid="timer-reason"
-      >
-        <StatusIcon tone="attention" size={22} />
-        <span>{state.support.message}</span>
-      </div>
-    );
-  }
-  if (c) {
-    return (
-      <div
-        className="message attention"
-        role="status"
-        data-testid="correction"
-        data-kind={c.kind}
-      >
-        <StatusIcon tone="attention" size={30} />
-        <span>{c.text}</span>
-      </div>
-    );
-  }
-  if (state.slowdown?.active && state.slowdown.message) {
-    return (
-      <div className="message attention" role="status" data-testid="slowdown">
-        <StatusIcon tone="attention" size={30} />
-        <span>{state.slowdown.message}</span>
-      </div>
-    );
-  }
-  if (state.hint) {
-    return (
-      <div className="message info small" role="status" data-testid="hint">
-        <StatusIcon tone="info" size={22} />
-        <span>{state.hint.text}</span>
+        <StatusIcon tone={tone} size={small ? 22 : 30} />
+        <span>{card.text}</span>
       </div>
     );
   }

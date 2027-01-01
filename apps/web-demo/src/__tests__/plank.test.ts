@@ -5,6 +5,8 @@
  */
 import { beforeAll, describe, expect, it } from '@jest/globals';
 import type { PoseFrame } from '@gfe/core';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
 import {
   adviceAfter,
   adviceText,
@@ -15,6 +17,7 @@ import {
 } from '@gfe/session';
 import { EXERCISES, GUIDANCE, SESSION_CONTENT } from '../lib/content';
 import { GuidedRun, type GuidedEvent } from '../lib/guidedRun';
+import { cardOf } from '../lib/messages';
 import { ReplaySource } from '../lib/sources';
 import {
   cardPose,
@@ -121,6 +124,21 @@ function bent(
   return out;
 }
 
+type Seen = {
+  t: number;
+  card: string | null;
+  hint: string | null;
+  say: string | null;
+  coach: string | null;
+  stopped: boolean;
+  about: string | null;
+};
+/** Frames in which the clock stands still and the card does not say why. */
+const silent = (seen: readonly Seen[]) =>
+  seen.filter(
+    (x) => x.stopped && !['safety', 'timer', 'stopped'].includes(x.about ?? '')
+  );
+
 /** One set (or more) to the end; the source starts again with each set. */
 function hold(
   parts: Array<[number, Bend?]>,
@@ -129,14 +147,7 @@ function hold(
 ) {
   const { sets = 1 } = setup;
   const events: GuidedEvent[] = [];
-  const seen: Array<{
-    t: number;
-    card: string | null;
-    hint: string | null;
-    say: string | null;
-    coach: string | null;
-    stopped: boolean;
-  }> = [];
+  const seen: Seen[] = [];
   const run = new GuidedRun({
     def: PLANK,
     plan: { sets, holdSec, restSec: 15 },
@@ -150,6 +161,8 @@ function hold(
   for (; t < 300_000 && run.snapshot().workout.step !== 'summary'; t += 33) {
     run.tick(t);
     const s = run.snapshot();
+    // The preparation is not content with this: skipped, as anyone may.
+    if (s.workout.step === 'precheck' && t > 6000) run.skip(t);
     if (s.workout.step !== 'set' || !s.session) continue;
     start ??= t;
     seen.push({
@@ -159,8 +172,11 @@ function hold(
       say: s.session.hint?.text ?? null,
       coach: s.session.coach?.text ?? null,
       stopped: s.session.hold!.stopped,
+      about: cardOf(s.session)?.about ?? null,
     });
   }
+  // R24 (QC-R23 M4), in every scenario of this file.
+  expect(silent(seen)).toEqual([]);
   const s = run.snapshot();
   return {
     run,
@@ -174,12 +190,16 @@ const share = (seen: Array<{ card: string | null }>) =>
   seen.filter((x) => x.card !== null).length / seen.length;
 const why = (r: ReturnType<typeof hold>) =>
   stoppedText(r.summary.sets, 'plank', SESSION_CONTENT.coverage, 'vi');
-const nextAfter = (r: ReturnType<typeof hold>, holdSec: number) =>
+const nextAfter = (
+  r: ReturnType<typeof hold>,
+  holdSec: number,
+  effort: 'easy' | 'hard' = 'easy'
+) =>
   adviceAfter(
     plan(holdSec),
     {
       ...r.summary,
-      sets: r.summary.sets.map((x) => ({ ...x, effort: 'easy' as const })),
+      sets: r.summary.sets.map((x) => ({ ...x, effort })),
     },
     [],
     PLANK,
@@ -467,6 +487,263 @@ const nowAndThen = (b: Bend): Bend => {
 const cards = (r: ReturnType<typeof hold>) =>
   r.seen.flatMap((x) => (x.card ? [x.card] : []));
 
+describe('a clock that stands still never keeps quiet (R24)', () => {
+  const both =
+    (...bends: Bend[]): Bend =>
+    (lm) =>
+      bends.forEach((b) => b(lm));
+  const seldom = nowAndThen(below(FEET));
+  it.each<[string, Array<[number, Bend?]>]>([
+    ['on the knees, legs hidden now and then', [[40_000, both(kneel, seldom)]]],
+    ['lying, legs hidden now and then', [[40_000, both(lie, seldom)]]],
+    [
+      'the same after a while of plank',
+      [[6000], [20_000, both(kneel, nowAndThen(below(FEET)))], [30_000]],
+    ],
+    [
+      'lying, forearms hidden now and then',
+      [[6000], [20_000, both(lie, nowAndThen(below(FOREARMS)))], [30_000]],
+    ],
+    [
+      'nobody found now and then',
+      [[6000], [20_000, both(kneel, nowAndThen(nobody))], [30_000]],
+    ],
+    [
+      'something to correct while the feet are hidden',
+      [[8000, sag(18)], [20_000, both(sag(18), below(FEET))], [30_000]],
+    ],
+    [
+      'a dangerous sag, the feet hidden now and then',
+      [[8000], [15_000, both(sag(30), nowAndThen(below(FEET)))], [30_000]],
+    ],
+  ])('%s', (_, parts) => {
+    // `hold` itself looks at every frame.
+    const { seen } = hold(parts, 14);
+    const at = seen.filter((x) => x.stopped);
+    expect(at.length).toBeGreaterThan(300);
+    // A line stays long enough to be read.
+    let since = 0;
+    let turns = 0;
+    at.forEach((x, i) => {
+      if (i === 0 || x.say === at[i - 1]!.say) return;
+      turns++;
+      expect(x.t - since).toBeGreaterThan(700);
+      since = x.t;
+    });
+    expect(turns).toBeLessThan(4);
+  });
+
+  it('one empty picture now and then does not hide what is wrong (F8)', () => {
+    const lost: Bend = (() => {
+      let i = 0;
+      return (lm) => {
+        if (i++ % 57 === 0) nobody(lm);
+      };
+    })();
+    const { seen } = hold([[8000], [40_000, both(kneel, lost)]], 20);
+    const at = seen.filter((x) => x.stopped);
+    expect(at.length).toBeGreaterThan(900);
+    // Not "hold still for a moment" for all of it.
+    expect(at.filter((x) => x.hint === 'settling')).toEqual([]);
+    expect(at.filter((x) => x.hint === 'stopped')).toHaveLength(at.length);
+  });
+
+  it('nor does it speak of a stop while the clock runs', () => {
+    const { seen } = hold([[6000], [6000, kneel], [40_000]], 20);
+    const line = /^Đồng hồ đang dừng/;
+    expect(seen.some((x) => line.test(x.say ?? ''))).toBe(true);
+    expect(seen.filter((x) => !x.stopped && line.test(x.say ?? ''))).toEqual(
+      []
+    );
+  });
+});
+
+describe('a plank that the camera hardly sees (R24, QC-R23 5.6)', () => {
+  /** `b` in all but the first `k` of every `n` frames. */
+  const only = (k: number, n: number, b: Bend): Bend => {
+    let i = 0;
+    return (lm) => {
+      if (i++ % n >= k) b(lm);
+    };
+  };
+
+  it.each<[string, number, number, Bend, RegExp]>([
+    ['nobody in 20 of 21 frames', 1, 21, nobody, /camera không thấy bạn\.$/],
+    ['nobody in 2 of 3 frames', 1, 3, nobody, /camera không thấy bạn\.$/],
+    ['no feet in 9 of 10', 1, 10, below(FEET), /chưa thấy rõ bàn chân\.$/],
+  ])('%s: no full time, and the reason is said', (_, k, n, b, told) => {
+    const r = hold([[7000], [120_000, only(k, n, b)]], 40);
+    // What was seen before, and the moment it takes to be sure.
+    expect(r.last.heldMs).toBeLessThan(11_000);
+    const at = r.seen.filter((x) => x.t > 9000);
+    expect(at.filter((x) => x.stopped).length / at.length).toBeGreaterThan(0.9);
+    expect(why(r)).toMatch(told);
+    expect(nextAfter(r, 40).reasons).toEqual(['cameraShort']);
+  });
+
+  it.each([
+    [25, 19],
+    [24, 18],
+    [20, 15],
+    [15, 12],
+    [10, 8],
+    [1000 / 33, 23],
+  ])('at %d pictures a second, one of %i (independent review F2)', (fps, n) => {
+    const r = hold([[45_000, only(1, n, nobody)]], 40, { stepMs: 1000 / fps });
+    expect(r.last.heldMs).toBeLessThan(3000);
+    expect(why(r)).toMatch(/^Có 4\d giây .* camera không thấy bạn\.$/);
+  });
+
+  it('close to the limit the clock does not go on and off (F3)', () => {
+    let x = 5;
+    const dice = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    for (const [seen, stepMs] of [
+      [0.5, 33],
+      [0.55, 67],
+      [0.6, 100],
+    ] as const) {
+      const r = hold(
+        [
+          [
+            45_000,
+            (lm) => {
+              if (dice() >= seen) nobody(lm);
+            },
+          ],
+        ],
+        40,
+        { stepMs }
+      );
+      const turns = r.seen.filter(
+        (s, i) => i > 0 && s.stopped !== r.seen[i - 1]!.stopped
+      );
+      expect(turns.length).toBeLessThan(8);
+      expect(r.last.heldMs).toBeGreaterThan(36_000);
+    }
+  });
+
+  it('what it did not see is not a reason to ask for less (F4)', () => {
+    const r = hold([[3000], [40_500, only(1, 11, nobody)]], 40);
+    expect(r.last.heldMs).toBeLessThan(8000);
+    expect(nextAfter(r, 40, 'hard').reasons).toEqual(['hard', 'cameraShort']);
+    // Gone, and seen again near the phone: that is the walk to it.
+    const away = hold([[16_000], [6500, nobody], [1000, kneel]], 20);
+    expect(nextAfter(away, 20, 'hard').reasons).toEqual([
+      'hard',
+      'missedTarget',
+    ]);
+  });
+
+  it('half of the frames and more: the time counts as before', () => {
+    const clean = hold([[60_000]], 20).seen.at(-1)!.t;
+    for (const [k, n] of [
+      [1, 2],
+      [3, 5],
+      [2, 3],
+      [11, 20],
+    ] as const) {
+      const r = hold([[3000], [60_000, only(k, n, nobody)]], 20);
+      expect(r.seen.at(-1)!.t).toBeLessThan(clean + 1500);
+      expect(why(r)).toBeNull();
+    }
+  });
+
+  it('the clock goes on once the camera sees enough again', () => {
+    const r = hold([[7000], [10_000, only(1, 10, nobody)], [40_000]], 20);
+    expect(r.last.heldMs).toBeGreaterThanOrEqual(20_000);
+    const last = r.seen.findLast((x) => x.stopped)!;
+    // Half a window of good pictures.
+    expect(last.t).toBeLessThan(17_000 + 1600);
+  });
+
+  it('a real absence is over at once when the person is back', () => {
+    const r = hold([[7000], [5000, nobody], [40_000]], 20);
+    const last = r.seen.findLast((x) => x.stopped)!;
+    // The posture gate opens after 0.3 s, as before.
+    expect(last.t).toBeLessThan(12_400);
+  });
+
+  it('hips sunk far are said aloud also when half of it is not seen', () => {
+    const half = only(1, 2, nobody);
+    const r = hold(
+      [
+        [7000],
+        [
+          20_000,
+          (lm) => {
+            sag(30)(lm);
+            half(lm);
+          },
+        ],
+      ],
+      40
+    );
+    expect(r.said.filter((l) => l.priority === 'safety')).toHaveLength(1);
+  });
+});
+
+describe('hips on the floor, real joints (R24, QC-R23 5.5)', () => {
+  /** The joints of a clip, once to its end and then again. */
+  const real = (src: PoseFrame[]): Bend => {
+    let k = 0;
+    return (lm) => {
+      const f = src[k++ % src.length]!;
+      // The clip's picture is narrower than the preview set's.
+      const wide = f.width / f.height / ASPECT;
+      lm.forEach((p, i) => {
+        const { x, y, v } = f.lm[i]!;
+        Object.assign(p, { x: 0.5 + (x - 0.5) * wide, y, v });
+      });
+    };
+  };
+  const prone = (id: string): PoseFrame[] =>
+    (
+      JSON.parse(
+        readFileSync(
+          path.resolve(
+            __dirname,
+            `../../../../fixtures/_prone/prone-dvids-${id}.landmarks.json`
+          ),
+          'utf8'
+        )
+      ) as { frames: PoseFrame[] }
+    ).frames;
+
+  // Propped on the forearms, and on straight arms: with the hips on the mat
+  // the trunk looks as short as from the front.
+  it.each(['154524-prop', '154524-cobra-c'])(
+    '%s: says the safety line, and never to turn the phone',
+    (id) => {
+      const r = hold([[14_000], [6000, real(prone(id))]], 20);
+      const safety = r.said.filter((l) => l.priority === 'safety');
+      expect(safety[0]!.text).toMatch(/nâng hông lên/);
+      expect(r.seen.filter((x) => x.about === 'safety').length).toBeGreaterThan(
+        30
+      );
+      expect(r.last.hold!.danger).toBe(true);
+      // The phone stands where it stood when the clock ran (F8).
+      expect(r.seen.filter((x) => x.hint === 'view')).toEqual([]);
+      expect(why(r)).toMatch(/chưa đúng tư thế: cần gối rời sàn/);
+      expect(why(r)).not.toMatch(/góc máy/);
+    }
+  );
+
+  it('somebody who has rested and then stretches is not told of it (F7)', () => {
+    const stretch = clip('_negative', 'neg-mmfit-w19-floor-stretch');
+    const from = stretch[0]!.t + 3000;
+    const r = hold(
+      [
+        [10_000],
+        [8000, onKnees],
+        [12_000, real(stretch.filter((f) => f.t >= from))],
+      ],
+      40
+    );
+    expect(r.said.filter((l) => l.priority === 'safety')).toEqual([]);
+    expect(r.seen.filter((x) => x.about === 'safety')).toEqual([]);
+  });
+});
+
 describe('a plank that is not one for a while (third review)', () => {
   it('knees on the floor are not sagging hips', () => {
     const r = hold([[6000], [12_000, onKnees], [40_000]], 12);
@@ -563,6 +840,30 @@ describe('a plank that is not one for a while (third review)', () => {
     expect(saved.sets[0]!.blindMs).toBe(s.sets[0]!.blindMs);
     expect(suggestionFor([saved], PLANK, 1000)!.advice).toEqual(a);
   });
+
+  it.each([5000, 6500, 8000])(
+    'up at 16 of 20 s and gone for %i ms: the camera missed no four (R24)',
+    (ms) => {
+      const run = new GuidedRun({
+        def: PLANK,
+        plan: { sets: 1, holdSec: 20, restSec: 15 },
+        locale: 'vi',
+        source: new ReplaySource(bent([[16_300], [ms, nobody]], {})),
+      });
+      run.begin(0);
+      for (let t = 0; run.snapshot().workout.step !== 'summary'; t += 33)
+        run.tick(t);
+      run.rate(0, 'hard');
+      const s = run.snapshot().workout.summary!;
+      expect(s.heldMs).toBeGreaterThan(14_000);
+      expect(s.heldMs).toBeLessThan(17_000);
+      const a = adviceAfter(plan(20), s, [], PLANK, 'x', 0);
+      expect(a).toMatchObject({
+        kind: 'less',
+        reasons: ['hard', 'missedTarget'],
+      });
+    }
+  );
 
   it('a hold put together with the pause button is in pieces', () => {
     const paused = (at: number | null) => {

@@ -62,6 +62,8 @@ export {
 } from './metrics';
 export {
   ExerciseEngine,
+  HOLD_MIN_SIGHT,
+  HOLD_SIGHT_MS,
   type EngineEvent,
   type EngineEventType,
   type EngineOptions,

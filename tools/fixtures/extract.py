@@ -55,8 +55,14 @@ def to_landmarks(pose) -> list[dict]:
     return out
 
 
-def extract_frames(src, model_path, trim=None, preview: float = 0.0, preview_dir=None) -> tuple[list[dict], float]:
+def extract_frames(
+    src, model_path, trim=None, preview: float = 0.0, preview_dir=None, crop=None
+) -> tuple[list[dict], float]:
     """MediaPipe Pose Landmarker (VIDEO mode, one person) over the trimmed video.
+
+    `crop` = [width, height, x, y] in pixels of the source: the part of the
+    picture that shows the person meant, when others are in it. It is doubled
+    in size, because such a part is small.
 
     Returns PoseFrames (time relative to the trim start, detailed face points
     zeroed, values rounded to 4 decimals, no image) and the video's fps.
@@ -90,6 +96,9 @@ def extract_frames(src, model_path, trim=None, preview: float = 0.0, preview_dir
                 break
             if ts < start_ms:
                 continue
+            if crop:
+                w, h, x, y = crop
+                bgr = cv2.resize(bgr[y : y + h, x : x + w], (2 * w, 2 * h), interpolation=cv2.INTER_LANCZOS4)
             height, width = bgr.shape[:2]
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
             image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
@@ -126,6 +135,7 @@ def fixture_doc(entry: dict, frames: list[dict], fps: float, video_sha: str, mod
                 "author": entry["author"],
                 "sha256": video_sha,
                 "trim": entry.get("trim"),
+                **({"crop": entry["crop"]} if entry.get("crop") else {}),
             },
             "extractor": {
                 "tool": "mediapipe",
@@ -159,7 +169,7 @@ def main() -> None:
         raise SystemExit("video sha256 mismatch")
 
     frames, fps = extract_frames(
-        src, model_path, entry.get("trim"), args.preview, ROOT / ".cache" / "preview" / entry["id"]
+        src, model_path, entry.get("trim"), args.preview, ROOT / ".cache" / "preview" / entry["id"], entry.get("crop")
     )
     doc = fixture_doc(entry, frames, fps, video_sha, model)
     out = FIXTURES_DIR / entry["exercise"] / f"{entry['id']}.landmarks.json"

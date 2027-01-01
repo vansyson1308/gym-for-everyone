@@ -164,6 +164,7 @@ export {
   toSaved,
   workoutId,
   worthKeeping,
+  readWorkout,
   WORKOUT_PREFIX,
   type KeyValueStore,
   type LoadResult,

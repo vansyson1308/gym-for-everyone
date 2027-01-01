@@ -40,6 +40,9 @@ Mỗi clip gồm hai file cùng tên trong `fixtures/<bài>/` (hoặc `_negative
   - `faults`: lỗi form theo `ruleId` của `content/exercises/<bài>.json` và khoảng thời gian.
     `faultsComplete: true` nghĩa là mọi lỗi trong clip đều đã gắn nhãn, nên phát hiện ngoài nhãn là báo ảo.
 
+  - `split: study` (R24, `_prone/`): các đoạn tư thế nằm sấp để đo một góc (ADR-0033). `evaluate` rỗng, thay vào đó là
+    `postures` (`knees`, `sunk`, `sagging`, `straight-arm`, từ `fromMs` tới `toMs`). Không cổng nào chấm chúng.
+
 Ràng buộc (kiểm tra bởi `fixtures/__tests__/fixtures.test.ts`):
 
 - Mỗi frame hợp lệ theo `validatePoseFrame` của `@gfe/core` (33 điểm), `t` tăng dần.

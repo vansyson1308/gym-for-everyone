@@ -87,16 +87,19 @@ function twoTabs() {
       own: createLocalData(
         () => proxy,
         () => tab,
-        () => others(page).forEach((p) => p.own.onDeleted()),
+        (at) => others(page).forEach((p) => p.own.onDeleted(at)),
         () => dayMs(clock.day),
-        (w) => others(page).forEach((p) => p.own.onPain(w)),
+        (w, shared) => others(page).forEach((p) => p.own.onPain(w, shared)),
         (id) => others(page).forEach((p) => p.own.onRemoved(id))
       ),
     };
     if (instead) pages.splice(pages.indexOf(instead), 1);
     pages.push(page);
+    // As the module does when the page loads.
+    ask(page);
     return page;
   };
+  const ask = (page: Page) => others(page).forEach((p) => p.own.onAsk());
   const a = open();
   const b = open();
   const duplicatePage = (p: Page) => {
@@ -112,6 +115,7 @@ function twoTabs() {
     shared,
     clock,
     asleep,
+    ask,
     pages: [a, b],
     pageA: a,
     pageB: b,
@@ -337,7 +341,7 @@ describe('one record per workout, over two tabs', () => {
     a.record({ ...first, end: 'discomfort' });
     b.record({ ...second, plan: PLAN });
     for (const page of [a, b]) {
-      expect(painStands(page.recent(), 'squat', dayMs(3))).toBe(true);
+      expect(painStands(page.recent(), SQUAT, dayMs(3))).toBe(true);
       const s = suggestionFor(page.recent(), SQUAT, dayMs(3))!;
       expect(s.advice.kind).toBe('rest');
     }
@@ -345,7 +349,7 @@ describe('one record per workout, over two tabs', () => {
     clock.day = 5;
     a.record({ ...first, end: 'discomfort' });
     b.record(workout(4, [10, 10], { end: 'done' }));
-    expect(painStands(b.recent(), 'squat', dayMs(5))).toBe(false);
+    expect(painStands(b.recent(), SQUAT, dayMs(5))).toBe(false);
   });
 
   it('what came later is known, also when the clock is wrong', () => {
@@ -502,7 +506,7 @@ describe('one record per workout, over two tabs', () => {
   it('pain stays known in both, wherever its workout is unticked', () => {
     const hurt = workout(1, [5], { end: 'discomfort' });
     const stands = (own: Page['own']) =>
-      painStands(own.recent(), 'squat', dayMs(2));
+      painStands(own.recent(), SQUAT, dayMs(2));
     // A duplicate, which has its own copy.
     const { a, pageA, duplicate } = twoTabs();
     a.record(hurt);
@@ -539,6 +543,111 @@ describe('one record per workout, over two tabs', () => {
     // Nobody is asked about it, and nothing of it is in the history.
     expect([b, copy].flatMap((x) => x.drafts())).toEqual([]);
     expect(b.load().workouts).toHaveLength(1);
+  });
+
+  it('unticked before the others looked, while they slept, or were not there', () => {
+    const big = { sets: 3, reps: 15, holdSec: null, restSec: 60 };
+    const start = defaultPlan(SQUAT);
+    const plan = (own: Page['own']) => startPlanFor(SQUAT, own.recent(), now);
+    const now = dayMs(3);
+    for (const room of [true, false])
+      for (const sleeps of [true, false]) {
+        const t = twoTabs();
+        const { a, b, pageA, pageB, tabB, shared, asleep, ask } = t;
+        a.choose(true);
+        a.record(workout(1, [15, 15, 15], { end: 'done', plan: big }));
+        a.record(workout(2, [5], { plan: big }));
+        expect(plan(b)).toEqual(big);
+        if (sleeps) asleep.add(pageB);
+        const pain = workout(2, [5], { end: 'discomfort', plan: big });
+        if (!room) shared.room = 1;
+        expect(a.record(pain)).toBe(room ? 'saved' : 'full');
+        a.record(pain, false);
+        a.close(pain.id);
+        if (sleeps) {
+          asleep.delete(pageB);
+          b.onReturn();
+          ask(pageB);
+        }
+        expect(plan(b)).toEqual(start);
+        expect(tabB.getItem(DRAFT_KEY)).toContain('discomfort');
+        // The tab with the pain loaded again still tells it to a new one.
+        t.reload(pageA);
+        const late = t.sameTab({ tab: new Memory(), own: a });
+        expect(plan(late.own)).toEqual(start);
+        expect(late.own.drafts()).toEqual([]);
+        expect(late.own.load().workouts).toHaveLength(1);
+      }
+  });
+
+  it('to be kept, but the device was full from the start: all are told', () => {
+    const { a, b, shared, sameTab } = twoTabs();
+    a.choose(true);
+    shared.room = 1;
+    const pain = workout(2, [5], { end: 'discomfort' });
+    expect(a.record(pain)).toBe('full');
+    const late = sameTab({ tab: new Memory(), own: a }).own;
+    for (const x of [b, late]) expect(x.recent()).toMatchObject([pain]);
+    a.record(pain, false);
+    for (const x of [a, b, late]) expect(x.recent()).toMatchObject([pain]);
+  });
+
+  it('everything deleted while a tab was away: it does not bring pain back', () => {
+    const t = twoTabs();
+    const { a, b, pageB, clock, asleep } = t;
+    a.choose(true);
+    const pain = workout(2, [5], { end: 'discomfort' });
+    clock.day = 2;
+    b.record(pain, true);
+    b.record(pain, false);
+    b.close(pain.id);
+    // Another site in that tab, and "delete everything" in this one.
+    asleep.add(pageB);
+    clock.day = 3;
+    expect(a.clearAll()).toBe(true);
+    clock.day = 4;
+    asleep.delete(pageB);
+    const back = t.reload(pageB);
+    const late = t.sameTab({ tab: new Memory(), own: a });
+    for (const x of [a, back.own, late.own]) expect(x.recent()).toEqual([]);
+    expect(back.tab.getItem(DRAFT_KEY) ?? '').not.toContain('discomfort');
+    // What hurts afterwards is told as before, also to a tab that asks.
+    const next = workout(5, [5], { end: 'discomfort' });
+    clock.day = 5;
+    back.own.record(next, true);
+    back.own.record(next, false);
+    clock.day = 6;
+    for (const x of [a, late.own, t.sameTab({ tab: new Memory(), own: a }).own])
+      expect(x.recent()).toMatchObject([next]);
+  });
+
+  it('deleted and then kept anew: a tab that asks does not undo that', () => {
+    const t = twoTabs();
+    const { a, b } = t;
+    a.choose(true);
+    const pain = workout(2, [5], { end: 'discomfort' });
+    a.record(pain, true);
+    expect(b.remove(pain.id)).toBe(true);
+    // Its summary is still on this screen: the box again, and out of it.
+    a.again(pain.id);
+    a.record(pain, true);
+    a.choose(false);
+    a.record(pain, false);
+    a.close(pain.id);
+    const late = t.sameTab({ tab: new Memory(), own: b }).own;
+    for (const x of [a, b, late]) expect(x.recent()).toMatchObject([pain]);
+  });
+
+  it('never kept: no other tab is told, also when it asks', () => {
+    const { a, b, ask, pageB } = twoTabs();
+    a.record(workout(2, [5], { end: 'discomfort' }));
+    ask(pageB);
+    expect(b.recent()).toEqual([]);
+    // Kept, then deleted for good: nobody tells of it, either.
+    a.record(workout(3, [5], { end: 'discomfort' }), true);
+    expect(a.remove(workout(3, []).id)).toBe(true);
+    ask(pageB);
+    expect(b.recent()).toEqual([]);
   });
 
   it('deleted: a tab that only read of the pain forgets it, too', () => {
@@ -652,7 +761,7 @@ describe('a page that "Back" brings back', () => {
     back();
     expect(ids(early.recent())).toContain(pain.id);
     expect(kind()).not.toBe('more');
-    expect(painStands(early.recent(), 'squat', dayMs(4))).toBe(true);
+    expect(painStands(early.recent(), SQUAT, dayMs(4))).toBe(true);
     early.record(workout(4, [5]));
     expect(tabA.getItem(DRAFT_KEY)).toContain(pain.id);
   });
@@ -700,7 +809,7 @@ describe('a page that "Back" brings back', () => {
       late.onReturn();
       expect(late.load().workouts).toEqual([]);
       expect(ids(late.drafts())).toEqual([w.id]);
-      expect(painStands(late.recent(), 'squat', dayMs(2))).toBe(
+      expect(painStands(late.recent(), SQUAT, dayMs(2))).toBe(
         end === 'discomfort'
       );
     }

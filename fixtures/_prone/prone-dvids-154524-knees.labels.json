@@ -1,0 +1,17 @@
+{
+  "id": "prone-dvids-154524-knees",
+  "split": "study",
+  "evaluate": [],
+  "person": "dvids-154524-a",
+  "view": "oblique",
+  "postures": [
+    {
+      "posture": "knees",
+      "fromMs": 2500,
+      "toMs": 5500
+    }
+  ],
+  "method": "R24: posture read by eye from strips of the source video (every 0.1 to 1.5 s), window chosen from the picture before its angles were used: push-ups on the knees, feet in the air, seen from the front quarter. Times from the start of the trim. The joints were drawn over the picture and looked at.",
+  "labeledBy": "builder (R24), by eye",
+  "reviewed": false
+}

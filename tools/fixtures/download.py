@@ -66,7 +66,7 @@ def main(argv: list[str]) -> None:
     entries = (
         [find_video(manifest, i) for i in ids]
         if ids
-        else [v for v in manifest["videos"] if not v.get("excluded")]
+        else [find_video(manifest, v["id"]) for v in manifest["videos"] if not v.get("excluded")]
     )
     VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
     for entry in entries:

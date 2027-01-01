@@ -248,10 +248,24 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@babel/helper-string-parser@npm:^7.29.20":
+  version: 7.29.20
+  resolution: "@babel/helper-string-parser@npm:7.29.20"
+  checksum: 10c0/c35e384caba5c3f50ce6a526a722af75ad66ff7c5aec6b7326040d047034eb5dc8908469777d1e7f833589990d8b6a5ffcec7305168cf76e4c3e653b006ced05
+  languageName: node
+  linkType: hard
+
 "@babel/helper-string-parser@npm:^7.29.7":
   version: 7.29.7
   resolution: "@babel/helper-string-parser@npm:7.29.7"
   checksum: 10c0/194bc0f1716e396d5ffde56ad6119745fb9557662c98611590e5e454906783a4ccb21ce93056b8eb69a4909044834e45d96e50ac695bbe9e3221648fe033c06c
+  languageName: node
+  linkType: hard
+
+"@babel/helper-validator-identifier@npm:^7.29.20":
+  version: 7.29.20
+  resolution: "@babel/helper-validator-identifier@npm:7.29.20"
+  checksum: 10c0/b549a82063188c5de9bc04b3700eb61ba013c05adc5af981eb4cb2a7fb6947432c3cb581edd5abfd869fa92c22e7466d90d7088b2e241a7731533aa6e938ac45
   languageName: node
   linkType: hard
 
@@ -1526,6 +1540,16 @@ __metadata:
     "@babel/helper-string-parser": "npm:^7.29.7"
     "@babel/helper-validator-identifier": "npm:^7.29.7"
   checksum: 10c0/b6623994c69717fa27294f5fa46d59140338e2d86c6c1c13085c84ef7d53086ee357fbf4fe9abe3dd3da75734dc77c4c0df2f90fb29e667558bb3b3fb705e88f
+  languageName: node
+  linkType: hard
+
+"@babel/types@npm:^7.27.1":
+  version: 7.29.20
+  resolution: "@babel/types@npm:7.29.20"
+  dependencies:
+    "@babel/helper-string-parser": "npm:^7.29.20"
+    "@babel/helper-validator-identifier": "npm:^7.29.20"
+  checksum: 10c0/0e2e7dd592ebbaba52b3acb1f25888d073bf956326dee4bf33ee82db663646f3e6a87e0e5ccb4a4d886d8fcc37f8e6299e68edac7dc63d69daa0e4e9b489139f
   languageName: node
   linkType: hard
 
@@ -7020,13 +7044,13 @@ __metadata:
     react-native: "npm:0.85.3"
     react-native-builder-bob: "npm:^0.41.0"
     react-native-monorepo-config: "npm:^0.3.3"
-    react-native-nitro-image: "npm:^0.15.0"
-    react-native-nitro-modules: "npm:^0.35.9"
+    react-native-nitro-image: "npm:^0.15.2"
+    react-native-nitro-modules: "npm:^0.37.2"
     react-native-reanimated: "npm:4.4.0"
-    react-native-vision-camera: "patch:react-native-vision-camera@npm%3A5.1.0#~/.yarn/patches/react-native-vision-camera-npm-5.1.0-dc424ed761.patch"
-    react-native-vision-camera-resizer: "npm:^5.0.11"
-    react-native-vision-camera-worklets: "npm:^5.0.11"
-    react-native-worklets: "npm:0.9.1"
+    react-native-vision-camera: "npm:5.2.5"
+    react-native-vision-camera-resizer: "npm:5.2.5"
+    react-native-vision-camera-worklets: "npm:5.2.5"
+    react-native-worklets: "npm:0.9.3"
     vite: "npm:^7.1.1"
     vite-plugin-commonjs: "npm:^0.10.4"
   languageName: unknown
@@ -9324,18 +9348,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nitrogen@npm:^0.35.9":
-  version: 0.35.10
-  resolution: "nitrogen@npm:0.35.10"
+"nitro-core@npm:0.37.2":
+  version: 0.37.2
+  resolution: "nitro-core@npm:0.37.2"
+  checksum: 10c0/03f5a50ed5a88777e10851de80808f8576a49443b48cbd933016a87bbc4b6d1381c98701ae0ebfc1163624e33214a760e4033c132daf931268db6f0e8c2cafd1
+  languageName: node
+  linkType: hard
+
+"nitrogen@npm:^0.37.2":
+  version: 0.37.2
+  resolution: "nitrogen@npm:0.37.2"
   dependencies:
     chalk: "npm:^5.3.0"
-    react-native-nitro-modules: "npm:^0.35.10"
+    nitro-core: "npm:0.37.2"
     ts-morph: "npm:^28.0.0"
     yargs: "npm:^18.0.0"
     zod: "npm:^4.4.3"
   bin:
     nitrogen: lib/index.js
-  checksum: 10c0/3ef8a6b558e5080e894104c7731dacc5dc85623642a3d453a392fbbbf01d8bbba7e7f31deb4bc4fda14b3c61088882566b1b8434c6e9e676742693cab63f8019
+  checksum: 10c0/cf6bbbd07ec14afd0d7fd55f9f071093962efb328a98dd9809f224c57e97a0259d624a0b6dae2116c5043c8a04f744f4fb6160ffc4e93694f630763c022fa4f9
   languageName: node
   linkType: hard
 
@@ -10103,24 +10134,29 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-nitro-image@npm:^0.15.0":
-  version: 0.15.1
-  resolution: "react-native-nitro-image@npm:0.15.1"
+"react-native-nitro-image@npm:^0.15.2":
+  version: 0.15.2
+  resolution: "react-native-nitro-image@npm:0.15.2"
   peerDependencies:
     react: "*"
     react-native: "*"
     react-native-nitro-modules: "*"
-  checksum: 10c0/c8599543167ce1f53c838c2ec4a38923b617945d6dbea9717383a21688fa30d409f91a03a4d2645efa2fcd3523a4f06bdc97484507e99ebf10ac7236da55d735
+  peerDependenciesMeta:
+    react-native-nitro-modules:
+      optional: true
+  checksum: 10c0/25ac98e5bdbdaf05bfdab704e7098e54541b053e6022b03f1d3053297f84e13b876006fc4d600223fb82b322b271f74ba42fff1234dc6474b35bf244326eab0c
   languageName: node
   linkType: hard
 
-"react-native-nitro-modules@npm:^0.35.10, react-native-nitro-modules@npm:^0.35.9":
-  version: 0.35.10
-  resolution: "react-native-nitro-modules@npm:0.35.10"
+"react-native-nitro-modules@npm:^0.37.2":
+  version: 0.37.2
+  resolution: "react-native-nitro-modules@npm:0.37.2"
+  dependencies:
+    nitro-core: "npm:0.37.2"
   peerDependencies:
     react: "*"
     react-native: "*"
-  checksum: 10c0/55c117c418abfb1223053eb93b8604bd7b6edc22ee9568a7017888a78f51dfa8ae5f2d11906c4cf6c87ae41b05ba099dc8958082b8aa1cfe8e1c7c1f3e9aff0e
+  checksum: 10c0/226396e7e355e4c1962b8f8742eea9efd6f04bc322b264b7d6133757c16a59d431005610ca2f4dd2e7ef125cc5e05e5c3be042a1bb0d5846b995f77af6647541
   languageName: node
   linkType: hard
 
@@ -10148,18 +10184,18 @@ __metadata:
     eslint-plugin-prettier: "npm:^5.5.4"
     jest: "npm:^30.3.0"
     lefthook: "npm:^2.1.4"
-    nitrogen: "npm:^0.35.9"
+    nitrogen: "npm:^0.37.2"
     prettier: "npm:^3.8.1"
     react: "npm:19.2.3"
     react-native: "npm:0.85.3"
     react-native-builder-bob: "npm:^0.41.0"
-    react-native-nitro-modules: "npm:^0.35.9"
+    react-native-nitro-modules: "npm:^0.37.2"
     react-native-reanimated: "npm:4.4.0"
     react-native-svg: "npm:^15.15.5"
-    react-native-vision-camera: "patch:react-native-vision-camera@npm%3A5.1.0#~/.yarn/patches/react-native-vision-camera-npm-5.1.0-dc424ed761.patch"
-    react-native-vision-camera-resizer: "npm:^5.0.11"
-    react-native-vision-camera-worklets: "npm:^5.0.11"
-    react-native-worklets: "npm:0.9.1"
+    react-native-vision-camera: "npm:5.2.5"
+    react-native-vision-camera-resizer: "npm:5.2.5"
+    react-native-vision-camera-worklets: "npm:5.2.5"
+    react-native-worklets: "npm:0.9.3"
     tsx: "npm:^4"
     turbo: "npm:^2.8.21"
     typescript: "npm:^6.0.2"
@@ -10230,58 +10266,55 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-vision-camera-resizer@npm:^5.0.11":
-  version: 5.1.0
-  resolution: "react-native-vision-camera-resizer@npm:5.1.0"
+"react-native-vision-camera-resizer@npm:5.2.5":
+  version: 5.2.5
+  resolution: "react-native-vision-camera-resizer@npm:5.2.5"
   peerDependencies:
     react: "*"
     react-native: "*"
-    react-native-nitro-modules: "*"
+    react-native-nitro-modules: ">=0.37.2"
     react-native-vision-camera: "*"
-  checksum: 10c0/0d1eb8eb99306b1b086c53e06d33992f8e1704008e9faeabe6765217f9470c7088c4d3379032a9a1f98a0e3b77626e5f93b37d79fb5b3acc917bac7802730495
+  peerDependenciesMeta:
+    react-native-nitro-modules:
+      optional: true
+  checksum: 10c0/a37532d1f98bd4053d7ef221e24c8ff4a15e815491e025fffb2baf6bc7672700663f721f092d65007532e33d3f91c9e3080ecb0e536953179b3f2438e1d48e23
   languageName: node
   linkType: hard
 
-"react-native-vision-camera-worklets@npm:^5.0.11":
-  version: 5.1.0
-  resolution: "react-native-vision-camera-worklets@npm:5.1.0"
+"react-native-vision-camera-worklets@npm:5.2.5":
+  version: 5.2.5
+  resolution: "react-native-vision-camera-worklets@npm:5.2.5"
   peerDependencies:
     react: "*"
     react-native: "*"
-    react-native-nitro-modules: "*"
+    react-native-nitro-modules: ">=0.37.2"
     react-native-vision-camera: "*"
     react-native-worklets: "*"
-  checksum: 10c0/fe58b63dc2ed5442c0196286e3343bf17f0698d98dc746315156086e65bc203cb467d07e91eb9ac9ae18ab2b54cf65582a00ec598d43307473b76154556d76f6
+  peerDependenciesMeta:
+    react-native-nitro-modules:
+      optional: true
+  checksum: 10c0/d8daacf44220295c3370694101813b46a2e8e5a8e2e4063992f40f03d2db42ca61df4bb1458f5c992447bac244930a8f2039786f25d4f5af75e46fdea925fd77
   languageName: node
   linkType: hard
 
-"react-native-vision-camera@npm:5.1.0":
-  version: 5.1.0
-  resolution: "react-native-vision-camera@npm:5.1.0"
+"react-native-vision-camera@npm:5.2.5":
+  version: 5.2.5
+  resolution: "react-native-vision-camera@npm:5.2.5"
   peerDependencies:
     react: "*"
     react-native: "*"
     react-native-nitro-image: "*"
-    react-native-nitro-modules: "*"
-  checksum: 10c0/6fbac55b041048fbc5ffd96f3df87bd9b07a4b8dc79a16d0bfb55aa08f790d8cd322b754b84f8714787cd910c9b9e4920d9cbe24ab7674fdb0ed9e1bc42e6285
+    react-native-nitro-modules: ">=0.37.2"
+  peerDependenciesMeta:
+    react-native-nitro-modules:
+      optional: true
+  checksum: 10c0/b8ac7453b461633184f49dae421b951f39e0d2624f2ae252e2d27f12a08eb47ff36291e49858c1aed198d6741de0c798837bbba5ccb224c994bead0250a18545
   languageName: node
   linkType: hard
 
-"react-native-vision-camera@patch:react-native-vision-camera@npm%3A5.1.0#~/.yarn/patches/react-native-vision-camera-npm-5.1.0-dc424ed761.patch":
-  version: 5.1.0
-  resolution: "react-native-vision-camera@patch:react-native-vision-camera@npm%3A5.1.0#~/.yarn/patches/react-native-vision-camera-npm-5.1.0-dc424ed761.patch::version=5.1.0&hash=39d4d4"
-  peerDependencies:
-    react: "*"
-    react-native: "*"
-    react-native-nitro-image: "*"
-    react-native-nitro-modules: "*"
-  checksum: 10c0/360a5c53f60f79d4d040ced2cc8f4d72a4b42e8d8876277bd6e4bcb0b962aa9f95794201b9ad2961c0594cee0733461b8138388d789013f18e09baf159a9b969
-  languageName: node
-  linkType: hard
-
-"react-native-worklets@npm:0.9.1":
-  version: 0.9.1
-  resolution: "react-native-worklets@npm:0.9.1"
+"react-native-worklets@npm:0.9.3":
+  version: 0.9.3
+  resolution: "react-native-worklets@npm:0.9.3"
   dependencies:
     "@babel/plugin-transform-arrow-functions": "npm:^7.27.1"
     "@babel/plugin-transform-class-properties": "npm:^7.28.6"
@@ -10292,6 +10325,7 @@ __metadata:
     "@babel/plugin-transform-template-literals": "npm:^7.27.1"
     "@babel/plugin-transform-unicode-regex": "npm:^7.27.1"
     "@babel/preset-typescript": "npm:^7.28.5"
+    "@babel/types": "npm:^7.27.1"
     convert-source-map: "npm:^2.0.0"
     semver: "npm:^7.7.4"
   peerDependencies:
@@ -10299,7 +10333,7 @@ __metadata:
     "@react-native/metro-config": "*"
     react: "*"
     react-native: 0.83 - 0.86
-  checksum: 10c0/a3612d9c2b3613c789dc0b15ffe4e200681b8e64a715029748d29fb4176930765f1afb9fa4d625c02a2c136f3c331ab488e28fbb75e28295fa15edd4000195f3
+  checksum: 10c0/c93488113bc5035d3834583ffd630df73a54f21968db9b6754940e23785d348682f5fe6f8d3e41d76e7b42a16101ea553c47269495379e47fcc5b58c8797505c
   languageName: node
   linkType: hard
 

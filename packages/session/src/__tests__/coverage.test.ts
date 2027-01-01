@@ -4,6 +4,7 @@ import {
   commentScope,
   coverageLines,
   goodFormOfAll,
+  BlindClock,
   hintKind,
   HINT_AFTER_MS,
   noCorrectionText,
@@ -131,6 +132,13 @@ describe('the hint (SQ-3)', () => {
     expect(hintKind(ok, live({ missing: 'knees' }))).toBe('knees');
     expect(hintKind(ok, live({ reason: 'recalibrating' }))).toBe('settling');
     expect(hintKind(ok, live({ assessable: true }))).toBeNull();
+    // Seen to be wrong now: that is what to say (R24), unless it is over.
+    const settling = live({ reason: 'recalibrating' });
+    expect(hintKind(ok, settling, 'posture')).toBe('stopped');
+    expect(hintKind(ok, settling, 'posture', null)).toBe('settling');
+    expect(hintKind({ ...ok, viewMismatch: 'front' }, null, 'posture')).toBe(
+      'stopped'
+    );
     expect(hintKind(ok, null)).toBeNull();
   });
 
@@ -181,4 +189,73 @@ it('one ratio of the whole workout only when every rep was seen (SQ-3)', () => {
   expect(
     goodFormOfAll({ graded: true, counted: 0, assessed: 0, goodForm: 0 })
   ).toBeNull();
+});
+
+describe('what the camera may have missed (R24)', () => {
+  /** Blind stretches, a frame every 50 ms. */
+  const clock = (
+    ...parts: Array<[from: number, to: number, why: 'person' | 'arms']>
+  ) => {
+    const c = new BlindClock();
+    for (const [from, to, why] of parts) {
+      for (let t = from + 50; t <= to; t += 50) c.add(why, 50, t);
+      c.seen();
+    }
+    return c;
+  };
+  /** Reps of 1.5 s, one every 2 s. */
+  const reps = (...from: number[]) =>
+    from.map((startT) => ({ startT, endT: startT + 1500 }));
+  const PACE = 2000;
+
+  it('all but the walk to the phone counts as time without sight', () => {
+    expect(clock([4000, 12_000, 'person']).total(20_000)).toEqual({
+      person: 8000,
+    });
+    expect(clock([4000, 12_000, 'person']).total(4000)).toEqual({
+      person: 3000,
+    });
+    expect(clock([4000, 8000, 'person']).total(4000)).toEqual({});
+    // Hidden hands do not walk away; nor does somebody who flickers.
+    expect(clock([4000, 12_000, 'arms']).total(4000)).toEqual({ arms: 8000 });
+    const flicker = Array.from(
+      { length: 20 },
+      (_, i): [number, number, 'person'] => [i * 500, i * 500 + 400, 'person']
+    );
+    expect(clock(...flicker).total(0)).toEqual({ person: 7600 });
+  });
+
+  it('between two counted reps: what fits, with those cut at its edges', () => {
+    // Counted at 0 and 2 s, then again from 14 s: five are missing.
+    const set = { from: 0, to: 16_000 };
+    const counted = reps(0, 2000, 14_000);
+    const missed = (from: number, to: number) =>
+      clock([from, to, 'arms']).mayMiss(counted, set, PACE);
+    // 10.5 s without a rep.
+    expect(missed(4500, 13_000)).toBe(5);
+    expect(missed(7000, 11_000)).toBe(5);
+    // The rest of it was seen, and so long that it was the person's.
+    expect(missed(7000, 8000)).toBe(4);
+    // Seen all along: nothing.
+    expect(new BlindClock().mayMiss(counted, set, PACE)).toBe(0);
+  });
+
+  it('a breath with a short gap in it is no rep', () => {
+    const counted = reps(0, 2000, 4000, 6000);
+    const c = clock([1600, 1900, 'arms'], [5600, 5900, 'arms']);
+    expect(c.mayMiss(counted, { from: 0, to: 8000 }, PACE)).toBe(0);
+  });
+
+  it('after the last one: less the walk', () => {
+    const counted = reps(0, 2000);
+    const at = (ms: number) =>
+      clock([3500, 3500 + ms, 'person']).mayMiss(
+        counted,
+        { from: 0, to: 3500 + ms },
+        PACE
+      );
+    expect(at(5000)).toBe(0);
+    expect(at(9000)).toBe(2);
+    expect(at(21_000)).toBe(8);
+  });
 });

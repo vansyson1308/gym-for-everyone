@@ -60,6 +60,7 @@ const snap = (
   phase: null,
   view: null,
   viewMismatch: null,
+  bodyMoved: false,
   angles,
   reps: { total: 1, valid: 1, partial: 0 },
   lastRep: null,

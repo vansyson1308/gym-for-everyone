@@ -20,6 +20,7 @@ import {
 import {
   nextWorkout,
   reachedTarget,
+  stepUp,
   type Advice,
   type DoneWorkout,
   type HoldRecord,
@@ -58,6 +59,9 @@ export type SavedSet = {
   hold?: HoldRecord;
   /** Time the camera could not count or time, ms (R23). */
   blindMs?: number;
+  /** …how long a rep took, ms, and how many it may have missed (R24). */
+  repMs?: number;
+  mayMiss?: number;
   /** Reps with a fault the app only measures on trial (R23). */
   unjudged?: number;
   effort: Effort | null;
@@ -134,6 +138,8 @@ export function toSaved(
         ? { hold: holdOf(x.hold) }
         : {}),
       ...(x.blindMs > 0 ? { blindMs: x.blindMs } : {}),
+      ...(x.blindMs > 0 && x.repMs ? { repMs: x.repMs } : {}),
+      ...(x.mayMiss ? { mayMiss: x.mayMiss } : {}),
       ...(x.unjudged > 0 ? { unjudged: x.unjudged } : {}),
       effort: x.effort,
       restMs: x.restMs,
@@ -164,8 +170,10 @@ function readHold(x: unknown): Pick<SavedSet, 'hold'> {
 }
 
 /** Left out of a record when there is none. */
-const readCount = <K extends 'blindMs' | 'unjudged'>(k: K, x: unknown) =>
-  (isNum(x) && x > 0 ? { [k]: x } : {}) as Partial<Record<K, number>>;
+const readCount = <K extends 'blindMs' | 'repMs' | 'mayMiss' | 'unjudged'>(
+  k: K,
+  x: unknown
+) => (isNum(x) && x > 0 ? { [k]: x } : {}) as Partial<Record<K, number>>;
 
 function readSet(x: unknown): SavedSet | null {
   if (typeof x !== 'object' || x === null) return null;
@@ -178,6 +186,8 @@ function readSet(x: unknown): SavedSet | null {
     heldMs: numOrNull(o.heldMs),
     ...readHold(o.hold),
     ...readCount('blindMs', o.blindMs),
+    ...readCount('repMs', o.repMs),
+    ...readCount('mayMiss', o.mayMiss),
     ...readCount('unjudged', o.unjudged),
     effort: EFFORT_SET.has(o.effort as string) ? (o.effort as Effort) : null,
     restMs: numOrNull(o.restMs),
@@ -556,40 +566,84 @@ function surelyAfter(a: SavedWorkout, b: SavedWorkout, now: number): boolean {
 const wholeDone = (w: SavedWorkout): boolean =>
   w.plan !== null && reachedTarget(clampPlan(w.plan), w);
 
-/**
- * Something hurt, in any exercise, and this one has not been done to the end
- * since: a workout stopped early proves nothing, nor does one repetition and
- * "Xong hiệp" (R23).
- */
-function standingPain(
+/** At least a whole workout of the exercise's own start (R24). */
+const startDone = (
+  def: ExerciseDef,
+  w: Parameters<typeof reachedTarget>[1]
+): boolean => reachedTarget(defaultPlan(def), w);
+
+/** Workouts of this exercise since that pain that `is` holds for. */
+const since = (
   workouts: readonly SavedWorkout[],
-  exercise: string,
-  now: number
-): SavedWorkout | undefined {
-  const done = workouts.filter((w) => w.exercise === exercise && wholeDone(w));
-  return workouts.find(
-    (w) => w.end === 'discomfort' && !done.some((d) => surelyAfter(d, w, now))
-  );
-}
-export const painStands = (
-  workouts: readonly SavedWorkout[],
-  exercise: string,
-  now: number
-): boolean => standingPain(workouts, exercise, now) !== undefined;
+  pain: SavedWorkout,
+  def: ExerciseDef,
+  now: number,
+  is: (w: SavedWorkout) => boolean
+): number =>
+  workouts.filter(
+    (w) => w.exercise === def.id && is(w) && surelyAfter(w, pain, now)
+  ).length;
 
 /**
- * What pain leaves of a suggestion: nothing is added, and a plan above the
- * exercise's own start goes back to it.
+ * How many workouts of the exercise's own start answer that pain: one; two
+ * when the clock was changed since, and only the count can say what came
+ * after what (R24).
  */
-function cautious(def: ExerciseDef, plan: WorkoutPlan, a: Advice): Advice {
+const askedFor = (pain: SavedWorkout, now: number): number =>
+  toCome(toldAt(pain), now) ? 2 : 1;
+
+/**
+ * Something hurt, in any exercise, and this one has not been done since as
+ * its own start asks: a workout stopped early proves nothing, nor does one
+ * repetition and "Xong hiệp" (R23), nor a plan of three repetitions (R24).
+ */
+const standingPain = (
+  workouts: readonly SavedWorkout[],
+  def: ExerciseDef,
+  now: number
+): SavedWorkout | undefined =>
+  workouts.find(
+    (w) =>
+      w.end === 'discomfort' &&
+      since(workouts, w, def, now, (d) => startDone(def, d)) < askedFor(w, now)
+  );
+export const painStands = (
+  workouts: readonly SavedWorkout[],
+  def: ExerciseDef,
+  now: number
+): boolean => standingPain(workouts, def, now) !== undefined;
+
+/** One step from below towards `start`: repetitions first, then a set. */
+function towards(start: WorkoutPlan, p: WorkoutPlan): WorkoutPlan {
+  const up = noMoreThan(stepUp(p) ?? p, start);
+  const next = { ...up, sets: p.sets, restSec: p.restSec };
+  return equalPlans(next, p) && p.sets < start.sets
+    ? { ...p, sets: p.sets + 1 }
+    : next;
+}
+
+/**
+ * What pain leaves of a suggestion: a plan above the exercise's own start
+ * goes back to it, and nothing is added, or (R24) after a smaller workout
+ * that was `well` no more than the way back to that start.
+ */
+function cautious(
+  def: ExerciseDef,
+  plan: WorkoutPlan,
+  a: Advice,
+  well: boolean
+): Advice {
   if (!a.plan) return a;
+  const own = defaultPlan(def);
   const asked = a.kind === 'more' ? plan : a.plan;
-  const start = noMoreThan(asked, defaultPlan(def));
+  const start = noMoreThan(asked, own);
   if (!equalPlans(start, asked))
     return { kind: 'less', plan: start, reasons: ['painRestart'] };
-  return a.kind === 'more'
+  if (a.kind !== 'more') return a;
+  const next = well ? towards(own, plan) : plan;
+  return equalPlans(next, plan)
     ? { kind: 'same', plan, reasons: ['painBefore'] }
-    : a;
+    : { ...a, plan: next };
 }
 
 /**
@@ -607,11 +661,16 @@ export function adviceAfter(
 ): Advice {
   const rest = others.filter((w) => w.id !== id);
   const a = nextWorkout(plan, s, pastOf(rest, def.id, id));
-  const pain = standingPain(rest, def.id, now);
+  const pain = standingPain(rest, def, now);
   if (!pain) return a;
   // Told while this one was going on (in another tab): it proves nothing.
-  const before = startOf(id) <= toldAt(pain) && !toCome(toldAt(pain), now);
-  if (before || !reachedTarget(plan, s)) return cautious(def, plan, a);
+  const told = toldAt(pain);
+  const before = startOf(id) <= told && !toCome(told, now);
+  if (before || !reachedTarget(plan, s)) return cautious(def, plan, a, false);
+  const starts = since(rest, pain, def, now, (w) => startDone(def, w));
+  const over = startDone(def, s) && starts + 1 >= askedFor(pain, now);
+  if (!over)
+    return cautious(def, plan, a, since(rest, pain, def, now, wholeDone) > 0);
   return a.kind === 'more'
     ? { kind: 'same', plan, reasons: ['painBefore'] }
     : a;
@@ -628,7 +687,7 @@ export function suggestionFor(
 ): { from: SavedWorkout; advice: Advice } | null {
   const exercise = def.id;
   const own = workouts.filter((w) => w.exercise === exercise && w.plan);
-  const pain = standingPain(workouts, exercise, now);
+  const pain = standingPain(workouts, def, now);
   // It hurt in this very one, and nothing was surely done after that.
   const last = own[0];
   const from =
@@ -656,7 +715,13 @@ export function suggestionFor(
     now
   );
   // It hurt since, in any exercise. (In this very one: no target at all.)
-  if (pain) advice = cautious(def, plan, advice);
+  if (pain)
+    advice = cautious(
+      def,
+      plan,
+      advice,
+      since(workouts, pain, def, now, wholeDone) > 0
+    );
   // Nor is anything added after a long time away.
   if (advice.kind === 'more' && now - Date.parse(from.date) > LONG_AGO_MS)
     return { from, advice: { kind: 'same', plan, reasons: ['longAgo'] } };
@@ -691,7 +756,7 @@ export function afterPain(
   workouts: readonly SavedWorkout[],
   now: number
 ): WorkoutPlan {
-  return painStands(workouts, def.id, now)
+  return painStands(workouts, def, now)
     ? noMoreThan(plan, defaultPlan(def))
     : plan;
 }
@@ -719,6 +784,11 @@ export type TabWorkout = {
   older: boolean;
   /** The highest `order` in the history when this one got its own (R23). */
   base?: number;
+  /**
+   * It was in the history for a while, so every tab may know of it: its pain
+   * is told to one that asks (R24).
+   */
+  shared?: boolean;
 };
 
 /**
@@ -768,6 +838,7 @@ export class TabStore {
                 waits: row.waits !== false,
                 older: row.older === true,
                 ...(isNum(row.base) ? { base: row.base } : {}),
+                ...(row.shared === true ? { shared: true } : {}),
               },
             ]
           : [];
