@@ -283,6 +283,8 @@ const vi = {
   'camera.deniedTitle': 'Chưa có quyền dùng camera',
   'camera.deniedHow':
     'Bấm vào biểu tượng ổ khoá hoặc camera cạnh thanh địa chỉ, chọn Cho phép, rồi bấm Thử lại.',
+  'camera.stalledTitle': 'Camera chưa gửi hình ảnh mới',
+  'camera.stalledDetail': 'Tạm nghỉ, kiểm tra camera rồi tập tiếp khi có hình.',
   'camera.retry': 'Thử lại',
   'camera.toPreview': 'Xem thử không cần camera',
   'camera.picking': 'Đang chọn GPU hay CPU cho máy này…',
@@ -739,6 +741,9 @@ const en: Record<MessageKey, string> = {
   'camera.deniedTitle': 'No camera permission yet',
   'camera.deniedHow':
     'Tap the lock or camera icon next to the address bar, choose Allow, then tap Try again.',
+  'camera.stalledTitle': 'No new camera frames',
+  'camera.stalledDetail':
+    'Rest, check the camera, and continue when the picture returns.',
   'camera.retry': 'Try again',
   'camera.toPreview': 'Preview without a camera',
   'camera.picking': 'Choosing GPU or CPU for this device…',

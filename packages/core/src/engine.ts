@@ -555,7 +555,8 @@ class HoldTracker {
     t: number,
     inPosition: boolean | null,
     lm: readonly Landmark[],
-    aspect: number
+    aspect: number,
+    transportMissing = false
   ): EngineEvent[] {
     const events: EngineEvent[] = [];
     const dt = this.lastT === null ? 0 : Math.min(t - this.lastT, 250);
@@ -584,12 +585,16 @@ class HoldTracker {
       }
     } else {
       this.unseenMs =
-        inPosition === null && this.unseenMs !== null
+        !transportMissing && inPosition === null && this.unseenMs !== null
           ? this.unseenMs + dt
           : null;
       if (this.holding) {
         if (this.outSince === null) this.outSince = t;
-        if (t - this.outSince >= this.graceMs || this.poor) {
+        if (
+          transportMissing ||
+          t - this.outSince >= this.graceMs ||
+          this.poor
+        ) {
           this.holding = false;
           this.unseenMs = null;
           this.breaks += 1;
@@ -811,7 +816,13 @@ export class ExerciseEngine {
     this.sourceChecked.add(src);
   }
 
-  process(frame: PoseFrame | null, tIfMissing?: number): EngineEvent[] {
+  /** transportMissing marks a confirmed camera delivery interruption.
+   * Unlike intermittent landmark loss, its gap cannot be credited. */
+  process(
+    frame: PoseFrame | null,
+    tIfMissing?: number,
+    transportMissing = false
+  ): EngineEvent[] {
     if (frame && !this.sourceChecked.has(frame.src))
       this.checkSource(frame.src);
     const t = frame ? frame.t : (tIfMissing ?? this.lastT);
@@ -832,7 +843,7 @@ export class ExerciseEngine {
       if (this.gate.update(false, t) === 'lost') {
         events.push({ type: 'POSTURE_LOST', t });
       }
-      this.onPostureFail(t, events, true);
+      this.onPostureFail(t, events, true, transportMissing);
       return events;
     }
     this.missingSince = null;
@@ -1274,14 +1285,20 @@ export class ExerciseEngine {
   private onPostureFail(
     t: number,
     events: EngineEvent[],
-    unseen = false
+    unseen = false,
+    transportMissing = false
   ): void {
     if (this.def.mode === 'hold' && unseen) this.faults.update(new Map(), t);
     else this.faults.clearActive();
     if (this.def.mode === 'hold') {
       const unknown = unseen && this.armedAt !== null;
-      events.push(...this.hold.update(t, unknown ? null : false, [], 1));
-    } else if (this.gate.failingFor(t) >= this.abandonRepAfterMs) {
+      events.push(
+        ...this.hold.update(t, unknown ? null : false, [], 1, transportMissing)
+      );
+    } else if (
+      transportMissing ||
+      this.gate.failingFor(t) >= this.abandonRepAfterMs
+    ) {
       this.reps.abandon();
       this.abandonCounter(events);
       this.debouncer.reset();

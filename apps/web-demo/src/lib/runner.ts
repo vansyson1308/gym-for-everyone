@@ -89,10 +89,10 @@ export class Runner {
   }
 
   /** One detection; `frame` null = no person at `t`. */
-  feed(frame: PoseFrame | null, t: number): Step {
+  feed(frame: PoseFrame | null, t: number, transportMissing = false): Step {
     const events = frame
       ? this.engine.process(frame)
-      : this.engine.process(null, t);
+      : this.engine.process(null, t, transportMissing);
     const snapshot = this.engine.snapshot();
     if (this.kneeRec) {
       if (frame) this.kneeRec.frame(frame);
@@ -108,6 +108,7 @@ export class Runner {
     this.loadMeter.update(snapshot, frame?.lm ?? null, aspect ?? 1);
     const state = this.session.update({
       t: frame?.t ?? t,
+      transportMissing,
       events,
       snapshot,
       landmarks: frame?.lm ?? null,

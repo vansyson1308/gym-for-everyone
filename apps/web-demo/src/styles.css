@@ -217,6 +217,7 @@ body.wsOpen { overflow: hidden; }
 .wsVideo, .wsAvatar { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wsVideo { object-fit: cover; }
 .wsVideo[hidden] { display: none; }
+.wsVideo.stalled { opacity: 0; }
 
 .wsTop {
   position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 6px;

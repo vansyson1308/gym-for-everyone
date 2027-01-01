@@ -1256,6 +1256,13 @@ export function Guided({ params }: { params: GuidedParams }) {
         muscles={snap?.muscles ?? null}
         state={sess}
         frame={frame}
+        cameraStalled={
+          !!snap?.cameraStalled &&
+          !w?.pause &&
+          (w?.step === 'precheck' ||
+            w?.step === 'countdown' ||
+            w?.step === 'set')
+        }
         aspect={aspect}
         fit={camera && showVideo ? 'cover' : 'contain'}
         stage={!(camera && showVideo)}

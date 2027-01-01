@@ -52,6 +52,8 @@ export type WorkoutScreenProps = {
   def: ExerciseDef;
   state: SessionState | null;
   frame: PoseFrame | null;
+  /** Live camera stopped delivering detections (not an empty scene). */
+  cameraStalled?: boolean;
   aspect: number;
   box?: Box | null;
   fit: 'contain' | 'cover';
@@ -306,8 +308,14 @@ export const CARDS: Record<
 };
 
 /** Tier 2: the one card (`cardOf`). */
-export function Tier2Card({ state }: { state: SessionState }) {
-  const { locale } = useI18n();
+export function Tier2Card({
+  state,
+  cameraStalled = false,
+}: {
+  state: SessionState;
+  cameraStalled?: boolean;
+}) {
+  const { locale, t } = useI18n();
   const card = cardOf(state);
   if (!card) return null;
   const { tone, testId } = CARDS[card.about];
@@ -323,6 +331,11 @@ export function Tier2Card({ state }: { state: SessionState }) {
       <div className="wsCardText">
         <div className="wsCardTitle">{m.title}</div>
         {m.detail && <div className="wsCardDetail">{m.detail}</div>}
+        {cameraStalled && (
+          <div className="wsCardDetail" data-testid="camera-stalled">
+            {t('camera.stalledTitle')}. {t('camera.stalledDetail')}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -743,7 +756,7 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
             ref={p.videoRef}
             muted
             playsInline
-            className={`wsVideo ${p.mirrored ? 'mirror' : ''}`}
+            className={`wsVideo ${p.mirrored ? 'mirror' : ''} ${p.cameraStalled ? 'stalled' : ''}`}
             hidden={!p.showVideo}
           />
         )}
@@ -839,8 +852,26 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           </button>
         </header>
         {/* The legend has the card's place: a card replaces it. */}
-        {st && !p.quiet && !ended && <Tier2Card state={st} />}
-        {st && !p.quiet && !ended && p.muscles && (
+        {st &&
+          !p.quiet &&
+          !ended &&
+          (!p.cameraStalled || c?.kind === 'safety') && (
+            <Tier2Card state={st} cameraStalled={p.cameraStalled} />
+          )}
+        {p.cameraStalled && (p.quiet || c?.kind !== 'safety') && (
+          <div
+            className="wsCard attention"
+            role="status"
+            data-testid="camera-stalled"
+          >
+            <StatusIcon tone="attention" size={30} />
+            <div className="wsCardText">
+              <div className="wsCardTitle">{t('camera.stalledTitle')}</div>
+              <div className="wsCardDetail">{t('camera.stalledDetail')}</div>
+            </div>
+          </div>
+        )}
+        {st && !p.quiet && !ended && p.muscles && !p.cameraStalled && (
           <MuscleLegend exercise={p.def.id} load={p.muscles.load} />
         )}
         {/* Under the open drawer nothing can be reached. */}
@@ -848,7 +879,18 @@ export function WorkoutScreen(p: WorkoutScreenProps) {
           {st && !p.quiet && !ended && (
             <div className="wsBottom">
               <BigCount state={st} onOpen={openDrawer} />
-              <CoachStrip state={st} />
+              {p.cameraStalled ? (
+                <div
+                  className="wsCoach"
+                  role="status"
+                  data-testid="camera-stalled-coach"
+                >
+                  {c?.kind === 'safety' ? t('camera.stalledTitle') + ' · ' : ''}
+                  {t('camera.stalledDetail')}
+                </div>
+              ) : (
+                <CoachStrip state={st} />
+              )}
               {p.actions && <div className="wsActions">{p.actions}</div>}
             </div>
           )}
