@@ -463,8 +463,10 @@ const vi = {
     'Bạn có vấn đề về khớp, xương hoặc lưng mà vận động làm nặng thêm không?',
   'health.q.condition':
     'Bạn có bị huyết áp cao, hoặc bệnh nào khác mà bác sĩ dặn phải hạn chế vận động không?',
-  'health.q.pregnant': 'Bạn có đang mang thai, hoặc mới sinh con trong 6 tháng qua không?',
-  'health.q.recent': 'Trong 3 tháng qua, bạn có bị chấn thương hoặc phẫu thuật không?',
+  'health.q.pregnant':
+    'Bạn có đang mang thai, hoặc mới sinh con trong 6 tháng qua không?',
+  'health.q.recent':
+    'Trong 3 tháng qua, bạn có bị chấn thương hoặc phẫu thuật không?',
   'health.yes': 'Có',
   'health.no': 'Không',
   'health.advice':
