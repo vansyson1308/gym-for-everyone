@@ -276,7 +276,9 @@ test('home: the disclaimer line and the links', async ({ page }) => {
     'href',
     '#/privacy'
   );
+  // A link's language is read when the page loads, not on a hash change.
   await page.goto('./#/?lang=en');
+  await page.reload();
   await expect(page.getByTestId('disclaimer-short')).toContainText(
     'not a medical device'
   );
