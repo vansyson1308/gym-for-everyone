@@ -19,7 +19,8 @@
     "muscle-showcase": "yarn run -T tsx scripts/muscle-showcase.ts",
     "journey-showcase": "yarn build && yarn run -T tsx scripts/journey-showcase.ts",
     "showcase": "yarn build && yarn run -T tsx scripts/showcase.ts",
-    "brand": "yarn build && yarn run -T tsx scripts/brand.ts"
+    "brand": "yarn build && yarn run -T tsx scripts/brand.ts",
+    "legal": "yarn run -T tsx scripts/legal-pages.ts"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.32",

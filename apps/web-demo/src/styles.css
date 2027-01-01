@@ -726,3 +726,37 @@ input[type='range'] { width: 100%; min-height: 48px; margin: 0; accent-color: va
 .manual .wsOverlay { position: fixed; top: 0; z-index: 20; }
 .wsSheet.wide { max-width: none; box-shadow: none; }
 .dlRow { display: contents; }
+
+/* R30: medical disclaimer, health check, terms and privacy pages. */
+.healthGate { display: contents; }
+.disclaimer.short { font-size: 0.875rem; color: var(--c-text-muted); margin: 0 0 var(--s-md); }
+.message.disclaimer {
+  align-items: flex-start; margin: var(--s-sm) 0; font-size: 1rem; font-weight: 400; line-height: 1.4; color: var(--c-text);
+}
+.message.disclaimer h3 { margin: 0 0 4px; font-size: 1.0625rem; color: var(--c-attention); }
+.message.disclaimer ul { margin: 0; padding-left: 1.1em; }
+.message.disclaimer li + li { margin-top: 4px; }
+.legal section h3 { margin: var(--s-md) 0 4px; }
+.legal section p, .legal section ul { margin: 4px 0; }
+.healthOverlay {
+  position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; overflow-y: auto;
+  background: rgba(7, 12, 22, 0.8);
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+.healthOverlay > .wsSheet { margin: auto 0; }
+.healthPage { margin: 0 auto; max-width: 560px; }
+.healthCheck h2 { margin: 0 0 var(--s-sm); font-size: 1.375rem; }
+.healthQ { border: 1px solid var(--c-border); border-radius: var(--r-md); margin: 0 0 var(--s-sm); padding: 4px var(--s-sm) var(--s-sm); min-width: 0; }
+.healthQ legend { padding: 0 4px; font-weight: 600; }
+.healthYesNo { display: flex; gap: var(--s-sm); }
+.healthYesNo label {
+  flex: 1 1 0; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 var(--s-sm);
+  border: 1px solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface-alt); cursor: pointer;
+}
+.healthYesNo input, .healthAccept input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--c-primary); }
+.healthAdvice { align-items: flex-start; margin: var(--s-sm) 0; }
+.healthAdvice p { margin: 0 0 4px; }
+.healthAccept { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--c-text); font-weight: 600; cursor: pointer; }
+.healthActions { margin-top: 4px; }
+.healthActions button:disabled { opacity: 0.5; cursor: not-allowed; }
+.healthCheck .footLinks { margin: var(--s-sm) 0 0; }

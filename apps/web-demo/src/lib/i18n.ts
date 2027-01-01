@@ -451,6 +451,31 @@ const vi = {
     'Đã xoá hết dữ liệu của bạn mà trang này lưu trên máy. Các tệp của chính trang vẫn còn; muốn bỏ cả chúng thì xoá dữ liệu trang web trong cài đặt trình duyệt.',
   'privacy.p6':
     'Trong lúc bạn tập, số đếm của buổi đang dở được giữ tạm trong thẻ trình duyệt này để không mất khi có cuộc gọi hoặc tải lại trang. Buổi dừng vì đau, và các buổi tập sau đó, cũng được nhớ ở đây, kể cả khi bạn không lưu, để gợi ý sau không nặng hơn. Buổi dừng vì đau mà bạn từng chọn lưu thì mọi thẻ đang mở trang này cùng nhớ, kể cả khi bạn bỏ lưu. Tất cả mất khi bạn đóng các thẻ đó (trình duyệt có thể mở lại thẻ nếu bạn bật khôi phục phiên), trừ các buổi đã lưu vào lịch sử. Nút dưới đây xoá hết các dữ liệu đó, ở mọi thẻ đang mở trang này.',
+  // R30: terms, health check before the first camera workout.
+  'nav.terms': 'Điều khoản',
+  'health.title': 'Trước buổi tập đầu tiên',
+  'health.intro':
+    'Trả lời 6 câu dưới đây. Câu trả lời chỉ dùng trên màn hình này: không được lưu, không gửi đi.',
+  'health.q.heart':
+    'Bạn có bệnh tim, hoặc từng thấy đau hay tức ngực khi gắng sức?',
+  'health.q.dizzy': 'Gần đây bạn có bị choáng, chóng mặt hoặc ngất xỉu không?',
+  'health.q.joints':
+    'Bạn có vấn đề ở khớp, xương hoặc lưng mà vận động làm nặng thêm?',
+  'health.q.condition':
+    'Bạn bị huyết áp cao, hoặc bệnh khác mà bác sĩ dặn phải hạn chế vận động?',
+  'health.q.pregnant': 'Bạn đang mang thai, hoặc sinh con trong 6 tháng qua?',
+  'health.q.recent': 'Bạn bị chấn thương hoặc phẫu thuật trong 3 tháng qua?',
+  'health.yes': 'Có',
+  'health.no': 'Không',
+  'health.advice':
+    'Bạn đã trả lời “có” ít nhất một câu. Hãy nói chuyện với bác sĩ hoặc chuyên viên vật lý trị liệu trước khi tập với ứng dụng này.',
+  'health.accept': 'Tôi đã hiểu và tự chịu trách nhiệm khi tập',
+  'health.continue': 'Tiếp tục',
+  'health.back': 'Quay lại',
+  'health.needAll': 'Trả lời đủ 6 câu để tiếp tục.',
+  'health.needAccept': 'Đánh dấu ô xác nhận ở trên để tiếp tục.',
+  'health.again':
+    'Ứng dụng chỉ nhớ ngày bạn hoàn thành phần này, và hỏi lại sau 180 ngày.',
 } as const;
 
 export type MessageKey = keyof typeof vi;
@@ -908,6 +933,32 @@ const en: Record<MessageKey, string> = {
     'All your data that this page kept on the device is deleted. The page’s own files are still there; to remove them too, clear the site data in the browser’s settings.',
   'privacy.p6':
     'While you train, the numbers of the unfinished workout are held in this browser tab, so that a call or a reload does not lose them. A workout stopped by pain, and those after it, are remembered here too, also when you do not keep them, so that the next suggestion is no harder. One stopped by pain that you once chose to keep is remembered by every tab that has this page open, also when you no longer keep it. All of it goes when you close those tabs (a browser set to restore its session may bring them back), except the workouts kept in the history. The button below deletes all of that data, in every tab that has this page open.',
+  // R30: terms, health check before the first camera workout.
+  'nav.terms': 'Terms',
+  'health.title': 'Before your first workout',
+  'health.intro':
+    'Answer the 6 questions below. Your answers are used on this screen only: never stored, never sent.',
+  'health.q.heart':
+    'Do you have a heart condition, or have you felt chest pain or tightness when exerting yourself?',
+  'health.q.dizzy': 'Have you recently felt faint or dizzy, or passed out?',
+  'health.q.joints':
+    'Do you have a joint, bone or back problem that gets worse with exercise?',
+  'health.q.condition':
+    'Do you have high blood pressure, or another condition for which a doctor told you to limit exercise?',
+  'health.q.pregnant':
+    'Are you pregnant, or did you give birth in the last 6 months?',
+  'health.q.recent': 'Have you had an injury or surgery in the last 3 months?',
+  'health.yes': 'Yes',
+  'health.no': 'No',
+  'health.advice':
+    'You answered “yes” at least once. Talk to a doctor or physiotherapist before you train with this app.',
+  'health.accept': 'I understand and take responsibility',
+  'health.continue': 'Continue',
+  'health.back': 'Go back',
+  'health.needAll': 'Answer all 6 questions to continue.',
+  'health.needAccept': 'Tick the box above to continue.',
+  'health.again':
+    'The app remembers only the date you completed this, and asks again after 180 days.',
 };
 
 export const STRINGS: Record<Locale, Record<MessageKey, string>> = { vi, en };

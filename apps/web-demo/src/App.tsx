@@ -19,6 +19,8 @@ import { Home } from './pages/Home';
 import { Lesson } from './pages/Lesson';
 import { Privacy } from './pages/Privacy';
 import { Sources } from './pages/Sources';
+import { Terms } from './pages/Terms';
+import { HealthGate } from './components/HealthGate';
 import { EXERCISES } from './lib/content';
 import { parseChallenge } from './lib/share/link';
 
@@ -31,6 +33,7 @@ const ROUTES = [
   'history',
   'sources',
   'privacy',
+  'terms',
 ] as const;
 type Route = (typeof ROUTES)[number];
 /** Old links: `#/camera` (R12) is the guided workout now. */
@@ -166,7 +169,17 @@ export function App() {
         {route === 'home' && (
           <Home challenge={challenge} src={q.get('src') ?? undefined} />
         )}
-        {route === 'train' && <Guided key={q.toString()} params={guided} />}
+        {route === 'train' && (
+          // The health check before the first camera workout (R30): not for
+          // the no-camera sample.
+          <HealthGate
+            key={q.toString()}
+            camera={!guided.src?.startsWith('replay:')}
+            quick={guided.quick === true}
+          >
+            <Guided params={guided} />
+          </HealthGate>
+        )}
         {route === 'video' && (
           <VideoScore
             params={{
@@ -182,6 +195,7 @@ export function App() {
         {route === 'history' && <HistoryPage />}
         {route === 'sources' && <Sources />}
         {route === 'privacy' && <Privacy />}
+        {route === 'terms' && <Terms />}
       </main>
       <UpdateBanner />
       <footer className="commit">
@@ -198,6 +212,12 @@ export function App() {
             aria-current={route === 'privacy' ? 'page' : undefined}
           >
             {t('nav.privacy')}
+          </a>
+          <a
+            href="#/terms"
+            aria-current={route === 'terms' ? 'page' : undefined}
+          >
+            {t('nav.terms')}
           </a>
         </p>
       </footer>
