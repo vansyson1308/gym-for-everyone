@@ -62,6 +62,7 @@ Mỗi dòng có cách đo và ngưỡng. "Hiện tại" là số PM đo ở QC-R
 | E11 | Lời miễn trừ y tế (R30) | `health.spec`, `health.test` | có ở trang đầu (một dòng), phần hỏi sức khoẻ, Điều khoản, Riêng tư, hai tệp tĩnh; vi và en | chờ CI (R30; Playwright không chạy được ở máy builder) |
 | E12 | Hỏi sức khoẻ trước buổi tập camera đầu tiên (R30) | `health.spec`, `health.test` | hiện trước lần bật camera đầu và sau 180 ngày; "có" chặn tới khi tích tự chịu trách nhiệm; bài mẫu không camera không bị chặn; chỉ lưu ngày, không lưu câu trả lời; "Xoá mọi dữ liệu" xoá luôn | unit 13/13 ✓; Playwright chờ CI |
 | E13 | Điều khoản và chính sách riêng tư (R30) | `health.spec` (vi, en, tệp tĩnh), `health.test` (tệp tĩnh khớp nguồn) | `#/terms`, `#/privacy`, `privacy.html`, `terms.html` cùng nội dung; tệp tĩnh 1 yêu cầu, 0 ra ngoài; không tên, email, số điện thoại | unit ✓; Playwright chờ CI |
+| E14 | Giấy phép bên thứ ba (R31) | `licences.test` (dependency trong `package.json`, `licenses.txt` khớp nguồn), `licencesPage.test`, `licences.spec` (vi, en, từ Nguồn dữ liệu, Điều khoản, footer) | mọi dependency chạy của bản web có tên, phiên bản, giấy phép, bản quyền; toàn văn MIT và Apache-2.0 mỗi bản một lần; NOTICE của VieNeu; lời miễn trừ DoD cạnh nguồn DVIDS | `licences.test` 8/8 ✓ (bun, máy builder); `licencesPage.test` và Playwright chờ CI |
 
 ## F. Chỉ con người kiểm được
 

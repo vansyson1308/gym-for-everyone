@@ -46,6 +46,7 @@ nhưng không nằm trong repo (tải lúc build, xem hai dòng model ở trên;
 | Tài sản | Đường dẫn | License | Ghi chú |
 |---|---|---|---|
 | Gói giọng HLV web (50 clip MP3, `manifest.json`) | `apps/web-demo/public/voice/` | MIT (clip do dự án sinh bằng VieNeu-TTS, Apache-2.0) | R13, ADR-0015; văn bản từ `content/coach/session/*.json` và `content/exercises/_cues.json` |
+| Trang Giấy phép và `licenses.txt` của bản web | `apps/web-demo/src/lib/licences.ts`, `apps/web-demo/public/licenses.txt` | MIT (danh sách); toàn văn MIT, Apache-2.0 chép nguyên văn, CC BY 4.0 tóm tắt kèm link | R31: mọi thành phần bên thứ ba có trong bản web, sinh bằng `yarn workspace @gfe/web-demo legal`; Android dùng lại được `licenses.txt` |
 | Icon, favicon, manifest, ảnh chia sẻ `og.png` của bản demo web | `apps/web-demo/brand/` | MIT | R13, ADR-0016; vẽ tay bằng SVG (avatar không mặt, vòng đếm), PNG sinh bằng `scripts/brand.ts`; `og.png` chụp từ chính trang (bản xem thử `pushup-hips`), chỉ avatar và giao diện, không hình người thật |
 | Icon tạm (quả tạ, vector) | `example/assets/icon/gfe-icon.svg`, `example/android/app/src/main/res/drawable/ic_launcher_foreground.xml`, `example/ios/.../AppIcon-1024.png` | MIT | Tự vẽ ở R01; PNG iOS render từ SVG |
 | Fixture tổng hợp `standing-still` | `fixtures/_synthetic/standing-still.landmarks.json` (+ `.labels.json`) | MIT | Toạ độ dựng bằng tay, không từ video/người thật |
