@@ -455,16 +455,16 @@ const vi = {
   'nav.terms': 'Điều khoản',
   'health.title': 'Trước buổi tập đầu tiên',
   'health.intro':
-    'Trả lời 6 câu dưới đây. Câu trả lời chỉ dùng trên màn hình này: không được lưu, không gửi đi.',
+    'Hãy trả lời 6 câu dưới đây. Câu trả lời chỉ dùng trên màn hình này, không được lưu và không gửi đi đâu.',
   'health.q.heart':
-    'Bạn có bệnh tim, hoặc từng thấy đau hay tức ngực khi gắng sức?',
+    'Bạn có bệnh tim, hoặc từng bị đau hay tức ngực khi gắng sức không?',
   'health.q.dizzy': 'Gần đây bạn có bị choáng, chóng mặt hoặc ngất xỉu không?',
   'health.q.joints':
-    'Bạn có vấn đề ở khớp, xương hoặc lưng mà vận động làm nặng thêm?',
+    'Bạn có vấn đề về khớp, xương hoặc lưng mà vận động làm nặng thêm không?',
   'health.q.condition':
-    'Bạn bị huyết áp cao, hoặc bệnh khác mà bác sĩ dặn phải hạn chế vận động?',
-  'health.q.pregnant': 'Bạn đang mang thai, hoặc sinh con trong 6 tháng qua?',
-  'health.q.recent': 'Bạn bị chấn thương hoặc phẫu thuật trong 3 tháng qua?',
+    'Bạn có bị huyết áp cao, hoặc bệnh nào khác mà bác sĩ dặn phải hạn chế vận động không?',
+  'health.q.pregnant': 'Bạn có đang mang thai, hoặc mới sinh con trong 6 tháng qua không?',
+  'health.q.recent': 'Trong 3 tháng qua, bạn có bị chấn thương hoặc phẫu thuật không?',
   'health.yes': 'Có',
   'health.no': 'Không',
   'health.advice':

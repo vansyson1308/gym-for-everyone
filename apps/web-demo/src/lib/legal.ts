@@ -47,7 +47,7 @@ export const DISCLAIMER: Record<Locale, Disclaimer> = {
     short:
       'Ứng dụng không phải thiết bị y tế. Số đếm và lời nhắc chỉ là ước tính từ camera, có thể sai. Thấy đau, chóng mặt hay khó thở thì dừng ngay.',
     points: [
-      'Gym for Everyone không phải thiết bị y tế và không chẩn đoán, điều trị hay phòng bệnh nào.',
+      'Gym for Everyone không phải thiết bị y tế và không dùng để chẩn đoán, điều trị hay phòng ngừa bất kỳ bệnh nào.',
       'Số rep, thời gian giữ, lời nhắc tư thế và mức tải là ước tính từ hình camera. Chúng có thể sai, nhất là khi thiếu sáng, bị che hoặc đặt máy lệch góc.',
       'Dừng tập ngay nếu bạn thấy đau, chóng mặt, tức hoặc đau ngực, hay khó thở. Nếu các dấu hiệu đó không hết khi nghỉ, hãy tìm trợ giúp y tế.',
       'Hỏi ý kiến bác sĩ trước khi bắt đầu nếu bạn có bệnh đang theo dõi, đang mang thai, mới bị chấn thương hoặc mới phẫu thuật.',
@@ -90,8 +90,8 @@ export const PRIVACY: Record<Locale, LegalDoc> = {
         list: [
           'Lịch sử buổi tập (số rep, thời gian, hiệp), chỉ khi bạn chọn lưu, và lựa chọn lưu đó.',
           'Ngôn ngữ bạn chọn, bật/tắt “Nhìn cơ”, và câu trả lời cho lời mời thêm vào màn hình chính.',
-          'Ngày bạn hoàn thành phần kiểm tra sức khoẻ trước buổi tập đầu tiên. Câu trả lời của bạn không được lưu: chúng chỉ nằm trên màn hình hỏi và mất khi bạn rời màn hình đó. Sau 180 ngày ứng dụng hỏi lại.',
-          'Số đếm của buổi đang dở, giữ tạm trong thẻ trình duyệt đang mở để không mất khi có cuộc gọi hoặc tải lại trang; buổi dừng vì đau cũng được nhớ ở đây để gợi ý sau không nặng hơn. Chúng mất khi bạn đóng thẻ, trừ các buổi bạn đã lưu.',
+          'Ngày bạn hoàn thành phần kiểm tra sức khoẻ trước buổi tập camera đầu tiên. Câu trả lời của bạn không được lưu: chúng chỉ nằm trên màn hình hỏi và mất khi bạn rời màn hình đó. Sau 180 ngày ứng dụng hỏi lại.',
+          'Số đếm của buổi đang dở, giữ tạm trong thẻ trình duyệt đang mở để không mất khi có cuộc gọi hoặc tải lại trang; buổi dừng vì đau cũng được nhớ ở đây để gợi ý sau không nặng hơn. Chúng mất khi bạn đóng thẻ, trừ các buổi bạn đã lưu (trình duyệt có thể mở lại thẻ nếu bạn bật khôi phục phiên).',
           'Các tệp của chính ứng dụng (giao diện, giọng đọc, mô hình nhận dạng) để mở được khi mất mạng. Trong đó không có gì về bạn.',
         ],
       },
@@ -163,7 +163,7 @@ export const PRIVACY: Record<Locale, LegalDoc> = {
           'The workout history (reps, times, sets), only if you choose to keep it, and that choice.',
           'The language you picked, whether “Muscle view” is on, and your answer to the add-to-home-screen offer.',
           'The date you completed the health check before your first workout. Your answers are not stored: they exist only on the screen that asks them and are gone when you leave it. After 180 days the app asks again.',
-          'The numbers of an unfinished workout, held in the open browser tab so that a call or a reload does not lose them; a workout stopped by pain is remembered there too, so that the next suggestion is no harder. They are gone when you close the tab, except the workouts you kept.',
+          'The numbers of an unfinished workout, held in the open browser tab so that a call or a reload does not lose them; a workout stopped by pain is remembered there too, so that the next suggestion is no harder. They are gone when you close the tab, except the workouts you kept (a browser that restores its session may bring them back).',
           'The app’s own files (screens, voice, pose model) so that it opens without a connection. Nothing in them is about you.',
         ],
       },
@@ -253,7 +253,7 @@ export const TERMS: Record<Locale, LegalDoc> = {
         id: 'liability',
         h: 'Không bảo đảm và giới hạn trách nhiệm',
         p: [
-          'Ứng dụng được cung cấp miễn phí, “như hiện có”, không kèm bảo đảm nào. Trong phạm vi pháp luật cho phép, những người làm dự án không chịu trách nhiệm về chấn thương, thiệt hại hay mất mát phát sinh từ việc dùng ứng dụng. Điều này không hạn chế các quyền mà pháp luật không cho phép loại trừ, kể cả quyền của người tiêu dùng.',
+          'Ứng dụng được cung cấp miễn phí, “theo hiện trạng”, không kèm bảo đảm nào. Trong phạm vi pháp luật cho phép, những người phát triển dự án không chịu trách nhiệm về chấn thương, thiệt hại hay mất mát phát sinh từ việc dùng ứng dụng. Điều này không hạn chế các quyền mà pháp luật không cho phép loại trừ, kể cả quyền của người tiêu dùng.',
         ],
       },
       {
