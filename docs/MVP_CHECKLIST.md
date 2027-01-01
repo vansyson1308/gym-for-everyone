@@ -59,6 +59,9 @@ Mỗi dòng có cách đo và ngưỡng. "Hiện tại" là số PM đo ở QC-R
 | E8 | Giọng đọc đúng chữ | cổng nghe máy trong `voice-packs` | ≥ 95% clip khớp; câu còn nghi có trong danh sách | 49/50 (QC-R14; gói giọng không đổi vòng này) |
 | E9 | Clip trưng bày bắt đầu từ rep 1 | kịch bản `showcase.ts` kiểm mốc | rep 1 hiện trong 3 giây đầu | "1/8" và "Một." ở 2,4 s ✓ (PM tách khung `showcase.mp4`) |
 | E10 | Gợi ý cài trên iPhone | test WebKit | có hướng dẫn chữ khi không có `beforeinstallprompt` | ✓ (`cross.spec`, 4 trình duyệt) |
+| E11 | Lời miễn trừ y tế (R30) | `health.spec`, `health.test` | có ở trang đầu (một dòng), phần hỏi sức khoẻ, Điều khoản, Riêng tư, hai tệp tĩnh; vi và en | chờ CI (R30; Playwright không chạy được ở máy builder) |
+| E12 | Hỏi sức khoẻ trước buổi tập camera đầu tiên (R30) | `health.spec`, `health.test` | hiện trước lần bật camera đầu và sau 180 ngày; "có" chặn tới khi tích tự chịu trách nhiệm; bài mẫu không camera không bị chặn; chỉ lưu ngày, không lưu câu trả lời; "Xoá mọi dữ liệu" xoá luôn | unit 13/13 ✓; Playwright chờ CI |
+| E13 | Điều khoản và chính sách riêng tư (R30) | `health.spec` (vi, en, tệp tĩnh), `health.test` (tệp tĩnh khớp nguồn) | `#/terms`, `#/privacy`, `privacy.html`, `terms.html` cùng nội dung; tệp tĩnh 1 yêu cầu, 0 ra ngoài; không tên, email, số điện thoại | unit ✓; Playwright chờ CI |
 
 ## F. Chỉ con người kiểm được
 
