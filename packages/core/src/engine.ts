@@ -571,7 +571,9 @@ class HoldTracker {
       if (this.holding && this.unseenMs !== null)
         if (this.unseenMs === 0 || share >= HOLD_MIN_SIGHT)
           this.heldMs += this.unseenMs + dt;
-      this.unseenMs = 0;
+      // Only a running hold may later credit a gap; a gap that starts while
+      // the hold is off (poor sight) must never reach the next hold start.
+      this.unseenMs = this.holding ? 0 : null;
       if (this.holding && t - this.since >= this.graceMs) this.ranT = t;
       this.trackStability(lm, aspect);
       if (
