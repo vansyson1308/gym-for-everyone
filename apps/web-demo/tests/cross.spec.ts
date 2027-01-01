@@ -9,6 +9,7 @@
 import { mkdirSync } from 'node:fs';
 import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { passHealthCheck } from './health';
 import { OUT_DIR } from './paths';
 
 declare global {
@@ -377,6 +378,9 @@ test('camera refused: how to allow it, retry, and the way to the preview', async
   });
   await page.goto('./#/train?go=1');
   await page.getByTestId('setup-start').click();
+  // The first camera workout asks the health check first (R30); the retry
+  // below does not ask again.
+  await passHealthCheck(page);
   await expect(page.getByTestId('camera-denied')).toBeVisible();
   await expect(page.getByTestId('camera-denied')).toContainText(
     'Chưa có quyền dùng camera'

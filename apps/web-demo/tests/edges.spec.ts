@@ -5,6 +5,7 @@
  * fix. The script clock stands in for the camera (see drive.ts).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { passHealthCheck } from './health';
 import { Drive, shown, step, stored } from './drive';
 import { kept, noRoom, PLAN, put } from './rows';
 
@@ -1068,6 +1069,8 @@ test('leaving while the camera is starting turns it off', async ({ page }) => {
   });
   await page.goto('./#/train?exercise=squat&go=1');
   await page.getByTestId('setup-start').click();
+  // The first camera workout asks the health check first (R30).
+  await passHealthCheck(page);
   await page.waitForTimeout(200);
   await page.evaluate(() => {
     location.hash = '#/';

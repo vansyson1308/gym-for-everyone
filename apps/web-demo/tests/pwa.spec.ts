@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { passHealthCheck } from './health';
 import { NetLog } from './net';
 import { OUT_DIR } from './paths';
 
@@ -88,6 +89,9 @@ test('offline after the first load, camera included (MS-13)', async ({
   net.mode = 'camera-online';
   await page.goto('./#/train?go=1');
   await page.getByTestId('setup-start').click();
+  // The first camera workout asks the health check first (R30); offline
+  // below, it is done already.
+  await passHealthCheck(page);
   await expect(page.getByTestId('precheck')).toBeVisible({ timeout: 120_000 });
   const afterCamera = await cacheCounts(page);
   expect(afterCamera['gfe-camera']).toBeGreaterThanOrEqual(3);

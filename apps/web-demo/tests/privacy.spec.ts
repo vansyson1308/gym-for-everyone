@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { passHealthCheck } from './health';
 import { NetLog } from './net';
 import { OUT_DIR } from './paths';
 
@@ -107,6 +108,8 @@ test('no request leaves the page origin in any mode', async ({
   net.mode = 'camera';
   await page.goto('./#/train?go=1');
   await page.getByTestId('setup-start').click();
+  // The first camera workout asks the health check first (R30).
+  await passHealthCheck(page);
   await expect(page.getByTestId('precheck')).toBeVisible({ timeout: 120_000 });
   const s0 = await page.evaluate(() => ({
     ...(window as PageHooks).__gfeCameraStats!,
@@ -153,13 +156,16 @@ test('no request leaves the page origin in any mode', async ({
     };
   });
 
-  // Storage: no cookies, nothing kept on the device. This tab alone holds
+  // Storage: no cookies; on the device, only the day the health check was
+  // completed (R30: the day, never the answers). This tab alone holds
   // the numbers of the workout not yet closed (R21, ADR-0035), so that a
   // reload does not lose it: every field is listed here, none is a picture,
   // a joint or a person.
   const cookies = await context.cookies();
   const stored = await page.evaluate(() => ({
-    local: localStorage.length,
+    local: Object.fromEntries(
+      Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])
+    ),
     session: Object.keys(sessionStorage),
     cookie: document.cookie,
   }));
@@ -230,7 +236,7 @@ test('no request leaves the page origin in any mode', async ({
   expect(violations).toEqual([]);
   expect(cookies).toEqual([]);
   expect(stored).toEqual({
-    local: 0,
+    local: { 'gfe.health.v1': expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
     session: ['gfe.draft.v1'],
     cookie: '',
   });
