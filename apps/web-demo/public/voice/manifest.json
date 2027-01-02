@@ -1,14 +1,15 @@
 {
  "version": "2",
- "voice": "VieNeu-TTS v3 Turbo · Hải Đăng",
+ "voice": "VieNeu-TTS v3 Turbo · Minh Quân",
  "format": "mp3",
  "clips": {
   "cue.hips-up-now": {
    "file": "cue.hips-up-now.mp3",
-   "sha256": "5474e1e84bc0474d269d87cafae37aeaff177f6c14fd70cd2ea3c0a9239f8f80",
-   "ms": 1824,
+   "sha256": "f593a2d41dc8af7920cf195eb2e70745e84146b39f8422925b79929c9680946c",
+   "ms": 1800,
    "text": "Hông võng nhiều, nâng hông lên hoặc nghỉ.",
    "hash": "21c2faf32b4c5e98",
+   "rev": "R14-web",
    "asr": {
     "heard": "Hông võng nhiều, nâng hông lên hoặc nghỉ.",
     "match": true,
@@ -17,10 +18,11 @@
   },
   "flow.go": {
    "file": "flow.go.mp3",
-   "sha256": "5eef656c799c6ef4cd0c342a5b562aa9e0f642c572524d334d9e539691165d29",
+   "sha256": "13128d2392330b27793d92f7b104d2468b64fca054ae6ead5c9bc962a6dcb7ea",
    "ms": 552,
    "text": "Bắt đầu!",
    "hash": "3c5d35da7be3e1bc",
+   "rev": "R14-web",
    "asr": {
     "heard": "Bắt đầu!",
     "match": true,
@@ -42,25 +44,26 @@
   },
   "flow.restStart": {
    "file": "flow.restStart.mp3",
-   "sha256": "84fe236792e74626e93acf3ff2330dda2c640ead0d14af0844654a62738304c5",
-   "ms": 1224,
+   "sha256": "e101e3a572fa76c6cc775a7ce2a1591a679e9c4b08c6ce8fe1176613882bbe49",
+   "ms": 1128,
    "text": "Nghỉ chút, thở đều nhé.",
    "hash": "893c57cf4d9d8ce8",
    "rev": "R14-web",
    "asr": {
-    "heard": "Nghỉ chút thở đều nhé!",
+    "heard": "Nghỉ chút, thở đều nhé.",
     "match": true,
     "method": "pad"
    }
   },
   "flow.workoutDone": {
    "file": "flow.workoutDone.mp3",
-   "sha256": "5d370b3810430e00507e38f0b1d64da718c98fa60fabed39f1bad406302d07b0",
-   "ms": 1752,
+   "sha256": "adf1d36f36925e4a30feaffd7ed597c47c2adcea2a053d56c6cad95a287716ec",
+   "ms": 1776,
    "text": "Xong buổi tập rồi. Làm tốt lắm!",
    "hash": "5469dd743a9ead04",
+   "rev": "R14-web",
    "asr": {
-    "heard": "Xong buổi tập rồi, làm tốt lắm",
+    "heard": "Xong buổi tập rồi, làm tốt lắm.",
     "match": true,
     "method": "pad"
    }
@@ -80,12 +83,13 @@
   },
   "line.session.hold.done.02": {
    "file": "line.session.hold.done.02.mp3",
-   "sha256": "626d404174ece66f066627a0275c8f4b496f82c65892d632b30c6f073c0d2b5f",
+   "sha256": "7362bbe74d4ea03355ca13bd7621234d58cb8bba1a81c0f141c253a1f06a672d",
    "ms": 1248,
    "text": "Đủ giờ rồi, nghỉ thôi.",
    "hash": "a554159673354a7f",
+   "rev": "R14-web",
    "asr": {
-    "heard": "Đủ giờ rồi, nghỉ thôi.",
+    "heard": "Đủ giờ rồi nghỉ thôi",
     "match": true,
     "method": "pad"
    }
@@ -118,8 +122,8 @@
   },
   "line.session.recount.01": {
    "file": "line.session.recount.01.mp3",
-   "sha256": "3d2a63e0b1d55435a5973fb56f73892502101b9d7a55ad8249ea46f8877a5e14",
-   "ms": 1512,
+   "sha256": "51bcca1ab55b0f7657fb4afc00a358f03dfa7c55e2e28742fff2649240a1c4c3",
+   "ms": 1584,
    "text": "Chưa rõ nhịp, mình đếm lại nhé.",
    "hash": "c127d5f0e602e730",
    "rev": "R14-web",
@@ -131,10 +135,11 @@
   },
   "num.1": {
    "file": "num.1.mp3",
-   "sha256": "cbc4039328433cfb7bc0cbf3e42b85f11204f8e95998d7352d4dc9eec443ee50",
+   "sha256": "90e8aa1de3e83f4c7451a629191e4f05f72b278377124e39bc04de090c181940",
    "ms": 360,
    "text": "Một.",
    "hash": "96b3e54acb4b1573",
+   "rev": "R14-web",
    "asr": {
     "heard": "1.",
     "match": true,
@@ -143,10 +148,11 @@
   },
   "num.10": {
    "file": "num.10.mp3",
-   "sha256": "d2c5eac8f091594c3cbc16aa62d4ee702eed7d50833015da82f04f1d729762ad",
-   "ms": 432,
+   "sha256": "3990b40059439b915cbafc35003f25f013d5004b3563e781b8c4d48ed8c1e4ea",
+   "ms": 504,
    "text": "Mười.",
    "hash": "294cb8016addf749",
+   "rev": "R14-web",
    "asr": {
     "heard": "10.",
     "match": true,
@@ -155,10 +161,11 @@
   },
   "num.11": {
    "file": "num.11.mp3",
-   "sha256": "1dc5cd8fb495d0ecda2193d3fb317c37de1b8d62e3f32b9d3ee449f409dc01c0",
-   "ms": 504,
+   "sha256": "5576c1e62234a2ce2ce003720128839f67fbe211f95b006e6c223001cf49304d",
+   "ms": 480,
    "text": "Mười một.",
    "hash": "322d611beae9e806",
+   "rev": "R14-web",
    "asr": {
     "heard": "11.",
     "match": true,
@@ -167,10 +174,11 @@
   },
   "num.12": {
    "file": "num.12.mp3",
-   "sha256": "883ed8e2fef3d6841900c9dc4c39e3416486f77ab171b5265b9f7cbed21d8158",
-   "ms": 600,
+   "sha256": "a74a487acfee0dd30d4829a10dc4544bca1c397bd8008380f51fe92ff33052dc",
+   "ms": 552,
    "text": "Mười hai.",
    "hash": "7541c83ae39e58f9",
+   "rev": "R14-web",
    "asr": {
     "heard": "12.",
     "match": true,
@@ -179,10 +187,11 @@
   },
   "num.13": {
    "file": "num.13.mp3",
-   "sha256": "805d344fc9f1fcd545ebe47aa257ad8d21486f529435a770db564018566e7e40",
+   "sha256": "59b9ec474574b757c61918444ce394434468be893a17f743c2d596a0102b5a9f",
    "ms": 576,
    "text": "Mười ba.",
    "hash": "9e6d19c5dcde5fb1",
+   "rev": "R14-web",
    "asr": {
     "heard": "13.",
     "match": true,
@@ -191,10 +200,11 @@
   },
   "num.14": {
    "file": "num.14.mp3",
-   "sha256": "a40b94976c0ebc72022b2d2d1c2a3a189b327ee37f8de8905452a9462fd5b283",
-   "ms": 624,
+   "sha256": "a01b607a954f0b231480d9137f0fc30450ad52933e32f2a4e0f35d937303ab2b",
+   "ms": 600,
    "text": "Mười bốn.",
    "hash": "9848843267eb6977",
+   "rev": "R14-web",
    "asr": {
     "heard": "14.",
     "match": true,
@@ -216,10 +226,11 @@
   },
   "num.16": {
    "file": "num.16.mp3",
-   "sha256": "ce445d41bb4719fadb82a066f878f36fcb2f92a95234f6a1a63b0c9fb23c6f2e",
-   "ms": 576,
+   "sha256": "6b0787ef38db08cdc7334a35e5ad276536821074e3c315bd4919f35942d34a33",
+   "ms": 600,
    "text": "Mười sáu.",
    "hash": "4df3d2b76ff2f9f5",
+   "rev": "R14-web",
    "asr": {
     "heard": "16.",
     "match": true,
@@ -254,10 +265,11 @@
   },
   "num.19": {
    "file": "num.19.mp3",
-   "sha256": "0ba36420406350c4ea9908475d56a6ee32110d645eccd597492e8e401cde7b53",
-   "ms": 552,
+   "sha256": "3f471cbb02454082ebe0d4443280e61f9b5c18e041e4c1205be24fb50a772071",
+   "ms": 576,
    "text": "Mười chín.",
    "hash": "c76cec4d887ba964",
+   "rev": "R14-web",
    "asr": {
     "heard": "19.",
     "match": true,
@@ -279,10 +291,11 @@
   },
   "num.20": {
    "file": "num.20.mp3",
-   "sha256": "b9e99e538fa5fafb5ac40ba465e949c712f5b8919ca4be2f025330c1c0830dd3",
-   "ms": 624,
+   "sha256": "ae9f7f3c84c52e1df48bcde2ab0456225b26e1ef3eae8bd6722aa73a1b2cfd7d",
+   "ms": 504,
    "text": "Hai mươi.",
    "hash": "fbdbb7e1815d126f",
+   "rev": "R14-web",
    "asr": {
     "heard": "20.",
     "match": true,
@@ -291,10 +304,11 @@
   },
   "num.3": {
    "file": "num.3.mp3",
-   "sha256": "6c3c0ce058f415a064946c7befaaceec69d79fe9f68d5d467143263e276d6cea",
-   "ms": 432,
+   "sha256": "a4678a838e2aa0a2cc8b52da46352f217a632bb1d9b9edd858e4bb7a7f871488",
+   "ms": 528,
    "text": "Ba.",
    "hash": "b5fd471442d97f8f",
+   "rev": "R14-web",
    "asr": {
     "heard": "3.",
     "match": true,
@@ -303,10 +317,11 @@
   },
   "num.4": {
    "file": "num.4.mp3",
-   "sha256": "e3af047074cab2224736bcd57726d72314e1b70b46e205c4a8bafb7f357b01fc",
+   "sha256": "310779eb50dae42a130d24e78639bda18b1acd201a4bce77ec5b1887a4fa12e4",
    "ms": 456,
    "text": "Bốn.",
    "hash": "5f49e993570c5bb1",
+   "rev": "R14-web",
    "asr": {
     "heard": "4.",
     "match": true,
@@ -315,10 +330,11 @@
   },
   "num.5": {
    "file": "num.5.mp3",
-   "sha256": "2b85a213050809277312a53cdb5fd6d0c7d3565d1171b773ab51e08be8ae5e32",
-   "ms": 456,
+   "sha256": "9b8db55d060f98196607a8665db2b7af3e6a63eab51885f692dc75fc2f05a714",
+   "ms": 480,
    "text": "Năm.",
    "hash": "c987d0edaec9a2ec",
+   "rev": "R14-web",
    "asr": {
     "heard": "5.",
     "match": true,
@@ -327,10 +343,11 @@
   },
   "num.6": {
    "file": "num.6.mp3",
-   "sha256": "2e13c9d0b6aa7357ff84d005e7463c95c88a8c9a64c1615b756c3d1e79b6f9b4",
-   "ms": 552,
+   "sha256": "124f3a18c8a308df2d60d0e9fce3bcf0f9d9155db667f35c322d486fdeab1133",
+   "ms": 408,
    "text": "Sáu.",
    "hash": "9820ae3aad96a69c",
+   "rev": "R14-web",
    "asr": {
     "heard": "6.",
     "match": true,
@@ -378,10 +395,11 @@
   },
   "safety.prefix": {
    "file": "safety.prefix.mp3",
-   "sha256": "23b55b80c26bfde94d3ecf00f1c9e539d6cd98083db20ebbbd328e5bfb71de5d",
-   "ms": 720,
+   "sha256": "4615b7b5bf88949faefd2f9302c0589ea38f4e6152d343bc6625bc0b6e704629",
+   "ms": 792,
    "text": "Dừng lại chút.",
    "hash": "c8ca55f986e8fc82",
+   "rev": "R14-web",
    "asr": {
     "heard": "Dừng lại chút.",
     "match": true,
@@ -390,7 +408,7 @@
   },
   "safety.start.single-leg-squat.1": {
    "file": "safety.start.single-leg-squat.1.mp3",
-   "sha256": "7263bd1ac96b7eb1a6bd2e5c4d04e689ab68cebd0fdb4f723ed15516070fdd31",
+   "sha256": "34d602f4520431500777bc046b3962ae4c9be7d6e2b9496f23cd60e41eb6ce5f",
    "ms": 1680,
    "text": "Đứng cạnh tường hoặc ghế chắc để vịn.",
    "hash": "5e92e08dc1f23531",
@@ -403,7 +421,7 @@
   },
   "safety.start.single-leg-squat.2": {
    "file": "safety.start.single-leg-squat.2.mp3",
-   "sha256": "8f011472a081701b3f422c347f68448b5788a4a3b357c301b019fb2f08fdc988",
+   "sha256": "a8d018aee7f43ee5274159d673fc5a2a8197efafdbded28552e776642d18a872",
    "ms": 960,
    "text": "Gối đau thì dừng lại.",
    "hash": "68594f3cd1a34c7c",
@@ -416,7 +434,7 @@
   },
   "safety.start.step-down.1": {
    "file": "safety.start.step-down.1.mp3",
-   "sha256": "fc32aef700b33855d71329c81646e838892083b93ff0b22c2e50584d23e29677",
+   "sha256": "a63718d69541ab9a5e4d2c260ebec0dc08460f28dadd0cc5c56875df3433bc6e",
    "ms": 720,
    "text": "Dùng bục thấp.",
    "hash": "d295f7216389217d",
@@ -429,7 +447,7 @@
   },
   "safety.start.step-down.2": {
    "file": "safety.start.step-down.2.mp3",
-   "sha256": "7263bd1ac96b7eb1a6bd2e5c4d04e689ab68cebd0fdb4f723ed15516070fdd31",
+   "sha256": "34d602f4520431500777bc046b3962ae4c9be7d6e2b9496f23cd60e41eb6ce5f",
    "ms": 1680,
    "text": "Đứng cạnh tường hoặc ghế chắc để vịn.",
    "hash": "5e92e08dc1f23531",
@@ -442,7 +460,7 @@
   },
   "safety.start.step-down.3": {
    "file": "safety.start.step-down.3.mp3",
-   "sha256": "8f011472a081701b3f422c347f68448b5788a4a3b357c301b019fb2f08fdc988",
+   "sha256": "a8d018aee7f43ee5274159d673fc5a2a8197efafdbded28552e776642d18a872",
    "ms": 960,
    "text": "Gối đau thì dừng lại.",
    "hash": "68594f3cd1a34c7c",
@@ -455,13 +473,13 @@
   },
   "sfx.session.count.half.01": {
    "file": "sfx.session.count.half.01.mp3",
-   "sha256": "6b68f018b01a1d6d924ac5d1d5a3c5b5d52a243a7a4caff618497772ee6d0de6",
+   "sha256": "d940508c625f3890e92fc65fda801459e00f4b90e194971bd788d27f1a7282fc",
    "ms": 768,
    "text": "Được nửa rồi.",
    "hash": "16a5ba7c79d38354",
    "rev": "R14-web",
    "asr": {
-    "heard": "Được nửa rồi.",
+    "heard": "Được nửa rồi",
     "match": true,
     "method": "pad"
    }
@@ -494,10 +512,11 @@
   },
   "sfx.session.count.plain.02": {
    "file": "sfx.session.count.plain.02.mp3",
-   "sha256": "072be27100a83707fb31ea3d82841db9603196c4ddaf7794e054c0896d542b05",
+   "sha256": "20a499c07a2d926a72b820ae07ad244246e26c15817958352bddbf7b5e391bb6",
    "ms": 336,
    "text": "Tốt.",
    "hash": "828b798719a7698b",
+   "rev": "R14-web",
    "asr": {
     "heard": "Tốt",
     "match": true,
@@ -558,36 +577,39 @@
   },
   "sfx.session.done.02": {
    "file": "sfx.session.done.02.mp3",
-   "sha256": "c4e6ac220bb9aa49a59eaf4a6422667fa9dbb2f4c142add40401c20e8b1e7dd3",
+   "sha256": "a503ce9a652001d54f3b47a94592a6ef137d2e8652e07b8a1aae765cca8017c0",
    "ms": 1008,
    "text": "Hết hiệp, nghỉ thôi.",
    "hash": "00184f277de8ce9a",
+   "rev": "R14-web",
    "asr": {
-    "heard": "Hết hiệp nghỉ thôi",
+    "heard": "Hết hiệp, nghỉ thôi.",
     "match": true,
     "method": "pad"
    }
   },
   "sfx.session.done.03": {
    "file": "sfx.session.done.03.mp3",
-   "sha256": "d4b59803cf407b33f2fe6f6de5cd221e4fa54b6f6281dc630edb7bad2e6fe5ac",
-   "ms": 1464,
+   "sha256": "849ff2ca2dffee80bbb79f85489c8b05159b39daa0c6bad052ab44af91996584",
+   "ms": 1392,
    "text": "Đủ rồi, làm tốt lắm.",
    "hash": "132640d5a6bdb706",
+   "rev": "R14-web",
    "asr": {
-    "heard": "Đủ rồi làm tốt lắm",
+    "heard": "Đủ rồi, làm tốt lắm.",
     "match": true,
     "method": "pad"
    }
   },
   "sfx.session.last.one.01": {
    "file": "sfx.session.last.one.01.mp3",
-   "sha256": "c941f584df9b3da04ed1cd0ebda36ae1ba33a85eff8405db0b5e9bae085cd40e",
-   "ms": 504,
+   "sha256": "d07d164d56760ccedf3d801735112b923e779a6e85a50a2e8911c73502772642",
+   "ms": 552,
    "text": "Còn một.",
    "hash": "0a5a5418cb632125",
+   "rev": "R14-web",
    "asr": {
-    "heard": "Còn một",
+    "heard": "Còn một.",
     "match": true,
     "method": "pad"
    }
@@ -607,10 +629,11 @@
   },
   "sfx.session.last.one.03": {
    "file": "sfx.session.last.one.03.mp3",
-   "sha256": "965b8b1875063bf002ee265c89282f175e3a2293d345d4183db86fed1dcb28f6",
-   "ms": 1152,
+   "sha256": "cb322d3dd987b485692c2650a1d15e521e948842836f74fc4d238bf9e1db69bd",
+   "ms": 1128,
    "text": "Một cái nữa là xong.",
    "hash": "5719b209a90478a8",
+   "rev": "R14-web",
    "asr": {
     "heard": "Một cái nữa là xong.",
     "match": true,
@@ -632,10 +655,11 @@
   },
   "sfx.session.last.two.02": {
    "file": "sfx.session.last.two.02.mp3",
-   "sha256": "1f587e3787471d1ecb36c22c7345ff82a144a2264edb4de98633d38e68882c17",
-   "ms": 1080,
+   "sha256": "8b663a275cf17fba77a5c76968f55cd7a6622df239c12ac68dc7ff0a5593a449",
+   "ms": 1104,
    "text": "Còn hai cái nữa thôi.",
    "hash": "24fcde8d51cdfbf1",
+   "rev": "R14-web",
    "asr": {
     "heard": "Còn hai cái nữa thôi.",
     "match": true,
@@ -644,22 +668,24 @@
   },
   "sfx.session.last.two.03": {
    "file": "sfx.session.last.two.03.mp3",
-   "sha256": "ba2531bb1ce37184b7adb03a69ba3fe2ecc9f7af0fc5f7598a894e1f42650eac",
-   "ms": 1344,
+   "sha256": "14aec8336962d8e0a1ab41303165cae1bb57587c4a95620d170db7d26204cb6c",
+   "ms": 1488,
    "text": "Hai cái cuối, chắc tay.",
    "hash": "00392647ac604404",
+   "rev": "R14-web",
    "asr": {
-    "heard": "Hai cái cuối, chắc tay.",
+    "heard": "2 cái cuối chắc tay.",
     "match": true,
     "method": "pad"
    }
   },
   "sfx.session.slowing.01": {
    "file": "sfx.session.slowing.01.mp3",
-   "sha256": "60ee550267ecb18bae74c64473f20c0fe828a627677a9583f30c38b30766ce9d",
-   "ms": 744,
+   "sha256": "b8d71902ccd0823d2cbc99a7b2d2eb5ed61c4e68caf9271d8f2e87b4d03739a7",
+   "ms": 840,
    "text": "Đang chậm lại.",
    "hash": "856c8231760d838e",
+   "rev": "R14-web",
    "asr": {
     "heard": "Đang chậm lại.",
     "match": true,
@@ -681,10 +707,11 @@
   },
   "sfx.session.slowing.near.01.left1": {
    "file": "sfx.session.slowing.near.01.left1.mp3",
-   "sha256": "fa11ad433d4162362e2e1b7317f5968d893e513875cee8eb250e42d5512780c2",
-   "ms": 1320,
+   "sha256": "c7741e2cc52aef240d340626040ca5f802082f6e5867a3682d9d3382858ac8a0",
+   "ms": 1368,
    "text": "Đang chậm lại. Còn một.",
    "hash": "2b70b024a100f490",
+   "rev": "R14-web",
    "asr": {
     "heard": "Đang chậm lại, còn một.",
     "match": true,

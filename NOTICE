@@ -80,7 +80,7 @@ Government works; only joint coordinates were kept. As DVIDS asks
 imply or constitute DoW endorsement."
 
 The web demo's coach voice pack (apps/web-demo/public/voice, round R13) was
-generated with VieNeu-TTS v3 Turbo (vieneu 3.8.7, preset voice "Hải Đăng"),
+generated with VieNeu-TTS v3 Turbo (vieneu 3.8.7, preset voice "Minh Quân"),
 licensed under the Apache License, Version 2.0. Its NOTICE reads:
 "VieNeu-TTS / Copyright 2025-2026 Pham Nguyen Ngoc Bao / This product includes
 software and models developed by Pham Nguyen Ngoc Bao

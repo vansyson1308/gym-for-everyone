@@ -67,7 +67,7 @@ yarn showcase
 - **Điểm form mới là luật của dự án.** Bộ mẫu push-up trong clip là một clip mà bộ dữ liệu nguồn (Mendeley, CC BY 4.0)
   gắn nhãn "hông võng"; engine báo hông thấp ở mọi rep, khớp nhãn. Các nhãn lỗi squat của cùng bộ dữ liệu (nghiêng thân,
   cúi đầu, nhấc gót) engine chưa báo. Một clip khớp nhãn chưa phải là độ chính xác.
-- **Giọng HLV chỉ có tiếng Việt** (VieNeu-TTS, giọng "Hải Đăng", 50 câu tải sẵn). Bản tiếng Anh của trang hiện chữ.
+- **Giọng HLV chỉ có tiếng Việt** (VieNeu-TTS, giọng "Minh Quân", 50 câu tải sẵn). Bản tiếng Anh của trang hiện chữ.
 - **Chế độ camera chạy offline sau khi đã mở camera một lần khi có mạng** (lúc đó model và wasm, khoảng 21 MB, mới được lưu).
 - Dữ liệu buổi mẫu và tab Xem thử là toạ độ khớp trích từ video công khai CC BY, chỉ có khung xương (nguồn ở trang "Nguồn
   dữ liệu" của demo và [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md)).
