@@ -37,6 +37,7 @@ import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import asr as gate  # noqa: E402
+from packvoice import pack_voice, voice_label  # noqa: E402
 
 FORMAT = "mp3"
 BITRATE = "48k"
@@ -82,14 +83,17 @@ def main() -> int:
     ap.add_argument("--clips", default=".cache/voice/clips.json")
     ap.add_argument("--out", default="apps/web-demo/public/voice")
     ap.add_argument("--work", default=".cache/voice/work")
-    ap.add_argument("--voice", default="Hải Đăng")
+    # Minh Quân: the default of the 23 preset voices that the model card lists
+    # under its commercial-use statement (R34; Hải Đăng, used before, is not
+    # among them).
+    ap.add_argument("--voice", default="Minh Quân")
     ap.add_argument("--takes", type=int, default=3)
     ap.add_argument("--version", default="1")
     ap.add_argument("--seed", type=int, default=13)
     ap.add_argument("--asr", action="store_true", help="listening gate (MS-18)")
     ap.add_argument("--asr-model", default="large-v3")
     ap.add_argument("--max-takes", type=int, default=6)
-    ap.add_argument("--redo", default="", help="comma-separated clip ids to make again")
+    ap.add_argument("--redo", default="", help="comma-separated clip ids to make again, or all")
     ap.add_argument("--rev", default="", help="label stored on clips made in this run")
     args = ap.parse_args()
     if args.asr:
@@ -109,7 +113,7 @@ def main() -> int:
     report = []
     manifest = {
         "version": args.version,
-        "voice": f"VieNeu-TTS v3 Turbo · {args.voice}",
+        "voice": voice_label(args.voice),
         "format": FORMAT,
         "clips": {},
     }
@@ -260,14 +264,21 @@ def main_asr(args) -> int:
 
     # 2. Lines to make: new or changed text, misheard in the audit, asked for.
     redo = {x.strip() for x in args.redo.split(",") if x.strip()}
+    if "all" in redo:
+        redo = {c["id"] for c in clips}
     make = [c for c in clips if c["id"] not in audit or not audit[c["id"]][method]["match"] or c["id"] in redo]
+    try:
+        voice = pack_voice(old.get("voice"), args.voice, len(make) == len(clips))
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
 
     from vieneu import Vieneu  # imported late: --help works without it
 
     tts = Vieneu() if make else None
     manifest = {
         "version": args.version,
-        "voice": old.get("voice", f"VieNeu-TTS v3 Turbo · {args.voice}"),
+        "voice": voice,
         "format": FORMAT,
         "clips": {},
     }

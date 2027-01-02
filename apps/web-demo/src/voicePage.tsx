@@ -70,8 +70,8 @@ function VoicePage() {
       <h1>Giọng HLV ảo</h1>
       <p>
         Mọi câu HLV nói trong bản demo, sinh sẵn bằng VieNeu-TTS v3 Turbo
-        (Apache-2.0), giọng có sẵn “Hải Đăng” (nam, miền Bắc). File âm thanh nằm
-        cùng trang này; trang không gửi gì đi đâu.
+        (Apache-2.0), giọng có sẵn “Minh Quân” (nam, miền Bắc). File âm thanh
+        nằm cùng trang này; trang không gửi gì đi đâu.
       </p>
       <p className="note">
         Clip mang watermark âm thanh mặc định của VieNeu (đánh dấu giọng do AI

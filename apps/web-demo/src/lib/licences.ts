@@ -72,7 +72,7 @@ This product includes software and models developed by
 Pham Nguyen Ngoc Bao (https://github.com/pnnbao97/VieNeu-TTS).`;
 
 /** The preset voice of the coach clips (tools/voice/build.py, manifest). */
-export const VOICE_NAME = 'Hải Đăng';
+export const VOICE_NAME = 'Minh Quân';
 
 export const APP_LICENCE = {
   name: 'Gym for Everyone',

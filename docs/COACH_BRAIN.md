@@ -95,7 +95,7 @@ Tương tác & an toàn: `GESTURE_PROMPT`, `GESTURE_ACK_YES`, `GESTURE_ACK_NO`, 
 
 | Persona | Giọng VieNeu (đề xuất, nghe thử rồi chốt) | Tính cách |
 |---|---|---|
-| **Đăng** (mặc định) | Hải Đăng — nam, giọng Bắc | 28 tuổi, vui tính, hơi "lầy", mê bóng đá, khen thật lòng, đùa nhưng không chê người tập |
+| **Đăng** (mặc định) | Minh Quân — nam, giọng Bắc (R34: giọng có trong danh sách thương mại của model card) | 28 tuổi, vui tính, hơi "lầy", mê bóng đá, khen thật lòng, đùa nhưng không chê người tập |
 | **Trang** | Đoan Trang hoặc Ngọc Linh — nữ, giọng Bắc | Gốc pilates, nhẹ nhàng, tinh tế, hay giải thích giải phẫu, tập trung hơi thở |
 | **Quang** | Quang Sơn — nam, giọng Trung | Cựu bộ đội, kỷ luật, câu ngắn dứt khoát, ít đùa nhưng ấm áp, rất coi trọng an toàn |
 
