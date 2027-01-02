@@ -10,17 +10,12 @@ Play; tài khoản Play Console và khoá tải lên do anh Sơn làm (R33 mục
 | [`listing.vi.md`](listing.vi.md) | tên app, mô tả ngắn, mô tả đầy đủ, ghi chú phát hành 0.9.0, danh mục, liên hệ (tiếng Việt, ngôn ngữ mặc định) |
 | [`listing.en.md`](listing.en.md) | như trên, tiếng Anh |
 | [`data-safety.md`](data-safety.md) | Data safety, các mục "Nội dung ứng dụng", bảng câu hỏi IARC, Health apps declaration; mỗi câu kèm bằng chứng `tệp:dòng` |
+| [`PLAY_CONSOLE.md`](PLAY_CONSOLE.md) | các bước anh Sơn làm: tài khoản, khoá tải lên, AAB đã ký, điền hồ sơ, thử kín, phát hành |
 | [`graphics/`](graphics/) | biểu tượng 512×512, hình nổi bật 1024×500 (vi, en), ảnh chụp màn hình điện thoại 1080×1920 (vi, en) |
 
 ## 2. Thứ tự điền trong Play Console
 
-1. Tạo app: tên "Gym for Everyone", ngôn ngữ mặc định tiếng Việt, loại **Ứng dụng**, **Miễn phí**.
-2. **Nội dung ứng dụng**: chính sách quyền riêng tư, quảng cáo, quyền truy cập ứng dụng, đối tượng mục tiêu, Data safety, phân loại nội
-   dung, Health apps, theo [`data-safety.md`](data-safety.md).
-3. **Trang thông tin chính**: chép các khối `text` trong `listing.vi.md`, thêm bản dịch tiếng Anh từ `listing.en.md`; tải hình trong
-   `graphics/` (ảnh điện thoại theo thứ tự số).
-4. **Thử kín**: tải AAB (`gfe-android-aab-signed-<sha>`, R33 mục 6.2), ghi chú phát hành trong thẻ `<vi-VN>` / `<en-US>`; tài khoản
-   cá nhân mới cần ít nhất 12 người thử trong 14 ngày liên tục trước khi xin phát hành chính thức (R33 mục 6.6).
+Từng bước, từ tài khoản tới phát hành chính thức: [`PLAY_CONSOLE.md`](PLAY_CONSOLE.md).
 
 ## 3. Nguồn của từng câu trong mô tả
 
