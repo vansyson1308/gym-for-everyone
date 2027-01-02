@@ -10,6 +10,7 @@ import { useAppDiagnostics } from './diagnostics/useAppDiagnostics';
 import { I18nProvider } from './i18n';
 import type { Route } from './navigation';
 import { CameraDemoScreen } from './screens/CameraDemoScreen';
+import { cameraRuntimes } from './camera-demo/cameraRuntimes';
 import { ExperimentsScreen } from './screens/ExperimentsScreen';
 import { ReplayScreen } from './replay/ReplayScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -113,6 +114,9 @@ function LoopSmoke() {
             detector: segment.detector,
             seconds: segment.seconds,
             ...(segment.pipeline ? { pipeline: segment.pipeline } : {}),
+            // R32: worklet runtimes created since launch; must not grow
+            // from one segment to the next (tools/device/pipeline.ts).
+            runtimes: cameraRuntimes.runtimesCreated(),
             reps,
             samples: samples.current,
           })

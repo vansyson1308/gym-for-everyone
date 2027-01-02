@@ -39,6 +39,7 @@ describe('camera-pipeline report (R10 Part C)', () => {
     file: 'camera-1-mp-full-gpu.json',
     detector: 'mp-full-gpu',
     pipeline: { worker: true, fakeBusyMs: 60 },
+    runtimes: 2,
     samples: [
       // Warm-up seconds are left out.
       ...Array.from({ length: WARMUP_S }, (_, i) =>
@@ -79,6 +80,29 @@ describe('camera-pipeline report (R10 Part C)', () => {
     expect(pipelineProblems([empty], 1)[0]).toMatch(/không có kết quả/);
   });
 
+  it('R32: flags a camera that creates worklet runtimes again', () => {
+    const at = (n: number, runtimes?: number): Segment => ({
+      ...seg,
+      file: `camera-${n}-mp-full-gpu.json`,
+      runtimes,
+    });
+    // Kept for the process: the same count in every segment.
+    expect(pipelineProblems([at(1, 2), at(2, 2), at(3, 2)], 3)).toEqual([]);
+    // useFrameOutput/useAsyncRunner per mount: two more per segment.
+    expect(pipelineProblems([at(1, 2), at(2, 4)], 2)).toEqual([
+      'camera-2-mp-full-gpu.json: đã tạo 4 runtime worklet, phải đúng 2',
+    ]);
+    // Runtimes made outside the keeper report 0: that fails too.
+    expect(pipelineProblems([at(1, 0), at(2, 0)], 2)).toEqual([
+      'camera-1-mp-full-gpu.json: đã tạo 0 runtime worklet, phải đúng 2',
+      'camera-2-mp-full-gpu.json: đã tạo 0 runtime worklet, phải đúng 2',
+    ]);
+    // A build that does not report it cannot pass.
+    expect(pipelineProblems([at(1)], 1)).toEqual([
+      'camera-1-mp-full-gpu.json: không ghi số runtime worklet đã tạo',
+    ]);
+  });
+
   it('reads the segment files in order', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'pipe-'));
     try {
@@ -89,6 +113,7 @@ describe('camera-pipeline report (R10 Part C)', () => {
             detector: 'mp-full-gpu',
             seconds: 60,
             pipeline: { worker: n > 1, fakeBusyMs: n },
+            runtimes: n === 10 ? 'x' : 2,
             samples: [],
           })
         );
@@ -98,6 +123,12 @@ describe('camera-pipeline report (R10 Part C)', () => {
         'camera-1-mp-full-gpu.json',
         'camera-2-mp-full-gpu.json',
         'camera-10-mp-full-gpu.json',
+      ]);
+      // R32: the runtime count is read when it is a number.
+      expect(readSegments(dir).map((s) => s.runtimes)).toEqual([
+        2,
+        2,
+        undefined,
       ]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -118,5 +149,33 @@ describe('camera-pipeline report (R10 Part C)', () => {
       ['mp-full-gpu', { worker: true, fakeBusyMs: 60 }],
       ['mp-full-gpu', { worker: true, fakeBusyMs: 120 }],
     ]);
+  });
+
+  it('R32: the remount loop mounts the camera 20 times, hold and worker', () => {
+    const text = readFileSync(
+      path.join(ROOT, 'tools/device/remount-loop.json'),
+      'utf8'
+    );
+    const plan = parseLoopPlan(text, 'mlkit');
+    expect(plan).toHaveLength(20);
+    plan.forEach((s, i) => {
+      expect(s.detector).toBe('mp-full-gpu');
+      // More than the warm-up, so each segment must show results.
+      expect(s.seconds).toBeGreaterThan(WARMUP_S + 5);
+      expect(s.pipeline).toEqual({ worker: i % 2 === 1, fakeBusyMs: 0 });
+    });
+  });
+
+  it('R32: the camera-pipeline job runs and reports the remount loop', () => {
+    const yml = readFileSync(
+      path.join(ROOT, '.github/workflows/device.yml'),
+      'utf8'
+    );
+    expect(yml).toContain(
+      'bash tools/device/pipeline.sh .cache/apk/app-release.apk tools/device/remount-loop.json .cache/camera-pipeline/remount 900'
+    );
+    expect(yml).toContain(
+      'yarn tsx tools/device/pipeline.ts .cache/camera-pipeline/remount'
+    );
   });
 });

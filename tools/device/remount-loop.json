@@ -1,0 +1,25 @@
+{
+  "//": "camera-remount (R32, device.yml camera-pipeline): 20 short segments, so the camera screen is unmounted and mounted again 19 times, alternating hold and worker. R32 crash: SIGSEGV in worklets SerializableObject::toJSValue on the camera thread at a segment change (run 53187505949), upstream react-native-reanimated#10910 (a new worklet runtime at a dead runtime's address). Every segment must deliver results, and every segment file must report the same number of worklet runtimes created (the camera keeps its runtimes for the whole process, example/src/camera-demo/runtimeKeeper.ts).",
+  "camera": [
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": false, "fakeBusyMs": 0 },
+    { "detector": "mp-full-gpu", "seconds": 12, "worker": true, "fakeBusyMs": 0 }
+  ]
+}
