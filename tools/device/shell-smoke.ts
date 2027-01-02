@@ -87,6 +87,8 @@ function screenshot(name: string): void {
 }
 
 function uiNodes() {
+  // A failed dump must not leave the previous screen to be read again.
+  adbQuiet('shell', 'rm', '-f', '/sdcard/gfe-ui.xml');
   adbQuiet('shell', 'uiautomator', 'dump', '/sdcard/gfe-ui.xml');
   return parseUiDump(adbQuiet('shell', 'cat', '/sdcard/gfe-ui.xml'));
 }
@@ -427,7 +429,7 @@ async function debugRun() {
     const bytes = await cdp.eval<number>(`window.__gfeShare.card.bytes`);
     const files = adbQuiet(
       'shell',
-      `find /sdcard/ -name 'gfe-*.png' -exec stat -c '%s %n' {} + 2>/dev/null`
+      `find /sdcard/ -name 'gfe-*.png' -exec stat -c '%s %n' {} + 2>/dev/null; true`
     )
       .trim()
       .split('\n')

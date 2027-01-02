@@ -79,6 +79,7 @@ describe('Android app package (R33, ADR-0037)', () => {
       const el: Record<string, { hidden: boolean }> = {
         'load-error': { hidden: false },
         'old-webview': { hidden: true },
+        'home': { hidden: true },
       };
       for (const id of Object.keys(el)) expect(html).toContain(`id="${id}"`);
       runInNewContext(script, {
@@ -104,6 +105,8 @@ describe('Android app package (R33, ADR-0037)', () => {
       '<cache-path name="shared" path="shared/" />',
     ]);
     expect(java).toContain('String DIR = "shared"');
+    // Without "t" a shorter export saved over a longer one keeps its tail.
+    expect(java).toContain('openOutputStream(to, "wt")');
     expect(java).toContain('Intent.ACTION_SEND');
     expect(java).toContain('Intent.ACTION_CREATE_DOCUMENT');
     // Megabytes left in the call would crash the app in the background.

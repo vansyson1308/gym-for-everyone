@@ -94,7 +94,7 @@ Details:
 9. **Files leave through Android's own screens** (`FilesPlugin.java`, called by `lib/share/androidFiles.ts`): a WebView has no
    Web Share and ignores blob downloads, so "Chia sẻ" opens the share sheet (`ACTION_SEND`, the file through a FileProvider
    limited to `cache/shared/`) and "Tải về" and the history export open the system "save" screen (`ACTION_CREATE_DOCUMENT`).
-   Neither needs a storage permission on any supported Android; only the newest file stays in the cache. Written here instead
+   Neither needs a storage permission on any supported Android; shared files stay in the cache for a day (an app may read them late), a saved one until the next save. Written here instead
    of adding `@capacitor/share` and `@capacitor/filesystem`: one class, no new dependency or licence, no wider file access.
 10. **CI** (`android-shell.yml`, every PR): build the page for the shell, `cap sync`, debug APK, unsigned release AAB,
    throwaway-signed release APK; checks (permissions, telemetry, licences, AAB unsigned, sizes); then on the shared AVD

@@ -55,7 +55,19 @@ describe('Android app build flag (R33)', () => {
       const changed = Object.keys(app).filter(
         (k) => app[k as keyof typeof app] !== base[k as keyof typeof base]
       );
-      expect(changed.sort()).toEqual(['camera.deniedHow', 'camera.failed']);
+      expect(changed.sort()).toEqual([
+        'camera.deniedHow',
+        'camera.failed',
+        'history.deleteFailed',
+        'history.full',
+        'history.unavailable',
+        'history.unreadable',
+        'history.where',
+        'home.lead',
+        'video.intro',
+      ]);
+      for (const k of changed)
+        expect(app[k as keyof typeof app]).not.toMatch(/trình duyệt|browser/i);
     }
   });
 });

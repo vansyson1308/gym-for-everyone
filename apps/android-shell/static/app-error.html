@@ -26,7 +26,7 @@
         The app could not open this page. Your workouts are still on this phone. Tap the button to go home; if it happens
         again, close the app and open it again, or update it in Google Play.
       </p>
-      <p><a href="./" data-testid="error-home">Về trang đầu · Home</a></p>
+      <p><a id="home" href="./" data-testid="error-home">Về trang đầu · Home</a></p>
     </section>
     <section id="old-webview" data-testid="old-webview" hidden>
       <h1>Cần cập nhật Android System WebView</h1>
@@ -47,6 +47,11 @@
         document.getElementById('load-error').hidden = true;
         document.getElementById('old-webview').hidden = false;
       }
+      // Home takes this page's place: system Back must not come back to it.
+      document.getElementById('home').onclick = function () {
+        location.replace('./');
+        return false;
+      };
     </script>
   </body>
 </html>
