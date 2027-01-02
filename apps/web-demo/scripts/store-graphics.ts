@@ -51,7 +51,7 @@ const DIST = path.join(ROOT, 'apps/web-demo/dist-android');
 const PORT = 4199;
 type Lang = 'vi' | 'en';
 /** From a rep's count to the bottom of the next one, in squat-clean. */
-const NEXT_BOTTOM_MS = 1500;
+const NEXT_BOTTOM_MS = 2000;
 
 function save(
   name: string,

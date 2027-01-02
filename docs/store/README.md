@@ -61,11 +61,12 @@ GFE_SHELL=android yarn workspace @gfe/web-demo store-graphics
 |---|---|---|
 | `icon-512.png` | vẽ từ icon thích ứng của app: `res/drawable/ic_launcher_foreground.xml` trên màu `ic_launcher_background` (`#0B1220`), lấy 81 dp giữa của lớp 108 dp; Play tự bo góc | PNG 32-bit có alpha, 512×512, ≤ 1024 KB |
 | `feature-vi.png`, `feature-en.png` | biểu tượng, tên app và một câu mô tả, không lời xếp hạng hay giá | JPEG hoặc PNG 24-bit không alpha, 1024×500 |
-| `phone-<vi\|en>-NN-*.png` | trang mà APK mang theo (bản dựng `GFE_SHELL=android`), khung 360×640, tỉ lệ điểm ảnh 3: trang chủ, đặt máy, đang tập, tổng kết, hỏi sức khoẻ, bài học squat, Riêng tư | 2–8 ảnh, PNG/JPEG 24-bit không alpha, cạnh 320–3840 px, cạnh dài ≤ 2,3 lần cạnh ngắn, 9:16 |
+| `phone-<vi\|en>-NN-*.png` | trang mà APK mang theo (bản dựng `GFE_SHELL=android`), khung 360×640, tỉ lệ điểm ảnh 3, theo thứ tự: đang tập, trang chủ, tổng kết, đặt máy, bài học squat, hỏi sức khoẻ | 2–8 ảnh, PNG/JPEG 24-bit không alpha, cạnh 320–3840 px, cạnh dài ≤ 2,3 lần cạnh ngắn, 9:16 |
 
 **Không có hình camera hay người thật:** trình duyệt chạy không có camera (không có camera giả), `getUserMedia` bị thay bằng hàm từ chối
 trước khi trang chạy, và mỗi ảnh hỏng nếu trên trang có thẻ `<video>` đang giữ luồng camera hay tệp video. Cảnh đang tập và tổng kết là
-buổi mẫu không camera (toạ độ khớp vẽ thành avatar của dự án), chạy từng khung bằng `drive=1`. Ảnh hỏi sức khoẻ dừng trước camera.
+buổi mẫu không camera (toạ độ khớp vẽ thành avatar của dự án), chạy từng khung bằng `drive=1`. Ảnh đặt máy và hỏi sức khoẻ dừng trước khi mở
+camera.
 
 Script kiểm từng tệp bằng `assetProblems` (`scripts/storeLib.ts`) trước khi ghi; `store.test.ts` kiểm lại các tệp đã commit.
 
