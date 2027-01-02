@@ -499,6 +499,8 @@ const vi = {
   'licences.usedBy': 'Áp dụng cho',
   'licences.legalcode': 'Văn bản pháp lý đầy đủ của CC BY 4.0',
   'licences.txt': 'Bản văn bản thuần (licenses.txt)',
+  'licences.android':
+    'App Android còn kèm Capacitor (MIT) và các thư viện AndroidX, Kotlin (Apache 2.0). Danh sách đầy đủ, kèm bản quyền, ở cuối tệp licenses.txt.',
   'sources.licences':
     'Toàn văn giấy phép và thông báo bản quyền của mọi thành phần: xem trang Giấy phép.',
   'sources.dod': 'Lời miễn trừ theo yêu cầu của DVIDS:',
@@ -1005,6 +1007,8 @@ const en: Record<MessageKey, string> = {
   'licences.usedBy': 'Applies to',
   'licences.legalcode': 'Full legal code of CC BY 4.0',
   'licences.txt': 'Plain-text copy (licenses.txt)',
+  'licences.android':
+    'The Android app also includes Capacitor (MIT) and the AndroidX and Kotlin libraries (Apache 2.0). The full list, with copyright notices, is at the end of licenses.txt.',
   'sources.licences':
     'Full licence texts and copyright notices of every component: see the Licences page.',
   'sources.dod': 'Disclaimer required by DVIDS:',

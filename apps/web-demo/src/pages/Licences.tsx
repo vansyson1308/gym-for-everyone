@@ -17,6 +17,7 @@ import {
   type LicenceId,
 } from '../lib/licences';
 import { APACHE_2_TEXT, MIT_TEXT } from '../lib/licenceTexts';
+import { IN_ANDROID_APP } from '../lib/shell';
 
 const FULL_TEXT: Partial<Record<LicenceId, string>> = {
   'MIT': MIT_TEXT,
@@ -34,6 +35,9 @@ export function Licences() {
           {t('licences.txt')}
         </a>
       </p>
+      {IN_ANDROID_APP && (
+        <p data-testid="licences-android">{t('licences.android')}</p>
+      )}
       <h3>{t('licences.app')}</h3>
       <p data-testid="licences-app">
         <a href={APP_LICENCE.url} rel="noreferrer noopener" target="_blank">
