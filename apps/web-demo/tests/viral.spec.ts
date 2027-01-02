@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { passHealthCheck } from './health';
 import { OUT_DIR } from './paths';
 
 const median = (xs: number[]) => {
@@ -122,6 +123,12 @@ test('one tap to the camera precheck (fake camera device)', async ({
   browser,
 }) => {
   const context = await browser.newContext({ permissions: ['camera'] });
+  // Timed for someone who completed the health check before (R30: asked
+  // before the first camera workout, tests/health.spec.ts); the model still
+  // loads for the first time.
+  await context.addInitScript(() =>
+    localStorage.setItem('gfe.health.v1', new Date().toISOString().slice(0, 10))
+  );
   const page = await context.newPage();
   await page.goto('./');
   await page.getByTestId('home-try5').click();
@@ -145,6 +152,8 @@ test('challenge link: shows the challenge and starts that workout', async ({
   await expect(page.getByTestId('setup')).toBeVisible();
   // The plan is the challenge's: 20 reps, one set (shown on the run).
   await page.getByTestId('setup-start').click();
+  // The first camera workout asks the health check first (R30).
+  await passHealthCheck(page);
   await expect(page.getByTestId('guided')).toHaveAttribute(
     'data-step',
     'precheck',

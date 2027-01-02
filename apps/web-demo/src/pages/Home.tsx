@@ -15,6 +15,7 @@ import {
 } from '../lib/share/link';
 import { AvatarCanvas } from '../components/AvatarCanvas';
 import { DraftCard } from '../components/HistoryPanel';
+import { Disclaimer } from '../components/Disclaimer';
 
 declare global {
   interface Window {
@@ -129,6 +130,8 @@ export function Home({
           <span>{t('home.replay.sub')}</span>
         </a>
       </div>
+      {/* R30: before any start, in one line; the rest on the terms page. */}
+      <Disclaimer short />
       <div className="homeHero">
         <AvatarCanvas
           landmarks={startPose('squat')}

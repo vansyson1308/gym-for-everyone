@@ -8,6 +8,7 @@
 import { readFileSync, mkdirSync } from 'node:fs';
 import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { passHealthCheck } from './health';
 import { OUT_DIR } from './paths';
 
 type Moment = {
@@ -218,6 +219,8 @@ for (const size of SIZES) {
       // `#/camera` is the R12 link: it opens the guided workout now.
       await page.goto('./#/camera?go=1');
       await page.getByTestId('setup-start').click();
+      // The first camera workout asks the health check first (R30).
+      await passHealthCheck(page);
       const pc = page.getByTestId('precheck');
       await expect(pc).toBeVisible({ timeout: 120_000 });
       await page.waitForTimeout(1500);
