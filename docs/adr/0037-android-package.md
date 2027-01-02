@@ -94,13 +94,16 @@ Details:
 9. **Files leave through Android's own screens** (`FilesPlugin.java`, called by `lib/share/androidFiles.ts`): a WebView has no
    Web Share and ignores blob downloads, so "Chia sẻ" opens the share sheet (`ACTION_SEND`, the file through a FileProvider
    limited to `cache/shared/`) and "Tải về" and the history export open the system "save" screen (`ACTION_CREATE_DOCUMENT`).
-   Neither needs a storage permission on any supported Android; shared files stay in the cache for a day (an app may read them late), a saved one until the next save. Written here instead
+   Neither needs a storage permission on any supported Android; shared files stay in the
+   cache for a day (an app may read them late) and go at the next start or share after that, a saved one only until it is
+   written; "delete everything" on the privacy page removes them all at once. Written here instead
    of adding `@capacitor/share` and `@capacitor/filesystem`: one class, no new dependency or licence, no wider file access.
 10. **CI** (`android-shell.yml`, every PR): build the page for the shell, `cap sync`, debug APK, unsigned release AAB,
    throwaway-signed release APK; checks (permissions, telemetry, licences, AAB unsigned, sizes); then on the shared AVD
    (API 34, front camera `emulated`): home renders, the no-camera sample counts to 5/5, "Thử ngay 5 squat" shows the health
    check before any camera dialog, Android's CAMERA dialog is denied (the page names the phone's settings) and, after "Thử lại",
-   allowed, the result card goes to the share sheet and is saved byte for byte, a broken page shows the load error, camera frames reach the page and the precheck shows,
+   allowed, the result card goes to the share sheet and is saved byte for byte, "delete everything"
+   leaves no copy in the cache, a broken page shows the load error, camera frames reach the page and the precheck shows,
    Back stays in the app; and the release APK starts to its home page. Fails on a crash, an ANR or a CSP violation.
 
 ## Consequences
