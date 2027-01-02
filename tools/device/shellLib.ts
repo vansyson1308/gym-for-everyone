@@ -147,6 +147,27 @@ export function webViewVersion(
   return { pkg: m[1]!.trim(), version: m[2]!.trim(), major };
 }
 
+/**
+ * `dumpsys window`: the system configuration, with its counters (` as.<n>`,
+ * ` s.<n>`), so two equal texts mean nothing changed in between.
+ */
+export function globalConfiguration(dumpsys: string): string | null {
+  return /^\s*mGlobalConfiguration=(.+)$/m.exec(dumpsys)?.[1]?.trim() ?? null;
+}
+
+/**
+ * `logcat -b events`: the times Android rebuilt the app's activity (a new
+ * WebView, a new page), each with the mask of what changed.
+ */
+export function relaunches(events: string, pkg = SHELL_PACKAGE): string[] {
+  return events
+    .split('\n')
+    .filter(
+      (l) => /wm_relaunch(_resume)?_activity/.test(l) && l.includes(`${pkg}/`)
+    )
+    .map((l) => l.trim());
+}
+
 /** Lines of a logcat that mean the app crashed or stopped responding. */
 export function crashLines(logcat: string, pkg = SHELL_PACKAGE): string[] {
   const lines = logcat.split('\n');
