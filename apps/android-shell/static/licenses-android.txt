@@ -1,0 +1,27 @@
+
+========================================================================
+Android app / App Android (apps/android-shell, R33)
+========================================================================
+
+The Android app is the same web app inside a WebView shell. On top of
+the components above, the APK includes:
+
+A1. Capacitor Android 9.2.1
+   Maven/npm: @capacitor/android@9.2.1
+   Licence: MIT License (MIT)
+   Copyright (c) 2017-present Drifty Co.
+   https://github.com/ionic-team/capacitor
+   Ships: The native WebView shell that serves the bundled page offline.
+
+A2. Android Jetpack (AndroidX) libraries and the Kotlin standard library
+   (androidx.*, org.jetbrains.kotlin, org.jetbrains.kotlinx,
+   org.jetbrains:annotations, org.jspecify, com.google.guava:listenablefuture;
+   the exact list is printed by CI, job android-shell)
+   Licence: Apache License 2.0 (Apache-2.0)
+   Copyright (c) The Android Open Source Project; JetBrains s.r.o. and
+   Kotlin Programming Language contributors; the JSpecify and Guava authors
+   https://developer.android.com/jetpack/androidx
+   Ships: Android support code used by the shell (activity, app compat,
+   splash screen, WebView compat).
+
+The MIT License and the Apache License 2.0 texts above apply to them.

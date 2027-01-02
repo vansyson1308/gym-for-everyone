@@ -1,0 +1,61 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+
+// R33 (docs/adr/0037-android-package.md). versionName: apps/android-shell
+// package.json. versionCode: 1 unless -PgfeVersionCode=<n>; Google Play needs
+// a larger one for every upload.
+def shellPackage = new groovy.json.JsonSlurper().parse(file('../../package.json'))
+def gfeVersionCode = (project.findProperty('gfeVersionCode') ?: '1').toString().toInteger()
+
+// Upload key (Play App Signing): only from the environment, never from a file
+// in the repository. Without GFE_UPLOAD_KEYSTORE the release AAB is unsigned.
+def uploadKeystore = System.getenv('GFE_UPLOAD_KEYSTORE')
+
+android {
+    namespace = "com.gymforeveryone.web"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.gymforeveryone.web"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode gfeVersionCode
+        versionName shellPackage.version
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        if (uploadKeystore) {
+            create('upload') {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv('GFE_UPLOAD_KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('GFE_UPLOAD_KEY_ALIAS')
+                keyPassword = System.getenv('GFE_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (uploadKeystore) {
+                signingConfig = signingConfigs.getByName('upload')
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'

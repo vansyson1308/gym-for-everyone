@@ -1,0 +1,16 @@
+{
+  "appId": "com.gymforeveryone.web",
+  "appName": "Gym for Everyone",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "errorPath": "app-error.html"
+  },
+  "android": {
+    "minWebViewVersion": 100,
+    "allowMixedContent": false,
+    "captureInput": false,
+    "resolveServiceWorkerRequests": false
+  },
+  "plugins": {}
+}

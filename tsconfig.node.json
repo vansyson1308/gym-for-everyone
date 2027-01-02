@@ -8,6 +8,7 @@
   },
   "include": [
     "tools",
+    "apps/android-shell/scripts",
     "content",
     "fixtures",
     "packages/*/src/**/__tests__",

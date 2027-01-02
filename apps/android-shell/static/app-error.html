@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gym for Everyone</title>
+    <style>
+      body { margin: 0; padding: 48px 24px 24px; font-family: sans-serif; background: #0b1220; color: #e2e8f0; line-height: 1.5; }
+      h1 { font-size: 1.3em; }
+      p { max-width: 36em; }
+      a { display: inline-block; padding: 12px 20px; border-radius: 12px; background: #10b981; color: #0b1220; font-weight: 700; text-decoration: none; }
+      .en { color: #94a3b8; }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <!-- R33 (ADR-0037): Capacitor's one errorPath. It opens this page both for
+         a WebView older than android.minWebViewVersion and for a page that did
+         not load; the script below tells the two apart. Plain ES5: an old
+         WebView has to run it. -->
+    <section id="load-error" data-testid="load-error">
+      <h1>Không mở được trang này</h1>
+      <p>App gặp lỗi khi mở trang. Dữ liệu tập của bạn vẫn ở trong máy.</p>
+      <p>Hãy bấm Về trang đầu. Nếu vẫn lỗi, đóng hẳn app rồi mở lại, hoặc cập nhật app trên CH Play.</p>
+      <p class="en" lang="en">
+        The app could not open this page. Your workouts are still on this phone. Tap the button to go home; if it happens
+        again, close the app and open it again, or update it in Google Play.
+      </p>
+      <p><a id="home" href="./" data-testid="error-home">Về trang đầu · Home</a></p>
+    </section>
+    <section id="old-webview" data-testid="old-webview" hidden>
+      <h1>Cần cập nhật Android System WebView</h1>
+      <p>
+        App cần thành phần “Android System WebView” (hoặc Chrome) mới hơn để chạy camera và mô hình nhận dạng.
+        Hãy mở CH Play, tìm “Android System WebView” và “Chrome”, bấm Cập nhật, rồi mở lại app.
+      </p>
+      <p class="en" lang="en">
+        This app needs a newer Android System WebView (or Chrome) for the camera and the pose model.
+        Open Google Play, update “Android System WebView” and “Chrome”, then open the app again.
+      </p>
+    </section>
+    <script>
+      // Same number as android.minWebViewVersion in capacitor.config.json (tested).
+      var MIN_WEBVIEW = 100;
+      var found = /Chrome\/(\d+)/.exec(navigator.userAgent);
+      if (found && Number(found[1]) < MIN_WEBVIEW) {
+        document.getElementById('load-error').hidden = true;
+        document.getElementById('old-webview').hidden = false;
+      }
+      // Home takes this page's place: system Back must not come back to it.
+      document.getElementById('home').onclick = function () {
+        location.replace('./');
+        return false;
+      };
+    </script>
+  </body>
+</html>

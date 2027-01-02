@@ -104,6 +104,8 @@ apps/web-demo/public/*
 !apps/web-demo/public/terms.html
 !apps/web-demo/public/licenses.txt
 apps/web-demo/dist/
+# R33: the page built for the Android app (GFE_SHELL=android).
+apps/web-demo/dist-android/
 
 # Test coverage
 coverage/

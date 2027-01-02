@@ -9,7 +9,7 @@ import { clock, useI18n, type MessageKey } from '../lib/i18n';
 import { localData, useDrafts, useHistory, type Kept } from '../lib/localData';
 import { settle } from '../lib/touch';
 import { SAVE_TEXT } from './FlowSheets';
-import { download } from '../lib/share/share';
+import { saveFile } from '../lib/share/share';
 
 /** "10 lần (nhận xét được 8)" or "30 giây". */
 function useSetText() {
@@ -172,7 +172,7 @@ export function DeleteData({
   label: string;
   /** What is gone afterwards, in words. */
   done: string;
-  run: () => boolean;
+  run: () => boolean | Promise<boolean>;
   testId: string;
 }) {
   const { t } = useI18n();
@@ -183,7 +183,11 @@ export function DeleteData({
         label={label}
         yes={t('history.deleteYes')}
         testId={testId}
-        onYes={() => setResult(run() ? 'gone' : 'failed')}
+        onYes={() => {
+          const ok = run();
+          if (typeof ok === 'boolean') setResult(ok ? 'gone' : 'failed');
+          else void ok.then((gone) => setResult(gone ? 'gone' : 'failed'));
+        }}
       />
       {result && (
         <p role="status" data-testid={`${testId}-result`} data-result={result}>
@@ -243,6 +247,7 @@ export function HistoryPage() {
   const { workouts, damaged, unavailable } = useHistory();
   const [shown, setShown] = useState(PAGE);
   const [removed, setRemoved] = useState<boolean | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
   return (
     <article className="page" data-testid="history">
       <h1>{t('history.title')}</h1>
@@ -263,11 +268,11 @@ export function HistoryPage() {
           <button
             type="button"
             onClick={() =>
-              download(
+              void saveFile(
                 new File([localData.export()], 'gym-for-everyone.json', {
                   type: 'application/json',
                 })
-              )
+              ).then((r) => setExportFailed(r === 'failed'))
             }
             data-testid="history-export"
           >
@@ -275,6 +280,11 @@ export function HistoryPage() {
           </button>
         )}
       </div>
+      {exportFailed && (
+        <p className="attentionText" role="status">
+          {t('share.failed')}
+        </p>
+      )}
       <DeleteData
         label={t('history.delete')}
         done={t('history.deleted')}
