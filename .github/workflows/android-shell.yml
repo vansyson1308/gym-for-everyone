@@ -1,0 +1,224 @@
+# R33 (docs/adr/0037-android-package.md): the Android app for Google Play.
+# The web app (apps/web-demo) is built for the shell, bundled offline into a
+# Capacitor WebView app (apps/android-shell), and built as a debug APK, an
+# unsigned release AAB (the file for Play) and a release APK signed with a
+# throwaway key (for the emulator only). Then the emulator smoke test
+# (tools/device/shell-smoke.sh). No secret is needed; the owner's upload key
+# signs the AAB only once its secrets exist (step "Signed AAB (upload key)").
+name: Android app
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+      - 'm[0-9s]*-**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  API_LEVEL: 34
+  SHELL_ANDROID: apps/android-shell/android
+  DEBUG_APK: apps/android-shell/android/app/build/outputs/apk/debug/app-debug.apk
+  RELEASE_APK: apps/android-shell/android/app/build/outputs/apk/release/app-release.apk
+  RELEASE_AAB: apps/android-shell/android/app/build/outputs/bundle/release/app-release.aab
+
+jobs:
+  android-shell-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # true once the owner has added the upload key (docs/rounds/R33.md).
+      HAS_UPLOAD_KEY: ${{ secrets.GFE_UPLOAD_KEYSTORE_BASE64 != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Restore pose model
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/models
+          key: pose-model-full-5134a3aad27a58b9
+
+      # Capacitor 9 compiles with Java 21 (AGP 9.4, Gradle 9.8).
+      - name: Install JDK 21
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      # No Gradle cache: the repository's 10 GB hold the replay clips
+      # (ADR-0036); this build downloads its Gradle and libraries each time.
+      - name: Android SDK platform 37
+        run: |
+          (set +o pipefail; yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null)
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          RETRY_NAME='platforms;android-37' tools/device/retry.sh "$sdkmanager" --install 'platforms;android-37'
+
+      # GFE_SHELL=android build of the page, checked (apps/android-shell/
+      # scripts/wwwLib.ts), into www/, then `cap sync android`.
+      - name: Web app for the shell
+        run: yarn workspace @gfe/android-shell prepare-android
+
+      - name: Debug APK and unsigned release AAB
+        working-directory: ${{ env.SHELL_ANDROID }}
+        run: ./gradlew assembleDebug bundleRelease --no-daemon --console=plain
+
+      # The same release build as the AAB, signed with a key made here and
+      # thrown away: Android installs no unsigned APK. Also tests the upload
+      # key wiring of app/build.gradle.
+      - name: Release APK (throwaway key, emulator only)
+        working-directory: ${{ env.SHELL_ANDROID }}
+        run: |
+          export GFE_UPLOAD_KEYSTORE="$RUNNER_TEMP/throwaway.jks"
+          export GFE_UPLOAD_KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
+          export GFE_UPLOAD_KEY_PASSWORD="$GFE_UPLOAD_KEYSTORE_PASSWORD"
+          export GFE_UPLOAD_KEY_ALIAS=throwaway
+          keytool -genkeypair -keystore "$GFE_UPLOAD_KEYSTORE" -storetype PKCS12 \
+            -storepass "$GFE_UPLOAD_KEYSTORE_PASSWORD" -keypass "$GFE_UPLOAD_KEY_PASSWORD" \
+            -alias throwaway -keyalg RSA -keysize 2048 -validity 2 \
+            -dname 'CN=Throwaway CI key, O=Gym for Everyone' > /dev/null
+          ./gradlew assembleRelease --no-daemon --console=plain
+          rm -f "$GFE_UPLOAD_KEYSTORE"
+
+      - name: Check the packages
+        run: |
+          set -o pipefail
+          mkdir -p .cache/android-shell
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          for f in "$DEBUG_APK" "$RELEASE_APK" "$RELEASE_AAB"; do test -s "$f"; done
+          # Play signs with its app signing key after the upload key: this
+          # AAB carries neither.
+          if jarsigner -verify "$RELEASE_AAB" | grep -q 'jar verified'; then
+            echo "::error::$RELEASE_AAB is signed; it must not be without the upload key"; exit 1
+          fi
+          "$aapt2" dump badging "$RELEASE_APK" > .cache/android-shell/badging.txt
+          head -n 3 .cache/android-shell/badging.txt
+          "$aapt2" dump permissions "$RELEASE_APK" > .cache/android-shell/permissions.txt
+          yarn tsx tools/device/shell-check.ts permissions .cache/android-shell/permissions.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          bash tools/device/check-no-telemetry.sh "$RELEASE_APK"
+          (cd "$SHELL_ANDROID" && ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --no-daemon --console=plain -q) > .cache/android-shell/release-deps.txt
+          yarn tsx tools/device/shell-check.ts deps .cache/android-shell/release-deps.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            echo '### Sizes'
+            echo
+            for f in "$DEBUG_APK" "$RELEASE_APK" "$RELEASE_AAB"; do
+              echo "- $(basename "$f"): $(du -h "$f" | cut -f1), sha256 $(sha256sum "$f" | cut -c1-16)…"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Off until the owner adds GFE_UPLOAD_KEYSTORE_BASE64,
+      # GFE_UPLOAD_KEYSTORE_PASSWORD, GFE_UPLOAD_KEY_ALIAS and
+      # GFE_UPLOAD_KEY_PASSWORD as repository secrets. Never on a pull request.
+      - name: Signed AAB (upload key)
+        if: env.HAS_UPLOAD_KEY == 'true' && github.event_name != 'pull_request'
+        working-directory: ${{ env.SHELL_ANDROID }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GFE_UPLOAD_KEYSTORE_BASE64 }}
+          GFE_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.GFE_UPLOAD_KEYSTORE_PASSWORD }}
+          GFE_UPLOAD_KEY_ALIAS: ${{ secrets.GFE_UPLOAD_KEY_ALIAS }}
+          GFE_UPLOAD_KEY_PASSWORD: ${{ secrets.GFE_UPLOAD_KEY_PASSWORD }}
+        run: |
+          export GFE_UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$GFE_UPLOAD_KEYSTORE"
+          ./gradlew bundleRelease --no-daemon --console=plain -PgfeVersionCode=${{ github.run_number }}
+          rm -f "$GFE_UPLOAD_KEYSTORE"
+          mkdir -p "$RUNNER_TEMP/signed"
+          mv app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/signed/gym-for-everyone-${{ github.run_number }}.aab"
+
+      - name: Upload signed AAB
+        if: env.HAS_UPLOAD_KEY == 'true' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gfe-android-aab-signed-${{ github.sha }}
+          path: ${{ runner.temp }}/signed/*.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload unsigned AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: gfe-android-aab-unsigned-${{ github.sha }}
+          path: ${{ env.RELEASE_AAB }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: gfe-android-shell-apks
+          path: |
+            ${{ env.DEBUG_APK }}
+            ${{ env.RELEASE_APK }}
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload build checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-shell-build-${{ github.sha }}
+          path: .cache/android-shell
+          retention-days: 30
+
+  # The shared AVD of the Device workflow (.github/actions/avd, ADR-0036),
+  # with one front camera (`emulated`: a moving test pattern, no person).
+  android-shell-smoke:
+    needs: [android-shell-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: gfe-android-shell-apks
+          path: .cache/apk
+
+      - name: Emulator
+        uses: ./.github/actions/avd
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          options: -camera-back none -camera-front emulated
+
+      - name: Smoke test on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front emulated
+          disable-animations: true
+          script: bash tools/device/shell-smoke.sh .cache/apk/debug/app-debug.apk .cache/apk/release/app-release.apk .cache/android-shell-smoke
+
+      - name: Summary
+        if: always()
+        run: |
+          for part in debug release; do
+            cat ".cache/android-shell-smoke/$part/report.md" 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || echo "no $part report" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-shell-smoke-${{ github.sha }}
+          path: .cache/android-shell-smoke
+          retention-days: 30

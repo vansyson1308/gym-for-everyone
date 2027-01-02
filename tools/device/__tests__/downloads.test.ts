@@ -113,6 +113,7 @@ describe('downloads of the CI jobs (R23)', () => {
       ].map((m) => m[1]!)
     );
     expect(uses.sort()).toEqual([
+      `"$sdkmanager" --install 'platforms;android-37'`,
       "bash -c '",
       'bundle exec pod install --project-directory=ios',
       'bundle install',
