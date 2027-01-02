@@ -22,6 +22,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Files the page made (result card, avatar clip, workout export) leave the
@@ -38,13 +39,20 @@ public class FilesPlugin extends Plugin {
     /** Waiting for "save": not shareable, and only the newest is kept. */
     private static final String SAVE_DIR = "saving";
     /** An app that got a shared file may read it late (a queued mail). */
-    private static final long KEEP_SHARED_MS = 24L * 60 * 60 * 1000;
+    private static final long KEEP_MS = 24L * 60 * 60 * 1000;
     private static final List<String> TYPES = Arrays.asList("image/png", "video/mp4", "video/webm", "application/json");
 
-    /** Copies do not pile up: old shared files go at every start too. */
+    /** One "save" screen at a time: two would share, and delete, one copy. */
+    private final AtomicBoolean saving = new AtomicBoolean();
+
+    /**
+     * Copies do not pile up: old ones go at every start too. Not the fresh
+     * ones: Android may restart the app while its "save" screen is open.
+     */
     @Override
     public void load() {
         deleteOldShared();
+        if (System.currentTimeMillis() - saveDir().lastModified() > KEEP_MS) delete(saveDir());
     }
 
     /** "Delete everything" on the privacy page: every copy this plugin made. */
@@ -83,9 +91,17 @@ public class FilesPlugin extends Plugin {
 
     @PluginMethod
     public void save(PluginCall call) {
+        // A second tap on the button: the first "save" screen answers.
+        if (!saving.compareAndSet(false, true)) {
+            call.resolve(outcome("cancelled"));
+            return;
+        }
         delete(saveDir());
         File file = write(call, saveDir());
-        if (file == null) return;
+        if (file == null) {
+            saving.set(false);
+            return;
+        }
         Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         create.addCategory(Intent.CATEGORY_OPENABLE);
         create.setType(call.getString("type"));
@@ -93,17 +109,20 @@ public class FilesPlugin extends Plugin {
         try {
             startActivityForResult(call, create, "saved");
         } catch (ActivityNotFoundException e) {
-            delete(saveDir());
+            saveOver();
             call.reject("no app to save with", e);
         }
     }
 
     @ActivityCallback
     private void saved(PluginCall call, ActivityResult result) {
-        if (call == null) return;
+        if (call == null) {
+            saveOver();
+            return;
+        }
         Uri to = result.getData() == null ? null : result.getData().getData();
         if (result.getResultCode() != Activity.RESULT_OK || to == null) {
-            delete(saveDir());
+            saveOver();
             call.resolve(outcome("cancelled"));
             return;
         }
@@ -121,11 +140,16 @@ public class FilesPlugin extends Plugin {
                 call.reject("could not write the file", e);
                 return;
             } finally {
-                // The person has their file (or not): no copy stays here.
-                delete(saveDir());
+                saveOver();
             }
             call.resolve(outcome("downloaded"));
         });
+    }
+
+    /** The person has their file (or not): no copy stays here. */
+    private void saveOver() {
+        delete(saveDir());
+        saving.set(false);
     }
 
     private File saveDir() {
@@ -135,7 +159,7 @@ public class FilesPlugin extends Plugin {
     private void deleteOldShared() {
         long now = System.currentTimeMillis();
         File[] old = new File(getContext().getCacheDir(), DIR).listFiles();
-        if (old != null) for (File d : old) if (now - d.lastModified() > KEEP_SHARED_MS) delete(d);
+        if (old != null) for (File d : old) if (now - d.lastModified() > KEEP_MS) delete(d);
     }
 
     /** A file, or a folder with all that is in it. */
