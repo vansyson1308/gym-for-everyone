@@ -51,7 +51,7 @@ main { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: var(--s
   background: var(--c-surface); border-top: 1px solid var(--c-border);
 }
 .commit p { margin: 4px 0; }
-.footLinks { display: flex; justify-content: center; gap: var(--s-lg); }
+.footLinks { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--s-lg); }
 .footLinks a { display: inline-flex; align-items: center; min-height: 48px; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-sm); margin-bottom: var(--s-sm); }
@@ -175,6 +175,13 @@ main { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: var(--s
 .page table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .page th, .page td { text-align: left; padding: 6px; border-bottom: 1px solid var(--c-border); vertical-align: top; }
 .page td a { word-break: break-word; }
+.licences .licenceList { padding-left: 1.2em; }
+.licences .licenceList li { margin-bottom: var(--s-md); }
+.licences dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--s-sm); margin: 4px 0 0; }
+.licences dt { color: var(--c-text-muted); }
+.licences dd { margin: 0; overflow-wrap: anywhere; }
+.licenceLine { display: block; }
+.licenceText { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; line-height: 1.4; max-height: 24em; overflow-y: auto; padding: var(--s-sm); border: 1px solid var(--c-border); border-radius: 8px; }
 
 @media (min-width: 1024px) {
   .workoutBody { grid-template-columns: minmax(0, 1.3fr) minmax(380px, 1fr); align-items: start; }

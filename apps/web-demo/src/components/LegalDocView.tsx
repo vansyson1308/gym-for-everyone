@@ -13,6 +13,7 @@ const HREF: Record<LegalLinkTo, string> = {
   privacy: '#/privacy',
   terms: '#/terms',
   sources: '#/sources',
+  licences: '#/licences',
   issues: ISSUES_URL,
   app: '#/',
 };

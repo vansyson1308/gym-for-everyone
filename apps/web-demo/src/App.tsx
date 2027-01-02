@@ -17,6 +17,7 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { HistoryPage } from './components/HistoryPanel';
 import { Home } from './pages/Home';
 import { Lesson } from './pages/Lesson';
+import { Licences } from './pages/Licences';
 import { Privacy } from './pages/Privacy';
 import { Sources } from './pages/Sources';
 import { Terms } from './pages/Terms';
@@ -34,6 +35,7 @@ const ROUTES = [
   'sources',
   'privacy',
   'terms',
+  'licences',
 ] as const;
 type Route = (typeof ROUTES)[number];
 /** Old links: `#/camera` (R12) is the guided workout now. */
@@ -196,6 +198,7 @@ export function App() {
         {route === 'sources' && <Sources />}
         {route === 'privacy' && <Privacy />}
         {route === 'terms' && <Terms />}
+        {route === 'licences' && <Licences />}
       </main>
       <UpdateBanner />
       <footer className="commit">
@@ -218,6 +221,12 @@ export function App() {
             aria-current={route === 'terms' ? 'page' : undefined}
           >
             {t('nav.terms')}
+          </a>
+          <a
+            href="#/licences"
+            aria-current={route === 'licences' ? 'page' : undefined}
+          >
+            {t('nav.licences')}
           </a>
         </p>
       </footer>
