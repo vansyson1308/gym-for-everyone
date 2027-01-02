@@ -398,6 +398,25 @@ async function debugRun() {
   });
 
   await step('result card: share sheet, then saved by Android', async () => {
+    // The home page's sample has no card on purpose ("not your workout"). The
+    // same data driven by hand (drive=1, as the page's own tests do) has one.
+    await cdp.eval(`void (location.hash = '#/')`);
+    await cdp.until(q('home-replay'), 20_000, 'home again');
+    await cdp.eval(
+      `void (location.hash = '#/train?src=replay:squat-clean&exercise=squat&reps=3&sets=1&drive=1&go=1')`
+    );
+    await cdp.until(q('setup-start'), 30_000, 'setup');
+    await cdp.tap('setup-start');
+    await cdp.until(
+      `typeof window.__gfeSeek === 'function'`,
+      30_000,
+      'driven workout'
+    );
+    const isSummary = `${q('guided')}?.getAttribute('data-step') === 'summary'`;
+    for (let t = 500; !(await cdp.eval<boolean>(isSummary)); t += 500) {
+      if (t > 120_000) throw new Error('driven workout never ended');
+      await cdp.eval(`void window.__gfeSeek(${t})`);
+    }
     await cdp.until(q('card-img'), 30_000, 'result card');
     const reset = `window.__gfeShare = { ...window.__gfeShare, outcome: undefined }`;
     const outcome = (want: string) =>
