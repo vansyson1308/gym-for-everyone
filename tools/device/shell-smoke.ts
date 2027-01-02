@@ -443,14 +443,17 @@ async function debugRun() {
   });
 
   await step('“delete everything” deletes the copies too', async () => {
-    const copies = () =>
-      adbQuiet(
+    // `end`: an adb that failed must not read as "no copies".
+    const copies = () => {
+      const out = adb(
         'shell',
-        `run-as ${PKG} sh -c 'find cache/shared cache/saving -type f 2>/dev/null; true'`
+        `run-as ${PKG} sh -c 'find cache/shared cache/saving -type f 2>/dev/null; echo end'`
       )
         .trim()
-        .split('\n')
-        .filter(Boolean);
+        .split(/\s*\n/);
+      if (out.pop() !== 'end') throw new Error('copies could not be listed');
+      return out;
+    };
     const before = copies();
     // The shared card waits for an app that reads late; the saved one is gone.
     if (before.length !== 1 || !before[0]!.startsWith('cache/shared/'))
