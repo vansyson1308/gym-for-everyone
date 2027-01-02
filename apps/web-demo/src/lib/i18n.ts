@@ -168,11 +168,12 @@ const vi = {
   'home.preview.sub': 'Phát lại toạ độ khớp đã trích từ video công khai.',
   'home.video': 'Chấm một video trên máy bạn',
   'home.video.sub': 'Chọn một video có sẵn; video không rời máy.',
+  'sample.title': 'Buổi tập mẫu',
   'sample.note':
     'Đây là buổi tập mẫu chạy bằng dữ liệu có sẵn, không phải của bạn. App không lưu và không dùng nó để gợi ý.',
-  'home.replay': 'Buổi tập mẫu không cần camera',
+  'home.replay': 'Xem mẫu 5 squat (không cần camera)',
   'home.replay.sub':
-    'Cả buổi 2 hiệp chạy bằng dữ liệu mẫu, để xem các bước và nghe HLV.',
+    'Một chạm để xem HLV đếm và tổng kết từ dữ liệu mẫu. Không lưu kết quả.',
   'home.voice': 'Nghe giọng HLV',
   'voice': 'Giọng HLV',
   'voice.pack': 'VieNeu-TTS, giọng Hải Đăng ({n} câu tải sẵn)',
@@ -622,11 +623,12 @@ const en: Record<MessageKey, string> = {
   'home.preview.sub': 'Replays joint coordinates extracted from public videos.',
   'home.video': 'Score a video on your device',
   'home.video.sub': 'Pick a video you have; it never leaves your device.',
+  'sample.title': 'Sample workout',
   'sample.note':
     'This is a sample workout made from stored data, not yours. It is not saved and no suggestion is made from it.',
-  'home.replay': 'Sample workout without a camera',
+  'home.replay': 'Watch 5 sample squats without a camera',
   'home.replay.sub':
-    'A full 2-set workout on sample data, to see the steps and hear the coach.',
+    'One tap to see the coach count and summarize sample data. Not saved.',
   'home.voice': 'Listen to the coach voice',
   'voice': 'Coach voice',
   'voice.pack': 'VieNeu-TTS, voice Hải Đăng ({n} lines preloaded)',

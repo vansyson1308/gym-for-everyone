@@ -51,6 +51,10 @@ Trước R21, buổi tập không có nút tạm dừng, hết giờ nghỉ là 
    Người phản biện độc lập thử 343 hiệp thật bị che giữa chừng: bản đầu của R24 đổ lỗi cho người tập ở 156 hiệp (`main`: 0), bản này 5 hiệp, đều
    thiếu đúng một rep trong ước tính. Mười rep đủ rồi bỏ đi 5–8 giây với mục tiêu 14 thì gợi ý bớt, như trước khi có luật miễn.
    **Bài giữ** thì cộng giây thật: giữ 5 giây, camera không thấy 34,4 giây trên mục tiêu 40 là 39,6, vẫn tính là thiếu. Tập thêm vài giây thì đủ.
+   **R25 (F4):** ngưỡng 5 giây chỉ là ngưỡng lời tổng kết và ước lượng rep, không phải ngưỡng độ tin cậy của thời gian giữ.
+   Nếu phần thiếu của một hiệp được giải thích trọn bằng thời gian camera đã mất (sau khi đã loại phần đi tới điện thoại như R24), dù dưới 5 giây,
+   giữ nguyên số giây mục tiêu; nếu người tập nói "nặng", thêm thời gian nghỉ như luật cũ. Không cộng vào số giây thực đo và không tự tăng mức.
+   Nếu thiếu 400 ms nhưng chỉ có 399 ms camera không đo được thì vẫn thiếu. Các luật rep và báo đau giữ nguyên.
    **Giữ thành từng đoạn bằng nút tạm dừng** cũng là giữ từng đoạn: đoạn liền mạch dài nhất phải đạt mục tiêu thì mới được gợi ý tăng, kể cả khi
    tập không cần camera.
    Đang ở mức thấp nhất mà cần bớt thì bớt hiệp, rồi nghỉ thêm, rồi giữ. Hơn 14 ngày chưa tập thì giữ mức cũ. Mỗi gợi ý kèm lý do và câu "Đây chỉ là gợi ý. Bạn quyết định." App không tự đổi kế hoạch.

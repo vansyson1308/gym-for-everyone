@@ -483,6 +483,13 @@ body.wsOpen { overflow: hidden; }
 .setup figcaption { margin-top: 8px; font-size: 1.125rem; font-weight: 700; }
 
 /* ---------- Home ---------- */
+/* Two distinct first actions: train with a camera, or watch a sample. */
+.homeActions { display: grid; gap: 8px; margin: var(--s-md) 0; }
+.homeActions .try5 { margin: 0; }
+.homeActions .sampleCard { justify-content: center; }
+@media (min-width: 720px) {
+  .homeActions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .home .homeHero { display: flex; align-items: center; gap: 12px; }
 .heroAvatar { flex: none; width: 96px; height: 140px; }
 .lead { font-size: 1.125rem; margin: 0; }

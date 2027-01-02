@@ -95,10 +95,11 @@ const shortSet = (plan: WorkoutPlan, sets: readonly SetDone[]): boolean =>
   sets.some((x) => isShort(plan, x));
 
 /**
- * …and the camera may well be the reason (R23): the time it lost is long
- * enough to be told of, and makes up for what is missing: as many reps as it
- * may have missed (R24, `mayMiss`), or second for second in a hold. What the
- * camera missed is never held against the person; what it saw is.
+ * …and the camera may well be the reason (R23): as many reps as it may
+ * have missed (R24, `mayMiss`), or millisecond for millisecond in a hold.
+ * For holds, even a short measured gap can explain a shortfall (R25);
+ * the five-second summary threshold is not a measurement threshold.
+ * What the camera missed is never held against the person; what it saw is.
  */
 function camerasFault(
   plan: WorkoutPlan,
@@ -106,9 +107,9 @@ function camerasFault(
   sets: readonly SetDone[]
 ): boolean {
   const blind = x.blindMs ?? 0;
-  if (blind < STOPPED_NOTE_MS) return false;
   if (plan.reps === null)
-    return (x.heldMs ?? 0) + blind >= (plan.holdSec ?? 0) * 1000;
+    return blind > 0 && (x.heldMs ?? 0) + blind >= (plan.holdSec ?? 0) * 1000;
+  if (blind < STOPPED_NOTE_MS) return false;
   if (x.counted > 0 && x.repMs)
     return x.counted + (x.mayMiss ?? 0) >= plan.reps;
   // Nothing counted goes by the quickest of the other sets. Records of R23
