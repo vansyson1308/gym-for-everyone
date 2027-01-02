@@ -27,6 +27,13 @@ function csp(): Plugin {
 }
 
 const BASE = process.env.GFE_BASE ?? './';
+/**
+ * R33 (ADR-0037): GFE_SHELL=android builds the page for the Android app
+ * (apps/android-shell) into dist-android/: same base './', no service worker
+ * (the files are in the APK; updates come through the store), no measure
+ * page. Without it the build is the web page, unchanged.
+ */
+const SHELL = process.env.GFE_SHELL === 'android' ? 'android' : '';
 /** Origin of the published page (og:image must be an absolute URL). */
 const ORIGIN = process.env.GFE_ORIGIN ?? 'https://vansyson1308.github.io';
 const sha256 = (b: Buffer | string) =>
@@ -119,7 +126,8 @@ export default defineConfig({
   base: BASE,
   // JSX through Vite's esbuild (no React plugin: no extra dependencies).
   esbuild: { jsx: 'automatic' },
-  plugins: [csp(), head(), serviceWorker()],
+  plugins: SHELL ? [csp(), head()] : [csp(), head(), serviceWorker()],
+  define: { __GFE_SHELL__: JSON.stringify(SHELL) },
   resolve: {
     alias: {
       '@gfe/avatar': path.join(root, 'packages/avatar/src/index.ts'),
@@ -130,12 +138,12 @@ export default defineConfig({
   },
   server: { fs: { allow: [root] } },
   build: {
-    outDir: 'dist',
+    outDir: SHELL ? 'dist-android' : 'dist',
     // measure.html: CI detector measurement (R12 part D), not linked.
     rollupOptions: {
       input: {
         index: path.join(here, 'index.html'),
-        measure: path.join(here, 'measure.html'),
+        ...(SHELL ? {} : { measure: path.join(here, 'measure.html') }),
         voice: path.join(here, 'voice.html'),
       },
     },

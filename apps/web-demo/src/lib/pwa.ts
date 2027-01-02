@@ -13,6 +13,7 @@ import {
   type InstallEnv,
   type InstallOffer,
 } from './installOffer';
+import { IN_ANDROID_APP } from './shell';
 
 export type { InstallOffer } from './installOffer';
 
@@ -32,6 +33,9 @@ function offer(w: ServiceWorker): void {
 }
 
 export function registerServiceWorker(): void {
+  // The Android app (ADR-0037) has every file in its APK and is updated by
+  // the store: a worker would only keep a second copy of the model.
+  if (IN_ANDROID_APP) return;
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   const sw = navigator.serviceWorker;
   let reloading = false;
@@ -105,8 +109,9 @@ export function listenForInstall(): void {
   });
 }
 
-/** Already installed: opened from the home screen. */
+/** Already installed: opened from the home screen, or the Android app. */
 export function isStandalone(): boolean {
+  if (IN_ANDROID_APP) return true;
   const byMedia =
     typeof matchMedia !== 'undefined' &&
     matchMedia('(display-mode: standalone)').matches;

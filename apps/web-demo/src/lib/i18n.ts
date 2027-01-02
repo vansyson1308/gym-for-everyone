@@ -1,6 +1,7 @@
 /** UI strings (Vietnamese default, English available; docs/DESIGN.md §1). */
 import { createContext, useContext } from 'react';
 import type { Locale } from '@gfe/session';
+import { IN_ANDROID_APP } from './shell';
 
 const vi = {
   'appName': 'Gym for Everyone',
@@ -1009,13 +1010,43 @@ const en: Record<MessageKey, string> = {
   'sources.dod': 'Disclaimer required by DVIDS:',
 };
 
-export const STRINGS: Record<Locale, Record<MessageKey, string>> = { vi, en };
+/**
+ * R33 (ADR-0037): the Android app has no address bar and no page to reload,
+ * so a camera it may not use is allowed again in the phone's settings.
+ */
+export const ANDROID_APP_STRINGS: Record<
+  Locale,
+  Partial<Record<MessageKey, string>>
+> = {
+  vi: {
+    'camera.deniedHow':
+      'Mở Cài đặt của điện thoại → Ứng dụng → Gym for Everyone → Quyền → Camera, chọn “Chỉ cho phép khi dùng ứng dụng”, rồi quay lại bấm Thử lại.',
+    'camera.failed':
+      'Hãy đóng app rồi mở lại và thử lần nữa. Bạn vẫn tập được không cần camera.',
+  },
+  en: {
+    'camera.deniedHow':
+      'Open the phone’s Settings → Apps → Gym for Everyone → Permissions → Camera, choose “Allow only while using the app”, then come back and tap Try again.',
+    'camera.failed':
+      'Close the app, open it again and try once more. You can still train without a camera.',
+  },
+};
+
+export const STRINGS: Record<
+  Locale,
+  Record<MessageKey, string>
+> = IN_ANDROID_APP
+  ? {
+      vi: { ...vi, ...ANDROID_APP_STRINGS.vi },
+      en: { ...en, ...ANDROID_APP_STRINGS.en },
+    }
+  : { vi, en };
 
 export type I18n = { locale: Locale; t: (k: MessageKey) => string };
 
 export const I18nContext = createContext<I18n>({
   locale: 'vi',
-  t: (k) => vi[k],
+  t: (k) => STRINGS.vi[k],
 });
 
 export function useI18n(): I18n {
