@@ -102,9 +102,9 @@ Details:
 - One product on two surfaces: every change to `apps/web-demo` is in the next app build; the web's Playwright suite stays the
   main test of the page, the emulator smoke test covers what differs (WebView, permission dialog, offline assets, Back).
 - Updates reach users only through Play releases (no service worker in the app).
-- Open points, not blockers for the first internal test: Screen Wake Lock, Web Share and file download in Android WebView
-  (the smoke report records `wakeLock` and `share`); if WebView lacks them, the screen may dim during a long hold and
-  "Tải về"/"Chia sẻ" of the card and clip need a small native bridge (e.g. FLAG_KEEP_SCREEN_ON while a set runs, Android
-  share intent). The privacy page describes the browser; an Android paragraph (same facts: on-device, nothing sent, no
+- Open points, not blockers for the first internal test: the first emulator run (WebView 113) has Screen Wake Lock but **no
+  Web Share**, and Capacitor does not handle blob downloads, so "Chia sẻ"/"Tải về" of the result card and clip need a small
+  native bridge (Android share intent) in a later round. The privacy page describes the browser; an Android paragraph (same
+  facts: on-device, nothing sent, no
   backup) needs the owner's approval of the wording.
 - The RN app (`example/`) and its CI jobs are untouched.
