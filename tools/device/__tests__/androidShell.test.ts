@@ -37,6 +37,7 @@ const manifest = read('android/app/src/main/AndroidManifest.xml');
 const gradle = read('android/app/build.gradle');
 const pkg = JSON.parse(read('package.json')) as {
   version: string;
+  scripts: Record<string, string>;
   dependencies: Record<string, string>;
   devDependencies: Record<string, string>;
 };
@@ -83,6 +84,16 @@ describe('Android app package (R33, ADR-0037)', () => {
     expect(manifest).toContain('android:allowBackup="false"');
     expect(manifest).toContain(
       'android:dataExtractionRules="@xml/data_extraction_rules"'
+    );
+  });
+
+  it('sends nothing home: no WebView metrics, no Capacitor CLI telemetry', () => {
+    expect(manifest).toMatch(
+      /android:name="android\.webkit\.WebView\.MetricsOptOut"\s+android:value="true"/
+    );
+    expect(pkg.scripts.sync).toMatch(/^CAP_TELEMETRY_DISABLED=1 cap sync/);
+    expect(read('android/app/src/main/res/xml/file_paths.xml')).not.toContain(
+      '<external-path'
     );
   });
 

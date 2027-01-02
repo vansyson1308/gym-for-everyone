@@ -24,6 +24,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # The Capacitor CLI sends usage data unless told not to (review of #32).
+  CAP_TELEMETRY_DISABLED: 1
   API_LEVEL: 34
   SHELL_ANDROID: apps/android-shell/android
   DEBUG_APK: apps/android-shell/android/app/build/outputs/apk/debug/app-debug.apk

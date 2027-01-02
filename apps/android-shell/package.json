@@ -7,7 +7,7 @@
   "scripts": {
     "web": "GFE_SHELL=android yarn workspace @gfe/web-demo build",
     "www": "yarn run -T tsx scripts/prepare-www.ts",
-    "sync": "cap sync android",
+    "sync": "CAP_TELEMETRY_DISABLED=1 cap sync android",
     "prepare-android": "yarn web && yarn www && yarn sync"
   },
   "dependencies": {
