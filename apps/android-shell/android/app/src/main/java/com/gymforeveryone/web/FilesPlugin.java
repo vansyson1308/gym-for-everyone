@@ -35,11 +35,20 @@ public class FilesPlugin extends Plugin {
 
     /** The only folder FileProvider may share (res/xml/file_paths.xml). */
     private static final String DIR = "shared";
+    /** Waiting for "save": not shareable, and only the newest is kept. */
+    private static final String SAVE_DIR = "saving";
+    /** An app that got a shared file may read it late (a queued mail). */
+    private static final long KEEP_SHARED_MS = 24L * 60 * 60 * 1000;
     private static final List<String> TYPES = Arrays.asList("image/png", "video/mp4", "video/webm", "application/json");
 
     @PluginMethod
     public void share(PluginCall call) {
-        File file = write(call);
+        File root = new File(getContext().getCacheDir(), DIR);
+        long now = System.currentTimeMillis();
+        File[] old = root.listFiles();
+        if (old != null) for (File d : old) if (now - d.lastModified() > KEEP_SHARED_MS) delete(d);
+        // Its own folder: the next file of the same name does not replace this one.
+        File file = write(call, new File(root, Long.toString(now)));
         if (file == null) return;
         Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
         Intent send = new Intent(Intent.ACTION_SEND);
@@ -59,7 +68,8 @@ public class FilesPlugin extends Plugin {
 
     @PluginMethod
     public void save(PluginCall call) {
-        File file = write(call);
+        delete(saveDir());
+        File file = write(call, saveDir());
         if (file == null) return;
         Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         create.addCategory(Intent.CATEGORY_OPENABLE);
@@ -82,13 +92,15 @@ public class FilesPlugin extends Plugin {
         }
         execute(() -> {
             try (
-                InputStream in = new FileInputStream(new File(dir(), call.getString("name", "")));
-                OutputStream out = getContext().getContentResolver().openOutputStream(to)
+                InputStream in = new FileInputStream(new File(saveDir(), call.getString("name", "")));
+                // "t": a longer file saved here before must not keep its tail.
+                OutputStream out = getContext().getContentResolver().openOutputStream(to, "wt")
             ) {
                 if (out == null) throw new IOException("no output stream");
                 byte[] buffer = new byte[64 * 1024];
                 for (int n = in.read(buffer); n > 0; n = in.read(buffer)) out.write(buffer, 0, n);
-            } catch (IOException | SecurityException e) {
+            } catch (Exception e) {
+                // Any app can offer a place to save, and throw what it likes.
                 call.reject("could not write the file", e);
                 return;
             }
@@ -96,15 +108,22 @@ public class FilesPlugin extends Plugin {
         });
     }
 
-    private File dir() {
-        return new File(getContext().getCacheDir(), DIR);
+    private File saveDir() {
+        return new File(getContext().getCacheDir(), SAVE_DIR);
     }
 
-    /** The call's file in the cache, or null after a reject. */
-    private File write(PluginCall call) {
+    /** A folder of plain files, or one file. */
+    private static void delete(File f) {
+        File[] inside = f.listFiles();
+        if (inside != null) for (File i : inside) i.delete();
+        f.delete();
+    }
+
+    /** The call's file written in `dir`, or null after a reject. */
+    private File write(PluginCall call, File dir) {
         String name = call.getString("name", "");
         String base64 = call.getString("base64");
-        // A plain file name only: nothing that could point outside DIR.
+        // A plain file name only: nothing that could point outside `dir`.
         if (!name.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,99}") || !TYPES.contains(call.getString("type")) || base64 == null) {
             call.reject("bad file");
             return null;
@@ -112,10 +131,6 @@ public class FilesPlugin extends Plugin {
         // Android keeps the call's options while another screen is on top;
         // megabytes there would crash the app (TransactionTooLargeException).
         call.getData().remove("base64");
-        File dir = dir();
-        // Only the newest file is kept.
-        File[] old = dir.listFiles();
-        if (old != null) for (File f : old) f.delete();
         File file = new File(dir, name);
         if (!dir.isDirectory() && !dir.mkdirs()) {
             call.reject("no cache folder");

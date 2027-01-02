@@ -15,6 +15,7 @@ export type UiNode = {
   resourceId: string;
   className: string;
   packageName: string;
+  enabled: boolean;
   bounds: Bounds;
 };
 
@@ -45,6 +46,7 @@ export function parseUiDump(xml: string): UiNode[] {
       resourceId: attr(tag, 'resource-id'),
       className: attr(tag, 'class'),
       packageName: attr(tag, 'package'),
+      enabled: attr(tag, 'enabled') !== 'false',
       bounds: { x1: +b[1]!, y1: +b[2]!, x2: +b[3]!, y2: +b[4]! },
     });
   }
@@ -88,11 +90,16 @@ export function denyButton(nodes: UiNode[]): UiNode | null {
   );
 }
 
-/** "Save" of Android's "save to" screen (DocumentsUI), by its stable id. */
+/**
+ * "Save" of Android's "save to" screen (DocumentsUI), by its stable id, once
+ * its folder has loaded (until then it is disabled).
+ */
 export const saveButton = (nodes: UiNode[]): UiNode | null =>
   nodes.find(
     (n) =>
-      /documentsui/.test(n.packageName) && n.resourceId === 'android:id/button1'
+      n.enabled &&
+      /documentsui/.test(n.packageName) &&
+      n.resourceId === 'android:id/button1'
   ) ?? null;
 
 /** Any runtime permission dialog on the screen. */

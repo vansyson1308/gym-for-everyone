@@ -1018,7 +1018,9 @@ const en: Record<MessageKey, string> = {
 
 /**
  * R33 (ADR-0037): the Android app has no address bar and no page to reload,
- * so a camera it may not use is allowed again in the phone's settings.
+ * so a camera it may not use is allowed again in the phone's settings; and
+ * the person sees an app, so its screens do not speak of a browser. (The
+ * privacy texts still do: their wording is the owner's to approve.)
  */
 export const ANDROID_APP_STRINGS: Record<
   Locale,
@@ -1029,12 +1031,37 @@ export const ANDROID_APP_STRINGS: Record<
       'Mở Cài đặt của điện thoại → Ứng dụng → Gym for Everyone → Quyền → Camera, chọn “Chỉ cho phép khi dùng ứng dụng”, rồi quay lại bấm Thử lại.',
     'camera.failed':
       'Hãy đóng app rồi mở lại và thử lần nữa. Bạn vẫn tập được không cần camera.',
+    'home.lead':
+      'Chọn một cách bắt đầu. Mọi thứ chạy ngay trên điện thoại của bạn.',
+    'video.intro':
+      'Chọn một video trên máy bạn. Video được xử lý ngay trên máy, không tải lên đâu.',
+    'history.where':
+      'Chỉ có số liệu buổi tập, chỉ nằm trong app trên máy này. Gỡ app hoặc xoá dữ liệu app là mất.',
+    'history.unreadable':
+      'Lúc này app không đọc được lịch sử, nên chưa biết đã lưu những gì.',
+    'history.deleteFailed':
+      'Chưa xoá được. Hãy mở Cài đặt của điện thoại → Ứng dụng → Gym for Everyone → Bộ nhớ, rồi xoá dữ liệu.',
+    'history.full':
+      'Bộ nhớ của app đã đầy nên chưa lưu được. Kết quả vẫn ở màn hình này.',
+    'history.unavailable': 'App chưa lưu được vào máy này.',
   },
   en: {
     'camera.deniedHow':
       'Open the phone’s Settings → Apps → Gym for Everyone → Permissions → Camera, choose “Allow only while using the app”, then come back and tap Try again.',
     'camera.failed':
       'Close the app, open it again and try once more. You can still train without a camera.',
+    'home.lead': 'Pick a way to start. Everything runs right on your phone.',
+    'video.intro':
+      'Pick a video on your phone. It is processed right on the phone and uploaded nowhere.',
+    'history.where':
+      'Workout numbers only, kept only in the app on this phone. Uninstalling the app or clearing its data removes them.',
+    'history.unreadable':
+      'The app cannot read the history right now, so what is saved is not known.',
+    'history.deleteFailed':
+      'Not deleted. Open the phone’s Settings → Apps → Gym for Everyone → Storage and clear the data.',
+    'history.full':
+      'The app’s storage is full, so this was not kept. The result is still on this screen.',
+    'history.unavailable': 'The app could not save on this phone.',
   },
 };
 
