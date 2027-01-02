@@ -77,9 +77,9 @@ Số mới nhất, mỗi số kèm nguồn (cập nhật R35, 02/01/2027):
   Bản web chạy tự động trên Chromium, WebKit và Firefox (cỡ điện thoại và máy tính); WebKit trong phòng thử chỉ gần đúng Safari
   trên iPhone.
 - **App Android cho Google Play:** bản web đóng gói bằng Capacitor, chạy không cần mạng (R33,
-  [ADR-0037](docs/adr/0037-android-package.md)); trên emulator API 34: 8/8 bước đạt, 0 crash, 0 ANR (run 53235818169,
+  [ADR-0037](docs/adr/0037-android-package.md)); trên emulator API 34: 11/11 bước đạt (run 53252659049,
   [`docs/rounds/R33.md`](docs/rounds/R33.md) mục 5). **Chưa lên Google Play.** Hồ sơ cửa hàng: [`docs/store/`](docs/store/).
-- **Giọng HLV chỉ có tiếng Việt** (giọng HLV VieNeu-TTS). Bản tiếng Anh của trang hiện chữ.
+- **Giọng HLV chỉ có tiếng Việt** (VieNeu-TTS, giọng "Minh Quân"). Bản tiếng Anh của trang hiện chữ.
 - **Chế độ camera của bản web chạy offline sau khi đã mở camera một lần khi có mạng** (lúc đó model và wasm, khoảng 21 MB, mới
   được lưu). App Android mang sẵn các tệp đó.
 - Dữ liệu buổi mẫu và tab Xem thử là toạ độ khớp trích từ video công khai CC BY, chỉ có khung xương (nguồn ở trang "Nguồn
