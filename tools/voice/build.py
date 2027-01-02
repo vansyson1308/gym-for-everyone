@@ -84,8 +84,8 @@ def main() -> int:
     ap.add_argument("--out", default="apps/web-demo/public/voice")
     ap.add_argument("--work", default=".cache/voice/work")
     # Minh Quân: the default of the 23 preset voices that the model card lists
-    # under its commercial-use statement (R34; Hải Đăng, used before, is not
-    # among them).
+    # under its commercial-use statement (R34). vieneu 3.8.7 renamed it: the
+    # name is an alias of its preset "Hải Đăng", the same speaker embedding.
     ap.add_argument("--voice", default="Minh Quân")
     ap.add_argument("--takes", type=int, default=3)
     ap.add_argument("--version", default="1")
