@@ -33,9 +33,11 @@ import {
   crashLines,
   denyButton,
   devtoolsSocket,
+  globalConfiguration,
   parseUiDump,
   permissionDialogShowing,
   permissionGranted,
+  relaunches,
   saveButton,
   SHELL_PACKAGE as PKG,
   type UiNode,
@@ -625,6 +627,37 @@ async function releaseRun() {
   });
 }
 
+/**
+ * Waits until the emulator has finished starting. It boots from a snapshot,
+ * and the system may still be applying its theme: a configuration change then
+ * rebuilds the app's activity under the test (#33, run 53269617736: the
+ * launcher was rebuilt too), and DevTools stays on the page that is gone.
+ */
+async function systemSettled(): Promise<void> {
+  try {
+    execFileSync('adb', ['shell', 'am', 'wait-for-broadcast-idle'], {
+      stdio: 'ignore',
+      timeout: 60_000,
+    });
+  } catch {
+    /* the configuration below decides */
+  }
+  const read = () =>
+    globalConfiguration(adbQuiet('shell', 'dumpsys', 'window'));
+  const t0 = Date.now();
+  let last = read();
+  let since = Date.now();
+  while (!last || Date.now() - since < 8_000) {
+    if (Date.now() - t0 > 90_000)
+      throw new Error(`the emulator did not settle in 90 s (${last})`);
+    await sleep(1000);
+    const now = read();
+    if (now !== last) since = Date.now();
+    last = now;
+  }
+  facts.systemConfiguration = last;
+}
+
 async function main() {
   adb('wait-for-device');
   adbQuiet('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
@@ -636,7 +669,8 @@ async function main() {
     'ro.build.version.release'
   ).trim();
   adb('install', '-r', apk!);
-  adbQuiet('logcat', '-c');
+  await systemSettled();
+  adbQuiet('logcat', '-b', 'all', '-c');
   const logcat = spawn('adb', ['logcat', '-v', 'threadtime'], {
     stdio: ['ignore', 'pipe', 'ignore'],
   });
@@ -652,6 +686,9 @@ async function main() {
   await sleep(1000);
   logcat.kill();
   writeFileSync(path.join(OUT, 'logcat.txt'), log);
+  facts.relaunches = relaunches(
+    adbQuiet('logcat', '-b', 'events', '-d', '-v', 'threadtime')
+  );
   writeFileSync(path.join(OUT, 'console.txt'), consoleLines.join('\n') + '\n');
   for (const l of crashLines(log)) failures.push(`crash: ${l}`);
   const csp = consoleLines.filter((l) => /Content Security Policy/i.test(l));
