@@ -61,11 +61,11 @@ Components
    https://github.com/vitejs/vite
    Ships: The build tool; a few small helper functions of it are in the page’s JavaScript.
 
-8. VieNeu-TTS v3 Turbo (vieneu 3.8.7), giọng / voice “Hải Đăng”
+8. VieNeu-TTS v3 Turbo (vieneu 3.8.7), giọng / voice “Minh Quân”
    Licence: Apache License 2.0 (Apache-2.0)
    Copyright 2025-2026 Pham Nguyen Ngoc Bao
    https://github.com/pnnbao97/VieNeu-TTS
-   Ships: The coach voice: MP3 clips generated with VieNeu-TTS in the preset voice “Hải Đăng”, with its default audio watermark. The model is not included.
+   Ships: The coach voice: MP3 clips generated with VieNeu-TTS in the preset voice “Minh Quân”, with its default audio watermark. The model is not included.
 
 9. Multi-View Fitness Exercise Video Dataset (Good/Bad Form), Mendeley Data, doi:10.17632/kgbb3yn47p.2
    Licence: Creative Commons Attribution 4.0 International (CC-BY-4.0)
@@ -91,7 +91,7 @@ Components
 NOTICE files
 ========================================================================
 
---- VieNeu-TTS v3 Turbo (vieneu 3.8.7), giọng / voice “Hải Đăng” ---
+--- VieNeu-TTS v3 Turbo (vieneu 3.8.7), giọng / voice “Minh Quân” ---
 
 VieNeu-TTS
 Copyright 2025-2026 Pham Nguyen Ngoc Bao

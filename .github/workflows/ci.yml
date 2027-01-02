@@ -191,6 +191,47 @@ jobs:
             !.cache/web-demo/**/*.mp4
           retention-days: 30
 
+  # R35 (docs/store/README.md): the Google Play listing graphics, from the
+  # page the Android app bundles (GFE_SHELL=android): icon rendered from the
+  # launcher's vector, feature graphics, phone screenshots 1080x1920 of real
+  # screens. No camera in this browser (no fake device; getUserMedia is
+  # refused; a shot fails if a video holds a source): the workout is the
+  # no-camera sample, drawn as the avatar. Artifact store-graphics-<sha>.
+  store-graphics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Restore pose model
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .cache/models
+          key: pose-model-full-5134a3aad27a58b9
+
+      - name: Install Chromium for Playwright
+        run: tools/device/retry.sh yarn workspace @gfe/web-demo playwright install --with-deps chromium
+
+      - name: Build the Android app's page
+        run: GFE_SHELL=android yarn workspace @gfe/web-demo build
+
+      - name: Store graphics
+        env:
+          GFE_SHELL: android
+          GFE_STORE_OUT: ${{ github.workspace }}/.cache/store-graphics
+        run: yarn workspace @gfe/web-demo store-graphics
+
+      - name: Upload store graphics
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-graphics-${{ github.sha }}
+          path: .cache/store-graphics
+          retention-days: 30
+
   # The slower half of web-demo until R23. Together they took 52 of the 60
   # minutes, so a slow package mirror (140 MB at 111 to 162 kB/s: 14 and 21 min,
   # both on 23/12/2026) would have ended the job in the middle.

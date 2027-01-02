@@ -12,10 +12,12 @@ import {
   crashLines,
   denyButton,
   devtoolsSocket,
+  globalConfiguration,
   gradleModules,
   parseUiDump,
   permissionDialogShowing,
   permissionGranted,
+  relaunches,
   saveButton,
   unlicensedModules,
   webViewVersion,
@@ -118,6 +120,22 @@ describe('Android app smoke helpers (R33)', () => {
     ].join('\n');
     expect(crashLines(log)).toHaveLength(2);
     expect(crashLines(log.split('\n').slice(0, 2).join('\n'))).toEqual([]);
+  });
+
+  it('sees the system configuration change, and the app rebuilt by it', () => {
+    const dump = (seq: string) =>
+      `WINDOW MANAGER WINDOWS (dumpsys window windows)\n  mGlobalConfiguration={1.0 310mcc260mnc [en_US] ldltr sw320dp w320dp h616dp 160dpi${seq}}\n  mHasPermanentDpad=false`;
+    expect(globalConfiguration(dump(' as.3 s.12'))).toContain(' as.3 s.12');
+    expect(globalConfiguration(dump(' as.3 s.12'))).not.toBe(
+      globalConfiguration(dump(' as.4 s.13'))
+    );
+    expect(globalConfiguration('')).toBeNull();
+    const events = [
+      '01-02 08:14:54.020   517   531 I wm_relaunch_resume_activity: [0,121,7,com.gymforeveryone.web/.MainActivity,80000000]',
+      '01-02 08:14:55.500   517   531 I wm_relaunch_activity: [0,122,1,com.google.android.apps.nexuslauncher/.NexusLauncherActivity,80000000]',
+      '01-02 08:14:55.900   517   531 I wm_resume_activity: [0,121,7,com.gymforeveryone.web/.MainActivity]',
+    ].join('\n');
+    expect(relaunches(events)).toEqual([events.split('\n')[0]]);
   });
 });
 

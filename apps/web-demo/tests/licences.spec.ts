@@ -42,7 +42,7 @@ for (const [lang, title, sources] of [
     await expect(l.getByTestId('licence-upstream')).toContainText(
       'Copyright (c) 2026 Gautham495'
     );
-    await expect(l.getByTestId('licence-vieneu')).toContainText('Hải Đăng');
+    await expect(l.getByTestId('licence-vieneu')).toContainText('Minh Quân');
     await expect(l.getByTestId('licence-text-MIT')).toContainText(
       'Permission is hereby granted'
     );
