@@ -134,4 +134,31 @@ describe('files in the Android app (R33)', () => {
     expect(await mod.shareOrDownload(file(), '')).toBe('failed');
     log.mockRestore();
   });
+
+  it('“delete everything” also deletes the copies the app keeps', async () => {
+    const load = (
+      answer: () => Promise<{ outcome: string }>,
+      android = true
+    ) => {
+      const { calls } = share(answer);
+      if (!android) delete g.__GFE_SHELL__;
+      let files!: typeof import('../lib/share/androidFiles');
+      jest.isolateModules(() => {
+        files = require('../lib/share/androidFiles') as typeof files;
+      });
+      return { files, calls };
+    };
+    const ok = load(() => Promise.resolve({ outcome: 'cleared' }));
+    expect(await ok.files.clearAndroidFiles()).toBe(true);
+    expect(ok.calls).toEqual([['GfeFiles', 'clear', {}]]);
+
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const left = load(() => Promise.reject(new Error('copies left')));
+    expect(await left.files.clearAndroidFiles()).toBe(false);
+    log.mockRestore();
+
+    const web = load(() => Promise.reject(new Error('not called')), false);
+    expect(await web.files.clearAndroidFiles()).toBe(true);
+    expect(web.calls).toEqual([]);
+  });
 });

@@ -26,12 +26,12 @@ Home workouts: the camera counts reps and cues form, a coach speaks Vietnamese.
 <!-- play:full -->
 
 ```text
-Gym for Everyone is an open-source home-workout coach for busy people who want to train with little or no equipment. Put your phone on the floor: the camera follows your pose, counts reps and gives form cues, and a virtual coach speaks Vietnamese.
+Gym for Everyone is an open-source home-workout coach for busy people who want to train with little or no equipment. Prop up your phone where the app shows you: the camera follows your pose, counts reps and gives form cues, and a virtual coach speaks Vietnamese.
 
 What it does
 • Guided workouts: pick an exercise and the number of sets, see where to put the phone, check the framing, 3-2-1, train, rest between sets, summary.
 • Counts squats and push-ups, times the plank. One message at a time, safety first; a form correction gives the measurement and the target.
-• A Vietnamese coach voice counts each rep, encourages mid-set and calls the rest. The screens are in Vietnamese and English; the voice is Vietnamese only.
+• A Vietnamese coach voice counts each rep, encourages mid-set and calls the rest. The app opens in Vietnamese; switch to English at the top of the page. In English the coach's lines appear as text, with no voice.
 • A squat lesson before you train: the reference movement redrawn by the avatar from four sides, the muscles, and what the camera can see. The reference movement is built by geometry and has not been reviewed by a coach yet.
 • Two single-leg knee exercises (single-leg squat, step-down), marked experimental.
 • Watch a 5-squat sample workout with no camera.

@@ -7,7 +7,7 @@
  *   GFE_SHELL=android yarn workspace @gfe/web-demo store-graphics
  *
  * Writes docs/store/graphics/ (or $GFE_STORE_OUT). CI runs it in the
- * `web-demo` job and uploads the folder as `store-graphics-<sha>`.
+ * `store-graphics` job and uploads the folder as `store-graphics-<sha>`.
  *
  * - The icon is rendered from the launcher's adaptive icon
  *   (apps/android-shell/.../ic_launcher_foreground.xml on
@@ -16,7 +16,8 @@
  *   with GFE_SHELL=android), at a 360×640 phone viewport, device scale 3.
  * - No camera, ever: getUserMedia is replaced before any page script runs,
  *   the browser starts without a fake camera, and every shot fails if a
- *   <video> on the page holds a stream or a file. The workout and the summary
+ *   <video> on the page holds a stream or a file with an address (a clip the
+ *   page drew itself, a blob, may be there). The workout and the summary
  *   are the built-in no-camera sample (joint coordinates drawn as the
  *   project's own avatar), driven frame by frame with `drive=1`.
  */
@@ -220,6 +221,8 @@ async function phone(browser: Browser, base: string, lang: Lang) {
     i++
   )
     await run(250);
+  if (!(await id('count').textContent())?.trim().startsWith('3'))
+    throw new Error('the sample never counted to 3');
   // A new count comes at the top of the rep; the next bottom is this far on.
   await run(NEXT_BOTTOM_MS);
   await shot(1, 'workout');

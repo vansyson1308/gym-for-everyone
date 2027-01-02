@@ -442,6 +442,36 @@ async function debugRun() {
     return `${sheet.match(/[\w.]+\/[\w.]+/)?.[0] ?? 'share sheet'}; saved ${files[0]}`;
   });
 
+  await step('“delete everything” deletes the copies too', async () => {
+    const copies = () =>
+      adbQuiet(
+        'shell',
+        `run-as ${PKG} sh -c 'find cache/shared cache/saving -type f 2>/dev/null; true'`
+      )
+        .trim()
+        .split('\n')
+        .filter(Boolean);
+    const before = copies();
+    // The shared card waits for an app that reads late; the saved one is gone.
+    if (before.length !== 1 || !before[0]!.startsWith('cache/shared/'))
+      throw new Error(`copies before: ${before.join(', ') || 'none'}`);
+    await cdp.eval(`void (location.hash = '#/privacy')`);
+    await cdp.until(q('delete-all'), 30_000, 'privacy page');
+    await cdp.tap('delete-all');
+    await cdp.until(q('delete-all-yes'), 10_000, 'confirm button');
+    // The answers ignore taps for a moment (Confirm in HistoryPanel.tsx).
+    await sleep(1500);
+    await cdp.tap('delete-all-yes');
+    await cdp.until(
+      `${q('delete-all-result')}?.dataset.result === 'gone'`,
+      10_000,
+      'deleted'
+    );
+    const after = copies();
+    if (after.length) throw new Error(`copies left: ${after.join(', ')}`);
+    return `${before[0]} deleted`;
+  });
+
   await step('a page that does not load: load error, then home', async () => {
     await cdp.eval(
       `void (location.href = 'https://localhost/no-such-page.html')`

@@ -41,12 +41,27 @@ public class FilesPlugin extends Plugin {
     private static final long KEEP_SHARED_MS = 24L * 60 * 60 * 1000;
     private static final List<String> TYPES = Arrays.asList("image/png", "video/mp4", "video/webm", "application/json");
 
+    /** Copies do not pile up: old shared files go at every start too. */
+    @Override
+    public void load() {
+        deleteOldShared();
+    }
+
+    /** "Delete everything" on the privacy page: every copy this plugin made. */
+    @PluginMethod
+    public void clear(PluginCall call) {
+        File shared = new File(getContext().getCacheDir(), DIR);
+        delete(shared);
+        delete(saveDir());
+        if (shared.exists() || saveDir().exists()) call.reject("copies left in the cache");
+        else call.resolve(outcome("cleared"));
+    }
+
     @PluginMethod
     public void share(PluginCall call) {
+        deleteOldShared();
         File root = new File(getContext().getCacheDir(), DIR);
         long now = System.currentTimeMillis();
-        File[] old = root.listFiles();
-        if (old != null) for (File d : old) if (now - d.lastModified() > KEEP_SHARED_MS) delete(d);
         // Its own folder: the next file of the same name does not replace this one.
         File file = write(call, new File(root, Long.toString(now)));
         if (file == null) return;
@@ -78,6 +93,7 @@ public class FilesPlugin extends Plugin {
         try {
             startActivityForResult(call, create, "saved");
         } catch (ActivityNotFoundException e) {
+            delete(saveDir());
             call.reject("no app to save with", e);
         }
     }
@@ -87,6 +103,7 @@ public class FilesPlugin extends Plugin {
         if (call == null) return;
         Uri to = result.getData() == null ? null : result.getData().getData();
         if (result.getResultCode() != Activity.RESULT_OK || to == null) {
+            delete(saveDir());
             call.resolve(outcome("cancelled"));
             return;
         }
@@ -103,6 +120,9 @@ public class FilesPlugin extends Plugin {
                 // Any app can offer a place to save, and throw what it likes.
                 call.reject("could not write the file", e);
                 return;
+            } finally {
+                // The person has their file (or not): no copy stays here.
+                delete(saveDir());
             }
             call.resolve(outcome("downloaded"));
         });
@@ -112,10 +132,16 @@ public class FilesPlugin extends Plugin {
         return new File(getContext().getCacheDir(), SAVE_DIR);
     }
 
-    /** A folder of plain files, or one file. */
+    private void deleteOldShared() {
+        long now = System.currentTimeMillis();
+        File[] old = new File(getContext().getCacheDir(), DIR).listFiles();
+        if (old != null) for (File d : old) if (now - d.lastModified() > KEEP_SHARED_MS) delete(d);
+    }
+
+    /** A file, or a folder with all that is in it. */
     private static void delete(File f) {
         File[] inside = f.listFiles();
-        if (inside != null) for (File i : inside) i.delete();
+        if (inside != null) for (File i : inside) delete(i);
         f.delete();
     }
 

@@ -172,7 +172,7 @@ export function DeleteData({
   label: string;
   /** What is gone afterwards, in words. */
   done: string;
-  run: () => boolean;
+  run: () => boolean | Promise<boolean>;
   testId: string;
 }) {
   const { t } = useI18n();
@@ -183,7 +183,11 @@ export function DeleteData({
         label={label}
         yes={t('history.deleteYes')}
         testId={testId}
-        onYes={() => setResult(run() ? 'gone' : 'failed')}
+        onYes={() => {
+          const ok = run();
+          if (typeof ok === 'boolean') setResult(ok ? 'gone' : 'failed');
+          else void ok.then((gone) => setResult(gone ? 'gone' : 'failed'));
+        }}
       />
       {result && (
         <p role="status" data-testid={`${testId}-result`} data-result={result}>

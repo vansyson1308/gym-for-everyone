@@ -137,7 +137,7 @@ export function parseVector(xml: string): VectorDrawable {
 /** `<color name="…">#RRGGBB</color>` from a values XML file. */
 export function readColor(xml: string, name: string): string {
   const m = new RegExp(
-    `<color\\s+name="${name}"\\s*>\\s*(#[0-9A-Fa-f]{6,8})\\s*</color>`
+    `<color\\s+name="${name}"\\s*>\\s*(#[0-9A-Fa-f]{6})\\s*</color>`
   ).exec(xml);
   if (!m) throw new Error(`colour ${name} not found`);
   return m[1]!;

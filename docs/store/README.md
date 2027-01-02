@@ -36,7 +36,7 @@ Play; tài khoản Play Console và khoá tải lên do anh Sơn làm (R33 mục
 | Lịch sử chỉ lưu trên máy, khi chọn lưu | `apps/web-demo/src/lib/localData.ts:2`; `apps/web-demo/src/lib/legal.ts` (Riêng tư, "Những gì được giữ") |
 | Không tài khoản, quảng cáo, analytics; hình camera không lưu, không gửi | [`data-safety.md`](data-safety.md) mục 1.2 |
 | Chạy không cần mạng | R33 mục 3 và 5 (trang nạp từ APK, không tải gì từ mạng), ADR-0037 (b) |
-| Không sao lưu đám mây; nút xoá mọi dữ liệu | `AndroidManifest.xml:7-9`; `apps/web-demo/src/pages/Privacy.tsx:18-21` |
+| Không sao lưu đám mây; nút xoá mọi dữ liệu | `AndroidManifest.xml:7-9`; `apps/web-demo/src/pages/Privacy.tsx:20-29` |
 | MIT | `LICENSE` |
 | Câu miễn trừ y tế, hỏi bác sĩ, dừng khi đau, từ 16 tuổi | `apps/web-demo/src/lib/legal.ts` (`DISCLAIMER`, Điều khoản mục "Tuổi"); câu tiếng Anh nguyên văn theo Play Console Help 16679511 |
 | Ước tính có thể sai khi thiếu sáng, bị che, lệch góc | `apps/web-demo/src/lib/legal.ts:55` |
@@ -64,7 +64,7 @@ GFE_SHELL=android yarn workspace @gfe/web-demo store-graphics
 | `phone-<vi\|en>-NN-*.png` | trang mà APK mang theo (bản dựng `GFE_SHELL=android`), khung 360×640, tỉ lệ điểm ảnh 3, theo thứ tự: đang tập, trang chủ, tổng kết, đặt máy, bài học squat, hỏi sức khoẻ | 2–8 ảnh, PNG/JPEG 24-bit không alpha, cạnh 320–3840 px, cạnh dài ≤ 2,3 lần cạnh ngắn, 9:16 |
 
 **Không có hình camera hay người thật:** trình duyệt chạy không có camera (không có camera giả), `getUserMedia` bị thay bằng hàm từ chối
-trước khi trang chạy, và mỗi ảnh hỏng nếu trên trang có thẻ `<video>` đang giữ luồng camera hay tệp video. Cảnh đang tập và tổng kết là
+trước khi trang chạy, và mỗi ảnh hỏng nếu trên trang có thẻ `<video>` đang giữ luồng camera hay tệp video tải từ địa chỉ nào đó (clip avatar do chính trang vẽ thì được). Cảnh đang tập và tổng kết là
 buổi mẫu không camera (toạ độ khớp vẽ thành avatar của dự án), chạy từng khung bằng `drive=1`. Ảnh đặt máy và hỏi sức khoẻ dừng trước khi mở
 camera.
 
