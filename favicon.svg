@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Favicon (R13): the count ring of the app icon. Drawn for the project; MIT. -->
+  <rect width="64" height="64" rx="14" fill="#0B1220"/>
+  <circle cx="32" cy="32" r="21" fill="none" stroke="#1C2944" stroke-width="7"/>
+  <path d="M32 11 A21 21 0 1 1 13 41" fill="none" stroke="#10B981" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="32" cy="27" rx="6" ry="7" fill="#E2E8F0"/>
+  <path d="M24 46 Q32 34 40 46" fill="none" stroke="#E2E8F0" stroke-width="6" stroke-linecap="round"/>
+</svg>
