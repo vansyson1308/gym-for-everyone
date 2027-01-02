@@ -10,11 +10,13 @@ import {
   ALLOWED_PERMISSIONS,
   centre,
   crashLines,
+  denyButton,
   devtoolsSocket,
   gradleModules,
   parseUiDump,
   permissionDialogShowing,
   permissionGranted,
+  saveButton,
   unlicensedModules,
   webViewVersion,
 } from '../shellLib';
@@ -54,6 +56,19 @@ describe('Android app smoke helpers (R33)', () => {
       ).replace('While using the app', 'Something else')
     );
     expect(allowButton(other)).toBeNull();
+  });
+
+  it('finds "Don\'t allow", and the Save button of the save screen only', () => {
+    expect(denyButton(parseUiDump(DIALOG))?.text).toBe("Don't allow");
+    expect(denyButton(parseUiDump(APP))).toBeNull();
+    const save = (pkg: string) =>
+      parseUiDump(
+        `<node index="0" text="SAVE" resource-id="android:id/button1" class="android.widget.Button" package="${pkg}" bounds="[800,2200][1040,2320]" />`
+      );
+    expect(saveButton(save('com.google.android.documentsui'))?.text).toBe(
+      'SAVE'
+    );
+    expect(saveButton(save('com.gymforeveryone.web'))).toBeNull();
   });
 
   it("finds the app's own DevTools socket only", () => {

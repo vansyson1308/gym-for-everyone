@@ -45,8 +45,8 @@ So the question is how to put the web app on Google Play without any secret in t
   Android shows no app-written rationale in that dialog (the Vietnamese explanation is the page's own, before the call);
   after "Don't allow" the page's help text points to the phone's settings (`ANDROID_APP_STRINGS` in `i18n.ts`).
 - Performance: Android System WebView is Chromium, the same engine as Chrome for Android; WebGL2 and wasm SIMD are there
-  from WebView 91. The app sets `android.minWebViewVersion = 100` and shows `webview-too-old.html` (vi/en: update
-  Android System WebView) below it. The page's existing GPU → CPU → timer fallback (ADR-0006 round 4) is unchanged.
+  from WebView 91. The app sets `android.minWebViewVersion = 100` and shows `app-error.html` below it (vi/en: update
+  Android System WebView; Capacitor has one `errorPath`, so the same page says "could not open this page" for a load error). The page's existing GPU → CPU → timer fallback (ADR-0006 round 4) is unchanged.
 - The web demo's own build, with one build flag (`GFE_SHELL=android`): same base `./` (the hash router needs no base),
   output `dist-android/`, **no service worker** (every file is in the APK; a worker would keep a second 35 MB copy and offer
   "new version" banners the store already handles), no CI-only `measure.html`, and MediaPipe's non-SIMD wasm (11 MB) left out
@@ -91,10 +91,16 @@ Details:
    licence entry covers (`shell-check.ts deps`). The Licences page itself still lists the web components only.
 8. **No Gradle cache** for this build: the repository's 10 GB hold the replay clips (ADR-0036); it downloads Gradle and
    its libraries each run (a few minutes).
-9. **CI** (`android-shell.yml`, every PR): build the page for the shell, `cap sync`, debug APK, unsigned release AAB,
+9. **Files leave through Android's own screens** (`FilesPlugin.java`, called by `lib/share/androidFiles.ts`): a WebView has no
+   Web Share and ignores blob downloads, so "Chia sẻ" opens the share sheet (`ACTION_SEND`, the file through a FileProvider
+   limited to `cache/shared/`) and "Tải về" and the history export open the system "save" screen (`ACTION_CREATE_DOCUMENT`).
+   Neither needs a storage permission on any supported Android; only the newest file stays in the cache. Written here instead
+   of adding `@capacitor/share` and `@capacitor/filesystem`: one class, no new dependency or licence, no wider file access.
+10. **CI** (`android-shell.yml`, every PR): build the page for the shell, `cap sync`, debug APK, unsigned release AAB,
    throwaway-signed release APK; checks (permissions, telemetry, licences, AAB unsigned, sizes); then on the shared AVD
    (API 34, front camera `emulated`): home renders, the no-camera sample counts to 5/5, "Thử ngay 5 squat" shows the health
-   check before any camera dialog, Android's CAMERA dialog is allowed, camera frames reach the page and the precheck shows,
+   check before any camera dialog, Android's CAMERA dialog is denied (the page names the phone's settings) and, after "Thử lại",
+   allowed, the result card goes to the share sheet and is saved byte for byte, a broken page shows the load error, camera frames reach the page and the precheck shows,
    Back stays in the app; and the release APK starts to its home page. Fails on a crash, an ANR or a CSP violation.
 
 ## Consequences
@@ -102,9 +108,7 @@ Details:
 - One product on two surfaces: every change to `apps/web-demo` is in the next app build; the web's Playwright suite stays the
   main test of the page, the emulator smoke test covers what differs (WebView, permission dialog, offline assets, Back).
 - Updates reach users only through Play releases (no service worker in the app).
-- Open points, not blockers for the first internal test: the first emulator run (WebView 113) has Screen Wake Lock but **no
-  Web Share**, and Capacitor does not handle blob downloads, so "Chia sẻ"/"Tải về" of the result card and clip need a small
-  native bridge (Android share intent) in a later round. The privacy page describes the browser; an Android paragraph (same
+- Open point, not a blocker for the first internal test: the privacy page describes the browser; an Android paragraph (same
   facts: on-device, nothing sent, no
   backup) needs the owner's approval of the wording.
 - The RN app (`example/`) and its CI jobs are untouched.

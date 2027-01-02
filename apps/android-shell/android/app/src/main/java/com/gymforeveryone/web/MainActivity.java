@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(FilesPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // The page's screens are hash routes in the WebView's history: the

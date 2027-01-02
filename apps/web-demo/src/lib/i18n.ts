@@ -68,6 +68,7 @@ const vi = {
   'share.share': 'Chia sẻ',
   'share.download': 'Tải về',
   'share.making': 'Đang dựng…',
+  'share.failed': 'Chưa chia sẻ hoặc lưu được tệp. Hãy thử lại.',
   'share.clip.make': 'Dựng clip',
   'share.clip.unsupported': 'Trình duyệt này không quay được clip, vẫn có ảnh.',
   'share.private':
@@ -573,6 +574,7 @@ const en: Record<MessageKey, string> = {
   'share.share': 'Share',
   'share.download': 'Download',
   'share.making': 'Making…',
+  'share.failed': 'The file could not be shared or saved. Please try again.',
   'share.clip.make': 'Make the clip',
   'share.clip.unsupported':
     'This browser cannot record a clip; the picture still works.',

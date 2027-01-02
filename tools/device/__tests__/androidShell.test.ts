@@ -17,6 +17,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import {
   NO_SIMD,
   wwwProblems,
@@ -66,8 +67,59 @@ describe('Android app package (R33, ADR-0037)', () => {
     // is "debug builds only"; nothing here turns it on).
     expect(config.android).not.toHaveProperty('webContentsDebuggingEnabled');
     expect(config.android.minWebViewVersion).toBeGreaterThanOrEqual(100);
-    const err = String(config.server.errorPath);
-    expect(read(`static/${err}`)).toContain('Android System WebView');
+  });
+
+  it('the error page tells an old WebView from a page that did not load', () => {
+    const html = read(`static/${String(config.server.errorPath)}`);
+    const min = Number(/MIN_WEBVIEW = (\d+)/.exec(html)?.[1]);
+    expect(min).toBe(config.android.minWebViewVersion);
+    const script = /<script>([\s\S]*)<\/script>/.exec(html)![1]!;
+    const shown = (chrome: number) => {
+      // As in the HTML: the load error shows, the WebView text is hidden.
+      const el: Record<string, { hidden: boolean }> = {
+        'load-error': { hidden: false },
+        'old-webview': { hidden: true },
+      };
+      for (const id of Object.keys(el)) expect(html).toContain(`id="${id}"`);
+      runInNewContext(script, {
+        navigator: {
+          userAgent: `Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 Version/4.0 Chrome/${chrome}.0.0.0 Mobile Safari/537.36`,
+        },
+        document: { getElementById: (id: string) => el[id] },
+      });
+      return Object.keys(el).filter((id) => !el[id]!.hidden);
+    };
+    expect(html).toMatch(/<section id="old-webview"[^>]* hidden>/);
+    expect(shown(99)).toEqual(['old-webview']);
+    expect(shown(100)).toEqual(['load-error']);
+    expect(shown(113)).toEqual(['load-error']);
+  });
+
+  it('files leave only through Android’s share sheet and save screen', () => {
+    const java = read(
+      'android/app/src/main/java/com/gymforeveryone/web/FilesPlugin.java'
+    );
+    const paths = read('android/app/src/main/res/xml/file_paths.xml');
+    expect(paths.match(/<[\w-]+-path [^>]*>/g)).toEqual([
+      '<cache-path name="shared" path="shared/" />',
+    ]);
+    expect(java).toContain('String DIR = "shared"');
+    expect(java).toContain('Intent.ACTION_SEND');
+    expect(java).toContain('Intent.ACTION_CREATE_DOCUMENT');
+    // Megabytes left in the call would crash the app in the background.
+    expect(java).toContain('call.getData().remove("base64")');
+    expect(
+      read('android/app/src/main/java/com/gymforeveryone/web/MainActivity.java')
+    ).toContain('registerPlugin(FilesPlugin.class);');
+  });
+
+  it('Gradle is the official 9.8.2, checked by its sha256', () => {
+    // https://services.gradle.org/versions/all, "checksum" of 9.8.2
+    const p = read('android/gradle/wrapper/gradle-wrapper.properties');
+    expect(p).toContain('gradle-9.8.2-bin.zip');
+    expect(p).toContain(
+      'distributionSha256Sum=21bd5da2de49b642904077f38c0efdc7778e92b3ed0889392dca61b97e389607'
+    );
   });
 
   it('asks for the camera and nothing else that reads the person; no backup', () => {

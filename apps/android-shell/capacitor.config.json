@@ -4,7 +4,7 @@
   "webDir": "www",
   "server": {
     "androidScheme": "https",
-    "errorPath": "webview-too-old.html"
+    "errorPath": "app-error.html"
   },
   "android": {
     "minWebViewVersion": 100,
