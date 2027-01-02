@@ -59,11 +59,16 @@ jobs:
 
       # No Gradle cache: the repository's 10 GB hold the replay clips
       # (ADR-0036); this build downloads its Gradle and libraries each time.
-      - name: Android SDK platform 37
+      # The Android Gradle plugin downloads the SDK platform and build tools it
+      # needs (compileSdk 37); the runner's sdkmanager lists no
+      # 'platforms;android-37' (run 53235155516), so only its licences are
+      # accepted here, and what it lists is printed for the log.
+      - name: Android SDK licences
         run: |
-          (set +o pipefail; yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null)
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          RETRY_NAME='platforms;android-37' tools/device/retry.sh "$sdkmanager" --install 'platforms;android-37'
+          (set +o pipefail; yes | "$sdkmanager" --licenses > /dev/null)
+          echo "sdkmanager $("$sdkmanager" --version)"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
 
       # GFE_SHELL=android build of the page, checked (apps/android-shell/
       # scripts/wwwLib.ts), into www/, then `cap sync android`.
