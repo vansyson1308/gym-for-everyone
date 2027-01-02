@@ -1,0 +1,20 @@
+{
+  "name": "@gfe/android-shell",
+  "version": "0.9.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Gym for Everyone for Android (R33, ADR-0037): the built web app (apps/web-demo) bundled offline in a Capacitor WebView shell.",
+  "scripts": {
+    "web": "GFE_SHELL=android yarn workspace @gfe/web-demo build",
+    "www": "yarn run -T tsx scripts/prepare-www.ts",
+    "sync": "cap sync android",
+    "prepare-android": "yarn web && yarn www && yarn sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

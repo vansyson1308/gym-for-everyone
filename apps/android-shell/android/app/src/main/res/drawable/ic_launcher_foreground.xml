@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R33: the app icon (apps/web-demo/brand/icon.svg, drawn for the project,
+     MIT) as the adaptive icon's foreground: the 512 drawing scaled into the
+     66 dp safe zone of the 108 dp layer. Faceless avatar in a squat, the
+     count ring in the primary colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.1571"
+        android:scaleY="0.1571"
+        android:translateX="13.78"
+        android:translateY="13.78">
+        <path
+            android:pathData="M60,256 A196,196 0 1,0 452,256 A196,196 0 1,0 60,256 Z"
+            android:strokeColor="#1C2944"
+            android:strokeWidth="28" />
+        <path
+            android:pathData="M256,60 A196,196 0 1,1 79,340"
+            android:strokeColor="#10B981"
+            android:strokeWidth="28"
+            android:strokeLineCap="round" />
+        <!-- far leg -->
+        <path
+            android:pathData="M232,296 L310,300 L300,392"
+            android:strokeColor="#94A3B8"
+            android:strokeWidth="40"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- torso -->
+        <path
+            android:pathData="M214,170 L262,162 L262,300 L214,300 Z"
+            android:fillColor="#CBD5E1" />
+        <path
+            android:pathData="M238,166 L238,296"
+            android:strokeColor="#CBD5E1"
+            android:strokeWidth="54"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- near leg: thigh forward, shin down -->
+        <path
+            android:pathData="M240,296 L322,312 L310,404"
+            android:strokeColor="#E2E8F0"
+            android:strokeWidth="44"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M292,404 L344,404"
+            android:strokeColor="#E2E8F0"
+            android:strokeWidth="24"
+            android:strokeLineCap="round" />
+        <!-- arms forward -->
+        <path
+            android:pathData="M244,184 L322,214 L372,206"
+            android:strokeColor="#E2E8F0"
+            android:strokeWidth="30"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- head: a plain oval, no face -->
+        <path
+            android:pathData="M202,122 A34,40 0 1,0 270,122 A34,40 0 1,0 202,122 Z"
+            android:fillColor="#CBD5E1" />
+    </group>
+</vector>

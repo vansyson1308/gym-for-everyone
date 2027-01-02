@@ -32,6 +32,9 @@ export default defineConfig([
       '**/.venv/',
       'apps/web-demo/dist/',
       'apps/web-demo/public/',
+      'apps/web-demo/dist-android/',
+      'apps/android-shell/www/',
+      'apps/android-shell/android/',
     ],
   },
 ]);
