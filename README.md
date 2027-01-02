@@ -55,20 +55,34 @@ yarn showcase
 
 ## Tình trạng dự án
 
-- **Mới đo trên tập dev.** Bộ đếm (TypeScript, dùng chung cho app và web) đếm đúng chính xác 47/48 clip lõi (squat,
-  push-up, plank) ở tốc độ gốc với MediaPipe Pose Landmarker full, 0 rep ảo
-  ([`docs/rounds/R11.md`](docs/rounds/R11.md), [`docs/qc/QC-R11.md`](docs/qc/QC-R11.md)). Video làm tối và video mờ
-  làm mất rep trên app Android chạy emulator (38/48 và 37/48), không sinh rep ảo; cùng file video làm tối, bản web đếm
-  đúng 46/48 ([`docs/rounds/R12.md`](docs/rounds/R12.md), [`docs/qc/QC-R12.md`](docs/qc/QC-R12.md)). Nguyên nhân chênh
-  lệch đang được đo, chưa sửa.
-- **Tập kiểm tra niêm phong (holdout) chưa đo** trên engine hiện tại. Số dev không phải độ chính xác ngoài đời thật.
-- **Chưa thử trên điện thoại thật.** Bản web đã chạy tự động trên Chromium, WebKit và Firefox (cỡ điện thoại và máy
-  tính); WebKit trong phòng thử chỉ gần đúng Safari trên iPhone. App mobile chưa phát hành; trang demo web là bản trưng bày.
-- **Điểm form mới là luật của dự án.** Bộ mẫu push-up trong clip là một clip mà bộ dữ liệu nguồn (Mendeley, CC BY 4.0)
-  gắn nhãn "hông võng"; engine báo hông thấp ở mọi rep, khớp nhãn. Các nhãn lỗi squat của cùng bộ dữ liệu (nghiêng thân,
-  cúi đầu, nhấc gót) engine chưa báo. Một clip khớp nhãn chưa phải là độ chính xác.
-- **Giọng HLV chỉ có tiếng Việt** (VieNeu-TTS, giọng "Hải Đăng", 50 câu tải sẵn). Bản tiếng Anh của trang hiện chữ.
-- **Chế độ camera chạy offline sau khi đã mở camera một lần khi có mạng** (lúc đó model và wasm, khoảng 21 MB, mới được lưu).
+Số mới nhất, mỗi số kèm nguồn (cập nhật R35, 02/01/2027):
+
+- **Đếm trên tập dev.** Bộ đếm (TypeScript, dùng chung cho app và web) với MediaPipe Pose Landmarker full đếm đúng chính xác
+  46/48 clip lõi (squat, push-up, plank) ở tốc độ gốc, sai số 3/581 rep, 0 rep ảo: PM đo trên `main` @ `104f7db`, CI run
+  51664099494 ([`docs/qc/QC-R23.md`](docs/qc/QC-R23.md) mục 3). Builder đo lại ở R30, cùng 46/48 và 0 rep ảo
+  ([`docs/rounds/R30.md`](docs/rounds/R30.md) mục 4.1); các round sau không đổi bộ đếm.
+- **App React Native trên emulator, video làm xấu đi (cổng G7):** 68/71 clip mọi bài, 0/55 rep ảo; trên 48 clip lõi, làm mờ
+  41, làm tối 44, phân giải thấp 45, không sinh rep ảo (Device run 51664099539, [`docs/qc/QC-R23.md`](docs/qc/QC-R23.md) mục 3).
+- **Tập kiểm tra niêm phong (holdout v4), đo một lần duy nhất:** 32/33 clip đếm đúng chính xác (squat 17/18, push-up 15/15),
+  0 rep ảo trên 14 clip âm, plank lệch 0,33 s; run 50984246107, engine `3e3bbde`
+  ([`docs/qc/QC-R19.md`](docs/qc/QC-R19.md), [`docs/MVP_CHECKLIST.md`](docs/MVP_CHECKLIST.md) A2, B4). Một lần đo kín trên 33 clip
+  chưa phải độ chính xác ngoài đời thật. Sau lần đo đó, hai video plank của holdout đã bị builder mở ra ở R24, nên phần plank
+  không còn được coi là kín ([`docs/rounds/R24.md`](docs/rounds/R24.md)).
+- **Sửa form chưa được kiểm chứng.** Trên holdout v4 engine không báo lỗi push-up nào (0 lần báo, 0 lần báo sai), nên chưa tính
+  được độ chính xác của lời sửa ([`docs/MVP_CHECKLIST.md`](docs/MVP_CHECKLIST.md) D3). Điểm form là luật của dự án. Bộ mẫu
+  push-up trong clip là một clip mà bộ dữ liệu nguồn (Mendeley, CC BY 4.0) gắn nhãn "hông võng"; engine báo hông thấp ở mọi
+  rep, khớp nhãn. Các nhãn lỗi squat của cùng bộ dữ liệu (nghiêng thân, cúi đầu, nhấc gót) engine chưa báo. Một clip khớp nhãn
+  chưa phải là độ chính xác.
+- **Chưa thử trên điện thoại thật**, chưa có người thật tập với camera thật ([`docs/MVP_CHECKLIST.md`](docs/MVP_CHECKLIST.md) F1–F3).
+  Bản web chạy tự động trên Chromium, WebKit và Firefox (cỡ điện thoại và máy tính); WebKit trong phòng thử chỉ gần đúng Safari
+  trên iPhone.
+- **App Android cho Google Play:** bản web đóng gói bằng Capacitor, chạy không cần mạng (R33,
+  [ADR-0037](docs/adr/0037-android-package.md)); trên emulator API 34: 8/8 bước đạt, 0 crash, 0 ANR (run 53235818169,
+  [`docs/rounds/R33.md`](docs/rounds/R33.md) mục 5). **Chưa lên Google Play.** WebView của emulator chưa có Web Share, nên chia sẻ
+  thẻ kết quả trong app chưa chạy. Hồ sơ cửa hàng: [`docs/store/`](docs/store/).
+- **Giọng HLV chỉ có tiếng Việt** (giọng HLV VieNeu-TTS). Bản tiếng Anh của trang hiện chữ.
+- **Chế độ camera của bản web chạy offline sau khi đã mở camera một lần khi có mạng** (lúc đó model và wasm, khoảng 21 MB, mới
+  được lưu). App Android mang sẵn các tệp đó.
 - Dữ liệu buổi mẫu và tab Xem thử là toạ độ khớp trích từ video công khai CC BY, chỉ có khung xương (nguồn ở trang "Nguồn
   dữ liệu" của demo và [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md)).
 
@@ -93,11 +107,13 @@ Chi tiết sản phẩm: [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Thử app trên Android (không cần cài công cụ)
 
-1. Mở tab **Actions** của repo → chọn lần chạy **CI** mới nhất (màu xanh) của nhánh cần thử.
-2. Tải artifact **`gym-for-everyone-android-apk`** (file zip, cần đăng nhập GitHub) → giải nén ra `app-release.apk`.
-3. Chép APK vào điện thoại Android (64-bit, Android 8.0 trở lên), cho phép "Cài ứng dụng không rõ nguồn gốc", cài đặt.
+1. Mở tab **Actions** của repo → chọn lần chạy **Android app** mới nhất (màu xanh) của nhánh cần thử.
+2. Tải artifact **`gfe-android-shell-apks`** (file zip, cần đăng nhập GitHub) → giải nén ra `app-debug.apk`.
+3. Chép APK vào điện thoại Android (Android 8.0 trở lên, Android System WebView 100 trở lên), cho phép "Cài ứng dụng không rõ
+   nguồn gốc", cài đặt.
 
-APK này ký bằng khoá debug, chỉ dùng để thử nghiệm.
+Đây là bản web trong vỏ Android (R33), bản thử nghiệm, chưa lên Google Play. Artifact cũ `gym-for-everyone-android-apk` của
+workflow **CI** là app React Native, còn là vỏ: nút "Bắt đầu tập" chưa bấm được ([ADR-0037](docs/adr/0037-android-package.md)).
 
 ## Cấu trúc repo
 
@@ -216,16 +232,30 @@ Three strengths:
 Run the demo locally: `yarn install`, then `yarn workspace @gfe/web-demo build && yarn workspace @gfe/web-demo preview`,
 and open http://localhost:4173. Rebuild the showcase clip with `yarn showcase` (needs ffmpeg).
 
-**Project status.** Measured on the development set only: the TypeScript counter (shared by the app and the web demo)
-counts 47 of 48 core clips (squat, push-up, plank) exactly at native speed with MediaPipe Pose Landmarker full, with 0
-phantom reps ([`docs/rounds/R11.md`](docs/rounds/R11.md), [`docs/qc/QC-R11.md`](docs/qc/QC-R11.md)). Darkened and
-blurred videos lose reps in the Android app on the emulator (38/48 and 37/48) but add none; on the same darkened files
-the web demo counts 46/48 ([`docs/rounds/R12.md`](docs/rounds/R12.md)); the cause of the gap is being measured, not yet
-fixed. The sealed test set has not been measured on the current engine, so these numbers are not real-world accuracy.
-Nothing has run on a real phone yet: the web demo is tested automatically in Chromium, WebKit and Firefox at phone and
-desktop sizes, and WebKit only approximates Safari on iPhone. Form scores follow the project's own rules (the push-up
-sample in the clip is one the source dataset, Mendeley CC BY 4.0, labels "hip sag", and the engine flags low hips on
-every rep, matching the label; the same dataset's squat fault labels are not yet flagged; one matching clip is not an
-accuracy figure). The coach voice is Vietnamese only. Camera mode works offline once the camera has
-been opened online (that is when the model and wasm, about 21 MB, are stored). The mobile app is not released; the web demo is a
-showcase. The sample data is joint coordinates from public CC BY videos (skeleton only).
+**Project status** (updated in R35, 2 January 2027; each number with its source).
+
+- **Development set:** the TypeScript counter (shared by the app and the web demo) with MediaPipe Pose Landmarker full counts
+  46 of 48 core clips (squat, push-up, plank) exactly at native speed, 3 of 581 reps off, 0 phantom reps: measured by the PM
+  on `main` @ `104f7db`, CI run 51664099494 ([`docs/qc/QC-R23.md`](docs/qc/QC-R23.md) section 3); the builder's R30 run
+  gives the same 46/48 and 0 phantom reps ([`docs/rounds/R30.md`](docs/rounds/R30.md) 4.1), and no later round changed the
+  counter.
+- **React Native app on the emulator, degraded videos (gate G7):** 68 of 71 clips across all exercises, 0 of 55 phantom reps;
+  on the 48 core clips blurred 41, darkened 44, low resolution 45, with no phantom rep (Device run 51664099539, QC-R23).
+- **Sealed test set (holdout v4), measured once:** 32 of 33 clips counted exactly (squat 17/18, push-up 15/15), 0 phantom
+  reps on 14 negative clips, plank off by 0.33 s; run 50984246107, engine `3e3bbde` ([`docs/qc/QC-R19.md`](docs/qc/QC-R19.md)).
+  One sealed measurement on 33 clips is not real-world accuracy, and two of its plank videos were opened in R24, so the plank
+  part is no longer sealed.
+- **Form corrections are not validated:** on holdout v4 the engine raised no push-up fault at all (0 raised, 0 false), so
+  their precision is unknown ([`docs/MVP_CHECKLIST.md`](docs/MVP_CHECKLIST.md) D3). Form scores follow the project's own
+  rules (the push-up sample in the clip is one the source dataset, Mendeley CC BY 4.0, labels "hip sag", and the engine
+  flags low hips on every rep, matching the label; the same dataset's squat fault labels are not yet flagged; one matching
+  clip is not an accuracy figure).
+- **Not tried on a real phone yet**, nor by a real person with a real camera (checklist F1–F3). The web demo is tested
+  automatically in Chromium, WebKit and Firefox at phone and desktop sizes; WebKit only approximates Safari on iPhone.
+- **Android app for Google Play:** the web app packaged with Capacitor, offline from the first start (R33,
+  [ADR-0037](docs/adr/0037-android-package.md)); on an API 34 emulator 8 of 8 steps passed, 0 crashes, 0 ANRs (run
+  53235818169). **Not on Google Play yet.** The emulator's WebView has no Web Share, so sharing the result card does not work
+  in the app yet. Store listing files: [`docs/store/`](docs/store/).
+- The coach voice (the VieNeu-TTS coach voice) is Vietnamese only. The web demo's camera mode works offline once the camera
+  has been opened online (that is when the model and wasm, about 21 MB, are stored); the Android app carries those files.
+  The sample data is joint coordinates from public CC BY videos (skeleton only).
