@@ -90,10 +90,12 @@ describe('camera-pipeline report (R10 Part C)', () => {
     expect(pipelineProblems([at(1, 2), at(2, 2), at(3, 2)], 3)).toEqual([]);
     // useFrameOutput/useAsyncRunner per mount: two more per segment.
     expect(pipelineProblems([at(1, 2), at(2, 4)], 2)).toEqual([
-      'camera-2-mp-full-gpu.json: đã tạo 4 runtime worklet, tối đa 2',
+      'camera-2-mp-full-gpu.json: đã tạo 4 runtime worklet, phải đúng 2',
     ]);
-    expect(pipelineProblems([at(1, 1), at(2, 2)], 2)).toEqual([
-      'camera-2-mp-full-gpu.json: số runtime worklet đổi giữa các đoạn (1 → 2)',
+    // Runtimes made outside the keeper report 0: that fails too.
+    expect(pipelineProblems([at(1, 0), at(2, 0)], 2)).toEqual([
+      'camera-1-mp-full-gpu.json: đã tạo 0 runtime worklet, phải đúng 2',
+      'camera-2-mp-full-gpu.json: đã tạo 0 runtime worklet, phải đúng 2',
     ]);
     // A build that does not report it cannot pass.
     expect(pipelineProblems([at(1)], 1)).toEqual([

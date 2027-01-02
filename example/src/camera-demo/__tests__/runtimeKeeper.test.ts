@@ -84,6 +84,19 @@ describe('camera worklet runtimes live for the whole process (R32)', () => {
       'set 1 none',
     ]);
   });
+
+  it("a late cleanup does not remove the next mount's callback", () => {
+    const { keeper } = fakeCamera();
+    const { output, runtime } = keeper.frameOutput({ w: 640, fmt: 'yuv' });
+    const mountA: Callback = () => {};
+    const mountB: Callback = () => {};
+    const detachA = attachOnFrame(runtime, output, mountA);
+    const detachB = attachOnFrame(runtime, output, mountB);
+    detachA();
+    expect(runtime.current).toBe(mountB);
+    detachB();
+    expect(runtime.current).toBeUndefined();
+  });
 });
 
 describe('SkeletonCameraView uses the kept runtimes (R32)', () => {

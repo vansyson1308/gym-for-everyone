@@ -161,10 +161,12 @@ export function pipelineMarkdown(rows: SegmentRow[], commit = ''): string {
 }
 
 /**
- * R32: worklet runtimes the camera may create in one process: one frame
- * output (one set of options) and one async runner.
+ * R32: worklet runtimes the camera creates in one process: one frame output
+ * (one set of options) and one async runner, kept for the whole process.
+ * Exactly this many, so a build that went back to per-mount runtimes (and
+ * so reports none from the keeper) cannot pass either.
  */
-export const MAX_CAMERA_RUNTIMES = 2;
+export const CAMERA_RUNTIMES = 2;
 
 /**
  * Problems that make the job red: a segment without samples or results, and
@@ -189,9 +191,9 @@ export function pipelineProblems(
       out.push(`${s.file}: không có kết quả nhận dạng nào tới JS`);
     if (s.runtimes === undefined)
       out.push(`${s.file}: không ghi số runtime worklet đã tạo`);
-    else if (s.runtimes > MAX_CAMERA_RUNTIMES)
+    else if (s.runtimes !== CAMERA_RUNTIMES)
       out.push(
-        `${s.file}: đã tạo ${s.runtimes} runtime worklet, tối đa ${MAX_CAMERA_RUNTIMES}`
+        `${s.file}: đã tạo ${s.runtimes} runtime worklet, phải đúng ${CAMERA_RUNTIMES}`
       );
     else if (first !== undefined && s.runtimes !== first)
       out.push(

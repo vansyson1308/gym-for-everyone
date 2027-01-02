@@ -92,6 +92,15 @@ export function attachOnFrame<Output, Callback>(
   output: Output,
   onFrame: Callback
 ): () => void {
+  installed.set(output, onFrame);
   runtime.setOnFrameCallback(output, onFrame);
-  return () => runtime.setOnFrameCallback(output, undefined);
+  return () => {
+    // Another mount may have installed its own callback since: leave it.
+    if (installed.get(output) !== onFrame) return;
+    installed.delete(output);
+    runtime.setOnFrameCallback(output, undefined);
+  };
 }
+
+/** The callback each kept output runs now (who may remove it). */
+const installed = new Map<unknown, unknown>();
