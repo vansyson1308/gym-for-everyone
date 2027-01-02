@@ -23,10 +23,10 @@ import { Platform, StyleSheet, View } from 'react-native';
 import {
   Camera,
   CommonResolutions,
-  useAsyncRunner,
-  useFrameOutput,
   type CameraDevice,
   type CameraSessionConfig,
+  type Frame,
+  type FrameOutputOptions,
 } from 'react-native-vision-camera';
 import { Canvas, Picture, Skia } from '@shopify/react-native-skia';
 import { useDerivedValue, useSharedValue } from 'react-native-reanimated';
@@ -42,6 +42,8 @@ import {
   smoothForDrawing,
   type DetectionResult,
 } from './mailbox';
+import { cameraRuntimes } from './cameraRuntimes';
+import { attachOnFrame } from './runtimeKeeper';
 
 export type { DetectionResult };
 
@@ -52,6 +54,20 @@ export type { DetectionResult };
  * a full body 2–3 m away. The preview keeps its own resolution.
  */
 export const ANALYSIS_RESOLUTION = CommonResolutions.VGA_4_3;
+/**
+ * The analysis output, with VisionCamera's useFrameOutput() defaults for
+ * everything the app does not set. R32: one output (and one worklet runtime
+ * on its thread) for the whole process, see runtimeKeeper.ts.
+ */
+export const FRAME_OUTPUT_OPTIONS: FrameOutputOptions = {
+  targetResolution: ANALYSIS_RESOLUTION,
+  pixelFormat: 'yuv',
+  dropFramesWhileBusy: true,
+  enableCameraMatrixDelivery: false,
+  enablePhysicalBufferRotation: false,
+  enablePreviewSizedOutputBuffers: false,
+  allowDeferredStart: true,
+};
 /** Camera frame rate requested from the session. */
 export const CAMERA_FPS = 30;
 
@@ -135,7 +151,11 @@ export function SkeletonCameraView({
   countersRef,
   pipeline = DEFAULT_PIPELINE,
 }: SkeletonCameraViewProps) {
-  const asyncRunner = useAsyncRunner();
+  // R32: kept for the whole process (never destroyed, so worklets 0.9.3
+  // never sees a new runtime at a dead one's address; runtimeKeeper.ts).
+  const asyncRunner = cameraRuntimes.asyncRunner();
+  const { output: frameOutput, runtime: frameRuntime } =
+    cameraRuntimes.frameOutput(FRAME_OUTPUT_OPTIONS);
   // Read inside the worklets; the native module is set before the camera
   // starts (effects run before the first frame is delivered).
   const worker = Platform.OS === 'android' && pipeline.worker;
@@ -234,11 +254,10 @@ export function SkeletonCameraView({
     return () => cancelAnimationFrame(raf);
   }, [isActive, sync, deliver]);
 
-  const frameOutput = useFrameOutput({
-    targetResolution: ANALYSIS_RESOLUTION,
-    pixelFormat: 'yuv',
-    dropFramesWhileBusy: true,
-    onFrame(frame) {
+  // R32: one closure per mount (and per pipeline change), not per render:
+  // each new closure is serialized and installed on the camera thread.
+  const onFrame = useMemo(
+    () => (frame: Frame) => {
       'worklet';
       const tFrame = Date.now();
       // R09: the engine's time is the frame's own sensor time, not when the
@@ -349,7 +368,15 @@ export function SkeletonCameraView({
         frame.dispose();
       }
     },
-  });
+    [sync, asyncRunner, worker]
+  );
+
+  // Installed on the kept output; removed before the view goes away, so
+  // the camera thread never runs an unmounted view's closure.
+  useEffect(
+    () => attachOnFrame(frameRuntime, frameOutput, onFrame),
+    [frameRuntime, frameOutput, onFrame]
+  );
 
   const paints = useMemo(() => {
     const make = (color: string, style: 0 | 1, strokeWidth?: number) => {

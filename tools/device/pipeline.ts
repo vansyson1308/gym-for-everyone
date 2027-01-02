@@ -28,6 +28,11 @@ export type Segment = {
   file: string;
   detector: string;
   pipeline?: { worker: boolean; fakeBusyMs: number };
+  /**
+   * R32: worklet runtimes the app had created when the segment ended
+   * (example/src/camera-demo/runtimeKeeper.ts); absent in older builds.
+   */
+  runtimes?: number;
   samples: PerfSample[];
 };
 
@@ -111,12 +116,14 @@ export function readSegments(dir: string): Segment[] {
     const raw = JSON.parse(readFileSync(path.join(dir, file), 'utf8')) as {
       detector: string;
       pipeline?: Segment['pipeline'];
+      runtimes?: unknown;
       samples?: PerfSample[];
     };
     return {
       file,
       detector: raw.detector,
       ...(raw.pipeline ? { pipeline: raw.pipeline } : {}),
+      ...(typeof raw.runtimes === 'number' ? { runtimes: raw.runtimes } : {}),
       samples: raw.samples ?? [],
     };
   });
@@ -153,7 +160,18 @@ export function pipelineMarkdown(rows: SegmentRow[], commit = ''): string {
   return out.join('\n');
 }
 
-/** Problems that make the job red: a segment without samples or results. */
+/**
+ * R32: worklet runtimes the camera may create in one process: one frame
+ * output (one set of options) and one async runner.
+ */
+export const MAX_CAMERA_RUNTIMES = 2;
+
+/**
+ * Problems that make the job red: a segment without samples or results, and
+ * (R32) a camera that created worklet runtimes again after the first
+ * segment: each new runtime can land at a dead one's address, the SIGSEGV of
+ * run 53187505949 (react-native-reanimated#10910).
+ */
 export function pipelineProblems(
   segments: Segment[],
   expected: number
@@ -162,12 +180,23 @@ export function pipelineProblems(
   if (segments.length < expected) {
     out.push(`${segments.length}/${expected} đoạn có file kết quả`);
   }
+  const first = segments[0]?.runtimes;
   for (const s of segments) {
     const r = segmentRow(s);
     if (s.samples.length <= WARMUP_S)
       out.push(`${s.file}: không đủ mẫu GFE_PERF`);
     else if (r.fOp === 0)
       out.push(`${s.file}: không có kết quả nhận dạng nào tới JS`);
+    if (s.runtimes === undefined)
+      out.push(`${s.file}: không ghi số runtime worklet đã tạo`);
+    else if (s.runtimes > MAX_CAMERA_RUNTIMES)
+      out.push(
+        `${s.file}: đã tạo ${s.runtimes} runtime worklet, tối đa ${MAX_CAMERA_RUNTIMES}`
+      );
+    else if (first !== undefined && s.runtimes !== first)
+      out.push(
+        `${s.file}: số runtime worklet đổi giữa các đoạn (${first} → ${s.runtimes})`
+      );
   }
   return out;
 }

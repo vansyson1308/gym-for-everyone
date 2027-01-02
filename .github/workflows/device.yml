@@ -242,7 +242,8 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front emulated
           disable-animations: true
-          script: bash tools/device/pipeline.sh .cache/apk/app-release.apk tools/device/pipeline-loop.json .cache/camera-pipeline 900
+          # R32: then the remount loop, 20 short segments (20 camera mounts).
+          script: bash tools/device/pipeline.sh .cache/apk/app-release.apk tools/device/pipeline-loop.json .cache/camera-pipeline 900 && bash tools/device/pipeline.sh .cache/apk/app-release.apk tools/device/remount-loop.json .cache/camera-pipeline/remount 900
 
       - name: Write pipeline table
         if: always()
@@ -251,6 +252,11 @@ jobs:
           code=0
           yarn tsx tools/device/pipeline.ts .cache/camera-pipeline "${{ github.sha }}" > .cache/camera-pipeline/pipeline.md || code=$?
           tee -a "$GITHUB_STEP_SUMMARY" < .cache/camera-pipeline/pipeline.md
+          # R32: the remount loop; its table is red when it did not run.
+          mkdir -p .cache/camera-pipeline/remount
+          cp tools/device/remount-loop.json .cache/camera-pipeline/remount/loop.json 2>/dev/null || true
+          yarn tsx tools/device/pipeline.ts .cache/camera-pipeline/remount "${{ github.sha }}" > .cache/camera-pipeline/remount.md || code=$?
+          { echo; echo '## camera-remount (R32)'; cat .cache/camera-pipeline/remount.md; } | tee -a "$GITHUB_STEP_SUMMARY"
           exit $code
 
       - name: Upload pipeline artifacts
