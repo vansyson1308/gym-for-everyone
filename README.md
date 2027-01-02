@@ -78,8 +78,7 @@ Số mới nhất, mỗi số kèm nguồn (cập nhật R35, 02/01/2027):
   trên iPhone.
 - **App Android cho Google Play:** bản web đóng gói bằng Capacitor, chạy không cần mạng (R33,
   [ADR-0037](docs/adr/0037-android-package.md)); trên emulator API 34: 8/8 bước đạt, 0 crash, 0 ANR (run 53235818169,
-  [`docs/rounds/R33.md`](docs/rounds/R33.md) mục 5). **Chưa lên Google Play.** WebView của emulator chưa có Web Share, nên chia sẻ
-  thẻ kết quả trong app chưa chạy. Hồ sơ cửa hàng: [`docs/store/`](docs/store/).
+  [`docs/rounds/R33.md`](docs/rounds/R33.md) mục 5). **Chưa lên Google Play.** Hồ sơ cửa hàng: [`docs/store/`](docs/store/).
 - **Giọng HLV chỉ có tiếng Việt** (giọng HLV VieNeu-TTS). Bản tiếng Anh của trang hiện chữ.
 - **Chế độ camera của bản web chạy offline sau khi đã mở camera một lần khi có mạng** (lúc đó model và wasm, khoảng 21 MB, mới
   được lưu). App Android mang sẵn các tệp đó.
@@ -254,8 +253,7 @@ and open http://localhost:4173. Rebuild the showcase clip with `yarn showcase` (
   automatically in Chromium, WebKit and Firefox at phone and desktop sizes; WebKit only approximates Safari on iPhone.
 - **Android app for Google Play:** the web app packaged with Capacitor, offline from the first start (R33,
   [ADR-0037](docs/adr/0037-android-package.md)); on an API 34 emulator 8 of 8 steps passed, 0 crashes, 0 ANRs (run
-  53235818169). **Not on Google Play yet.** The emulator's WebView has no Web Share, so sharing the result card does not work
-  in the app yet. Store listing files: [`docs/store/`](docs/store/).
+  53235818169). **Not on Google Play yet.** Store listing files: [`docs/store/`](docs/store/).
 - The coach voice (the VieNeu-TTS coach voice) is Vietnamese only. The web demo's camera mode works offline once the camera
   has been opened online (that is when the model and wasm, about 21 MB, are stored); the Android app carries those files.
   The sample data is joint coordinates from public CC BY videos (skeleton only).

@@ -26,6 +26,7 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { preview } from 'vite';
 import { ROOT } from './previewLib';
 import {
+  addAlpha,
   assetProblems,
   decodePng,
   dropAlpha,
@@ -38,6 +39,7 @@ import {
 declare global {
   interface Window {
     __gfeSeek?: (ms: number) => Promise<number>;
+    __gfeNoCamera?: boolean;
   }
 }
 
@@ -48,6 +50,8 @@ const RES = path.join(ROOT, 'apps/android-shell/android/app/src/main/res');
 const DIST = path.join(ROOT, 'apps/web-demo/dist-android');
 const PORT = 4199;
 type Lang = 'vi' | 'en';
+/** From a rep's count to the bottom of the next one, in squat-clean. */
+const NEXT_BOTTOM_MS = 1500;
 
 function save(
   name: string,
@@ -55,7 +59,7 @@ function save(
   png: Buffer
 ): void {
   const r = decodePng(png);
-  const out = encodePng(kind === 'icon' ? r : dropAlpha(r));
+  const out = encodePng(kind === 'icon' ? addAlpha(r) : dropAlpha(r));
   const bad = assetProblems(kind, out);
   if (bad.length) throw new Error(`${name}: ${bad.join('; ')}`);
   writeFileSync(path.join(OUT, name), out);
@@ -125,8 +129,17 @@ async function feature(browser: Browser, lang: Lang): Promise<void> {
   await page.close();
 }
 
-/** Fails the run if a camera stream or a video file is on the page. */
-async function assertNoCamera(page: Page): Promise<void> {
+/**
+ * Fails the run if the page is in another language, its camera was not taken
+ * away, or a camera stream or a video file is on it.
+ */
+async function assertPage(page: Page, lang: Lang): Promise<void> {
+  const state = await page.evaluate(() => ({
+    lang: document.documentElement.lang,
+    noCamera: window.__gfeNoCamera === true,
+  }));
+  if (state.lang !== lang || !state.noCamera)
+    throw new Error(`page setup: ${JSON.stringify(state)}, wanted ${lang}`);
   const found = await page.evaluate(() =>
     [...document.querySelectorAll('video')]
       .filter(
@@ -150,27 +163,26 @@ async function phone(browser: Browser, base: string, lang: Lang) {
     serviceWorkers: 'block',
     reducedMotion: 'reduce',
   });
-  await context.addInitScript((l: string) => {
-    const refuse = () =>
-      Promise.reject(new DOMException('no camera here', 'NotAllowedError'));
-    if (navigator.mediaDevices)
-      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
-        value: refuse,
-      });
-    try {
-      if (l === 'en') localStorage.setItem('gfe.lang.v1', 'en');
-    } catch {
-      /* about:blank has no storage */
-    }
-  }, lang);
+  // As text, not a function: tsx adds its `__name` helper to functions, which
+  // the page does not have, and the whole script would fail there unseen.
+  await context.addInitScript({
+    content: `
+      window.__gfeNoCamera = true;
+      if (navigator.mediaDevices)
+        Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+          value: () => Promise.reject(new DOMException('no camera here', 'NotAllowedError')),
+        });
+      // about:blank has no storage.
+      try { localStorage.setItem('gfe.lang.v1', '${lang}'); } catch {}
+    `,
+  });
   const page = await context.newPage();
   const id = (t: string) => page.getByTestId(t);
-  let n = 0;
-  const shot = async (name: string) => {
+  // The number is the order on the store page: the workout comes first.
+  const shot = async (n: number, name: string) => {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
-    await assertNoCamera(page);
-    n += 1;
+    await assertPage(page, lang);
     save(
       `phone-${lang}-${String(n).padStart(2, '0')}-${name}.png`,
       'phone',
@@ -179,7 +191,7 @@ async function phone(browser: Browser, base: string, lang: Lang) {
   };
   let t = 0;
   const run = async (ms: number) => {
-    for (const end = t + ms; t < end; ) {
+    for (const end = t + ms; t < end;) {
       t += 250;
       await page.evaluate((x) => window.__gfeSeek!(x), t);
     }
@@ -195,20 +207,10 @@ async function phone(browser: Browser, base: string, lang: Lang) {
     if ((await step()) !== want) throw new Error(`never reached ${want}`);
   };
 
-  // 1. Home.
-  await open('');
-  await id('home-replay').waitFor();
-  await shot('home');
-
-  // 2. Setup of the sample: where to put the phone.
-  t = 0;
+  // The sample workout at the bottom of a rep, then its summary.
   await open(
     '#/train?src=replay:squat-clean&exercise=squat&reps=5&sets=1&drive=1&go=1'
   );
-  await id('setup-start').waitFor();
-  await shot('setup');
-
-  // 3. The sample workout, mid-set, then its summary.
   await id('setup-start').click();
   await page.waitForFunction(() => typeof window.__gfeSeek === 'function');
   await to('set');
@@ -218,30 +220,32 @@ async function phone(browser: Browser, base: string, lang: Lang) {
     i++
   )
     await run(250);
-  await run(500);
-  await shot('workout');
+  // A new count comes at the top of the rep; the next bottom is this far on.
+  await run(NEXT_BOTTOM_MS);
+  await shot(1, 'workout');
   await to('summary');
   if (await id('effort-ok').count()) await id('effort-ok').click();
   await page.evaluate(() => window.scrollTo(0, 0));
-  await shot('summary');
+  await shot(3, 'summary');
 
-  // 4. The health check that comes before the first camera workout. The
-  // camera is never opened: the check is answered by nobody.
+  await open('');
+  await id('home-replay').waitFor();
+  await shot(2, 'home');
+
+  // Where to put the phone for a camera workout, then the health check that
+  // comes before the first one. The camera is never opened: nobody answers.
   await open('#/train?go=1');
+  await id('setup-start').waitFor();
+  await shot(4, 'setup');
   await id('setup-start').click();
   await id('health-check').waitFor();
-  await shot('health-check');
+  await shot(6, 'health-check');
 
-  // 5. The squat lesson (reference movement drawn by the project).
+  // The squat lesson (reference movement drawn by the project).
   await open('#/learn?exercise=squat');
   await page.waitForTimeout(500);
   await page.evaluate(() => window.scrollTo(0, 0));
-  await shot('lesson');
-
-  // 6. Privacy.
-  await open('#/privacy');
-  await page.waitForTimeout(300);
-  await shot('privacy');
+  await shot(5, 'lesson');
 
   await context.close();
 }

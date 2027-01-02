@@ -8,6 +8,7 @@ import { describe, expect, it } from '@jest/globals';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import {
+  addAlpha,
   assetProblems,
   chars,
   decodePng,
@@ -42,16 +43,16 @@ describe('store listing texts', () => {
       expect(chars(l.releaseNotes)).toBeLessThanOrEqual(500);
     });
 
-    it(`${lang}: the app's own name, the privacy link, no promise of sharing`, () => {
+    it(`${lang}: the app's own name, the privacy link, sharing without a camera image`, () => {
       const label = /<string name="app_name">([^<]+)<\/string>/.exec(
         readFileSync(path.join(RES, 'values/strings.xml'), 'utf8')
       )?.[1];
       expect(l.title).toBe(label);
       expect(read('docs/store/listing.vi.md')).toContain(PRIVACY_URL);
-      // R33: no Web Share in the app's WebView yet, so the listing must not
-      // offer sharing as a feature (the release notes say it is missing).
-      const features = l.full.split(/\n(?:Riêng tư|Privacy)\n/)[0]!;
-      expect(features).not.toMatch(/chia sẻ|share/i);
+      // Sharing is the app's own plugin (R33); what leaves has no camera image.
+      expect(l.full).toMatch(
+        lang === 'vi' ? /không có hình camera/ : /no camera image/
+      );
     });
   }
 
@@ -149,6 +150,18 @@ describe('PNG helpers', () => {
 
   it('will not drop an alpha that is not opaque', () => {
     expect(() => dropAlpha(rgba(2, 2, 128))).toThrow('not opaque');
+  });
+
+  it('gives the opaque icon the alpha channel Play asks for', () => {
+    const a = rgba(512, 512);
+    const rgb = dropAlpha(a);
+    expect(assetProblems('icon', encodePng(rgb))).toEqual([
+      'icon must be 32-bit PNG (with alpha)',
+    ]);
+    const back = addAlpha(rgb);
+    expect(Buffer.compare(back.data, a.data)).toBe(0);
+    expect(assetProblems('icon', encodePng(back))).toEqual([]);
+    expect(addAlpha(a)).toBe(a);
   });
 
   it('checks the sizes Play asks for', () => {

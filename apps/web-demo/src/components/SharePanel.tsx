@@ -9,7 +9,12 @@ import { useI18n } from '../lib/i18n';
 import { cardPng, type CardSize } from '../lib/share/card';
 import { clipSupported, recordClip } from '../lib/share/clip';
 import type { ShareInput } from '../lib/share/reel';
-import { fileName, shareOrDownload, download } from '../lib/share/share';
+import {
+  fileName,
+  saveFile,
+  shareOrDownload,
+  type ShareOutcome,
+} from '../lib/share/share';
 
 declare global {
   interface Window {
@@ -32,6 +37,7 @@ export function SharePanel({ input }: { input: ShareInput }) {
     type: string;
   } | null>(null);
   const [making, setMaking] = useState(false);
+  const [failed, setFailed] = useState(false);
   const canClip = useMemo(() => clipSupported(), []);
   const exercise = input.reel.exercise;
 
@@ -75,7 +81,8 @@ export function SharePanel({ input }: { input: ShareInput }) {
       fileName(exercise, 'clip', clip!.type.includes('mp4') ? 'mp4' : 'webm'),
       { type: clip!.type.split(';')[0] }
     );
-  const report = (outcome: string) => {
+  const report = (outcome: ShareOutcome) => {
+    setFailed(outcome === 'failed');
     window.__gfeShare = { ...window.__gfeShare, outcome };
   };
 
@@ -120,15 +127,17 @@ export function SharePanel({ input }: { input: ShareInput }) {
         <button
           type="button"
           disabled={!card}
-          onClick={() => {
-            download(cardFile());
-            report('downloaded');
-          }}
+          onClick={() => void saveFile(cardFile()).then(report)}
           data-testid="card-download"
         >
           {t('share.download')}
         </button>
       </div>
+      {failed && (
+        <p className="attentionText" role="status" data-testid="share-failed">
+          {t('share.failed')}
+        </p>
+      )}
       <h4>{t('share.clip')}</h4>
       {!canClip ? (
         <p className="note" data-testid="clip-unsupported">
@@ -158,10 +167,7 @@ export function SharePanel({ input }: { input: ShareInput }) {
             </button>
             <button
               type="button"
-              onClick={() => {
-                download(clipFile());
-                report('downloaded');
-              }}
+              onClick={() => void saveFile(clipFile()).then(report)}
               data-testid="clip-download"
             >
               {t('share.download')}

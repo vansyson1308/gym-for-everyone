@@ -10,10 +10,16 @@
  * builds only) and Android's own permission dialog through `uiautomator`:
  *  1. the home page renders (from the APK, no network);
  *  2. the no-camera sample counts to 5/5 and ends with "5 rep";
- *  3. "Thử ngay 5 squat": the health check comes first, with no camera
- *     dialog yet; answered "no", then Android's CAMERA dialog, allowed; the
- *     emulator's front camera delivers frames and the precheck shows;
- *  4. system Back goes back in the page's history; the app stays open.
+ *  3. its result card opens Android's share sheet, and is saved through
+ *     Android's "save" screen, byte for byte;
+ *  4. a page that does not load shows the load error, not the "WebView too
+ *     old" text, and its button leads home;
+ *  5. "Thử ngay 5 squat": the health check comes first, with no camera
+ *     dialog yet; answered "no", then Android's CAMERA dialog. "Don't allow"
+ *     first: the page says how to allow it, and its retry asks again;
+ *     allowed then: the emulator's front camera delivers frames and the
+ *     precheck shows;
+ *  6. system Back goes back in the page's history; the app stays open.
  * release: the store build (R8, signed with a throwaway key in CI) starts,
  * shows its home page to `uiautomator` and does not crash.
  * Fails on any step, a crash or ANR of the app, or a CSP violation.
@@ -25,11 +31,14 @@ import {
   allowButton,
   centre,
   crashLines,
+  denyButton,
   devtoolsSocket,
   parseUiDump,
   permissionDialogShowing,
   permissionGranted,
+  saveButton,
   SHELL_PACKAGE as PKG,
+  type UiNode,
   webViewVersion,
 } from './shellLib';
 
@@ -272,14 +281,47 @@ async function connect(): Promise<Cdp> {
   }
 }
 
-async function waitForAllowDialog(ms: number) {
+/** Waits for a button of one of Android's own screens. */
+async function waitForButton(
+  find: (nodes: UiNode[]) => UiNode | null,
+  ms: number,
+  what: string
+): Promise<UiNode> {
   const end = Date.now() + ms;
   for (;;) {
-    const b = allowButton(uiNodes());
+    const b = find(uiNodes());
     if (b) return b;
-    if (Date.now() > end)
-      throw new Error(`no camera permission dialog after ${ms / 1000} s`);
+    if (Date.now() > end) throw new Error(`no ${what} after ${ms / 1000} s`);
     await sleep(1000);
+  }
+}
+
+function tapNode(n: UiNode): void {
+  const c = centre(n.bounds);
+  adb('shell', 'input', 'tap', String(c.x), String(c.y));
+}
+
+const cameraGranted = () =>
+  permissionGranted(
+    adbQuiet('shell', 'dumpsys', 'package', PKG),
+    'android.permission.CAMERA'
+  );
+
+/** The activity on top, as `dumpsys activity activities` names it. */
+const resumed = () =>
+  adbQuiet('shell', 'dumpsys', 'activity', 'activities')
+    .split('\n')
+    .filter((l) => /ResumedActivity/.test(l))
+    .join(' ')
+    .trim();
+
+async function waitForTop(want: RegExp, ms: number, what: string) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const top = resumed();
+    if (want.test(top)) return top;
+    if (Date.now() > end) throw new Error(`${what} not on top (${top})`);
+    await sleep(500);
   }
 }
 
@@ -353,6 +395,66 @@ async function debugRun() {
     return `tap by ${how}; counts ${[...seen].join(' → ')}`;
   });
 
+  await step('result card: share sheet, then saved by Android', async () => {
+    await cdp.until(q('card-img'), 30_000, 'result card');
+    const reset = `window.__gfeShare = { ...window.__gfeShare, outcome: undefined }`;
+    const outcome = (want: string) =>
+      cdp.until(
+        `window.__gfeShare?.outcome === '${want}'`,
+        20_000,
+        `outcome "${want}"`
+      );
+    await cdp.eval(reset);
+    await cdp.tap('card-share');
+    const sheet = await waitForTop(
+      /ChooserActivity|intentresolver/,
+      20_000,
+      'share sheet'
+    );
+    await sleep(2000);
+    screenshot('03b-share-sheet');
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    await waitForTop(new RegExp(`${PKG}/`), 20_000, 'the app');
+    await outcome('shared');
+
+    await cdp.eval(reset);
+    await cdp.tap('card-download');
+    const save = await waitForButton(saveButton, 30_000, 'Save button');
+    screenshot('03c-save-screen');
+    tapNode(save);
+    await waitForTop(new RegExp(`${PKG}/`), 20_000, 'the app');
+    await outcome('downloaded');
+    const bytes = await cdp.eval<number>(`window.__gfeShare.card.bytes`);
+    const files = adbQuiet(
+      'shell',
+      `find /sdcard/ -name 'gfe-*.png' -exec stat -c '%s %n' {} + 2>/dev/null`
+    )
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    facts.savedCard = { bytes, files };
+    if (files.length !== 1 || Number(files[0]!.split(' ')[0]) !== bytes)
+      throw new Error(
+        `card of ${bytes} bytes, on the phone: ${files.join(', ') || 'nothing'}`
+      );
+    return `${sheet.match(/[\w.]+\/[\w.]+/)?.[0] ?? 'share sheet'}; saved ${files[0]}`;
+  });
+
+  await step('a page that does not load: load error, then home', async () => {
+    await cdp.eval(
+      `void (location.href = 'https://localhost/no-such-page.html')`
+    );
+    await cdp.until(q('load-error'), 30_000, 'load error page');
+    const shown = await cdp.eval<{ error: boolean; old: boolean }>(
+      `({ error: !${q('load-error')}.hidden, old: !${q('old-webview')}.hidden })`
+    );
+    screenshot('03d-load-error');
+    if (!shown.error || shown.old)
+      throw new Error(`wrong reason shown (${JSON.stringify(shown)})`);
+    await cdp.tap('error-home');
+    await cdp.until(q('home'), 60_000, 'home page after the error');
+  });
+
   await step(
     'camera workout: health check before any camera dialog',
     async () => {
@@ -366,11 +468,8 @@ async function debugRun() {
         throw new Error(
           'camera dialog showed before the health check was answered'
         );
-      const granted = permissionGranted(
-        adbQuiet('shell', 'dumpsys', 'package', PKG),
-        'android.permission.CAMERA'
-      );
-      if (granted) throw new Error('CAMERA already granted before the dialog');
+      if (cameraGranted())
+        throw new Error('CAMERA already granted before the dialog');
       for (const k of HEALTH_QUESTIONS)
         await cdp.eval(`${q(`health-${k}-no`)}.click()`);
       await cdp.until(
@@ -383,18 +482,27 @@ async function debugRun() {
     }
   );
 
-  await step('Android CAMERA dialog, allowed', async () => {
-    const b = await waitForAllowDialog(60_000);
+  await step('Android CAMERA dialog, denied: the page says so', async () => {
+    const b = await waitForButton(denyButton, 60_000, 'camera dialog');
     screenshot('05-camera-permission');
-    const c = centre(b.bounds);
-    adb('shell', 'input', 'tap', String(c.x), String(c.y));
+    tapNode(b);
+    await cdp.until(q('camera-denied'), 30_000, 'denied page');
+    const why = await cdp.eval<string>(`${q('camera-why')}.textContent`);
+    screenshot('05b-camera-denied');
+    if (cameraGranted()) throw new Error('CAMERA granted by "Don\'t allow"');
+    if (!/Cài đặt|Settings/.test(why))
+      throw new Error(`no way out named: "${why}"`);
+    return `tapped "${b.text || b.resourceId}"`;
+  });
+
+  await step('try again: CAMERA dialog once more, allowed', async () => {
+    await cdp.tap('camera-retry');
+    await cdp.until(q('setup-start'), 20_000, 'setup after the retry');
+    await cdp.tap('setup-start');
+    const b = await waitForButton(allowButton, 60_000, 'camera dialog');
+    tapNode(b);
     const end = Date.now() + 15_000;
-    while (
-      !permissionGranted(
-        adbQuiet('shell', 'dumpsys', 'package', PKG),
-        'android.permission.CAMERA'
-      )
-    ) {
+    while (!cameraGranted()) {
       if (Date.now() > end) throw new Error('CAMERA not granted after the tap');
       await sleep(500);
     }
@@ -432,12 +540,9 @@ async function debugRun() {
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
     await sleep(2500);
     if (!appPid()) throw new Error('the app closed on Back');
-    const top = adbQuiet('shell', 'dumpsys', 'activity', 'activities')
-      .split('\n')
-      .filter((l) => /ResumedActivity/.test(l))
-      .join(' ');
+    const top = resumed();
     if (!top.includes(PKG))
-      throw new Error(`the app left the screen on Back (${top.trim()})`);
+      throw new Error(`the app left the screen on Back (${top})`);
     const after = await cdp.eval<string>('location.hash');
     screenshot('07-after-back');
     facts.back = { before, after };

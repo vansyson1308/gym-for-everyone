@@ -38,6 +38,7 @@ Gym for Everyone là huấn luyện viên tập tại nhà, mã nguồn mở, ch
 • Hai bài gối một chân (squat một chân, bước xuống bục) ở mức thử nghiệm.
 • Xem buổi tập mẫu 5 squat mà không cần camera.
 • Tạm dừng, nghỉ thêm, dừng sớm hoặc báo đau lúc nào cũng được; phần đã tập không mất.
+• Thẻ kết quả và clip avatar vẽ từ vị trí các khớp, không có hình camera; bạn tự chọn chia sẻ hay lưu.
 • Lịch sử buổi tập chỉ lưu trên điện thoại, và chỉ khi bạn chọn lưu.
 
 Riêng tư
@@ -66,7 +67,7 @@ Bản thử đầu tiên trên Android.
 • Camera đếm rep và nhắc tư thế, xử lý ngay trên điện thoại.
 • Giọng huấn luyện viên tiếng Việt.
 • Chạy không cần mạng, không tài khoản.
-Chưa có trong bản này: chia sẻ thẻ kết quả từ trong ứng dụng.
+• Chia sẻ hoặc lưu thẻ kết quả, không có hình camera.
 ```
 
 ## Danh mục và liên hệ

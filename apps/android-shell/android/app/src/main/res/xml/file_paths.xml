@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the app's own cache may be shared through the FileProvider; the
-     template's external-path "." is dropped (nothing in the app uses it). -->
+<!-- FileProvider may share only the folder FilesPlugin writes the card, clip
+     or export to, not the rest of the cache (the WebView keeps files there). -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <cache-path name="my_cache_images" path="." />
+    <cache-path name="shared" path="shared/" />
 </paths>

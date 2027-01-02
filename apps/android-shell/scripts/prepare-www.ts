@@ -3,7 +3,7 @@
  * Takes the web app built for the shell (GFE_SHELL=android, in
  * apps/web-demo/dist-android), checks it (wwwLib.ts), and writes it to
  * www/, the webDir that `cap sync` copies into the APK, with the page
- * Capacitor shows on a too-old WebView and the Android components added to
+ * Capacitor shows when the app's page cannot (app-error.html) and the Android components added to
  * licenses.txt.
  */
 import {
@@ -46,8 +46,8 @@ cpSync(SRC, WWW, { recursive: true });
 // runs wasm SIMD: MediaPipe's build without it (11 MB) would never load.
 for (const f of NO_SIMD) rmSync(path.join(WWW, WASM_PATH, f), { force: true });
 cpSync(
-  path.join(HERE, 'static/webview-too-old.html'),
-  path.join(WWW, 'webview-too-old.html')
+  path.join(HERE, 'static/app-error.html'),
+  path.join(WWW, 'app-error.html')
 );
 const lic = path.join(WWW, 'licenses.txt');
 writeFileSync(

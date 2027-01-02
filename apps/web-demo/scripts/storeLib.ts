@@ -252,7 +252,7 @@ export function decodePng(buf: Uint8Array): Raster {
   if (!channels) throw new Error(`PNG colour type ${info.colorType}`);
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const idat: Uint8Array[] = [];
-  for (let at = 8; at < buf.length; ) {
+  for (let at = 8; at < buf.length;) {
     const len = dv.getUint32(at);
     const type = String.fromCharCode(...buf.subarray(at + 4, at + 8));
     if (type === 'IDAT') idat.push(buf.subarray(at + 8, at + 8 + len));
@@ -377,6 +377,18 @@ export function dropAlpha(r: Raster): Raster {
     out[i * 3 + 2] = r.data[i * 4 + 2]!;
   }
   return { width: r.width, height: r.height, channels: 3, data: out };
+}
+
+/**
+ * RGB → RGBA, fully opaque: a browser writes an opaque screenshot without an
+ * alpha channel even with `omitBackground`, and Play asks for a 32-bit icon.
+ */
+export function addAlpha(r: Raster): Raster {
+  if (r.channels === 4) return r;
+  const n = r.width * r.height;
+  const out = new Uint8Array(n * 4).fill(255);
+  for (let i = 0; i < n; i++) out.set(r.data.subarray(i * 3, i * 3 + 3), i * 4);
+  return { width: r.width, height: r.height, channels: 4, data: out };
 }
 
 // ---------------------------------------------------------------------------

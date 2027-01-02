@@ -5,6 +5,8 @@
  */
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
+type ShareModule = typeof import('../lib/share/share');
+
 type I18nModule = typeof import('../lib/i18n');
 type ShellModule = typeof import('../lib/shell');
 
@@ -55,5 +57,69 @@ describe('Android app build flag (R33)', () => {
       );
       expect(changed.sort()).toEqual(['camera.deniedHow', 'camera.failed']);
     }
+  });
+});
+
+describe('files in the Android app (R33)', () => {
+  type Call = [string, string, Record<string, unknown>];
+  const w = globalThis as { Capacitor?: unknown; FileReader?: unknown };
+
+  function share(answer: () => Promise<{ outcome: string }>) {
+    const calls: Call[] = [];
+    w.Capacitor = {
+      nativePromise: (...c: Call) => {
+        calls.push(c);
+        return answer();
+      },
+    };
+    // Node has File but no FileReader.
+    w.FileReader = class {
+      result: string | null = null;
+      onload?: () => void;
+      readAsDataURL(f: File) {
+        void f.arrayBuffer().then((b) => {
+          this.result = `data:${f.type};base64,${Buffer.from(b).toString('base64')}`;
+          this.onload?.();
+        });
+      }
+    };
+    g.__GFE_SHELL__ = 'android';
+    let mod!: ShareModule;
+    jest.isolateModules(() => {
+      mod = require('../lib/share/share') as ShareModule;
+    });
+    return { mod, calls };
+  }
+  const file = () =>
+    new File([new Uint8Array([1, 2, 255])], 'gfe-squat-square-20270102.png', {
+      type: 'image/png',
+    });
+
+  afterEach(() => {
+    delete w.Capacitor;
+    delete w.FileReader;
+  });
+
+  it('share and save hand the bytes to the app’s own plugin', async () => {
+    const { mod, calls } = share(() => Promise.resolve({ outcome: 'shared' }));
+    expect(await mod.shareOrDownload(file(), '5 squat')).toBe('shared');
+    await mod.saveFile(file());
+    const sent = {
+      name: 'gfe-squat-square-20270102.png',
+      type: 'image/png',
+      base64: 'AQL/',
+    };
+    expect(calls).toEqual([
+      ['GfeFiles', 'share', { ...sent, text: '5 squat' }],
+      ['GfeFiles', 'save', { ...sent, text: '' }],
+    ]);
+  });
+
+  it('a refusal by Android is reported, not thrown or hidden', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { mod } = share(() => Promise.reject(new Error('no app')));
+    expect(await mod.saveFile(file())).toBe('failed');
+    expect(await mod.shareOrDownload(file(), '')).toBe('failed');
+    log.mockRestore();
   });
 });

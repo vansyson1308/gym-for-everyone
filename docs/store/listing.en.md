@@ -36,6 +36,7 @@ What it does
 • Two single-leg knee exercises (single-leg squat, step-down), marked experimental.
 • Watch a 5-squat sample workout with no camera.
 • Pause, rest longer, end early or say that something hurts at any time; what you did is kept.
+• A result card and an avatar clip drawn from joint positions, with no camera image; you choose whether to share or save them.
 • The workout history is kept on the phone only, and only if you choose to keep it.
 
 Privacy
@@ -64,7 +65,7 @@ First test release on Android.
 • The camera counts reps and gives form cues, processed on the phone.
 • Vietnamese coach voice.
 • Works offline, no account.
-Not in this release yet: sharing the result card from inside the app.
+• Share or save a result card with no camera image.
 ```
 
 ## Graphics

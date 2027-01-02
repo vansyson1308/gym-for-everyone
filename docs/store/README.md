@@ -42,10 +42,10 @@ Play; tài khoản Play Console và khoá tải lên do anh Sơn làm (R33 mục
 | Ước tính có thể sai khi thiếu sáng, bị che, lệch góc | `apps/web-demo/src/lib/legal.ts:55` |
 | Android 8.0, WebView ≥ 100, camera không bắt buộc | `apps/android-shell/android/variables.gradle:2`, `apps/android-shell/capacitor.config.json:10`, `AndroidManifest.xml:55-56` |
 | Đứng cách máy 2–3 m | `README.md` "Ba điểm mạnh" 2 |
-| Chưa có chia sẻ thẻ kết quả trong app (ghi chú phát hành) | R33 mục 5 và 8: WebView 113 không có Web Share |
+| Chia sẻ, lưu thẻ kết quả và clip | `apps/web-demo/src/lib/share/androidFiles.ts`, R33 "Sau soát độc lập"; bài thử máy ảo chia sẻ và lưu thẻ (clip đi cùng đường, chưa thử riêng) |
 
 Không viết trong mô tả: số độ chính xác (chưa đo trên điện thoại thật; holdout chỉ đo một lần), "AI PT", "chính xác", chấm video (chưa
-thử trong app Android), chia sẻ (chưa chạy trong app).
+thử trong app Android).
 
 ## 4. Hình ảnh
 

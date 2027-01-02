@@ -76,6 +76,25 @@ export function allowButton(nodes: UiNode[]): UiNode | null {
   );
 }
 
+/** "Don't allow" of the same dialog; null when no such dialog is showing. */
+export function denyButton(nodes: UiNode[]): UiNode | null {
+  const inDialog = nodes.filter((n) =>
+    /permissioncontroller|packageinstaller/.test(n.packageName)
+  );
+  return (
+    inDialog.find((n) => n.resourceId.endsWith(':id/permission_deny_button')) ??
+    inDialog.find((n) => /^(Don['’]t allow|Không cho phép)$/i.test(n.text)) ??
+    null
+  );
+}
+
+/** "Save" of Android's "save to" screen (DocumentsUI), by its stable id. */
+export const saveButton = (nodes: UiNode[]): UiNode | null =>
+  nodes.find(
+    (n) =>
+      /documentsui/.test(n.packageName) && n.resourceId === 'android:id/button1'
+  ) ?? null;
+
 /** Any runtime permission dialog on the screen. */
 export const permissionDialogShowing = (nodes: UiNode[]) =>
   nodes.some((n) => /permissioncontroller/.test(n.packageName));
